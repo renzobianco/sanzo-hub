@@ -1,19 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ofertaChapita } from "@/data/products";
+import { ofertaChapita, transferencia } from "@/data/products";
 import { regaloKitVigente } from "@/lib/chapita";
 
 /**
  * Black Friday: cartel corredizo arriba de todo, en toda la web (Renzo, 2026-11-27).
  * Solo entre las fechas de `ofertaChapita.regaloKit` (se decide en el navegador: la página es estática).
- * Lleva al kit. El contenido se repite para que el loop no tenga corte (como la Cinta del hero).
+ * Lleva al kit. También anuncia el descuento por transferencia (Santino, 2026-11-29), que queda solo cuando
+ * termina el Black Friday. El contenido se repite para que el loop no tenga corte (como la Cinta del hero).
  */
 export function CartelBlackFriday() {
-  const [ver, setVer] = useState(false);
-  useEffect(() => setVer(regaloKitVigente()), []);
-  if (!ver) return null;
-  const textos = ofertaChapita.regaloKit.cartel;
+  const [blackFriday, setBlackFriday] = useState<boolean | null>(null);
+  useEffect(() => setBlackFriday(regaloKitVigente()), []);
+  if (blackFriday === null) return null;
+  const textos = [...(blackFriday ? ofertaChapita.regaloKit.cartel : []), ...(transferencia.activo ? [transferencia.cartel] : [])];
+  if (!textos.length) return null;
   return (
     <a href="/#kit" className="block overflow-hidden bg-tinta py-2.5 text-crema" aria-label={textos.join(" · ")}>
       <ul className="flex w-max animate-cinta" aria-hidden="true">

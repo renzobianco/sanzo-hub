@@ -11,6 +11,7 @@ Hoja de ruta de la web de clientes. La lee `/web` antes de tocar nada. Anotar ac
 
 ## Hecho
 
+- 2026-11-29 · **Transferencia en la barra de arriba** (Santi): el cartel corredizo suma "3% de descuento pagando por transferencia" (`transferencia.cartel`) junto al Black Friday; cuando termina el Black Friday queda solo ese.
 - 2026-11-29 · **"Kit Completo"** (Santi): el kit pasa a llamarse "Kit Completo" en vez de "Kit Paseo Sanzo" (`kit.nombre`). Los pedidos viejos guardan el nombre de entonces; el búnker los reconoce por el id, no por el nombre.
 - 2026-11-29 · **Cotizador de envío más claro** (Santi, refs Tiendanube y Shopify): en el carrito, "¿Cómo lo querés recibir?" con código postal + **Calcular** (la provincia quedó detrás de "No sé mi código postal"); ya calculado se resume en "Envío a CP 1425 · AMBA — Cambiar". Debajo, una sola lista con circulitos: a domicilio, sucursal del Correo y retiro gratis en CABA (elegible sin CP; al elegirlo aparecen los dos puntos y los horarios). Textos en `envioInfo.opciones` / `retiro.bajada`.
 - 2026-11-29 · **Medio de pago primero** en el checkout (Santi): "Elegí tu medio de pago" va arriba de "Tus datos"; el resto en el mismo orden. Los montos aparecen cuando el envío ya está calculado.
