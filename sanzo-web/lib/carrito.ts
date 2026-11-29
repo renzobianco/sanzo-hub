@@ -3,7 +3,7 @@ import { esChapita, llevaChapita, regaloKitVigente, normalizarOpcionChapita, nor
 import { envioInfo, puntoRetiro, retiro, zonaPorCP, zonaPorProvincia, type Entrega, type PuntoRetiro, type TipoEntrega, type ZonaEnvio } from "@/data/envios";
 import { clavePersonalizacion, normalizarPersonalizacion, precioPersonalizacion, type Personalizacion } from "./personalizacion";
 import { armables, calcularPromos, type DescuentoAplicado, type Sugerencia } from "./promos";
-import { armarOpcion, opcionesValidas, piezasConColor, porSeparadoDe } from "./combos";
+import { aceptaTallesPorPieza, armarOpcion, opcionesValidas, piezasConColor, porSeparadoDe } from "./combos";
 
 export interface LineaCarrito {
   key: string;
@@ -298,11 +298,17 @@ export function armarCombos(lineas: LineaCarrito[]): { lineas: LineaCarrito[]; a
         ...deSueltas.filter(({ p, l }) => p.opcionTalle && l.opcion?.includes(" · ")).map(({ l }) => l.opcion!.split(" · ")[1]),
         ...deCombos.filter(({ combo: c, linea }) => c.opcion?.nombre === "Talle" && linea.opcion).map(({ linea }) => linea.opcion!.split(" · ")[0]),
       ]);
-      if (talles.size > 1) continue;
+      // Talles distintos: no se juntan, salvo en el Combo Sol armado con gorra y piluso sueltos (cada una conserva su talle).
+      const porPieza = talles.size > 1 && aceptaTallesPorPieza(combo) && deCombos.length === 0;
+      if (talles.size > 1 && !porPieza) continue;
       const colores: Record<string, string> = {};
-      for (const { p, l } of deSueltas) if (p.opcion?.colores && l.opcion) colores[p.id] = l.opcion.split(" · ")[0];
+      const tallesPieza: Record<string, string> = {};
+      for (const { p, l } of deSueltas) {
+        if (p.opcion?.colores && l.opcion) colores[p.id] = l.opcion.split(" · ")[0];
+        if (p.opcionTalle && l.opcion?.includes(" · ")) tallesPieza[p.id] = l.opcion.split(" · ")[1];
+      }
       const talle = [...talles][0] ?? "";
-      const opcion = (piezasConColor(combo).length ? armarOpcion(combo, talle, colores) : talle) || undefined;
+      const opcion = (piezasConColor(combo).length ? armarOpcion(combo, talle, colores, porPieza ? tallesPieza : undefined) : talle) || undefined;
       const validas = opcionesValidas(combo);
       if (validas && (!opcion || !validas.includes(opcion))) continue;
 

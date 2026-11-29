@@ -152,5 +152,9 @@ export function fotoDeLinea(producto: Producto, opcion?: string) {
     const t = tipoChapita(opcion.split(SEP)[0]);
     if (t) return t.linea;
   }
+  // Gorra / piluso sueltos ("Océano · M"): la foto del color elegido, no siempre la primera.
+  const color = opcion?.split(SEP)[0];
+  const i = color ? producto.opcion?.fotos?.[color] : undefined;
+  if (i !== undefined && producto.imagenes[i]) return producto.imagenes[i];
   return producto.imagenes[0];
 }

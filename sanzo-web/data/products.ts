@@ -78,6 +78,11 @@ export interface Producto {
    */
   fotosPiezas?: Record<string, string>;
   /**
+   * Solo combos con piezas de color (Combo Sol): una foto por combinación, con clave "Océano + Granate"
+   * (color de cada pieza, en el orden de `incluye`). Se usa en el carrito, el checkout y la ficha.
+   */
+  fotosColores?: Record<string, string>;
+  /**
    * Solo combos de chapitas (Combo Manada): cuántas chapitas trae. Al agregarlo se graba una por una y entran
    * al carrito como chapitas sueltas, así el 3x2 de `ofertaChapita.tresPorDos` hace el descuento.
    */
@@ -390,6 +395,24 @@ export const guiaTalles = {
     { talle: "S", pecho: "41 a 54 cm", cuello: "35 a 44 cm" },
     { talle: "M", pecho: "46 a 61 cm", cuello: "39 a 51 cm" },
   ],
+  /**
+   * "¿Qué talle le va?" (nota "Upgrade WEB" de Santino, 2026-11-28): razas comunes y el talle de arnés que
+   * suele entrarles, para no tener que medir a cada uno. Sale del contorno de pecho típico de cada raza
+   * comparado con los rangos de arriba (S 41–54, M 46–61). Orientativo: cada perro es distinto.
+   */
+  porRaza: {
+    titulo: "¿Qué talle le va?",
+    bajada: "Buscá su raza o la más parecida en tamaño.",
+    grupos: [
+      { talle: "S", texto: "Chiquitos", razas: ["Shih tzu", "Schnauzer mini", "Jack Russell", "Salchicha", "Caniche mini", "Westie"] },
+      { talle: "M", texto: "Medianos", razas: ["Bulldog francés", "Beagle", "Cocker", "Pug", "Caniche mediano", "Mestizo mediano"] },
+    ],
+    /** Razas que quedan justo entre los dos talles (van en M, para tener margen). */
+    entreDos: "Pug y caniche mediano están entre los dos: con el M tienen margen para ajustar.",
+    /** Fuera de rango (hoy no hay talle L ni XS). */
+    fuera: "Muy chiquitos (chihuahua, yorki, caniche toy) o grandes (labrador, golden) todavía no tienen talle.",
+    aviso: "Es orientativo: si tu perro es grandote o chiquito para su raza, medile el pecho.",
+  },
 };
 
 // -----------------------------------------------------------------------------
@@ -499,6 +522,13 @@ export const combos: Producto[] = [
     precio: 21999,
     imagenes: ["/productos/combo-sol/pana-cuatro.jpg", "/productos/solo/gorra/1.jpg", "/productos/solo/piluso/1.jpg", "/productos/solo/gorra/2.jpg", "/productos/solo/piluso/2.jpg"],
     video: "/productos/videos/sol.mp4",
+    // Gorra y piluso juntos en cada combinación de colores (Nano Banana a partir de pana-cuatro.jpg), para el carrito.
+    fotosColores: {
+      "Océano + Granate": "/productos/combo-sol/oceano-granate.jpg",
+      "Océano + Jade": "/productos/combo-sol/oceano-jade.jpg",
+      "Beige + Granate": "/productos/combo-sol/beige-granate.jpg",
+      "Beige + Jade": "/productos/combo-sol/beige-jade.jpg",
+    },
     envioGratis: false,
     linkPago: "",
     disponible: true,
