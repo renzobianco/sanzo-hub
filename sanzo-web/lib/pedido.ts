@@ -1,11 +1,14 @@
 import type { Personalizacion } from "./personalizacion";
 import type { DatosCheckout } from "./validacion";
 import type { MetaRespuestaPedido } from "./meta/datos";
+import type { MedioPago } from "./transferencia";
 
 /** Lo que el checkout manda a /api/pedido. Los precios se recalculan en el servidor. */
 export interface PedidoEntrada {
   cliente: DatosCheckout;
   lineas: { productoId: string; opcion?: string; personalizacion?: Personalizacion; imagen?: string; cantidad: number }[];
+  /** Cómo eligió pagar. Sin dato = Mercado Pago (como antes). */
+  medioPago?: MedioPago;
   /** Honeypot anti-spam: tiene que llegar vacío. */
   empresa?: string;
 }
@@ -21,6 +24,8 @@ export interface PedidoRespuesta {
   total?: number;
   /** Datos de la compra para el Pixel de Meta (AddPaymentInfo y el Purchase de /gracias). */
   meta?: MetaRespuestaPedido;
+  /** Eligió transferencia: lo que tiene que transferir (ya con el descuento) y cuánto se ahorró. */
+  transferencia?: { monto: number; descuento: number };
   error?: string;
 }
 

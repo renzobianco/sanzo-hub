@@ -10,6 +10,9 @@ import { imagenesPersonalizacion, textoPersonalizacion, type DisenoPieza, type P
 import { textoOpcion } from "@/lib/combos";
 import { validarCheckout, type DatosCheckout } from "@/lib/validacion";
 import { metaDelPedido } from "@/lib/meta/capi";
+import { descuentoTransferencia, totalTransferencia, transferenciaLista } from "@/lib/transferencia";
+import { transferencia as datosTransferencia } from "@/data/products";
+import type { Transferencia } from "@/lib/hub";
 
 export const runtime = "nodejs";
 
@@ -90,7 +93,7 @@ function limpiarCliente(c: Partial<DatosCheckout> | undefined): DatosCheckout {
   };
 }
 
-function armarMail(numero: string, c: DatosCheckout, t: Totales, pago: string) {
+function armarMail(numero: string, c: DatosCheckout, t: Totales, pago: string, transf?: Transferencia) {
   const entrega =
     c.entrega === "retiro"
       ? `RETIRA EN PERSONA en ${puntoRetiro(c.puntoRetiro).direccion} (coordinar el día por WhatsApp)`
@@ -155,7 +158,8 @@ function armarMail(numero: string, c: DatosCheckout, t: Totales, pago: string) {
       <tr><td colspan="3" align="right" ${td}>Subtotal</td><td align="right" ${td}>${formatearPrecio(t.subtotal)}</td></tr>
       ${t.descuentos.map((d) => `<tr><td colspan="3" align="right" ${td}>Armó el ${esc(d.texto)}</td><td align="right" ${td}>− ${formatearPrecio(d.monto)}</td></tr>`).join("")}
       <tr><td colspan="3" align="right" ${td}>Envío</td><td align="right" ${td}>${esc(envio)}</td></tr>
-      <tr><td colspan="3" align="right" ${td}><b>Total</b></td><td align="right" ${td}><b>${formatearPrecio(t.total)}${
+      ${transf ? `<tr><td colspan="3" align="right" ${td}>Descuento por transferencia</td><td align="right" ${td}>− ${formatearPrecio(transf.descuento)}</td></tr>` : ""}
+      <tr><td colspan="3" align="right" ${td}><b>${transf ? "Total a transferir" : "Total"}</b></td><td align="right" ${td}><b>${formatearPrecio(transf ? transf.monto : t.total)}${
         t.envio.tipo === "cotizar" ? " + envío" : ""
       }</b></td></tr>
     </table>
@@ -170,7 +174,8 @@ function armarMail(numero: string, c: DatosCheckout, t: Totales, pago: string) {
     `Subtotal: ${formatearPrecio(t.subtotal)}`,
     ...t.descuentos.map((d) => `Armó el ${d.texto}: − ${formatearPrecio(d.monto)}`),
     `Envío: ${envio}`,
-    `Total: ${formatearPrecio(t.total)}${t.envio.tipo === "cotizar" ? " + envío" : ""}`,
+    ...(transf ? [`Descuento por transferencia: − ${formatearPrecio(transf.descuento)}`] : []),
+    `${transf ? "Total a transferir" : "Total"}: ${formatearPrecio(transf ? transf.monto : t.total)}${t.envio.tipo === "cotizar" ? " + envío" : ""}`,
   ].join("\n");
 
   return { html, texto };
@@ -214,20 +219,28 @@ export async function POST(req: Request) {
 
   const numero = numeroPedido();
 
+  // Transferencia: sin Mercado Pago, con descuento sobre el total. Solo con el envío ya calculado.
+  const transf: Transferencia | undefined =
+    body.medioPago === "transferencia" && transferenciaLista() && sePuedeCobrar(totales)
+      ? { monto: totalTransferencia(totales), descuento: descuentoTransferencia(totales) }
+      : undefined;
+
   // Pago online con Mercado Pago (Checkout Pro): tarjeta de crédito/débito o cuenta de MP.
   // Si no hay credenciales, el envío está "a cotizar" o MP falla, el pedido igual se registra y le escribimos.
   let linkPago: string | undefined;
-  if (pagoOnlineActivo() && sePuedeCobrar(totales)) {
+  if (!transf && pagoOnlineActivo() && sePuedeCobrar(totales)) {
     try {
       linkPago = await crearPreferencia(numero, cliente, totales, new URL(req.url).origin);
     } catch (err) {
       console.error("[pedido] No se pudo crear el pago en Mercado Pago", err);
     }
   }
-  const pago = linkPago
+  const pago = transf
+    ? `Transferencia bancaria (${Math.round(datosTransferencia.descuento * 100)}% de descuento): tiene que transferir ${formatearPrecio(transf.monto)}. Confirmalo cuando llegue la plata.`
+    : linkPago
     ? "Online con Mercado Pago. Confirmá el cobro en tu cuenta de MP (referencia: número de pedido)."
     : "A coordinar: escribile con el link de pago.";
-  const { html, texto } = armarMail(numero, cliente, totales, pago);
+  const { html, texto } = armarMail(numero, cliente, totales, pago, transf);
 
   const apiKey = process.env.RESEND_API_KEY;
   const destino = process.env.PEDIDOS_EMAIL;
@@ -242,7 +255,7 @@ export async function POST(req: Request) {
           from: process.env.PEDIDOS_FROM || "sanzo <onboarding@resend.dev>",
           to: destino.split(",").map((s) => s.trim()).filter(Boolean),
           reply_to: cliente.email,
-          subject: `Nuevo pedido ${numero} — ${cliente.nombre}`,
+          subject: `Nuevo pedido ${numero} — ${cliente.nombre}${transf ? " (transferencia)" : ""}`,
           html,
           text: texto,
         }),
@@ -261,15 +274,19 @@ export async function POST(req: Request) {
   // Copia en "Pedidos web" del Hub (se pasa a ventas cuando se confirma el pago).
   // Con el bloque meta (cookies de Meta, IP, UTM, event_id) para mandar la compra cuando se apruebe el pago.
   const meta = metaDelPedido(req, numero, totales);
-  await guardarPedidoEnHub(numero, cliente, totales, linkPago, meta);
+  await guardarPedidoEnHub(numero, cliente, totales, linkPago, meta, transf);
 
   // Notificación al celular (app ntfy).
   await avisarAlCelular(
-    `Nuevo pedido ${numero} · ${formatearPrecio(totales.total)}`,
+    `Nuevo pedido ${numero} · ${formatearPrecio(transf ? transf.monto : totales.total)}${transf ? " · transferencia" : ""}`,
     [
       `${cliente.nombre} (${cliente.entrega === "retiro" ? `retira en ${puntoRetiro(cliente.puntoRetiro).direccion}` : cliente.provincia})`,
       ...totales.lineas.map((l) => `${l.cantidad} x ${l.producto.nombre}${l.opcion ? ` (${textoOpcion(l.producto, l.opcion)})` : ""}`),
-      linkPago ? "Pago online: falta que lo apruebe Mercado Pago." : "Pago a coordinar: escribile con el link de pago.",
+      transf
+        ? `Paga por transferencia: esperá el comprobante de ${formatearPrecio(transf.monto)}.`
+        : linkPago
+          ? "Pago online: falta que lo apruebe Mercado Pago."
+          : "Pago a coordinar: escribile con el link de pago.",
     ].join("\n"),
   );
 
@@ -279,14 +296,15 @@ export async function POST(req: Request) {
   const precioFijo = unica !== null && unica.unitario === unica.producto.precio;
   const sinEnvio = totales.envio.tipo === "gratis" || totales.envio.tipo === "retiro";
   const linkFijo = unica && precioFijo && sinEnvio ? unica.producto.linkPago || undefined : undefined;
-  const redirigirA = linkPago ?? linkFijo;
+  const redirigirA = transf ? undefined : linkPago ?? linkFijo;
 
   return NextResponse.json<PedidoRespuesta>({
     ok: true,
     numero,
     redirigirA,
     pagoOnline: !!linkPago,
-    total: totales.total,
+    total: transf ? transf.monto : totales.total,
+    ...(transf ? { transferencia: transf } : {}),
     meta: { eventId: meta.eventId, value: meta.valor, contents: meta.contents, num_items: meta.numItems, personalizado: meta.personalizado },
   });
 }

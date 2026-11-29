@@ -9,6 +9,7 @@ import { fmtARS, fmtNum } from '../utils/format.js'
 // ventas; los "a coordinar" (envío a cotizar, transferencia…) se confirman acá a mano.
 const ESTADOS = {
   pendiente_pago: { label: 'Esperando pago', bg: '#f3e6cf', color: '#9a7327' },
+  transferencia: { label: 'Esperando transferencia', bg: '#f3e6cf', color: '#9a7327' },
   a_coordinar: { label: 'A coordinar', bg: 'var(--beige-light)', color: 'var(--caramel-dark)' },
   pagado: { label: 'Pagado', bg: 'var(--green-soft)', color: 'var(--green)' },
   rechazado: { label: 'Pago rechazado', bg: '#f0c8bc', color: '#B5533C' },
@@ -520,6 +521,12 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
           <span className="muted">Envío</span>
           <span className="v">{o.envio}</span>
         </div>
+        {Number(o.descuentoTransferencia) > 0 && (
+          <div className="stat-line">
+            <span className="muted">Descuento por transferencia</span>
+            <span className="v">− {fmtARS(o.descuentoTransferencia)}</span>
+          </div>
+        )}
       </div>
 
       {c.notas && <p className="muted small">“{c.notas}”</p>}
@@ -561,6 +568,8 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
             </span>
           ) : o.estado === 'revisar' ? (
             <span className="neg">MP cobró {fmtARS(o.pago?.monto)}: no coincide con el total</span>
+          ) : o.medioPago === 'transferencia' ? (
+            'Paga por transferencia: confirmá cuando llegue la plata'
           ) : o.pagoOnline ? (
             'Pago online con Mercado Pago'
           ) : (

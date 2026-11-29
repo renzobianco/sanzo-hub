@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ofertaChapita, sitio } from "@/data/products";
+import { ofertaChapita, sitio, transferencia } from "@/data/products";
+import { formatearPrecio } from "@/lib/formato";
 import { retiro } from "@/data/envios";
 import { CLAVE_ULTIMO_PEDIDO } from "@/lib/pedido";
 import { useCarrito } from "../carrito/CarritoProvider";
@@ -44,6 +45,11 @@ const TEXTOS: Record<string, { eyebrow: string; titulo: string; texto: string }>
     titulo: "Probemos de nuevo",
     texto: "Tu pedido quedó guardado, pero el pago no pasó. Podés intentar otra vez o escribirnos y lo resolvemos.",
   },
+  transferencia: {
+    eyebrow: "Pedido recibido",
+    titulo: "Solo falta la transferencia",
+    texto: "Transferí el monto a esta cuenta y mandanos el comprobante. Apenas lo vemos, preparamos tu pedido.",
+  },
   recibido: {
     eyebrow: "Pedido recibido",
     titulo: "Ya lo tenemos",
@@ -57,6 +63,7 @@ export function ContenidoGracias() {
   const [linkPago, setLinkPago] = useState("");
   const [fotoPerro, setFotoPerro] = useState(false);
   const [retiraEn, setRetiraEn] = useState("");
+  const [montoTransf, setMontoTransf] = useState(0);
   const estado = params.get("estado") ?? "aprobado";
   const t = TEXTOS[estado] ?? TEXTOS.aprobado;
   const { listo, vaciar } = useCarrito();
@@ -75,6 +82,7 @@ export function ContenidoGracias() {
       if (typeof guardado?.pago === "string" && guardado.pago.startsWith("https://")) setLinkPago(guardado.pago);
       setFotoPerro(guardado?.fotoPerro === true);
       setRetiraEn(typeof guardado?.retiraEn === "string" ? guardado.retiraEn : "");
+      if (typeof guardado?.transferencia?.monto === "number") setMontoTransf(guardado.transferencia.monto);
       // Solo con el pago aprobado de verdad por MP (vuelve con estado=aprobado y status=approved) y del mismo pedido.
       const pedidoUrl = params.get("pedido");
       if (params.get("estado") === "aprobado" && (params.get("status") ?? "approved") === "approved" && pedidoUrl && guardado?.numero === pedidoUrl)
@@ -98,6 +106,7 @@ export function ContenidoGracias() {
       )}
       <p className="mt-8 text-lg font-light leading-relaxed text-tinta/85">{t.texto}</p>
       <p className="mt-3 text-[15px] text-tinta/75">Gracias por elegir sanzo para sus paseos.</p>
+      {estado === "transferencia" && <DatosTransferencia numero={numero} monto={montoTransf} />}
       {/* Retira en persona: coordinamos el día por WhatsApp, con el pedido y el lugar ya escritos. */}
       {retiraEn && estado !== "rechazado" && sitio.whatsapp.numero && (
         <div className="mt-10 w-full border border-tinta/20 px-5 py-6">
@@ -143,5 +152,72 @@ export function ContenidoGracias() {
         </Link>
       )}
     </div>
+  );
+}
+
+/** Datos de la cuenta para transferir, cada uno con su botón de copiar, y el WhatsApp para el comprobante. */
+function DatosTransferencia({ numero, monto }: { numero: string; monto: number }) {
+  const c = transferencia.cuenta;
+  const filas: [string, string, boolean][] = [
+    ["Monto", monto ? formatearPrecio(monto) : "", false],
+    ["Alias", c.alias, true],
+    ["CBU / CVU", c.cbu, true],
+    ["Titular", c.titular, false],
+    ["Banco", c.banco, false],
+    ["CUIT", c.cuit, false],
+  ];
+  const mensaje = transferencia.mensajeWhatsapp.replace("{numero}", numero || "").replace("{monto}", monto ? formatearPrecio(monto) : "");
+  return (
+    <div className="mt-10 w-full border border-tinta/20 px-5 py-6 text-left">
+      <p className="eyebrow text-center">Datos para transferir</p>
+      <dl className="mt-5 divide-y divide-tinta/10">
+        {filas
+          .filter(([, v]) => v)
+          .map(([k, v, copiable]) => (
+            <div key={k} className="flex items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <dt className="text-[13px] uppercase tracking-marca text-tinta/60">{k}</dt>
+                <dd className={`break-all ${k === "Monto" ? "text-xl" : "text-[16px]"}`}>{v}</dd>
+              </div>
+              {(copiable || k === "Monto") && <Copiar texto={k === "Monto" ? String(monto) : v} />}
+            </div>
+          ))}
+      </dl>
+      <p className="mt-4 text-[14px] leading-relaxed text-tinta/75">Pasá el monto exacto, así lo encontramos rápido.</p>
+      {sitio.whatsapp.numero && (
+        <div className="text-center">
+          <a
+            href={`https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(mensaje)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primario mt-5 inline-flex items-center gap-2"
+          >
+            <IconoWhatsapp width={18} height={18} />
+            Mandar el comprobante
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Copiar({ texto }: { texto: string }) {
+  const [listo, setListo] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        navigator.clipboard?.writeText(texto).then(
+          () => {
+            setListo(true);
+            setTimeout(() => setListo(false), 1800);
+          },
+          () => {},
+        );
+      }}
+      className="shrink-0 rounded-full border border-tinta/30 px-4 py-1.5 text-[13px] uppercase tracking-marca"
+    >
+      {listo ? "Copiado" : "Copiar"}
+    </button>
   );
 }
