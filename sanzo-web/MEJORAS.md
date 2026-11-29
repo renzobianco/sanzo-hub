@@ -490,5 +490,5 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - En el checkout, "Elegí tu medio de pago": Transferencia bancaria (3% de descuento exclusivo, sobre el total con envío) o Mercado Pago, con el precio de cada uno. Solo aparece con el envío ya calculado.
 - Con transferencia: un solo botón "Confirmar pedido", la línea "Descuento por transferencia" en el resumen y en /gracias los datos de la cuenta (monto, alias y CBU con botón Copiar) y "Mandar el comprobante" por WhatsApp.
 - El pedido entra al búnker como "Esperando transferencia", con el descuento y el total a transferir; se confirma a mano con "Confirmar venta" (las ventas quedan con el descuento repartido y pago "Transferencia").
-- Datos de la cuenta en `data/products.ts` → `transferencia.cuenta`. Mientras digan COMPLETAR, la opción no se muestra.
+- Datos de la cuenta en `data/products.ts` → `transferencia.cuenta`. Cuenta: alias sanzopets, CVU de Mercado Pago (Santino, 29 nov). Sin alias ni CBU la opción no se muestra.
 - Excepción a "nada de % off": el 3% lo pidió Santino.

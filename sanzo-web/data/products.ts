@@ -866,10 +866,10 @@ export const transferencia = {
   titulo: "Transferencia bancaria",
   bajada: "3% de descuento exclusivo",
   cuenta: {
-    alias: "COMPLETAR.ALIAS",
-    cbu: "0000000000000000000000",
-    titular: "COMPLETAR TITULAR",
-    banco: "COMPLETAR BANCO",
+    alias: "sanzopets",
+    cbu: "0000003100069994649613",
+    titular: "",
+    banco: "Mercado Pago",
     cuit: "",
   },
   /** Mensaje de WhatsApp para mandar el comprobante. {numero} y {monto} se completan solos. */
