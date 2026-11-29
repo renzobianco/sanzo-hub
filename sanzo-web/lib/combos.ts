@@ -11,11 +11,31 @@ export function piezasConColor(combo: Producto): Producto[] {
   return piezasDe(combo).filter((p) => p.opcion?.colores);
 }
 
-/** Texto de la opción que va al carrito: "S · Gorra Beige · Piluso Jade" (o solo "S"). */
-export function armarOpcion(combo: Producto, talle: string, colores: Record<string, string>) {
+/**
+ * Texto de la opción que va al carrito: "S · Gorra Beige · Piluso Jade" (o solo "S").
+ * Si las piezas van en talles distintos (gorra M y piluso S sueltas que se juntan en el Combo Sol):
+ * "Gorra Océano talle M · Piluso Granate talle S".
+ */
+export function armarOpcion(combo: Producto, talle: string, colores: Record<string, string>, talles?: Record<string, string>) {
+  const conColor = piezasConColor(combo);
+  if (talles && new Set(conColor.map((p) => talles[p.id])).size > 1) {
+    return conColor.map((p) => `${p.nombre} ${colores[p.id] ?? ""} talle ${talles[p.id]}`).join(" · ");
+  }
   const partes = talle ? [talle] : [];
-  for (const p of piezasConColor(combo)) partes.push(`${p.nombre} ${colores[p.id] ?? ""}`.trim());
+  for (const p of conColor) partes.push(`${p.nombre} ${colores[p.id] ?? ""}`.trim());
   return partes.join(" · ");
+}
+
+/** Combo cuyas piezas tienen todas color y talle propio (Combo Sol): se puede armar con talles distintos. */
+export function aceptaTallesPorPieza(combo: Producto) {
+  const conColor = piezasConColor(combo);
+  return conColor.length > 0 && conColor.length === piezasDe(combo).length && conColor.every((p) => p.opcionTalle);
+}
+
+/** Color elegido de una pieza dentro de la opción del combo ("Gorra Océano" o "Gorra Océano talle M" → "Océano"). */
+export function colorDePieza(pieza: Producto, opcion?: string) {
+  const parte = opcion?.split(" · ").find((x) => x.startsWith(`${pieza.nombre} `));
+  return parte?.slice(pieza.nombre.length + 1).replace(/ talle \S+$/, "");
 }
 
 /** Cómo se lee la opción en carrito, checkout, mail y Mercado Pago: "Talle S", "Gorra Beige · Piluso Jade". */
@@ -26,6 +46,8 @@ export function textoOpcion(producto: Producto, opcion?: string) {
     const [c, t] = opcion.split(" · ");
     return `${producto.opcion.nombre} ${c} · Talle ${t}`;
   }
+  // Combo Sol con cada pieza en su talle: ya dice todo ("Gorra Océano talle M · Piluso Granate talle S").
+  if (producto.opcion && !producto.opcion.valores.includes(opcion.split(" · ")[0])) return opcion;
   return producto.opcion ? `${producto.opcion.nombre} ${opcion}` : opcion;
 }
 
@@ -39,7 +61,18 @@ export function opcionesValidas(producto: Producto): string[] | null {
   }
   let todas: string[][] = [producto.opcion ? producto.opcion.valores.map((v) => [v]) : [[]]].flat();
   for (const p of conColor) todas = todas.flatMap((t) => p.opcion!.valores.map((c) => [...t, `${p.nombre} ${c}`]));
-  return todas.map((t) => t.join(" · "));
+  const validas = todas.map((t) => t.join(" · "));
+  // Combo Sol con cada pieza en su talle (solo cuando los talles son distintos).
+  if (aceptaTallesPorPieza(producto)) {
+    let mixtas: { partes: string[]; talles: string[] }[] = [{ partes: [], talles: [] }];
+    for (const p of conColor) {
+      mixtas = mixtas.flatMap((m) =>
+        p.opcion!.valores.flatMap((c) => p.opcionTalle!.valores.map((t) => ({ partes: [...m.partes, `${p.nombre} ${c} talle ${t}`], talles: [...m.talles, t] }))),
+      );
+    }
+    for (const m of mixtas) if (new Set(m.talles).size > 1) validas.push(m.partes.join(" · "));
+  }
+  return validas;
 }
 
 /**
@@ -66,13 +99,23 @@ export function porSeparadoDe(combo: Producto): number | null {
   return total > combo.precio ? total : null;
 }
 
+/**
+ * Foto del combo con los colores elegidos (Combo Sol: gorra y piluso juntos en la misma foto), o undefined.
+ * Sale de `combo.fotosColores`, con clave "Océano + Granate" (los colores en el orden de las piezas).
+ */
+export function fotoDeColores(combo: Producto, opcion?: string): string | undefined {
+  if (!combo.fotosColores || !opcion) return undefined;
+  const colores = piezasConColor(combo).map((p) => colorDePieza(p, opcion));
+  if (colores.some((c) => !c)) return undefined;
+  return combo.fotosColores[colores.join(" + ")];
+}
+
 /** Fotos de las piezas de color con el color elegido (Combo Sol: la gorra y el piluso), o [] si no aplica. */
 export function fotosPorColor(combo: Producto, opcion?: string): string[] {
   const piezas = piezasConColor(combo);
   if (piezas.length < 2 || !opcion) return [];
-  const partes = opcion.split(" · ");
   return piezas.map((p) => {
-    const color = partes.find((x) => x.startsWith(`${p.nombre} `))?.slice(p.nombre.length + 1);
+    const color = colorDePieza(p, opcion);
     const i = color ? (p.opcion?.fotos?.[color] ?? 0) : 0;
     return p.imagenes[i] ?? p.imagenes[0];
   });

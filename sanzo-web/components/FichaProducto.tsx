@@ -6,6 +6,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { Producto } from "@/data/products";
 import { formatearPrecio } from "@/lib/formato";
 import { AgregarAlCarrito } from "./AgregarAlCarrito";
+import { TallesPorRaza } from "./TallesPorRaza";
 import { useCarrito } from "./carrito/CarritoProvider";
 import { SelectorZona } from "./carrito/SelectorZona";
 import { ConZoom } from "./ConZoom";
@@ -250,6 +251,12 @@ export function FichaProducto({
                         <path d="M6.5 8v3M10 8v2M13.5 8v3M17 8v2" />
                       </svg>
                       <p>{producto.guiaTalle}</p>
+                    </div>
+                  )}
+                  {/* Arnés: qué talle le suele ir según la raza, sin tener que medir. */}
+                  {producto.guiaTalle && (
+                    <div className="mt-3">
+                      <TallesPorRaza />
                     </div>
                   )}
                 </div>

@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { guiaTalles } from "@/data/products";
 import { IconoCerrar } from "./Iconos";
+import { TallesPorRaza } from "./TallesPorRaza";
 
 export function GuiaTalles() {
   const ref = useRef<HTMLDialogElement>(null);
@@ -20,7 +21,7 @@ export function GuiaTalles() {
         ref={ref}
         aria-labelledby="guia-titulo"
         onClick={(e) => e.target === ref.current && ref.current?.close()}
-        className="w-[calc(100%-2rem)] max-w-lg bg-crema p-0 text-tinta backdrop:bg-tinta/50"
+        className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto bg-crema p-0 text-tinta backdrop:bg-tinta/50"
       >
         <div className="p-6 md:p-8">
           <div className="mb-6 flex items-start justify-between">
@@ -31,6 +32,9 @@ export function GuiaTalles() {
               <IconoCerrar />
             </button>
           </div>
+          {/* Primero lo visual (raza → talle); la tabla con las medidas queda para el que quiere medir. */}
+          <TallesPorRaza />
+          <p className="eyebrow mt-6">Medidas</p>
           <table className="w-full text-left text-[15px]">
             <thead>
               <tr className="border-b border-tinta/20">
