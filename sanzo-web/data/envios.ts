@@ -45,6 +45,8 @@ export interface PuntoRetiro {
 export const retiro = {
   activo: true,
   texto: "Retiro gratis en CABA",
+  /** Bajada de la opción en el cotizador del carrito. */
+  bajada: "En persona, coordinamos el día por WhatsApp",
   puntos: [
     { id: "scalabrini", direccion: "Av. Scalabrini Ortiz 2083, CABA" },
     { id: "moldes", direccion: "Moldes 1375, CABA" },
@@ -133,6 +135,13 @@ export const envioInfo = {
   gratisDesde: null as number | null,
   /** Si eligen la provincia de Buenos Aires sin código postal (se cobra Interior hasta saber si es GBA). */
   avisoBuenosAires: "¿Estás en el Gran Buenos Aires? Poné tu código postal y te sale más barato.",
+  /** Cotizador del carrito: título, opciones del Correo y qué se ve antes de poner el código postal. */
+  tituloCotizador: "¿Cómo lo querés recibir?",
+  opciones: {
+    domicilio: { titulo: "Envío a domicilio", bajada: "Correo Argentino" },
+    sucursal: { titulo: "Retiro en sucursal del Correo", bajada: "La más cercana a tu código postal" },
+  },
+  sinCP: "Poné tu CP para ver el precio",
 };
 
 const PATAGONIA: string[] = ["Neuquén", "Río Negro", "Chubut", "Santa Cruz", "Tierra del Fuego"];
