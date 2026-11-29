@@ -819,7 +819,7 @@ export const preguntas: { pregunta: string; respuesta: string }[] = [
   },
   {
     pregunta: "¿Cómo pago?",
-    respuesta: "Con Mercado Pago: tarjeta de crédito, débito o dinero en cuenta.",
+    respuesta: "Con Mercado Pago (tarjeta de crédito, débito o dinero en cuenta) o por transferencia bancaria, con 3% de descuento.",
   },
   {
     pregunta: "¿Puedo cambiar el talle?",
@@ -854,6 +854,27 @@ export const chapita: Producto = {
 
 /** Lo que se ve en "Individuales", en orden: las piezas y, al final, la chapita (Santi, 2026-10-29). */
 export const vitrinaIndividuales: Producto[] = [...individuales, chapita];
+
+/**
+ * Pago por transferencia bancaria (Santino, 2026-11-29): no cobra comisión, así que tiene descuento.
+ * El descuento va sobre el total del pedido (con envío). activo: false → solo Mercado Pago.
+ * Los datos de la cuenta se muestran en /gracias después de confirmar el pedido.
+ */
+export const transferencia = {
+  activo: true,
+  descuento: 0.03,
+  titulo: "Transferencia bancaria",
+  bajada: "3% de descuento exclusivo",
+  cuenta: {
+    alias: "sanzopets",
+    cbu: "0000003100069994649613",
+    titular: "Santino Miani",
+    banco: "Mercado Pago",
+    cuit: "",
+  },
+  /** Mensaje de WhatsApp para mandar el comprobante. {numero} y {monto} se completan solos. */
+  mensajeWhatsapp: "Hola sanzo! Te mando el comprobante de la transferencia del pedido {numero} ({monto}).",
+};
 
 export const ofertaChapita = {
   /** false → el cartel no aparece. */

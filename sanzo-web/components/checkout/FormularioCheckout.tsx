@@ -19,6 +19,8 @@ import { textoOpcion } from "@/lib/combos";
 import { ahorroChapitas, ahorroTotal, precioDeLinea, zonaDeUbicacion } from "@/lib/carrito";
 import { trackMeta } from "@/lib/meta/cliente";
 import { datosDeContenidos, datosDeLineas } from "@/lib/meta/datos";
+import { transferencia } from "@/data/products";
+import { descuentoTransferencia, totalTransferencia, transferenciaLista, type MedioPago } from "@/lib/transferencia";
 
 type Campo = keyof DatosCheckout;
 
@@ -88,6 +90,8 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
   const [sinPagar, setSinPagar] = useState<{ numero: string; pago: string } | null>(null);
   const [enTarjeta, setEnTarjeta] = useState<PedidoTarjeta | null>(null);
   const [metodo, setMetodo] = useState<"mp" | "tarjeta">("mp");
+  // Medio de pago elegido en "Elegí tu medio de pago" (transferencia con descuento o Mercado Pago).
+  const [medio, setMedio] = useState<MedioPago>("mp");
   const inicializado = useRef(false);
 
   // Completar con lo que ya cargó antes (queda guardado en su navegador) y con lo que eligió en el
@@ -150,7 +154,9 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
       return;
     }
     if (totales.lineas.length === 0) return;
-    const conTarjeta = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "tarjeta";
+    const envioCobrable = totales.envio.tipo === "gratis" || totales.envio.tipo === "precio" || totales.envio.tipo === "retiro";
+    const conTransferencia = medio === "transferencia" && transferenciaLista() && envioCobrable;
+    const conTarjeta = !conTransferencia && (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "tarjeta";
     setMetodo(conTarjeta ? "tarjeta" : "mp");
 
     setEnviando(true);
@@ -163,6 +169,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         imagen: l.imagen,
         cantidad: l.cantidad,
       })),
+      medioPago: conTransferencia ? "transferencia" : "mp",
       empresa,
     };
     try {
@@ -180,9 +187,17 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         // retiro: en /gracias le armamos el WhatsApp para coordinar el día.
         const retiraEn = d.entrega === "retiro" ? puntoRetiro(d.puntoRetiro).direccion : undefined;
         // meta: lo que calculó el servidor, para el Purchase del Pixel en /gracias (mismo event_id que el del servidor).
-        window.localStorage.setItem(CLAVE_ULTIMO_PEDIDO, JSON.stringify({ numero: data.numero, nombre: d.nombre, pago: data.redirigirA, fotoPerro, retiraEn, meta: data.meta, fecha: Date.now() }));
+        // transferencia: en /gracias le mostramos los datos de la cuenta y el monto a transferir.
+        window.localStorage.setItem(CLAVE_ULTIMO_PEDIDO, JSON.stringify({ numero: data.numero, nombre: d.nombre, pago: data.redirigirA, fotoPerro, retiraEn, transferencia: data.transferencia, meta: data.meta, fecha: Date.now() }));
       } catch {
         // sin almacenamiento: /gracias igual recibe el número por la URL
+      }
+      if (data.transferencia) {
+        // Transferencia: el pedido ya quedó; en /gracias van los datos para transferir.
+        if (data.meta) trackMeta("AddPaymentInfo", datosDeContenidos(data.meta.contents, data.meta.value, data.meta.personalizado));
+        vaciar();
+        router.push(`/gracias?pedido=${encodeURIComponent(data.numero)}&estado=transferencia`);
+        return;
       }
       if (conTarjeta && data.pagoOnline && data.total) {
         // Tarjeta acá mismo: el carrito se vacía recién cuando el pago pasa.
@@ -271,7 +286,12 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
   // Con envío "a cotizar" no hay total cerrado: el pedido se confirma y le escribimos con el link.
   const pagaAhora = pagoOnline && envio.tipo !== "cotizar";
   // Dos botones: Mercado Pago (su página) o tarjeta acá mismo. Sin Public Key, solo el de Mercado Pago.
-  const dosBotones = pagaAhora && !!clavePublica;
+  // Transferencia con descuento: solo con el envío ya calculado (si es "a cotizar" no hay monto cerrado).
+  const envioCobrable = envio.tipo === "gratis" || envio.tipo === "precio" || envio.tipo === "retiro";
+  const ofreceTransferencia = transferenciaLista() && envioCobrable;
+  const porTransferencia = ofreceTransferencia && medio === "transferencia";
+  const descuentoTransf = descuentoTransferencia(totales);
+  const dosBotones = pagaAhora && !!clavePublica && !porTransferencia;
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-12 md:grid-cols-[1fr_380px] md:gap-16">
@@ -521,6 +541,41 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
           </Campo>
         </Grupo>
 
+        {ofreceTransferencia && (
+          <fieldset>
+            <legend className="titulo-form">Elegí tu medio de pago</legend>
+            <div className="grid gap-3">
+              {(
+                [
+                  ["transferencia", transferencia.titulo, transferencia.bajada, totalTransferencia(totales)],
+                  ["mp", "Mercado Pago", "Tarjeta de crédito, débito o dinero en cuenta", total],
+                ] as const
+              ).map(([valor, titulo, bajada, monto]) => (
+                <label key={valor} className="cursor-pointer">
+                  <input type="radio" name="medioPago" value={valor} checked={medio === valor} onChange={() => setMedio(valor)} className="peer sr-only" />
+                  <span className="flex items-center gap-3 rounded-lg border border-tinta/30 px-4 py-4 text-[15px] transition-colors peer-checked:border-tinta peer-checked:bg-lino/60 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marron">
+                    <span
+                      aria-hidden="true"
+                      className={`h-4 w-4 shrink-0 rounded-full border border-tinta ${medio === valor ? "bg-tinta shadow-[inset_0_0_0_3px_rgb(var(--crema))]" : ""}`}
+                    />
+                    {valor === "transferencia" ? <IconoBanco /> : <IconoTarjeta />}
+                    <span className="flex-1 leading-snug">
+                      {titulo}
+                      <span className={`block text-[13px] ${valor === "transferencia" ? "text-marron" : "text-tinta/65"}`}>{bajada}</span>
+                    </span>
+                    <span className="text-right">
+                      {valor === "transferencia" && descuentoTransf > 0 && (
+                        <span className="block text-[12px] text-tinta/50 line-through">{formatearPrecio(total)}</span>
+                      )}
+                      {formatearPrecio(monto)}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
         {/* Honeypot anti-spam: invisible para personas. */}
         <div aria-hidden="true" className="absolute left-[-9999px] h-px w-px overflow-hidden">
           <label htmlFor="f-empresa">Empresa</label>
@@ -587,10 +642,16 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
             </dt>
             <dd className={envio.tipo === "gratis" || envio.tipo === "retiro" ? "text-marron" : ""}>{textoEnvio(envio)}</dd>
           </div>
+          {porTransferencia && descuentoTransf > 0 && (
+            <div className="flex justify-between text-marron">
+              <dt>Descuento por transferencia</dt>
+              <dd>− {formatearPrecio(descuentoTransf)}</dd>
+            </div>
+          )}
           <div className="flex justify-between border-t border-tinta/15 pt-3 text-lg">
             <dt>Total</dt>
             <dd className="text-right">
-              {formatearPrecio(total)}
+              {formatearPrecio(porTransferencia ? total - descuentoTransf : total)}
               {(envio.tipo === "cotizar" || envio.tipo === "sin-zona") && (
                 <span className="block text-xs text-tinta/70">+ envío</span>
               )}
@@ -598,7 +659,11 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
           </div>
         </dl>
 
-        {dosBotones ? (
+        {porTransferencia ? (
+          <button type="submit" disabled={enviando} className="btn-primario mt-8 w-full py-4">
+            {enviando ? "Enviando…" : "Confirmar pedido"}
+          </button>
+        ) : dosBotones ? (
           <div className="mt-8">
             <p className="flex items-center justify-center gap-2 text-sm uppercase tracking-marca text-tinta/80">
               <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -624,7 +689,12 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         <p role="alert" className="mt-3 text-sm text-marron empty:hidden">
           {errorEnvio || (intentado && Object.keys(errores).length > 0 ? "Revisá los campos marcados." : "")}
         </p>
-        {dosBotones ? (
+        {porTransferencia ? (
+          <div className="mt-4 space-y-1 text-[15px] leading-snug">
+            <p>Confirmás el pedido y te mostramos los datos para transferir.</p>
+            <p className="text-tinta/70">Lo preparamos apenas nos llega la transferencia.</p>
+          </div>
+        ) : dosBotones ? (
           <div className="mt-4 space-y-1 text-[15px] leading-snug">
             <p>Con tarjeta de crédito o débito la cargás acá, sin salir de la web.</p>
             <p className="text-tinta/70">Con Mercado Pago pagás con tu cuenta o tarjeta en su página.</p>
@@ -681,5 +751,24 @@ function Campo({
         </p>
       )}
     </div>
+  );
+}
+
+function IconoBanco() {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" className="shrink-0 text-tinta/80">
+      <path d="M3 9.5 12 4l9 5.5" />
+      <path d="M4.5 10v8M9 10v8M15 10v8M19.5 10v8" />
+      <path d="M3 20h18" />
+    </svg>
+  );
+}
+
+function IconoTarjeta() {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" className="shrink-0 text-tinta/80">
+      <rect x="3" y="6" width="18" height="13" rx="2" />
+      <path d="M3 10h18M7 15h4" />
+    </svg>
   );
 }
