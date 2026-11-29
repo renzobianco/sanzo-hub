@@ -531,7 +531,8 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
 
       {c.notas && <p className="muted small">“{c.notas}”</p>}
 
-      {o.estado !== 'cancelado' && o.estado !== 'rechazado' && c.entrega !== 'retiro' && <EnvioCorreo order={o} onGenerar={onGenerarEnvio} />}
+      {/* "Generar envío" sacado (Santino, 2026-11-29: no aporta nada). Si un pedido ya tiene envío generado, se sigue viendo el seguimiento y la etiqueta. */}
+      {o.estado !== 'cancelado' && o.estado !== 'rechazado' && c.entrega !== 'retiro' && o.envioCorreo?.tracking && !o.envioCorreo?.anulado && <EnvioCorreo order={o} onGenerar={onGenerarEnvio} />}
 
       {/* Retira en persona: recuadro verde bien visible para no olvidarse de escribirle y coordinar el día. */}
       {sinPagar && wa && (

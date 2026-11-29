@@ -17,7 +17,7 @@ export function textoEnvio(envio: EstadoEnvio) {
     case "retiro":
       return "Gratis";
     case "sin-zona":
-      return "Elegí tu provincia";
+      return "Elegí cómo recibirlo";
     case "cotizar":
       return "A cotizar";
     case "precio":

@@ -207,7 +207,7 @@ export function CarritoDrawer() {
                     <dd>{formatearPrecio(ahorra)}</dd>
                   </div>
                 )}
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <dt>
                     Envío
                     {envio.tipo === "gratis" && (
@@ -215,7 +215,7 @@ export function CarritoDrawer() {
                     )}
                     {detalleEnvio(envio) && <span className="text-tinta/70"> · {detalleEnvio(envio)}</span>}
                   </dt>
-                  <dd className={envio.tipo === "gratis" || envio.tipo === "retiro" ? "text-marron" : ""}>{textoEnvio(envio)}</dd>
+                  <dd className={`shrink-0 ${envio.tipo === "gratis" || envio.tipo === "retiro" ? "text-marron" : ""}`}>{textoEnvio(envio)}</dd>
                 </div>
                 <div className="flex justify-between border-t border-tinta/15 pt-3 text-lg">
                   <dt>Total</dt>

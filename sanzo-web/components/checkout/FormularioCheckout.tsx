@@ -307,6 +307,42 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
             </a>
           </div>
         )}
+        {/* Medio de pago primero de todo (Santino, 2026-11-29); después, el resto en el orden de siempre. */}
+        {transferenciaLista() && envio.tipo !== "cotizar" && (
+          <fieldset>
+            <legend className="titulo-form">Elegí tu medio de pago</legend>
+            <div className="grid gap-3">
+              {(
+                [
+                  ["transferencia", transferencia.titulo, transferencia.bajada, totalTransferencia(totales)],
+                  ["mp", "Mercado Pago", "Tarjeta de crédito, débito o dinero en cuenta", total],
+                ] as const
+              ).map(([valor, titulo, bajada, monto]) => (
+                <label key={valor} className="cursor-pointer">
+                  <input type="radio" name="medioPago" value={valor} checked={medio === valor} onChange={() => setMedio(valor)} className="peer sr-only" />
+                  <span className="flex items-center gap-3 rounded-lg border border-tinta/30 px-4 py-4 text-[15px] transition-colors peer-checked:border-tinta peer-checked:bg-lino/60 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marron">
+                    <span
+                      aria-hidden="true"
+                      className={`h-4 w-4 shrink-0 rounded-full border border-tinta ${medio === valor ? "bg-tinta shadow-[inset_0_0_0_3px_rgb(var(--crema))]" : ""}`}
+                    />
+                    {valor === "transferencia" ? <IconoBanco /> : <IconoTarjeta />}
+                    <span className="flex-1 leading-snug">
+                      {titulo}
+                      <span className={`block text-[13px] ${valor === "transferencia" ? "text-marron" : "text-tinta/65"}`}>{bajada}</span>
+                    </span>
+                    {envioCobrable && <span className="text-right">
+                      {valor === "transferencia" && descuentoTransf > 0 && (
+                        <span className="block text-[12px] text-tinta/50 line-through">{formatearPrecio(total)}</span>
+                      )}
+                      {formatearPrecio(monto)}
+                    </span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
         <Grupo titulo="Tus datos">
           <Campo id="nombre" label="Nombre y apellido" error={mostrar("nombre")} className="sm:col-span-2">
             <input
@@ -540,41 +576,6 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
             />
           </Campo>
         </Grupo>
-
-        {ofreceTransferencia && (
-          <fieldset>
-            <legend className="titulo-form">Elegí tu medio de pago</legend>
-            <div className="grid gap-3">
-              {(
-                [
-                  ["transferencia", transferencia.titulo, transferencia.bajada, totalTransferencia(totales)],
-                  ["mp", "Mercado Pago", "Tarjeta de crédito, débito o dinero en cuenta", total],
-                ] as const
-              ).map(([valor, titulo, bajada, monto]) => (
-                <label key={valor} className="cursor-pointer">
-                  <input type="radio" name="medioPago" value={valor} checked={medio === valor} onChange={() => setMedio(valor)} className="peer sr-only" />
-                  <span className="flex items-center gap-3 rounded-lg border border-tinta/30 px-4 py-4 text-[15px] transition-colors peer-checked:border-tinta peer-checked:bg-lino/60 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marron">
-                    <span
-                      aria-hidden="true"
-                      className={`h-4 w-4 shrink-0 rounded-full border border-tinta ${medio === valor ? "bg-tinta shadow-[inset_0_0_0_3px_rgb(var(--crema))]" : ""}`}
-                    />
-                    {valor === "transferencia" ? <IconoBanco /> : <IconoTarjeta />}
-                    <span className="flex-1 leading-snug">
-                      {titulo}
-                      <span className={`block text-[13px] ${valor === "transferencia" ? "text-marron" : "text-tinta/65"}`}>{bajada}</span>
-                    </span>
-                    <span className="text-right">
-                      {valor === "transferencia" && descuentoTransf > 0 && (
-                        <span className="block text-[12px] text-tinta/50 line-through">{formatearPrecio(total)}</span>
-                      )}
-                      {formatearPrecio(monto)}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        )}
 
         {/* Honeypot anti-spam: invisible para personas. */}
         <div aria-hidden="true" className="absolute left-[-9999px] h-px w-px overflow-hidden">
