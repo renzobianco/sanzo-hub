@@ -41,7 +41,7 @@ function mensajeRetiro(o, c) {
   return `¡Hola${nombre ? ` ${nombre}` : ''}! Te escribimos de Sanzo por tu pedido ${o.numero || o.id}. Lo podés retirar en ${lugar}, ${HORARIOS_RETIRO}. ¿Qué día y horario te queda mejor?`
 }
 
-/** Qué compró, para el mensaje: "del Kit Paseo Sanzo (talle S)" o, si son varias cosas, "de tu compra: Kit…, Moño y Chapita". */
+/** Qué compró, para el mensaje: "del Kit Completo (talle S)" o, si son varias cosas, "de tu compra: Kit…, Moño y Chapita". */
 function queCompro(o) {
   const items = o.items || []
   const nombre = (it) => {

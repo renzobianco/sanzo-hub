@@ -11,6 +11,7 @@ Hoja de ruta de la web de clientes. La lee `/web` antes de tocar nada. Anotar ac
 
 ## Hecho
 
+- 2026-11-29 · **"Kit Completo"** (Santi): el kit pasa a llamarse "Kit Completo" en vez de "Kit Paseo Sanzo" (`kit.nombre`). Los pedidos viejos guardan el nombre de entonces; el búnker los reconoce por el id, no por el nombre.
 - 2026-11-29 · **Cotizador de envío más claro** (Santi, refs Tiendanube y Shopify): en el carrito, "¿Cómo lo querés recibir?" con código postal + **Calcular** (la provincia quedó detrás de "No sé mi código postal"); ya calculado se resume en "Envío a CP 1425 · AMBA — Cambiar". Debajo, una sola lista con circulitos: a domicilio, sucursal del Correo y retiro gratis en CABA (elegible sin CP; al elegirlo aparecen los dos puntos y los horarios). Textos en `envioInfo.opciones` / `retiro.bajada`.
 - 2026-11-29 · **Medio de pago primero** en el checkout (Santi): "Elegí tu medio de pago" va arriba de "Tus datos"; el resto en el mismo orden. Los montos aparecen cuando el envío ya está calculado.
 - 2026-11-29 · **Combo Sol en el carrito** (Santi): gorra + piluso sueltos se juntan en una línea "Combo Sol" con ~~$23.998~~ $21.999 también si van en talles distintos (opción "Gorra Océano talle M · Piluso Granate talle S"). La miniatura es una foto de las dos piezas en los colores elegidos (`fotosColores`, 4 fotos hechas con Nano Banana desde `pana-cuatro.jpg`). Gorra/piluso sueltos muestran la foto de su color (antes salía siempre la beige/granate).

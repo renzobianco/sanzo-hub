@@ -420,7 +420,7 @@ export const guiaTalles = {
 // -----------------------------------------------------------------------------
 export const kit: Producto = {
   id: "kit-completo",
-  nombre: "Kit Paseo Sanzo",
+  nombre: "Kit Completo",
   tipo: "kit",
   descripcion: "Arnés, correa, collar, moño, bandana y porta bolsitas. Todo lo que necesita para salir. Combinado.",
   incluye: ["arnes", "correa", "collar", "mono", "bandana", "poo-bag"],
