@@ -868,7 +868,7 @@ export const transferencia = {
   cuenta: {
     alias: "sanzopets",
     cbu: "0000003100069994649613",
-    titular: "Santino Miani",
+    titular: "Santino Bruno Miani",
     banco: "Mercado Pago",
     cuit: "",
   },
