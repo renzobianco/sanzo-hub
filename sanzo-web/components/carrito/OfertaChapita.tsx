@@ -10,6 +10,7 @@ import { imagenParaSubir } from "@/lib/laser";
 import { formatearPrecio } from "@/lib/formato";
 import { TAM_LETRA } from "@/lib/personalizacion";
 import { IconoCerrar } from "../Iconos";
+import { GarantiaChapita } from "../GarantiaChapita";
 
 /** Pasos del grabado, como en el personalizador de los parches. */
 const PASOS = ["Forma", "Qué grabamos", "Letra"];
@@ -183,6 +184,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                 </p>
               )}
             </div>
+            <GarantiaChapita className="mt-3" />
             {oferta.comparacion && <p className="mt-3 text-center text-[12px] text-tinta/55">{oferta.comparacion}</p>}
 
             <button type="button" onClick={() => setPaso("personalizar")} className="btn-primario mt-5 w-full py-4 text-sm">

@@ -941,6 +941,11 @@ export const ofertaChapita = {
     /** Título del grabado: con el kit va directo a grabar la chapita, sin el cartel de antes. */
     tituloGrabado: "Chapita grabada gratis",
   },
+  /** Garantía (Santino, 2026-11-30): 1 año; si se gasta o se rompe, se la reemplazamos. En el cartel y en la ficha. */
+  garantia: {
+    titulo: "Garantía de 1 año",
+    texto: "Si se gasta o se rompe, te la reemplazamos.",
+  },
   /** Comparación de precio: una chapita grabada sale en promedio $40.000 en otros lados (Santino, 2026-10-30). */
   comparacion: "En otros lados, una chapita grabada sale unos $40.000.",
   cartelAlt: "¿Le sumás su chapita grabada?",
