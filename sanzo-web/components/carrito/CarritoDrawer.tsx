@@ -186,16 +186,22 @@ export function CarritoDrawer() {
                 );
               })}
             </ul>
+            {/* El cotizador va debajo de los productos (se desplaza con ellos): fijo abajo tapaba el carrito en el celu. */}
+            {envio.tipo !== "gratis" && (
+              <div className="border-t border-tinta/10 py-5">
+                <SelectorZona />
+              </div>
+            )}
             </div>
 
-            <div className="space-y-4 border-t border-tinta/10 bg-lino/50 px-5 pb-6 pt-5">
+            {/* Fijo abajo solo lo corto: totales y el botón, para que se vean los productos. */}
+            <div className="space-y-3 border-t border-tinta/10 bg-lino/50 px-5 pb-5 pt-4">
               {faltaParaGratis !== null && (
                 <p className="text-sm text-marron">
                   Te faltan {formatearPrecio(faltaParaGratis)} para el envío gratis.
                 </p>
               )}
-              {envio.tipo !== "gratis" && <SelectorZona />}
-              <dl className="space-y-2 text-[15px]">
+              <dl className="space-y-1.5 text-[15px]">
                 {/* Las líneas ya muestran lo que se paga: el subtotal es eso, y abajo cuánto ahorra en total. */}
                 <div className="flex justify-between">
                   <dt>Subtotal</dt>
@@ -217,7 +223,7 @@ export function CarritoDrawer() {
                   </dt>
                   <dd className={`shrink-0 ${envio.tipo === "gratis" || envio.tipo === "retiro" ? "text-marron" : ""}`}>{textoEnvio(envio)}</dd>
                 </div>
-                <div className="flex justify-between border-t border-tinta/15 pt-3 text-lg">
+                <div className="flex justify-between border-t border-tinta/15 pt-2.5 text-lg">
                   <dt>Total</dt>
                   <dd>
                     {formatearPrecio(total)}
