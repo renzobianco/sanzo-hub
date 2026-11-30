@@ -931,17 +931,18 @@ export const ofertaChapita = {
   /** Línea del descuento cuando la chapita va con otra compra ($8.000 → $6.000). */
   textoConCompra: "Chapita con tu compra",
   /**
-   * Black Friday (Renzo, 2026-11-26): con cada kit, una chapita personalizada de regalo (la calcula lib/carrito.ts).
-   * Vale solo entre `desde` y `hasta` (hora de Argentina); fuera de esas fechas no se ve ni se aplica.
+   * Con cada kit, una chapita personalizada de regalo (la calcula lib/carrito.ts). Arrancó en Black Friday (Renzo, 2026-11-26)
+   * y quedó para siempre (Renzo, 2026-11-30: "no tiene límite"). `hasta: null` → sin fecha de fin.
    */
   regaloKit: {
     activa: true,
     desde: "2026-11-27T00:00:00-03:00",
-    hasta: "2026-12-01T00:00:00-03:00",
-    /** Cartel corredizo arriba de todo, en toda la web, mientras dure (Renzo, 2026-11-27). */
+    hasta: null as string | null,
+    /** Cartel corredizo arriba de todo, en toda la web, solo hasta `cartelHasta` (Renzo, 2026-11-27). */
     cartel: ["Black Friday", "Súper ofertas"],
+    cartelHasta: "2026-12-01T00:00:00-03:00",
     /** Línea del descuento en el carrito y el checkout. */
-    texto: "Black Friday: chapita gratis con el kit",
+    texto: "Chapita gratis con el kit",
     /** Debajo del precio del kit. */
     aviso: {
       titulo: "Chapita grabada",
@@ -950,9 +951,9 @@ export const ofertaChapita = {
       foto: "/productos/piezas/chapita-grabadas.jpg",
     },
     /** Cartel de la chapita cuando se suma el kit. */
-    cartelPrevia: "Black Friday",
+    cartelPrevia: "De regalo",
     cartelTitulo: "Su chapita grabada, gratis",
-    cartelTexto: "Con el kit, la chapita personalizada es gratis. Su nombre, tu teléfono o su carita, grabados con láser. Hasta el lunes 30/11.",
+    cartelTexto: "Con el kit, la chapita personalizada es gratis. Su nombre, tu teléfono o su carita, grabados con láser.",
     boton: "Sumar chapita · Gratis",
     /** Título del grabado: con el kit va directo a grabar la chapita, sin el cartel de antes. */
     tituloGrabado: "Chapita grabada gratis",

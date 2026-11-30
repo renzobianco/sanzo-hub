@@ -37,12 +37,18 @@ const textoTam = (t?: number) => (t && t !== 1 ? `${TAM}${Math.round(t * 100)} %
 export const letrasChapita = personalizacion.fuentes.filter((f) => !f.propia);
 const LETRA_BASE = letrasChapita[0]?.id ?? "jost";
 
-/** true si hoy corre el regalo de Black Friday (chapita gratis con el kit). */
+/** true si corre el regalo de la chapita gratis con el kit (sin `hasta`, no se termina). */
 export function regaloKitVigente(ahora: Date = new Date()) {
   const r = ofertaChapita.regaloKit;
   if (!r.activa) return false;
   const t = ahora.getTime();
-  return t >= new Date(r.desde).getTime() && t < new Date(r.hasta).getTime();
+  return t >= new Date(r.desde).getTime() && (r.hasta === null || t < new Date(r.hasta).getTime());
+}
+
+/** true mientras va el cartel de "Black Friday" arriba de todo (el regalo sigue después). */
+export function cartelBlackFridayVigente(ahora: Date = new Date()) {
+  const r = ofertaChapita.regaloKit;
+  return regaloKitVigente(ahora) && ahora.getTime() < new Date(r.cartelHasta).getTime();
 }
 
 export function esChapita(productoId: string) {

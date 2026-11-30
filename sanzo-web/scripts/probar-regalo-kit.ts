@@ -28,7 +28,8 @@ async function main() {
     ["2026-11-27T10:00:00-03:00", "BF: kit + 2 chapitas = 67.999", [kit, ch("a"), ch("b")], 67999],
     ["2026-11-27T10:00:00-03:00", "BF: kit + 4 chapitas (1 regalo + 3x2) = 75.999", [kit, ch("a", 4)], 75999],
     ["2026-11-30T23:59:00-03:00", "último minuto BF = 59.999", [kit, ch("a")], 59999],
-    ["2026-12-01T00:00:00-03:00", "después de BF = 67.999", [kit, ch("a")], 67999],
+    ["2026-12-01T00:00:00-03:00", "después de BF sigue el regalo = 59.999", [kit, ch("a")], 59999],
+    ["2027-06-01T12:00:00-03:00", "mucho después sigue el regalo = 59.999", [kit, ch("a")], 59999],
     ["2026-11-28T10:00:00-03:00", "BF sin kit: 1 chapita sola = 8.000", [ch("a")], 8000],
   ];
   for (const [fecha, desc, lineas, esperado] of casos) {

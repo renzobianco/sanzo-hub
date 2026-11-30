@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ofertaChapita, transferencia } from "@/data/products";
-import { regaloKitVigente } from "@/lib/chapita";
+import { cartelBlackFridayVigente } from "@/lib/chapita";
 
 /**
  * Black Friday: cartel corredizo arriba de todo, en toda la web (Renzo, 2026-11-27).
@@ -12,7 +12,7 @@ import { regaloKitVigente } from "@/lib/chapita";
  */
 export function CartelBlackFriday() {
   const [blackFriday, setBlackFriday] = useState<boolean | null>(null);
-  useEffect(() => setBlackFriday(regaloKitVigente()), []);
+  useEffect(() => setBlackFriday(cartelBlackFridayVigente()), []);
   if (blackFriday === null) return null;
   const textos = [...(blackFriday ? ofertaChapita.regaloKit.cartel : []), ...(transferencia.activo ? [transferencia.cartel] : [])];
   if (!textos.length) return null;
