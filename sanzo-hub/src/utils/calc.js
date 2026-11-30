@@ -1,5 +1,6 @@
 // Lógica de negocio: totales, márgenes, recupero de inversión, series para gráficos.
 import { addDays, daysBetween, daysInMonth, fmtDateShort, fmtMonth, monthKey, todayISO, toISO } from './format.js'
+import { KIT_PIECES } from '../data/defaults.js'
 
 export const num = (v) => Number(v) || 0
 
@@ -82,6 +83,33 @@ export function periodRange(period, today = todayISO()) {
 }
 
 // ---------- Productos ----------
+// A qué productos les toca el stock cuando se mueven `qty` unidades de `productId`:
+// el kit se reparte en sus 6 piezas; cualquier otro producto es él mismo.
+export function stockTargets(productId, qty) {
+  const q = num(qty)
+  if (productId === 'kit') return KIT_PIECES.map((id) => ({ productId: id, delta: q }))
+  return [{ productId, delta: q }]
+}
+
+// Suma movimientos de stock por producto (ej. sacar un kit y poner un arnés en la misma edición).
+export function mergeStockOps(ops) {
+  const by = new Map()
+  for (const o of ops) by.set(o.productId, (by.get(o.productId) || 0) + o.delta)
+  return [...by.entries()].filter(([, d]) => d !== 0).map(([productId, delta]) => ({ productId, delta }))
+}
+
+// Completa el kit a partir de sus piezas: stock = la pieza que menos queda (cuántos kits se
+// pueden armar), lote = el lote más chico entre las piezas, costo = suma de costos de las piezas.
+export function withKitFromPieces(products) {
+  const pieces = KIT_PIECES.map((id) => products.find((p) => p.id === id)).filter(Boolean)
+  if (pieces.length !== KIT_PIECES.length) return products
+  const stock = Math.min(...pieces.map((p) => num(p.stock)))
+  const lotes = pieces.map((p) => num(p.initialStock)).filter((n) => n > 0)
+  const initialStock = lotes.length ? Math.min(...lotes) : 0
+  const costUSD = Math.round(pieces.reduce((a, p) => a + num(p.costUSD), 0) * 100) / 100
+  return products.map((p) => (p.isKit ? { ...p, stock, initialStock, costUSD } : p))
+}
+
 export function productMargin(p, rate) {
   const cost = num(p.costUSD) * num(rate)
   const price = num(p.priceARS)

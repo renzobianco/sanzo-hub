@@ -5,6 +5,8 @@
 -- a los productos del Hub). Cuando el pago se confirma —solo, con el aviso de Mercado Pago, o a mano
 -- desde "Pedidos web" en el Hub— aplicar_pedido_web() crea esas ventas y descuenta el stock,
 -- todo junto y una sola vez.
+-- OJO: 007_kit_descuenta_piezas.sql reemplaza aplicar_pedido_web (el kit descuenta sus 6 piezas).
+-- Si volvés a correr este archivo, corré el 007 después.
 
 create table if not exists sanzo_web_orders (
   id text primary key,

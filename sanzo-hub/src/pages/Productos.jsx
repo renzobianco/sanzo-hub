@@ -91,8 +91,9 @@ export default function Productos() {
                     {fmtNum(p.stock)}
                     {low && Number(p.initialStock) > 0 && <IconAlert style={{ width: 18, height: 18 }} />}
                   </div>
-                  <div className="muted small">inicial: {fmtNum(p.initialStock)}</div>
+                  <div className="muted small">{p.isKit ? 'los que se arman con las piezas' : `inicial: ${fmtNum(p.initialStock)}`}</div>
                 </div>
+                {!p.isKit && (
                 <div className="qty-control">
                   <button onClick={() => updateProduct(p.id, (x) => ({ stock: Math.max(0, Number(x.stock) - 1) }))} aria-label="Restar 1">
                     <IconMinus style={{ width: 14, height: 14 }} />
@@ -102,6 +103,7 @@ export default function Productos() {
                     <IconPlus style={{ width: 14, height: 14 }} />
                   </button>
                 </div>
+                )}
               </div>
               {Number(p.initialStock) > 0 && (
                 <div>
@@ -114,7 +116,7 @@ export default function Productos() {
 
               <div>
                 <div className="stat-line">
-                  <span className="muted">Costo unitario</span>
+                  <span className="muted">{p.isKit ? 'Costo (suma de las piezas)' : 'Costo unitario'}</span>
                   <span className="v">
                     {fmtUSD(p.costUSD)} <span className="muted small">≈ {fmtARS(m.cost)}</span>
                   </span>
@@ -135,9 +137,11 @@ export default function Productos() {
                 <button className="btn btn-soft btn-sm" style={{ flex: 1 }} onClick={() => setEditing(p)}>
                   <IconEdit /> Editar
                 </button>
-                <button className="btn btn-ghost btn-sm" style={{ flex: 1 }} onClick={() => setAdjusting(p)}>
-                  <IconRefresh /> Ajustar stock
-                </button>
+                {!p.isKit && (
+                  <button className="btn btn-ghost btn-sm" style={{ flex: 1 }} onClick={() => setAdjusting(p)}>
+                    <IconRefresh /> Ajustar stock
+                  </button>
+                )}
               </div>
             </div>
           )
@@ -196,11 +200,19 @@ function ProductForm({ product, rate, onClose, onSave }) {
   const m = productMargin({ costUSD: f.costUSD, priceARS: f.priceARS }, rate)
   const submit = (e) => {
     e.preventDefault()
+    if (product.isKit) return onSave({ priceARS: Number(f.priceARS) || 0 })
     onSave({ costUSD: Number(f.costUSD) || 0, priceARS: Number(f.priceARS) || 0, stock: Math.max(0, Math.round(Number(f.stock) || 0)), initialStock: Math.max(0, Math.round(Number(f.initialStock) || 0)) })
   }
   return (
-    <Modal open onClose={onClose} title={product.name} subtitle="Costo con flete prorrateado, precio de venta y stock.">
+    <Modal open onClose={onClose} title={product.name} subtitle={product.isKit ? 'El kit son las 6 piezas juntas: su costo y su stock salen de cada pieza. Acá solo cambiás el precio.' : 'Costo con flete prorrateado, precio de venta y stock.'}>
       <form onSubmit={submit}>
+        {product.isKit ? (
+          <div className="form-grid">
+            <Field label="Precio de venta (ARS)" hint={`Costo del kit: ${fmtUSD(product.costUSD)} (suma de las 6 piezas).`}>
+              <MoneyInput value={f.priceARS} onChange={(e) => set('priceARS', e.target.value)} autoFocus />
+            </Field>
+          </div>
+        ) : (
         <div className="form-grid">
           <Field label="Costo unitario (USD)" hint="Lo que sale de China con flete prorrateado. Lo podés sacar de Pedidos a China.">
             <MoneyInput currency="USD" value={f.costUSD} onChange={(e) => set('costUSD', e.target.value)} autoFocus />
@@ -215,6 +227,7 @@ function ProductForm({ product, rate, onClose, onSave }) {
             <input className="input" type="number" min="0" step="1" value={f.initialStock} onChange={(e) => set('initialStock', e.target.value)} />
           </Field>
         </div>
+        )}
         <div className="card beige" style={{ marginTop: 16, padding: 14 }}>
           <div className="row between">
             <span className="small" style={{ color: 'var(--caramel-dark)' }}>
