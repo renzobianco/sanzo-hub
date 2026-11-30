@@ -15,13 +15,13 @@ import { MiniaturaLinea } from "@/components/carrito/MiniaturaLinea";
 import { detalleEnvio, formatearPrecio, textoEnvio } from "@/lib/formato";
 import { ahorroChapitas, ahorroTotal, chapitasEnCarrito, MAX_CANTIDAD, precioDeLinea } from "@/lib/carrito";
 import { textoOpcion } from "@/lib/combos";
-import { ofertaChapita } from "@/data/products";
-import { esChapita } from "@/lib/chapita";
+import { chapita, ofertaChapita } from "@/data/products";
+import { esChapita, regaloKitVigente } from "@/lib/chapita";
 import { textoPersonalizacion } from "@/lib/personalizacion";
 import { trabarScroll } from "@/lib/scroll";
 
 export function CarritoDrawer() {
-  const { abierto, cerrar, totales, cambiarCantidad, quitar, personalizar } = useCarrito();
+  const { abierto, cerrar, totales, cambiarCantidad, quitar, personalizar, agregar, pedirGrabado } = useCarrito();
   const botonCerrar = useRef<HTMLButtonElement>(null);
   const { lineas, subtotal, descuentos, envio, total, contieneKit, faltaParaGratis } = totales;
   // Cada línea muestra lo que paga de verdad (con el precio de lista tachado si ahorra).
@@ -53,6 +53,19 @@ export function CarritoDrawer() {
   const chapitasSueltas = ofertaChapita.tresPorDos.activa ? (chapitasEnCarrito(lineas) - chapitas.deRegalo) % 3 : 0;
   // Va debajo de la primera chapita que se ve suelta (las del trío van juntas en la línea del Combo Manada).
   const chapitaConSugerencia = lineas.find((l) => esChapita(l.productoId) && precioDeLinea(l, chapitas).cantidad > 0)?.key;
+  // Black Friday: una chapita de regalo por kit. Cada chapita lleva su grabado, así que no se suma sola en blanco:
+  // al tocar "+" en el kit se abre el grabado, y si igual faltan (canceló), debajo del kit hay un aviso para grabarlas.
+  const regaloKit = chapita.disponible && regaloKitVigente();
+  const kits = lineas.filter((l) => l.producto.tipo === "kit").reduce((s, l) => s + l.cantidad, 0);
+  const faltanRegalo = regaloKit ? Math.max(0, kits - chapitasEnCarrito(lineas)) : 0;
+  const primerKit = lineas.find((l) => l.producto.tipo === "kit")?.key;
+  const grabarRegalo = () =>
+    pedirGrabado((grabado, imagen) => agregar(chapita.id, grabado, { abrir: false, imagen, precioMeta: 0 }), "Chapita de regalo del kit");
+  const sumarUno = (l: (typeof lineas)[number]) => {
+    cambiarCantidad(l.key, l.cantidad + 1);
+    // Un kit más sin su chapita: se graba ya.
+    if (l.producto.tipo === "kit" && regaloKit && chapitasEnCarrito(lineas) < kits + 1) grabarRegalo();
+  };
   // Las chapitas no llevan la etiqueta: su precio ya dice cuánto ahorran.
   const enCombo = (id: string) => (esChapita(id) ? undefined : descuentos.find((d) => d.piezas.includes(id))?.texto.replace(/ × \d+$/, ""));
 
@@ -162,7 +175,7 @@ export function CarritoDrawer() {
                           type="button"
                           className="p-2 disabled:opacity-30"
                           disabled={l.cantidad >= MAX_CANTIDAD}
-                          onClick={() => cambiarCantidad(l.key, l.cantidad + 1)}
+                          onClick={() => sumarUno(l)}
                           aria-label={`Sumar una unidad de ${l.producto.nombre}`}
                         >
                           <IconoMas />
@@ -178,6 +191,17 @@ export function CarritoDrawer() {
                     </div>
                   </div>
                   </div>
+                  {faltanRegalo > 0 && l.key === primerKit && (
+                    <div className="mt-4 animate-entrada rounded-[0.8rem] bg-lino p-4">
+                      <p className="text-[13px] uppercase tracking-[0.14em]">Chapita de regalo con cada kit</p>
+                      <p className="mt-2 text-sm text-tinta/75">
+                        {faltanRegalo > 1 ? `Te faltan ${faltanRegalo} chapitas de regalo.` : "Te falta 1 chapita de regalo."} Elegí el grabado y es gratis.
+                      </p>
+                      <button type="button" onClick={grabarRegalo} className="btn-borde mt-3 w-full py-3 text-[11px]">
+                        Grabar chapita · Gratis
+                      </button>
+                    </div>
+                  )}
                   {sugerenciaDe.has(l.key) && <ItemSugerencia sugerencia={sugerenciaDe.get(l.key)!} />}
                   {chapitasSueltas > 0 && l.key === chapitaConSugerencia && <SugerenciaManada sueltas={chapitasSueltas} />}
                 </li>
