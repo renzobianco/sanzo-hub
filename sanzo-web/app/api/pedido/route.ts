@@ -156,7 +156,7 @@ function armarMail(numero: string, c: DatosCheckout, t: Totales, pago: string, t
         )
         .join("")}
       <tr><td colspan="3" align="right" ${td}>Subtotal</td><td align="right" ${td}>${formatearPrecio(t.subtotal)}</td></tr>
-      ${t.descuentos.map((d) => `<tr><td colspan="3" align="right" ${td}>Armó el ${esc(d.texto)}</td><td align="right" ${td}>− ${formatearPrecio(d.monto)}</td></tr>`).join("")}
+      ${t.descuentos.map((d) => `<tr><td colspan="3" align="right" ${td}>${d.directo ? "" : "Armó el "}${esc(d.texto)}</td><td align="right" ${td}>− ${formatearPrecio(d.monto)}</td></tr>`).join("")}
       <tr><td colspan="3" align="right" ${td}>Envío</td><td align="right" ${td}>${esc(envio)}</td></tr>
       ${transf ? `<tr><td colspan="3" align="right" ${td}>Descuento por transferencia</td><td align="right" ${td}>− ${formatearPrecio(transf.descuento)}</td></tr>` : ""}
       <tr><td colspan="3" align="right" ${td}><b>${transf ? "Total a transferir" : "Total"}</b></td><td align="right" ${td}><b>${formatearPrecio(transf ? transf.monto : t.total)}${
@@ -172,7 +172,7 @@ function armarMail(numero: string, c: DatosCheckout, t: Totales, pago: string, t
     "",
     ...items.map((i) => `${i.cantidad} x ${i.nombre} — ${i.subtotal}${i.imagenes.map((m) => `\n   Imagen para grabar${m.pieza ? ` (${m.pieza})` : ""}: ${m.url}`).join("")}`),
     `Subtotal: ${formatearPrecio(t.subtotal)}`,
-    ...t.descuentos.map((d) => `Armó el ${d.texto}: − ${formatearPrecio(d.monto)}`),
+    ...t.descuentos.map((d) => `${d.directo ? "" : "Armó el "}${d.texto}:− ${formatearPrecio(d.monto)}`),
     `Envío: ${envio}`,
     ...(transf ? [`Descuento por transferencia: − ${formatearPrecio(transf.descuento)}`] : []),
     `${transf ? "Total a transferir" : "Total"}: ${formatearPrecio(transf ? transf.monto : t.total)}${t.envio.tipo === "cotizar" ? " + envío" : ""}`,

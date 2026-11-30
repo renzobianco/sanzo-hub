@@ -69,7 +69,7 @@ function ComboArmado({ descuento }: { descuento: DescuentoAplicado }) {
         </svg>
       </span>
       <p className="min-w-0 flex-1 text-[13px] leading-snug">
-        {textos.armaste} <span className="uppercase tracking-[0.12em]">{descuento.texto}</span>
+        {!descuento.directo && textos.armaste} <span className="uppercase tracking-[0.12em]">{descuento.texto}</span>
       </p>
       <p className="shrink-0 text-right text-[13px] text-lino">
         {textos.ahorras} {formatearPrecio(descuento.monto)}

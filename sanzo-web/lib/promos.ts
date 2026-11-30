@@ -16,6 +16,8 @@ export interface DescuentoAplicado {
   piezas: string[];
   /** Armaste el kit completo: viaja gratis como el kit. */
   envioGratis: boolean;
+  /** Descuento directo (no es un combo armado): se muestra sin "Armaste el". Ej. 3 kits por $170.000. */
+  directo?: boolean;
 }
 
 export interface Sugerencia {

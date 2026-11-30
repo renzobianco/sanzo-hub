@@ -1,4 +1,4 @@
-import { chapita, getProducto, ofertaChapita, type Producto } from "@/data/products";
+import { chapita, getProducto, kit, ofertaChapita, promoKits, type Producto } from "@/data/products";
 import { esChapita, llevaChapita, regaloKitVigente, normalizarOpcionChapita, normalizarOpcionComboChapita } from "./chapita";
 import { envioInfo, puntoRetiro, retiro, zonaPorCP, zonaPorProvincia, type Entrega, type PuntoRetiro, type TipoEntrega, type ZonaEnvio } from "@/data/envios";
 import { clavePersonalizacion, normalizarPersonalizacion, precioPersonalizacion, type Personalizacion } from "./personalizacion";
@@ -119,6 +119,8 @@ export function calcularTotales(lineas: LineaCarrito[], ubicacion: Ubicacion): T
   const combosEnCarrito = resueltas.filter((l) => l.producto.tipo === "combo" || l.producto.tipo === "kit").map((l) => l.productoId);
   const { descuentos, sugerencias } = calcularPromos(porProducto, combosEnCarrito);
   descuentos.push(...descuentosChapitas(resueltas));
+  const porKits = descuentoKits(resueltas);
+  if (porKits) descuentos.push(porKits);
   const ahorro = descuentos.reduce((s, d) => s + d.monto, 0);
   // Kit armado con piezas sueltas: viaja gratis igual que el kit.
   if (descuentos.some((d) => d.envioGratis)) contieneKit = true;
@@ -144,6 +146,30 @@ export function calcularTotales(lineas: LineaCarrito[], ubicacion: Ubicacion): T
 
   const total = productos + (envio.tipo === "precio" ? envio.monto : 0);
   return { lineas: resueltas, unidades, subtotal, descuentos, ahorro, sugerencias, envio, total, contieneKit, faltaParaGratis };
+}
+
+/** `promoKits`: cada 3 Kits Completos en el carrito (cualquier talle), los 3 salen `promoKits.precio`. Sin la personalización, que va aparte. */
+export function ahorroKits(lineas: LineaResuelta[]) {
+  const porLinea: Record<string, number> = {};
+  if (!promoKits.activa || kit.precio === null) return { total: 0, porLinea };
+  const deKit = lineas.filter((l) => l.productoId === kit.id);
+  const kits = deKit.reduce((s, l) => s + l.cantidad, 0);
+  const total = Math.max(0, kit.precio * promoKits.cantidad - promoKits.precio) * Math.floor(kits / promoKits.cantidad);
+  if (!total) return { total: 0, porLinea };
+  // Repartido entre las líneas del kit (distintos talles) según cuántos tiene cada una; la última se lleva el redondeo.
+  let repartido = 0;
+  deKit.forEach((l, i) => {
+    const monto = i === deKit.length - 1 ? total - repartido : Math.round((total * l.cantidad) / kits);
+    porLinea[l.key] = monto;
+    repartido += monto;
+  });
+  return { total, porLinea };
+}
+
+function descuentoKits(lineas: LineaResuelta[]): DescuentoAplicado | null {
+  const { total } = ahorroKits(lineas);
+  if (!total) return null;
+  return { promoId: "descuento-kits", texto: promoKits.texto, monto: total, piezas: [], envioGratis: false, directo: true };
 }
 
 /**
@@ -193,7 +219,9 @@ export function ahorroChapitas(lineas: LineaResuelta[]) {
     if (monto) porLinea[u.key] = (porLinea[u.key] ?? 0) + monto;
   });
   // Con al menos un trío, el carrito las junta en una línea "Combo Manada" (como los otros combos) y las sueltas siguen aparte.
-  return { porLinea, reparto, tresPorDos, conCompra, regaloKit, deRegalo, unidades: unidades.length, enManada: enTrios - deRegalo, listaManada, agrupadas: enTrios - deRegalo > 0 };
+  // Va acá también lo que baja cada línea del kit con el descuento de 3 kits, para que la línea muestre lo que paga.
+  const kitsPorLinea = ahorroKits(lineas).porLinea;
+  return { porLinea, reparto, tresPorDos, conCompra, regaloKit, deRegalo, unidades: unidades.length, enManada: enTrios - deRegalo, listaManada, agrupadas: enTrios - deRegalo > 0, kitsPorLinea };
 }
 
 function descuentosChapitas(lineas: LineaResuelta[]): DescuentoAplicado[] {
@@ -222,7 +250,7 @@ export function precioDeLinea(l: LineaResuelta, ch: AhorroChapitas) {
   const separado = porSeparadoDe(l.producto);
   const extra = l.unitario - (l.producto.precio ?? 0);
   const lista = separado !== null ? (separado + extra) * l.cantidad : l.subtotal;
-  return { cantidad: l.cantidad, lista, paga: l.subtotal };
+  return { cantidad: l.cantidad, lista, paga: l.subtotal - (ch.kitsPorLinea[l.key] ?? 0) };
 }
 
 /** Todo lo que ahorra en el pedido: combos frente a las piezas sueltas, 3x2 y demás descuentos. */
@@ -234,7 +262,8 @@ export function ahorroTotal(t: Totales) {
       const p = precioDeLinea(l, ch);
       return s + (p.lista - p.paga);
     }, 0);
-  return enCombos + t.ahorro;
+  // El descuento de 3 kits ya está en las líneas (enCombos): no se cuenta dos veces.
+  return enCombos + t.ahorro - ahorroKits(t.lineas).total;
 }
 
 /** Cuántas chapitas sueltas hay en el carrito (para avisar cuando falta una para el 3x2). */

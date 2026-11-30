@@ -434,6 +434,21 @@ export const kit: Producto = {
   // Sin "Más vendido" (Renzo, 2026-11-27).
 };
 
+/**
+ * Descuento por cantidad (Renzo, 2026-11-30): llevando 3 Kits Completos, los 3 salen $170.000.
+ * No es un combo: el descuento se aplica solo en el carrito apenas hay 3 kits (6 kits = 2 veces).
+ * La personalización se cobra aparte, igual que siempre. Lo calcula lib/carrito.ts.
+ */
+export const promoKits = {
+  /** false → no se aplica. */
+  activa: true,
+  cantidad: 3,
+  /** Lo que salen los `cantidad` kits juntos. */
+  precio: 170000,
+  /** Línea del descuento en el carrito, el checkout y el mail. */
+  texto: "Descuento 3 Kits Completos",
+};
+
 // -----------------------------------------------------------------------------
 // Combos — REGLA: precio del combo = suma de los precios "base" de sus piezas (los del Hub).
 // Los sueltos se venden más caros (Hub +25%) para que convenga llevar combo.
