@@ -841,7 +841,7 @@ export const chapita: Producto = {
   id: "chapita",
   nombre: "Chapita personalizada",
   tipo: "individual",
-  descripcion: "Grabada con láser, con su nombre y tu teléfono. 80% más barata que en otros lados. Llevando 2, la tercera te la regalamos.",
+  descripcion: "Grabada con láser, con su nombre y tu teléfono. Llevando 2, la tercera te la regalamos.",
   incluye: [],
   precio: 8000,
   miniatura: "/productos/piezas/chapita.jpg",
