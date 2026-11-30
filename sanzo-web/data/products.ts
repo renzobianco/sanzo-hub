@@ -435,7 +435,8 @@ export const kit: Producto = {
 };
 
 /**
- * Descuento por cantidad (Renzo, 2026-11-30): llevando 3 Kits Completos, los 3 salen $170.000.
+ * Descuento por cantidad (Renzo, 2026-11-30): llevando 3 Kits Completos, los 3 salen $170.000 POR TRANSFERENCIA.
+ * Por Mercado Pago salen eso más el 3% que descuenta la transferencia ($175.258), así con transferencia quedan $170.000 justos, no menos.
  * No es un combo: el descuento se aplica solo en el carrito apenas hay 3 kits (6 kits = 2 veces).
  * La personalización se cobra aparte, igual que siempre. Lo calcula lib/carrito.ts.
  */
@@ -443,7 +444,7 @@ export const promoKits = {
   /** false → no se aplica. */
   activa: true,
   cantidad: 3,
-  /** Lo que salen los `cantidad` kits juntos. */
+  /** Lo que salen los `cantidad` kits juntos pagando con transferencia. */
   precio: 170000,
   /** Línea del descuento en el carrito, el checkout y el mail. */
   texto: "Descuento 3 Kits Completos",

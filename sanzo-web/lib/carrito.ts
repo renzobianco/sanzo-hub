@@ -1,4 +1,4 @@
-import { chapita, getProducto, kit, ofertaChapita, promoKits, type Producto } from "@/data/products";
+import { chapita, getProducto, kit, ofertaChapita, promoKits, transferencia, type Producto } from "@/data/products";
 import { esChapita, llevaChapita, regaloKitVigente, normalizarOpcionChapita, normalizarOpcionComboChapita } from "./chapita";
 import { envioInfo, puntoRetiro, retiro, zonaPorCP, zonaPorProvincia, type Entrega, type PuntoRetiro, type TipoEntrega, type ZonaEnvio } from "@/data/envios";
 import { clavePersonalizacion, normalizarPersonalizacion, precioPersonalizacion, type Personalizacion } from "./personalizacion";
@@ -149,12 +149,21 @@ export function calcularTotales(lineas: LineaCarrito[], ubicacion: Ubicacion): T
 }
 
 /** `promoKits`: cada 3 Kits Completos en el carrito (cualquier talle), los 3 salen `promoKits.precio`. Sin la personalización, que va aparte. */
+/**
+ * Lo que salen los 3 kits en el carrito (precio de Mercado Pago): `promoKits.precio` es el de transferencia,
+ * así que se le suma lo que después descuenta la transferencia (3%) → con transferencia quedan $170.000 justos.
+ */
+export function precioPackKits() {
+  const d = transferencia.activo ? transferencia.descuento : 0;
+  return Math.round(promoKits.precio / (1 - d));
+}
+
 export function ahorroKits(lineas: LineaResuelta[]) {
   const porLinea: Record<string, number> = {};
   if (!promoKits.activa || kit.precio === null) return { total: 0, porLinea };
   const deKit = lineas.filter((l) => l.productoId === kit.id);
   const kits = deKit.reduce((s, l) => s + l.cantidad, 0);
-  const total = Math.max(0, kit.precio * promoKits.cantidad - promoKits.precio) * Math.floor(kits / promoKits.cantidad);
+  const total = Math.max(0, kit.precio * promoKits.cantidad - precioPackKits()) * Math.floor(kits / promoKits.cantidad);
   if (!total) return { total: 0, porLinea };
   // Repartido entre las líneas del kit (distintos talles) según cuántos tiene cada una; la última se lleva el redondeo.
   let repartido = 0;
