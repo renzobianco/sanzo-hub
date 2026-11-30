@@ -841,7 +841,7 @@ export const chapita: Producto = {
   id: "chapita",
   nombre: "Chapita personalizada",
   tipo: "individual",
-  descripcion: "Grabada con láser, con su nombre y tu teléfono. 80% más barata que en otros lados. Llevando 2, la tercera te la regalamos.",
+  descripcion: "Grabada con láser, con su nombre y tu teléfono. Llevando 2, la tercera te la regalamos.",
   incluye: [],
   precio: 8000,
   miniatura: "/productos/piezas/chapita.jpg",
@@ -940,6 +940,11 @@ export const ofertaChapita = {
     boton: "Sumar chapita · Gratis",
     /** Título del grabado: con el kit va directo a grabar la chapita, sin el cartel de antes. */
     tituloGrabado: "Chapita grabada gratis",
+  },
+  /** Garantía (Santino, 2026-11-30): 1 año; si se gasta o se rompe, se la reemplazamos. En el cartel y en la ficha. */
+  garantia: {
+    titulo: "Garantía de 1 año",
+    texto: "Si se gasta o se rompe, te la reemplazamos.",
   },
   /** Comparación de precio: una chapita grabada sale en promedio $40.000 en otros lados (Santino, 2026-10-30). */
   comparacion: "En otros lados, una chapita grabada sale unos $40.000.",

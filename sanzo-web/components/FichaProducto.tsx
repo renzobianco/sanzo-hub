@@ -3,7 +3,8 @@
 import { Rollito } from "./Rollito";
 import Image from "next/image";
 import { Fragment, useEffect, useRef, useState } from "react";
-import type { Producto } from "@/data/products";
+import { chapita, type Producto } from "@/data/products";
+import { GarantiaChapita } from "./GarantiaChapita";
 import { formatearPrecio } from "@/lib/formato";
 import { AgregarAlCarrito } from "./AgregarAlCarrito";
 import { TallesPorRaza } from "./TallesPorRaza";
@@ -197,6 +198,7 @@ export function FichaProducto({
               </div>
               {producto.precio !== null && <p className="mt-1.5 text-xl font-light tracking-wide">{formatearPrecio(producto.precio)}</p>}
               {producto.descripcion && <p className="mt-3 text-[15px] text-tinta/75">{producto.descripcion}</p>}
+              {producto.id === chapita.id && <GarantiaChapita className="mt-4" />}
 
               {producto.incluye.length > 0 && (
                 <div className="mt-5">
