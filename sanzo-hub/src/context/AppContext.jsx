@@ -1,11 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { buildInitialState, DATA_VERSION, PRODUCT_DEFS } from '../data/defaults.js'
 import { todayISO, uid } from '../utils/format.js'
+import { mergeStockOps, stockTargets, withKitFromPieces } from '../utils/calc.js'
 import { supabase, supabaseReady, TABLES, COLLECTION_TABLES, PRODUCTS_TABLE, STATE_TABLE } from '../lib/supabase.js'
 import { BrandMark } from '../components/ui/Icons.jsx'
 import { fetchDolarQuotes, loadLastKnownDolar, DOLAR_CACHE_MS } from '../services/dolar.js'
 
 const AppContext = createContext(null)
+
+// Aplica movimientos de stock en el estado local (nunca baja de cero).
+function applyStockLocal(products, ops) {
+  return products.map((p) => {
+    const op = ops.find((o) => o.productId === p.id)
+    return op ? { ...p, stock: Math.max(0, (Number(p.stock) || 0) + op.delta) } : p
+  })
+}
 
 // Caché local: arranque instantáneo + resguardo si Supabase no responde. NO es la fuente de verdad.
 const CACHE_KEY = 'sanzo_hub_cache_v2'
@@ -456,25 +465,31 @@ export function AppProvider({ children }) {
   )
 
   // ---- ventas: descuentan/reponen stock de forma atómica en la base (evita pisadas entre los dos socios) ----
+  // Un kit mueve sus 6 piezas (stockTargets); el kit en sí no guarda stock.
+  const pushStockOps = useCallback(
+    async (ops, errLabel) => {
+      for (const op of ops) {
+        const { error } = await supabase.rpc('adjust_product_stock', { p_id: op.productId, stock_delta: op.delta, initial_delta: 0 })
+        if (error) return notify(errLabel + ': ' + error.message, 'error')
+      }
+    },
+    [notify],
+  )
+
   const addSale = useCallback(
     (sale) => {
       const id = uid()
       const full = { id, createdAt: new Date().toISOString(), ...sale }
-      const qty = Number(sale.qty) || 0
-      setState((s) => ({
-        ...s,
-        sales: [full, ...s.sales],
-        products: s.products.map((p) => (p.id === sale.productId ? { ...p, stock: Math.max(0, (Number(p.stock) || 0) - qty) } : p)),
-      }))
+      const ops = stockTargets(sale.productId, -(Number(sale.qty) || 0))
+      setState((s) => ({ ...s, sales: [full, ...s.sales], products: applyStockLocal(s.products, ops) }))
       ;(async () => {
         const { error: e1 } = await supabase.from(TABLES.sales).insert({ id, payload: full })
         if (e1) return notify('No se pudo guardar la venta: ' + e1.message, 'error')
-        const { error: e2 } = await supabase.rpc('adjust_product_stock', { p_id: sale.productId, stock_delta: -qty, initial_delta: 0 })
-        if (e2) notify('La venta se guardó pero no se pudo descontar el stock: ' + e2.message, 'error')
+        await pushStockOps(ops, 'La venta se guardó pero no se pudo descontar el stock')
       })()
       return full
     },
-    [notify],
+    [notify, pushStockOps],
   )
 
   const updateSale = useCallback(
@@ -482,57 +497,31 @@ export function AppProvider({ children }) {
       const prev = stateRef.current.sales.find((x) => x.id === id)
       if (!prev) return
       const next = { ...prev, ...patch, updatedAt: new Date().toISOString() }
-      const stockOps = []
-      if (prev.productId !== next.productId || Number(prev.qty) !== Number(next.qty)) {
-        if (prev.productId === next.productId) {
-          stockOps.push({ productId: prev.productId, delta: (Number(prev.qty) || 0) - (Number(next.qty) || 0) })
-        } else {
-          stockOps.push({ productId: prev.productId, delta: Number(prev.qty) || 0 })
-          stockOps.push({ productId: next.productId, delta: -(Number(next.qty) || 0) })
-        }
-      }
-      setState((s) => {
-        let products = s.products
-        if (stockOps.length) {
-          products = products.map((p) => {
-            const op = stockOps.find((o) => o.productId === p.id)
-            return op ? { ...p, stock: Math.max(0, (Number(p.stock) || 0) + op.delta) } : p
-          })
-        }
-        return { ...s, products, sales: s.sales.map((x) => (x.id === id ? next : x)) }
-      })
+      // Devuelve lo de antes y descuenta lo nuevo (si es un kit, pieza por pieza).
+      const stockOps = mergeStockOps([...stockTargets(prev.productId, Number(prev.qty) || 0), ...stockTargets(next.productId, -(Number(next.qty) || 0))])
+      setState((s) => ({ ...s, products: applyStockLocal(s.products, stockOps), sales: s.sales.map((x) => (x.id === id ? next : x)) }))
       ;(async () => {
         const { error } = await supabase.from(TABLES.sales).update({ payload: next, updated_at: next.updatedAt }).eq('id', id)
         if (error) notify('No se pudo actualizar la venta: ' + error.message, 'error')
-        for (const op of stockOps) {
-          const { error: e2 } = await supabase.rpc('adjust_product_stock', { p_id: op.productId, stock_delta: op.delta, initial_delta: 0 })
-          if (e2) notify('No se pudo reajustar el stock: ' + e2.message, 'error')
-        }
+        await pushStockOps(stockOps, 'No se pudo reajustar el stock')
       })()
     },
-    [notify],
+    [notify, pushStockOps],
   )
 
   const removeSale = useCallback(
     (id, { restoreStock = true } = {}) => {
       const prev = stateRef.current.sales.find((x) => x.id === id)
       if (!prev) return
-      const qty = Number(prev.qty) || 0
-      setState((s) => ({
-        ...s,
-        products: restoreStock ? s.products.map((p) => (p.id === prev.productId ? { ...p, stock: (Number(p.stock) || 0) + qty } : p)) : s.products,
-        sales: s.sales.filter((x) => x.id !== id),
-      }))
+      const ops = restoreStock ? stockTargets(prev.productId, Number(prev.qty) || 0) : []
+      setState((s) => ({ ...s, products: applyStockLocal(s.products, ops), sales: s.sales.filter((x) => x.id !== id) }))
       ;(async () => {
         const { error } = await supabase.from(TABLES.sales).delete().eq('id', id)
         if (error) notify('No se pudo borrar la venta: ' + error.message, 'error')
-        if (restoreStock) {
-          const { error: e2 } = await supabase.rpc('adjust_product_stock', { p_id: prev.productId, stock_delta: qty, initial_delta: 0 })
-          if (e2) notify('No se pudo devolver el stock: ' + e2.message, 'error')
-        }
+        await pushStockOps(ops, 'No se pudo devolver el stock')
       })()
     },
-    [notify],
+    [notify, pushStockOps],
   )
 
   // ---- pedidos de la web (sanzo-web) ----
@@ -568,7 +557,9 @@ export function AppProvider({ children }) {
       const willAddStock = addStock && !order.stockApplied
       const willAddExpense = addExpense && !order.expenseApplied
       const qtyBy = {}
-      if (willAddStock) for (const it of order.items || []) qtyBy[it.productId] = (qtyBy[it.productId] || 0) + (Number(it.qty) || 0)
+      // Kits que llegan = 6 piezas cada uno.
+      if (willAddStock)
+        for (const it of order.items || []) for (const t of stockTargets(it.productId, Number(it.qty) || 0)) qtyBy[t.productId] = (qtyBy[t.productId] || 0) + t.delta
       let expenseFull = null
       if (willAddExpense) {
         const total = (Number(order.fobUSD) || 0) + (Number(order.freightUSD) || 0) + (Number(order.otherUSD) || 0)
@@ -701,7 +692,7 @@ export function AppProvider({ children }) {
 
   const value = useMemo(
     () => ({
-      state: { ...state, settings: { ...state.settings, currentUser } },
+      state: { ...state, products: withKitFromPieces(state.products), settings: { ...state.settings, currentUser } },
       currentUser,
       setCurrentUser,
       online,

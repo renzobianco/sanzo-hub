@@ -19,7 +19,11 @@ export const PRODUCT_DEFS = [
   { id: 'chapita', name: 'Chapita', description: 'Chapita grabada (se vende en la web)', isKit: false },
 ]
 
-export const CHANNELS = ['Instagram', 'X', 'Facebook', 'WhatsApp', 'Tienda online', 'En persona']
+// El kit no tiene stock propio: es estas 6 piezas juntas. Vender un kit descuenta 1 de cada una,
+// su stock es el de la pieza que menos queda y su costo es la suma de los costos de las piezas.
+export const KIT_PIECES = ['arnes', 'correa', 'collar', 'mono', 'bandana', 'portabolsa']
+
+export const CHANNELS =['Instagram', 'X', 'Facebook', 'WhatsApp', 'Tienda online', 'En persona']
 export const PAYMENT_METHODS = ['Efectivo', 'Transferencia', 'Mercado Pago', 'Otro']
 export const SALE_STATUSES = ['Señado', 'Pagado', 'Enviado', 'Entregado']
 
