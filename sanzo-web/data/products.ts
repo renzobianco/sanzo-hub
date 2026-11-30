@@ -865,6 +865,8 @@ export const transferencia = {
   descuento: 0.03,
   titulo: "Transferencia bancaria",
   bajada: "3% de descuento exclusivo",
+  /** En el cartel corredizo de arriba de todo (Santino, 2026-11-29). Sigue aunque termine el Black Friday. */
+  cartel: "3% de descuento pagando por transferencia",
   cuenta: {
     alias: "sanzopets",
     cbu: "0000003100069994649613",
