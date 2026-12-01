@@ -126,7 +126,6 @@ function filaFacil(g) {
   const c = g.pedido?.cliente || {}
   const limpio = (v) => String(v ?? '').replace(/[\t\n\r]+/g, ' ').trim()
   const productos = g.items.map((it) => `${it.cant > 1 ? `${it.cant}x ` : ''}${it.nombre}${it.opcion ? ` (${it.opcion})` : ''}`).join(' + ')
-  const cantidad = g.items.reduce((a, it) => a + (Number(it.cant) || 1), 0)
   return [
     c.nombre || g.nombre,
     c.celular,
@@ -140,7 +139,8 @@ function filaFacil(g) {
     c.provincia,
     c.entrega === 'sucursal' ? 'Sucursal' : 'Domicilio',
     productos,
-    cantidad,
+    // Fácil Uno calcula el total como precio × cantidad: va 1 con el total del pedido (el detalle está en Producto).
+    1,
     Math.round(g.total),
     g.pedido?.numero || '',
   ].map(limpio)
