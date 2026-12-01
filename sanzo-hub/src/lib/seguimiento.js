@@ -17,9 +17,9 @@ export function mensajeSeguimiento(g) {
     `¡Hola${nombre ? ` ${nombre}` : ''}! Tu pedido${g.pedido?.numero ? ` ${g.pedido.numero}` : ''} de Sanzo ya salió 🐾`,
     `Va por Correo Argentino${destino}. Tu código de seguimiento es ${g.seguimiento}`,
     facil
-      ? `Lo podés seguir acá: ${facil} (puede tardar 1 o 2 días hábiles en aparecer).`
-      : `Lo podés seguir acá: ${SEGUIMIENTO_CORREO} (elegí "Origen Nacional - Destino Nacional" y pegá el código). Puede tardar 1 o 2 días hábiles en aparecer.`,
-    '¡Gracias por tu compra!',
+      ? `Lo podés seguir acá: ${facil}`
+      : `Lo podés seguir acá: ${SEGUIMIENTO_CORREO} (elegí "Origen Nacional - Destino Nacional" y pegá el código).`,
+    '¡Gracias por tu compra! 🤎',
   ].join('\n\n')
 }
 
