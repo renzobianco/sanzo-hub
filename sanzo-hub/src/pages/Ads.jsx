@@ -7,6 +7,7 @@ import { fmtARS, fmtNum, fmtPct, fmtDecimal, fmtDate, fmtAxis } from '../utils/f
 import { fetchMeta, summarize, suggestionsFor, biggestDrop, pctChange, igPost, contentSuggestions } from '../lib/meta.js'
 import { saleTotal } from '../utils/calc.js'
 import CompetitorsTab from './Competencia.jsx'
+import AdsRinde from './AdsRinde.jsx'
 
 const axisTick = { fontSize: 11, fill: '#8a7a6d' }
 const gridProps = { stroke: '#EFE6DB', vertical: false }
@@ -158,8 +159,9 @@ function AdsTab() {
   )
   const ads = useMemo(() => {
     const thumbs = Object.fromEntries((data?.ads || []).map((a) => [a.id, a]))
+    const thumbByName = Object.fromEntries((data?.ads || []).filter((a) => a.creative?.thumbnail_url).map((a) => [a.name, a.creative.thumbnail_url]))
     return (data?.byAd || [])
-      .map((r) => ({ id: r.ad_id, name: r.ad_name, campaign: r.campaign_name, adset: r.adset_name, status: thumbs[r.ad_id]?.effective_status, thumb: thumbs[r.ad_id]?.creative?.thumbnail_url, s: summarize(r) }))
+      .map((r) => ({ id: r.ad_id, name: r.ad_name, campaign: r.campaign_name, adset: r.adset_name, adsetId: r.adset_id, status: thumbs[r.ad_id]?.effective_status, thumb: thumbs[r.ad_id]?.creative?.thumbnail_url || thumbByName[r.ad_name], s: summarize(r) }))
       .sort((a, b) => b.s.spend - a.s.spend)
   }, [data])
   const hours = useMemo(() => {
@@ -210,6 +212,8 @@ function AdsTab() {
           {prev && prev.spend > 0 && (
             <div className="muted small mt-8">Las flechitas comparan con {fmtDate(data.previousRange.since)} al {fmtDate(data.previousRange.until)}.</div>
           )}
+
+          <AdsRinde ads={ads} range={data.range} />
 
           {hubSales && (
             <div className="card beige mt-24">

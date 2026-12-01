@@ -88,7 +88,7 @@ async function readAds(q) {
     graphAll(`${AD_ACCOUNT}/insights`, { fields: AD_FIELDS.join(','), time_range, time_increment: 1, limit: 500 }),
     graphAll(`${AD_ACCOUNT}/insights`, {
       level: 'ad',
-      fields: ['ad_id', 'ad_name', 'adset_name', 'campaign_id', 'campaign_name', ...AD_FIELDS, ...VIDEO_FIELDS].join(','),
+      fields: ['ad_id', 'ad_name', 'adset_id', 'adset_name', 'campaign_id', 'campaign_name', ...AD_FIELDS, ...VIDEO_FIELDS].join(','),
       time_range,
       limit: 200,
     }),
