@@ -48,7 +48,7 @@ const TEXTOS: Record<string, { eyebrow: string; titulo: string; texto: string }>
   transferencia: {
     eyebrow: "Pedido recibido",
     titulo: "Solo falta la transferencia",
-    texto: "Transferí el monto a esta cuenta y mandanos el comprobante. Apenas lo vemos, preparamos tu pedido.",
+    texto: "Transferí el monto a esta cuenta y subí el comprobante acá abajo. Apenas lo vemos, preparamos tu pedido.",
   },
   recibido: {
     eyebrow: "Pedido recibido",
@@ -64,6 +64,8 @@ export function ContenidoGracias() {
   const [fotoPerro, setFotoPerro] = useState(false);
   const [retiraEn, setRetiraEn] = useState("");
   const [montoTransf, setMontoTransf] = useState(0);
+  const [claveComprobante, setClaveComprobante] = useState("");
+  const [comprobanteSubido, setComprobanteSubido] = useState(false);
   const estado = params.get("estado") ?? "aprobado";
   const t = TEXTOS[estado] ?? TEXTOS.aprobado;
   const { listo, vaciar } = useCarrito();
@@ -83,6 +85,11 @@ export function ContenidoGracias() {
       setFotoPerro(guardado?.fotoPerro === true);
       setRetiraEn(typeof guardado?.retiraEn === "string" ? guardado.retiraEn : "");
       if (typeof guardado?.transferencia?.monto === "number") setMontoTransf(guardado.transferencia.monto);
+      // La clave para subir el comprobante es de ese pedido: solo si es el mismo que se está mostrando.
+      if (typeof guardado?.transferencia?.clave === "string" && (!numero || guardado.numero === numero)) {
+        setClaveComprobante(guardado.transferencia.clave);
+        setComprobanteSubido(guardado.comprobanteSubido === true);
+      }
       // Solo con el pago aprobado de verdad por MP (vuelve con estado=aprobado y status=approved) y del mismo pedido.
       const pedidoUrl = params.get("pedido");
       if (params.get("estado") === "aprobado" && (params.get("status") ?? "approved") === "approved" && pedidoUrl && guardado?.numero === pedidoUrl)
@@ -106,7 +113,7 @@ export function ContenidoGracias() {
       )}
       <p className="mt-8 text-lg font-light leading-relaxed text-tinta/85">{t.texto}</p>
       <p className="mt-3 text-[15px] text-tinta/75">Gracias por elegir sanzo para sus paseos.</p>
-      {estado === "transferencia" && <DatosTransferencia numero={numero} monto={montoTransf} />}
+      {estado === "transferencia" && <DatosTransferencia numero={numero} monto={montoTransf} clave={claveComprobante} subido={comprobanteSubido} />}
       {/* Retira en persona: coordinamos el día por WhatsApp, con el pedido y el lugar ya escritos. */}
       {retiraEn && estado !== "rechazado" && sitio.whatsapp.numero && (
         <div className="mt-10 w-full border border-tinta/20 px-5 py-6">
@@ -155,8 +162,8 @@ export function ContenidoGracias() {
   );
 }
 
-/** Datos de la cuenta para transferir, cada uno con su botón de copiar, y el WhatsApp para el comprobante. */
-function DatosTransferencia({ numero, monto }: { numero: string; monto: number }) {
+/** Datos de la cuenta para transferir, cada uno con su botón de copiar, y dónde subir el comprobante. */
+function DatosTransferencia({ numero, monto, clave, subido }: { numero: string; monto: number; clave: string; subido: boolean }) {
   const c = transferencia.cuenta;
   const filas: [string, string, boolean][] = [
     ["Monto", monto ? formatearPrecio(monto) : "", false],
@@ -184,18 +191,118 @@ function DatosTransferencia({ numero, monto }: { numero: string; monto: number }
           ))}
       </dl>
       <p className="mt-4 text-[14px] leading-relaxed text-tinta/75">Pasá el monto exacto, así lo encontramos rápido.</p>
-      {sitio.whatsapp.numero && (
-        <div className="text-center">
-          <a
-            href={`https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(mensaje)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-primario mt-5 inline-flex items-center gap-2"
-          >
-            <IconoWhatsapp width={18} height={18} />
-            Mandar el comprobante
-          </a>
-        </div>
+      {/* Con la clave del pedido (está en este navegador) lo sube acá; si no, queda el WhatsApp de siempre. */}
+      {clave && numero ? (
+        <SubirComprobante numero={numero} clave={clave} subidoAntes={subido} linkWhatsapp={sitio.whatsapp.numero ? `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(mensaje)}` : ""} />
+      ) : (
+        sitio.whatsapp.numero && (
+          <div className="text-center">
+            <a
+              href={`https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(mensaje)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primario mt-5 inline-flex items-center gap-2"
+            >
+              <IconoWhatsapp width={18} height={18} />
+              Mandar el comprobante
+            </a>
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
+/** Achica fotos muy pesadas (Vercel no acepta más de 4,5 MB). Los PDF van tal cual. */
+async function archivoParaSubir(archivo: File, maxBytes = 4_000_000): Promise<Blob> {
+  if (archivo.size <= maxBytes || !archivo.type.startsWith("image/")) return archivo;
+  try {
+    const bmp = await createImageBitmap(archivo);
+    const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * k);
+    canvas.height = Math.round(bmp.height * k);
+    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    return await new Promise((ok, mal) => canvas.toBlob((b) => (b ? ok(b) : mal(new Error("No se pudo achicar"))), "image/jpeg", 0.85));
+  } catch {
+    return archivo;
+  }
+}
+
+function SubirComprobante({ numero, clave, subidoAntes, linkWhatsapp }: { numero: string; clave: string; subidoAntes: boolean; linkWhatsapp: string }) {
+  const textos = transferencia.comprobante;
+  const [estado, setEstado] = useState<"nada" | "subiendo" | "listo">(subidoAntes ? "listo" : "nada");
+  const [error, setError] = useState("");
+  const [nombre, setNombre] = useState("");
+  useEffect(() => {
+    if (subidoAntes) setEstado("listo");
+  }, [subidoAntes]);
+
+  async function subir(archivo?: File) {
+    if (!archivo) return;
+    setError("");
+    setNombre(archivo.name);
+    setEstado("subiendo");
+    try {
+      const datos = new FormData();
+      datos.append("numero", numero);
+      datos.append("clave", clave);
+      const blob = await archivoParaSubir(archivo);
+      datos.append("archivo", blob, blob === archivo ? archivo.name : archivo.name.replace(/\.[^.]+$/, "") + ".jpg");
+      const res = await fetch("/api/comprobante", { method: "POST", body: datos });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!json.ok) throw new Error(json.error || "No pudimos guardarlo. Probá de nuevo o mandalo por WhatsApp.");
+      setEstado("listo");
+      try {
+        const g = JSON.parse(window.localStorage.getItem(CLAVE_ULTIMO_PEDIDO) || "null");
+        if (g?.numero === numero) window.localStorage.setItem(CLAVE_ULTIMO_PEDIDO, JSON.stringify({ ...g, comprobanteSubido: true }));
+      } catch {
+        // sin almacenamiento
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No pudimos guardarlo.");
+      setEstado("nada");
+    }
+  }
+
+  const input = (
+    <input
+      type="file"
+      accept="image/*,application/pdf"
+      className="sr-only"
+      onChange={(e) => {
+        subir(e.target.files?.[0]);
+        e.target.value = "";
+      }}
+    />
+  );
+
+  return (
+    <div className="mt-6 border-t border-tinta/10 pt-6 text-center">
+      {estado === "listo" ? (
+        <>
+          <p className="text-[15px] leading-relaxed text-tinta/85">{textos.listo}</p>
+          <label className="mt-3 inline-block cursor-pointer text-[13px] uppercase tracking-marca text-tinta/60 underline underline-offset-4">
+            {textos.otro}
+            {input}
+          </label>
+        </>
+      ) : (
+        <>
+          <label className={`btn-primario inline-flex cursor-pointer items-center gap-2 ${estado === "subiendo" ? "pointer-events-none opacity-60" : ""}`}>
+            {estado === "subiendo" ? textos.subiendo : textos.boton}
+            {input}
+          </label>
+          <p className="mt-3 text-[14px] text-tinta/70">{estado === "subiendo" && nombre ? nombre : textos.ayuda}</p>
+          {error && <p className="mt-2 text-[14px] text-marron">{error}</p>}
+          {linkWhatsapp && (
+            <a href={linkWhatsapp} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 text-[13px] uppercase tracking-marca text-tinta/60 underline underline-offset-4">
+              <IconoWhatsapp width={14} height={14} />
+              {textos.whatsapp}
+            </a>
+          )}
+        </>
       )}
     </div>
   );

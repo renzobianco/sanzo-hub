@@ -3448,6 +3448,12 @@ table.table {
 }
 @media (prefers-reduced-motion: reduce) { .wa-retiro { animation: none; } }
 
+/* Comprobante de transferencia en Pedidos web */
+.comprobantes { border: 1px solid rgba(47, 93, 134, .25); background: #f1f6fa; border-radius: 10px; padding: 10px 12px; }
+.comprobante-item { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.comprobante-item img, .comprobante-pdf { width: 64px; height: 64px; border-radius: 6px; border: 1px solid rgba(0,0,0,.1); background: #fff; object-fit: cover; flex-shrink: 0; }
+.comprobante-pdf { display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; color: #B5533C; letter-spacing: .05em; }
+
 /* ---------- Competencia y oportunidades ---------- */
 .mt-12 {
   margin-top: 12px;

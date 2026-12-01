@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { PageHeader, ConfirmDialog, EmptyState, Segmented, Modal, Field } from '../components/ui/Primitives.jsx'
-import { IconCheck, IconX, IconPhone, IconRefresh, IconTrash, IconShip, IconDownload, IconAlert } from '../components/ui/Icons.jsx'
+import { IconCheck, IconX, IconPhone, IconRefresh, IconTrash, IconShip, IconDownload, IconAlert, IconUpload } from '../components/ui/Icons.jsx'
+import { esPdf, subirComprobante } from '../lib/comprobantes.js'
 import { bajarPdf, llamarCorreo } from '../lib/correo.js'
 import { PUNTOS_RETIRO } from '../lib/entrega.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
@@ -18,6 +19,8 @@ const ESTADOS = {
   revisar: { label: 'Revisar monto', bg: '#f0c8bc', color: '#B5533C' },
   cancelado: { label: 'Cancelado', bg: 'var(--beige-soft)', color: 'var(--muted)' },
 }
+
+const COMPROBANTE_RECIBIDO = { label: 'Comprobante recibido', bg: '#dbe8f3', color: '#2f5d86' }
 
 const cerrado = (o) => o.aplicado || o.estado === 'cancelado' || o.estado === 'rechazado'
 
@@ -405,7 +408,9 @@ function Stat({ label, value, sub }) {
 
 function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenerarEnvio }) {
   const c = o.cliente || {}
-  const est = ESTADOS[o.estado] || ESTADOS.a_coordinar
+  const comprobantes = Array.isArray(o.comprobantes) ? o.comprobantes : []
+  // Transferencia con comprobante subido: se destaca para revisarlo y confirmar.
+  const est = o.estado === 'transferencia' && !o.aplicado && comprobantes.length ? COMPROBANTE_RECIBIDO : ESTADOS[o.estado] || ESTADOS.a_coordinar
   // Si retira en persona, el chat se abre con el mensaje para coordinar el día y la hora.
   const retira = c.entrega === 'retiro' && o.estado !== 'cancelado' && o.estado !== 'rechazado'
   // Se quedó antes de pagar o el pago no pasó: recuadro para escribirle con el mensaje ya armado.
@@ -521,6 +526,8 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
 
       {c.notas && <p className="muted small">“{c.notas}”</p>}
 
+      {o.medioPago === 'transferencia' && <ComprobantesTransferencia order={o} comprobantes={comprobantes} />}
+
       {/* "Generar envío" sacado (Santino, 2026-11-29: no aporta nada). Si un pedido ya tiene envío generado, se sigue viendo el seguimiento y la etiqueta. */}
       {o.estado !== 'cancelado' && o.estado !== 'rechazado' && c.entrega !== 'retiro' && o.envioCorreo?.tracking && !o.envioCorreo?.anulado && <EnvioCorreo order={o} onGenerar={onGenerarEnvio} />}
 
@@ -560,7 +567,7 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
           ) : o.estado === 'revisar' ? (
             <span className="neg">MP cobró {fmtARS(o.pago?.monto)}: no coincide con el total</span>
           ) : o.medioPago === 'transferencia' ? (
-            'Paga por transferencia: confirmá cuando llegue la plata'
+            comprobantes.length ? 'Revisá el comprobante y que la plata esté en la cuenta' : 'Paga por transferencia: confirmá cuando llegue la plata'
           ) : o.pagoOnline ? (
             'Pago online con Mercado Pago'
           ) : (
@@ -590,6 +597,60 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Comprobantes de la transferencia: los que subió el cliente en la web (o nosotros, si lo mandó por WhatsApp). */
+function ComprobantesTransferencia({ order: o, comprobantes }) {
+  const { updateItem, currentUser, notify } = useApp()
+  const [subiendo, setSubiendo] = useState(false)
+  const subir = async (file) => {
+    if (!file) return
+    setSubiendo(true)
+    try {
+      const nuevo = await subirComprobante(file, o.numero || o.id, currentUser)
+      updateItem('webOrders', o.id, (prev) => ({ comprobantes: [...(Array.isArray(prev.comprobantes) ? prev.comprobantes : []), nuevo] }))
+      notify('Comprobante guardado en el pedido')
+    } catch (e) {
+      notify('No se pudo subir el comprobante: ' + (e?.message || e), 'error')
+    } finally {
+      setSubiendo(false)
+    }
+  }
+  return (
+    <div className="comprobantes">
+      <div className="row between" style={{ alignItems: 'center', gap: 8 }}>
+        <div className="small strong">Comprobante de transferencia</div>
+        <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer', opacity: subiendo ? 0.6 : 1 }} title="Si te lo mandó por WhatsApp, subilo acá para tenerlo en el pedido">
+          <IconUpload /> {subiendo ? 'Subiendo…' : comprobantes.length ? 'Sumar otro' : 'Subir'}
+          <input type="file" accept="image/*,application/pdf" style={{ display: 'none' }} disabled={subiendo} onChange={(e) => { subir(e.target.files?.[0]); e.target.value = '' }} />
+        </label>
+      </div>
+      {comprobantes.length === 0 ? (
+        <div className="muted small" style={{ marginTop: 4 }}>Todavía no lo subió. Lo puede subir desde la web después de pagar.</div>
+      ) : (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 8 }}>
+          {comprobantes.map((cp, i) => (
+            <a key={cp.url || i} href={cp.url} target="_blank" rel="noreferrer" className="comprobante-item">
+              {esPdf(cp) ? (
+                <span className="comprobante-pdf">PDF</span>
+              ) : (
+                <img src={cp.url} alt={`Comprobante ${i + 1}`} />
+              )}
+              <span className="small">
+                <span style={{ textDecoration: 'underline' }}>Ver comprobante{comprobantes.length > 1 ? ` ${i + 1}` : ''}</span>
+                <span className="muted" style={{ display: 'block' }}>{fmtCuando(cp.subidoAt)}{cp.por ? ` · subido por ${cp.por}` : ' · lo subió el cliente'}</span>
+              </span>
+            </a>
+          ))}
+        </div>
+      )}
+      {comprobantes.length > 0 && !o.aplicado && (
+        <div className="muted small" style={{ marginTop: 8 }}>
+          Fijate que el monto sea {fmtARS(o.total)} y que la plata ya esté en la cuenta. Después tocá Confirmar venta.
+        </div>
+      )}
     </div>
   )
 }

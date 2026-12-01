@@ -892,6 +892,15 @@ export const transferencia = {
   },
   /** Mensaje de WhatsApp para mandar el comprobante. {numero} y {monto} se completan solos. */
   mensajeWhatsapp: "Hola sanzo! Te mando el comprobante de la transferencia del pedido {numero} ({monto}).",
+  /** Subir el comprobante en /gracias (Santino, 2026-12-01): queda en Pedidos web del Hub para verificarlo. */
+  comprobante: {
+    boton: "Subir comprobante",
+    ayuda: "Foto, captura o PDF del banco.",
+    subiendo: "Subiendo…",
+    listo: "Recibimos tu comprobante. Lo revisamos y preparamos tu pedido.",
+    otro: "Subir otro",
+    whatsapp: "O mandalo por WhatsApp",
+  },
 };
 
 export const ofertaChapita = {

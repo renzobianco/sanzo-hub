@@ -140,6 +140,74 @@ export function esImagenNuestra(url: string) {
 export interface Transferencia {
   monto: number;
   descuento: number;
+  /** Clave al azar del pedido: solo quien hizo el pedido (la tiene en su navegador) puede subir el comprobante. */
+  clave?: string;
+}
+
+// ---- Comprobantes de transferencia ----
+// Se guardan en el bucket que ya existe para el Calendario del Hub (sanzo-content-media, público,
+// ver sanzo-hub/supabase/migrations/003_content_media_storage.sql), carpeta comprobantes/, así no hace
+// falta SQL nuevo. El nombre lleva una parte al azar larga: el link no se puede adivinar.
+export const BUCKET_COMPROBANTES = "sanzo-content-media";
+/** Hasta cuántos comprobantes se pueden subir por pedido (por si manda uno equivocado o paga en dos partes). */
+export const MAX_COMPROBANTES = 5;
+
+export interface Comprobante {
+  url: string;
+  /** "imagen" o "pdf": el Hub muestra la miniatura o el botón para abrir el PDF. */
+  tipo: "imagen" | "pdf";
+  nombre: string;
+  subidoAt: string;
+}
+
+export async function subirArchivoComprobante(archivo: Blob, numero: string, extension: string): Promise<string> {
+  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const mes = new Date().toISOString().slice(0, 7);
+  const ruta = `comprobantes/${mes}/${numero}_${crypto.randomUUID()}.${extension}`;
+  const res = await fetch(`${baseSupabase()}/storage/v1/object/${BUCKET_COMPROBANTES}/${ruta}`, {
+    method: "POST",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": archivo.type, "x-upsert": "false" },
+    body: archivo,
+  });
+  if (!res.ok) throw new Error(`Supabase Storage ${res.status}: ${await res.text()}`);
+  return `${baseSupabase()}/storage/v1/object/public/${BUCKET_COMPROBANTES}/${ruta}`;
+}
+
+/** Pedido crudo (con la clave del comprobante y lo que fue sumando el Hub). */
+async function leerPayload(numero: string): Promise<Record<string, unknown> | null> {
+  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const res = await fetch(`${baseSupabase()}/rest/v1/sanzo_web_orders?id=eq.${encodeURIComponent(numero)}&select=payload`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
+  const filas = (await res.json()) as { payload: Record<string, unknown> }[];
+  return filas[0]?.payload ?? null;
+}
+
+/** ¿Este pedido existe, es por transferencia y la clave coincide? Devuelve el pedido o un motivo. */
+export async function pedidoParaComprobante(numero: string, clave: string) {
+  const p = await leerPayload(numero);
+  if (!p || p.medioPago !== "transferencia" || typeof p.claveComprobante !== "string" || p.claveComprobante !== clave) return { error: "no-existe" as const };
+  const previos = Array.isArray(p.comprobantes) ? (p.comprobantes as Comprobante[]) : [];
+  if (previos.length >= MAX_COMPROBANTES) return { error: "lleno" as const };
+  return { pedido: p };
+}
+
+/** Suma el comprobante al pedido (se vuelve a leer justo antes, así no pisa lo que haya cambiado el Hub). */
+export async function sumarComprobante(numero: string, c: Comprobante) {
+  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const p = await leerPayload(numero);
+  if (!p) throw new Error("El pedido no existe");
+  const previos = Array.isArray(p.comprobantes) ? (p.comprobantes as Comprobante[]) : [];
+  const payload = { ...p, comprobantes: [...previos, c] };
+  const ahora = new Date().toISOString();
+  const res = await fetch(`${baseSupabase()}/rest/v1/sanzo_web_orders?id=eq.${encodeURIComponent(numero)}`, {
+    method: "PATCH",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ payload, updated_at: ahora }),
+  });
+  if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
 }
 
 /** Guarda el pedido en "Pedidos web" del Hub. Si falla, solo queda en los logs: el pedido ya salió por mail. */
@@ -184,6 +252,8 @@ export async function guardarPedidoEnHub(numero: string, c: DatosCheckout, t: To
     // Con transferencia, el total es lo que tiene que transferir (ya con el descuento).
     total: transf ? transf.monto : t.total,
     ...(transf ? { descuentoTransferencia: transf.descuento, totalSinDescuento: t.total } : {}),
+    // Clave para que el cliente suba el comprobante desde /gracias (el Hub no la muestra).
+    ...(transf?.clave ? { claveComprobante: transf.clave } : {}),
     ventas: ventasDelPedido(numero, c, t, !!linkPago, transf),
     // Datos para mandar la compra a Meta (lib/meta/capi.ts) cuando se aprueba el pago.
     ...(meta ? { meta } : {}),
