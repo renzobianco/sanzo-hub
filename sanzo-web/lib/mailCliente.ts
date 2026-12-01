@@ -95,3 +95,45 @@ export async function mandarConfirmacionAlCliente(p: PedidoGuardado) {
     console.error(`[mail-cliente] No se pudo mandar la confirmación del pedido ${p.numero} a ${para}`, err);
   }
 }
+
+export const SEGUIMIENTO_CORREO = "https://www.correoargentino.com.ar/formularios/e-commerce";
+
+function armarSeguimiento(p: PedidoGuardado, codigo: string) {
+  const nombre = p.cliente.nombre.trim().split(/\s+/)[0] || "";
+  const destino = p.cliente.entrega === "sucursal" ? " a la sucursal" : "";
+  const html = `
+<div style="background:#F4EDE3;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#251D16">
+  <div style="max-width:560px;margin:0 auto">
+    <img src="${urlSitio()}/logo-sanzo.png" alt="sanzo" width="120" style="display:block;margin:0 auto 28px;width:120px;height:auto">
+    <p style="margin:0;text-align:center;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#946037">Pedido ${esc(p.numero)}</p>
+    <h1 style="margin:10px 0 0;text-align:center;font-weight:400;font-size:24px;letter-spacing:2px;text-transform:uppercase">Tu pedido ya salió</h1>
+    <p style="margin:24px 0 0;font-size:16px;line-height:1.6">Hola${nombre ? ` ${esc(nombre)}` : ""}, ya dejamos tu pedido en Correo Argentino${destino}. Este es tu código de seguimiento:</p>
+    <p style="margin:20px 0 0;text-align:center"><span style="display:inline-block;border:1px solid #A39282;padding:10px 20px;font-size:18px;letter-spacing:2px">${esc(codigo)}</span></p>
+    <p style="margin:24px 0 0;text-align:center"><a href="${SEGUIMIENTO_CORREO}" style="display:inline-block;background:#946037;color:#F4EDE3;text-decoration:none;padding:12px 24px;font-size:13px;letter-spacing:2px;text-transform:uppercase">Seguir mi envío</a></p>
+    <p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#6b5d50;text-align:center">En la página del Correo elegí "Origen Nacional - Destino Nacional" y pegá el código. Puede tardar unas horas en aparecer.</p>
+    <p style="margin:28px 0 0;font-size:15px;line-height:1.6">Gracias por elegir sanzo para sus paseos.</p>
+    <p style="margin:24px 0 0;font-size:12px;color:#6b5d50;text-align:center">Si tenés alguna duda, respondé este mail o escribinos por Instagram @${esc(sitio.redes.instagram)}.</p>
+  </div>
+</div>`;
+  const texto = [
+    `Hola${nombre ? ` ${nombre}` : ""}, ya dejamos tu pedido ${p.numero} en Correo Argentino${destino}.`,
+    "",
+    `Tu código de seguimiento es ${codigo}`,
+    `Lo podés seguir acá: ${SEGUIMIENTO_CORREO} (elegí "Origen Nacional - Destino Nacional" y pegá el código).`,
+    "",
+    "Gracias por elegir sanzo para sus paseos.",
+  ].join("\n");
+  return { html, texto };
+}
+
+/** Mail al cliente con el código de seguimiento, cuando dejamos el paquete en el Correo. Tira error si no se pudo. */
+export async function mandarSeguimientoAlCliente(p: PedidoGuardado, codigo: string) {
+  const usuario = process.env.GMAIL_USUARIO?.trim();
+  const clave = process.env.GMAIL_CLAVE_APP?.replace(/\s+/g, "");
+  const para = p.cliente.email?.trim();
+  if (!usuario || !clave) throw new Error("Falta configurar el Gmail de sanzo en Vercel.");
+  if (!para) throw new Error("El pedido no tiene mail.");
+  const transporte = nodemailer.createTransport({ service: "gmail", auth: { user: usuario, pass: clave } });
+  const { html, texto } = armarSeguimiento(p, codigo);
+  await transporte.sendMail({ from: `sanzo <${usuario}>`, to: para, subject: `Tu pedido ${p.numero} ya salió 🐾`, html, text: texto });
+}

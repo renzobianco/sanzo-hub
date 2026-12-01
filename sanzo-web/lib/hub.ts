@@ -226,6 +226,18 @@ export async function leerPedidoEnHub(numero: string): Promise<PedidoGuardado | 
   return filas[0]?.payload ?? null;
 }
 
+/** Códigos de seguimiento que el Hub cargó en las ventas de un pedido web (los pone al subir el rótulo). */
+export async function seguimientosDelPedido(numero: string): Promise<string[]> {
+  if (!hubActivo()) return [];
+  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const res = await fetch(`${baseSupabase()}/rest/v1/sanzo_sales?payload->>webOrderId=eq.${encodeURIComponent(numero)}&select=payload->>seguimiento`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+  });
+  if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
+  const filas = (await res.json()) as { seguimiento: string | null }[];
+  return filas.map((f) => f.seguimiento || "").filter(Boolean);
+}
+
 export interface PedidoGuardado {
   numero: string;
   cliente: DatosCheckout;
