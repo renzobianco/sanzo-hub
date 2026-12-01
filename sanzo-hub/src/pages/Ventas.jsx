@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
-import { PageHeader, Modal, ConfirmDialog, EmptyState, Field, MoneyInput, SaleStatus } from '../components/ui/Primitives.jsx'
-import { IconPlus, IconEdit, IconTrash, IconSearch, IconAlert, IconX } from '../components/ui/Icons.jsx'
+import { PageHeader, Modal, ConfirmDialog, EmptyState, Field, MoneyInput, Segmented } from '../components/ui/Primitives.jsx'
+import { IconPlus, IconEdit, IconTrash, IconSearch, IconAlert, IconX, IconCheck, IconShip, IconChevronDown, IconPin } from '../components/ui/Icons.jsx'
 import { CHANNELS, PAYMENT_METHODS, SALE_STATUSES } from '../data/defaults.js'
-import { fmtARS, fmtDate, fmtNum, todayISO } from '../utils/format.js'
-import { saleTotal, sumSales, sumUnits, inRange, normalizeHandle, countPurchases } from '../utils/calc.js'
+import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../utils/format.js'
+import { saleTotal, sumSales, inRange, normalizeHandle, countPurchases, purchaseKey } from '../utils/calc.js'
+import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 
 const emptyForm = (products) => ({
   date: todayISO(),
@@ -17,41 +18,162 @@ const emptyForm = (products) => ({
   clientHandle: '',
   shipping: '',
   status: 'Pagado',
+  destino: '',
   notes: '',
 })
+
+const FILTROS_VACIOS = { q: '', productId: '', channel: '', from: '', to: '' }
+
+// Rango de fechas de cada atajo (desde, hasta) en formato AAAA-MM-DD.
+function rangoPeriodo(periodo) {
+  const hoy = todayISO()
+  const mes = hoy.slice(0, 7)
+  if (periodo === '7d') return [addDays(hoy, -6), hoy]
+  if (periodo === 'mes') return [`${mes}-01`, hoy]
+  if (periodo === 'mesAnt') {
+    const d = parseISO(`${mes}-01`)
+    d.setDate(0) // último día del mes anterior
+    const fin = toISO(d)
+    return [`${fin.slice(0, 7)}-01`, fin]
+  }
+  return [null, null]
+}
+
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+// "Hoy", "Ayer", "Lunes 28 de noviembre" (con el año si no es este).
+function tituloDia(iso) {
+  const hoy = todayISO()
+  if (iso === hoy) return 'Hoy'
+  if (iso === addDays(hoy, -1)) return 'Ayer'
+  const d = parseISO(iso)
+  if (!d) return 'Sin fecha'
+  const t = `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}${iso.slice(0, 4) !== hoy.slice(0, 4) ? ` de ${iso.slice(0, 4)}` : ''}`
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
+function haceDias(iso) {
+  const d = parseISO(iso)
+  if (!d) return ''
+  const n = Math.round((parseISO(todayISO()) - d) / 86400000)
+  if (n <= 1) return ''
+  return `hace ${n} días`
+}
+
+const horaDe = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' h' : '')
+
+// Junta las líneas cargadas en "compras": un pedido web es una compra; si no, la misma persona el mismo día
+// (misma regla que el conteo de ventas: un combo = 1, 1 por persona por día).
+function armarCompras(sales, webOrders, productName) {
+  const pedidos = new Map(webOrders.map((o) => [o.id, o]))
+  const map = new Map()
+  for (const s of sales) {
+    const key = s.webOrderId ? `o:${s.webOrderId}` : purchaseKey(s)
+    if (!map.has(key)) map.set(key, { key, lineas: [] })
+    map.get(key).lineas.push(s)
+  }
+  return [...map.values()]
+    .map((g) => {
+      const lineas = g.lineas.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))
+      const s0 = lineas[0]
+      const pedido = s0.webOrderId ? pedidos.get(s0.webOrderId) : null
+      const c = pedido?.cliente || {}
+      // Qué pidió: del pedido web tal cual lo eligió (un kit es una línea, no seis piezas); si no, las ventas cargadas.
+      const items = pedido?.items?.length
+        ? pedido.items.map((it) => ({ cant: Number(it.cantidad) || 1, nombre: it.nombre, detalle: [it.opcion, it.personalizacion && `Personalizado: ${it.personalizacion}`].filter(Boolean).join(' · ') }))
+        : lineas.map((s) => ({ cant: Number(s.qty) || 1, nombre: productName(s.productId), detalle: '' }))
+      let destino = null
+      if (pedido) destino = destinoPedido(pedido)
+      else {
+        const txt = lineas.map((s) => s.destino).find(Boolean)
+        if (txt) destino = { linea: txt, lugar: '', retira: /retir/i.test(txt) }
+        else if (lineas.some((s) => s.channel === 'En persona')) destino = { linea: 'Entrega en persona', lugar: '', retira: true }
+      }
+      const notas = [...new Set(lineas.map((s) => s.notes).filter((n) => n && !/^Pedido web /.test(n)))]
+      const despachada = lineas.every(estaDespachada)
+      const handle = lineas.map((s) => s.clientHandle).find(Boolean)
+      return {
+        key: g.key,
+        lineas,
+        pedido,
+        date: s0.date,
+        createdAt: s0.createdAt,
+        nombre: c.nombre || lineas.map((s) => s.clientName).find(Boolean) || '',
+        handle: handle ? normalizeHandle(handle) : '',
+        celular: c.celular || '',
+        canal: s0.channel,
+        pago: s0.payment,
+        items,
+        destino,
+        notas,
+        total: sumSales(lineas),
+        despachada,
+        despachadaEl: despachada ? lineas.map((s) => s.despachadoAt).filter(Boolean).sort().pop() : '',
+      }
+    })
+    .sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')))
+}
 
 export default function Ventas() {
   const { state, addSale, updateSale, removeSale, notify } = useApp()
   const { sales, products } = state
+  const webOrders = state.webOrders
   const [modal, setModal] = useState(null) // null | 'new' | sale
   const [toDelete, setToDelete] = useState(null)
   const [restoreStock, setRestoreStock] = useState(true)
-  const [filters, setFilters] = useState({ q: '', productId: '', channel: '', status: '', from: '', to: '' })
+  const [periodo, setPeriodo] = useState('7d')
+  const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'listo'
+  const [filters, setFilters] = useState(FILTROS_VACIOS)
+  const [masFiltros, setMasFiltros] = useState(false)
+  const [abiertas, setAbiertas] = useState(() => new Set())
+  const [marcarTodas, setMarcarTodas] = useState(false)
 
   const productName = (id) => products.find((p) => p.id === id)?.name || '—'
 
-  const filtered = useMemo(() => {
-    const q = filters.q.trim().toLowerCase()
-    return sales
-      .filter((s) => {
-        if (filters.productId && s.productId !== filters.productId) return false
-        if (filters.channel && s.channel !== filters.channel) return false
-        if (filters.status && s.status !== filters.status) return false
-        if (!inRange(s.date, filters.from || null, filters.to || null)) return false
-        if (q) {
-          const hay = `${s.clientName || ''} ${s.clientHandle || ''} ${s.notes || ''} ${productName(s.productId)} ${s.payment || ''}`.toLowerCase()
-          if (!hay.includes(q)) return false
-        }
-        return true
-      })
-      .sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')))
-  }, [sales, filters, products])
+  // Fechas a mano (Más filtros) pisan el atajo.
+  const [desde, hasta] = filters.from || filters.to ? [filters.from || null, filters.to || null] : rangoPeriodo(periodo)
 
-  const total = sumSales(filtered)
-  const units = sumUnits(filtered)
-  const compras = countPurchases(filtered)
-  const ticket = compras ? total / compras : 0
-  const hasFilters = Object.values(filters).some(Boolean)
+  const delPeriodo = useMemo(() => {
+    const q = filters.q.trim().toLowerCase()
+    return sales.filter((s) => {
+      if (filters.productId && s.productId !== filters.productId) return false
+      if (filters.channel && s.channel !== filters.channel) return false
+      if (!inRange(s.date, desde, hasta)) return false
+      if (q) {
+        const hay = `${s.clientName || ''} ${s.clientHandle || ''} ${s.notes || ''} ${s.destino || ''} ${productName(s.productId)} ${s.payment || ''}`.toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+  }, [sales, filters, products, desde, hasta])
+
+  const comprasPeriodo = useMemo(() => armarCompras(delPeriodo, webOrders || [], productName), [delPeriodo, webOrders, products])
+  const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? !g.despachada : despacho === 'listo' ? g.despachada : true))
+  const pendientes = comprasPeriodo.filter((g) => !g.despachada)
+
+  // Agrupadas por día, para ver de un vistazo de cuándo es cada una.
+  const porDia = useMemo(() => {
+    const dias = []
+    for (const g of compras) {
+      const last = dias[dias.length - 1]
+      if (last && last.date === g.date) last.compras.push(g)
+      else dias.push({ date: g.date, compras: [g] })
+    }
+    return dias
+  }, [compras])
+
+  const total = sumSales(delPeriodo)
+  const nCompras = countPurchases(delPeriodo)
+  const ticket = nCompras ? total / nCompras : 0
+  const hayFiltrosExtra = Object.values(filters).some(Boolean)
+  const nombrePeriodo = filters.from || filters.to ? 'en esas fechas' : { '7d': 'en los últimos 7 días', mes: 'este mes', mesAnt: 'el mes anterior', todo: 'en total' }[periodo]
+
+  const setDespachada = (g, si) => {
+    const hoy = todayISO()
+    const status = si ? (g.destino?.retira ? 'Entregado' : 'Enviado') : 'Pagado'
+    for (const s of g.lineas) updateSale(s.id, { status, despachadoAt: si ? hoy : '' })
+  }
 
   const onSave = (data, id) => {
     if (id) {
@@ -64,120 +186,161 @@ export default function Ventas() {
     setModal(null)
   }
 
+  const toggleAbierta = (key) =>
+    setAbiertas((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+
   return (
     <div>
-      <PageHeader eyebrow="Ventas" title="Ventas" subtitle="Cada venta que registrás descuenta el stock automáticamente y alimenta clientes, gráficos y objetivos.">
+      <PageHeader eyebrow="Ventas" title="Ventas" subtitle="Cada compra con su fecha, qué pidió, a dónde va y si ya salió. Las ventas que cargás descuentan el stock solas.">
         <button className="btn btn-primary" onClick={() => setModal('new')}>
           <IconPlus /> Nueva venta
         </button>
       </PageHeader>
 
-      <div className="grid grid-4 mb-16">
-        <Stat label={hasFilters ? 'Total del período filtrado' : 'Total vendido'} value={fmtARS(total)} tone="pos" />
-        <Stat label="Ticket promedio" value={fmtARS(ticket)} />
-        <Stat label="Ventas" value={fmtNum(compras)} />
-        <Stat label="Unidades" value={fmtNum(units)} />
+      <div className="ventas-periodo mb-16">
+        <Segmented
+          value={filters.from || filters.to ? '' : periodo}
+          onChange={(v) => {
+            setPeriodo(v)
+            setFilters((f) => ({ ...f, from: '', to: '' }))
+          }}
+          options={[
+            { value: '7d', label: 'Últimos 7 días' },
+            { value: 'mes', label: 'Este mes' },
+            { value: 'mesAnt', label: 'Mes anterior' },
+            { value: 'todo', label: 'Todo' },
+          ]}
+        />
+        <span className="muted small">{desde || hasta ? `${desde ? fmtDate(desde) : '…'} al ${hasta ? fmtDate(hasta) : 'hoy'}` : 'Desde la primera venta'}</span>
+      </div>
+
+      <div className="grid grid-4 mb-16 ventas-stats">
+        <Stat label="Vendido" value={fmtARS(total)} sub={nombrePeriodo} tone="pos" />
+        <Stat label="Ventas" value={fmtNum(nCompras)} sub="1 por persona por día" />
+        <Stat label="Por despachar" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Tocá para verlas' : 'Todo despachado'} tone={pendientes.length ? 'warn' : 'pos'} onClick={pendientes.length ? () => setDespacho('pendiente') : undefined} />
+        <Stat label="Ticket promedio" value={fmtARS(ticket)} sub="Por venta" />
       </div>
 
       <div className="card">
         <div className="toolbar">
+          <Segmented
+            value={despacho}
+            onChange={setDespacho}
+            options={[
+              { value: '', label: 'Todas' },
+              { value: 'pendiente', label: `Por despachar${pendientes.length ? ` (${pendientes.length})` : ''}` },
+              { value: 'listo', label: 'Despachadas' },
+            ]}
+          />
           <div className="search">
             <IconSearch />
-            <input className="input" placeholder="Buscar cliente, @usuario, nota…" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
+            <input className="input" placeholder="Buscar cliente, @usuario, dirección…" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
           </div>
-          <select className="select" value={filters.productId} onChange={(e) => setFilters({ ...filters, productId: e.target.value })}>
-            <option value="">Todos los productos</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          <select className="select" value={filters.channel} onChange={(e) => setFilters({ ...filters, channel: e.target.value })}>
-            <option value="">Todos los canales</option>
-            {CHANNELS.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-          <select className="select" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
-            <option value="">Todos los estados</option>
-            {SALE_STATUSES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-          <input className="input" type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} title="Desde" />
-          <input className="input" type="date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} title="Hasta" />
-          {hasFilters && (
-            <button className="btn btn-ghost btn-sm" onClick={() => setFilters({ q: '', productId: '', channel: '', status: '', from: '', to: '' })}>
+          <button className={`btn btn-ghost btn-sm ${masFiltros ? 'active' : ''}`} onClick={() => setMasFiltros((x) => !x)}>
+            Más filtros <IconChevronDown style={{ transform: masFiltros ? 'rotate(180deg)' : 'none' }} />
+          </button>
+          {hayFiltrosExtra && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setFilters(FILTROS_VACIOS)}>
               <IconX /> Limpiar
             </button>
           )}
         </div>
+        {masFiltros && (
+          <div className="toolbar">
+            <select className="select" value={filters.productId} onChange={(e) => setFilters({ ...filters, productId: e.target.value })}>
+              <option value="">Todos los productos</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <select className="select" value={filters.channel} onChange={(e) => setFilters({ ...filters, channel: e.target.value })}>
+              <option value="">Todos los canales</option>
+              {CHANNELS.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <label className="small muted row" style={{ gap: 6 }}>
+              Desde <input className="input" type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
+            </label>
+            <label className="small muted row" style={{ gap: 6 }}>
+              Hasta <input className="input" type="date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
+            </label>
+          </div>
+        )}
+
+        {despacho === 'pendiente' && compras.length > 1 && (
+          <div className="banner ventas-banner">
+            <IconShip />
+            <span style={{ flex: 1 }}>
+              {fmtNum(compras.length)} ventas sin marcar como despachadas {nombrePeriodo}. Si son viejas y ya salieron, las podés marcar todas juntas.
+            </span>
+            <button className="btn btn-ghost btn-sm" onClick={() => setMarcarTodas(true)}>
+              <IconCheck /> Marcar todas como despachadas
+            </button>
+          </div>
+        )}
 
         {sales.length === 0 ? (
           <EmptyState title="Todavía no hay ventas" text="Cuando llegue el lote y hagas la primera venta, cargala acá. El stock se descuenta solo." action={() => setModal('new')} actionLabel="Cargar la primera venta" />
-        ) : filtered.length === 0 ? (
-          <EmptyState compact title="Nada con esos filtros" text="Probá con otra búsqueda o limpiá los filtros." />
+        ) : compras.length === 0 ? (
+          <EmptyState
+            compact
+            title={despacho === 'pendiente' ? 'Nada por despachar' : 'No hay ventas acá'}
+            text={despacho === 'pendiente' ? `Todo lo vendido ${nombrePeriodo} ya salió.` : 'Probá con otro período o limpiá los filtros.'}
+          />
         ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Producto</th>
-                  <th>Cliente</th>
-                  <th>Canal</th>
-                  <th>Pago</th>
-                  <th className="num">Total</th>
-                  <th>Estado</th>
-                  <th className="actions"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((s) => (
-                  <tr key={s.id}>
-                    <td className="tabular">{fmtDate(s.date)}</td>
-                    <td>
-                      <div className="cell-title">
-                        {fmtNum(s.qty)} × {productName(s.productId)}
-                      </div>
-                      <div className="cell-sub">
-                        {fmtARS(s.unitPrice)} c/u{Number(s.shipping) > 0 ? ` + envío ${fmtARS(s.shipping)}` : ''}
-                      </div>
-                    </td>
-                    <td>
-                      {s.clientName || s.clientHandle ? (
-                        <>
-                          <div className="cell-title">{s.clientName || `@${normalizeHandle(s.clientHandle)}`}</div>
-                          {s.clientName && s.clientHandle && <div className="cell-sub">@{normalizeHandle(s.clientHandle)}</div>}
-                        </>
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </td>
-                    <td>{s.channel}</td>
-                    <td className="muted">{s.payment}</td>
-                    <td className="num strong">{fmtARS(saleTotal(s))}</td>
-                    <td>
-                      <SaleStatus status={s.status} />
-                    </td>
-                    <td className="actions">
-                      <button className="btn btn-icon" onClick={() => setModal(s)} aria-label="Editar">
-                        <IconEdit />
-                      </button>
-                      <button className="btn btn-icon danger" onClick={() => { setRestoreStock(true); setToDelete(s) }} aria-label="Borrar">
-                        <IconTrash />
-                      </button>
-                    </td>
-                  </tr>
+          <div className="ventas-dias">
+            {porDia.map((d) => (
+              <section key={d.date}>
+                <div className="ventas-dia">
+                  <span className="ventas-dia-titulo">{tituloDia(d.date)}</span>
+                  <span className="muted small">
+                    {fmtDate(d.date)}
+                    {haceDias(d.date) && ` · ${haceDias(d.date)}`} · {fmtNum(d.compras.length)} {d.compras.length === 1 ? 'venta' : 'ventas'} · {fmtARS(d.compras.reduce((a, g) => a + g.total, 0))}
+                  </span>
+                </div>
+                {d.compras.map((g) => (
+                  <Compra
+                    key={g.key}
+                    g={g}
+                    abierta={abiertas.has(g.key)}
+                    onToggle={() => toggleAbierta(g.key)}
+                    onDespachar={(si) => setDespachada(g, si)}
+                    onEdit={(s) => setModal(s)}
+                    onDelete={(s) => {
+                      setRestoreStock(true)
+                      setToDelete(s)
+                    }}
+                    productName={productName}
+                  />
                 ))}
-              </tbody>
-            </table>
+              </section>
+            ))}
           </div>
         )}
       </div>
 
       {modal && <SaleForm key={modal === 'new' ? 'new' : modal.id} sale={modal === 'new' ? null : modal} products={products} onClose={() => setModal(null)} onSave={onSave} />}
+
+      <ConfirmDialog
+        open={marcarTodas}
+        onClose={() => setMarcarTodas(false)}
+        onConfirm={() => {
+          for (const g of compras) setDespachada(g, true)
+          notify(`${fmtNum(compras.length)} ventas marcadas como despachadas`)
+        }}
+        title={`¿Marcar ${fmtNum(compras.length)} ventas como despachadas?`}
+        message="Quedan como Enviado (o Entregado si retiraban en persona). Si alguna no salió, después la desmarcás de a una."
+        confirmLabel="Sí, ya salieron"
+        danger={false}
+      />
 
       <ConfirmDialog
         open={!!toDelete}
@@ -198,13 +361,109 @@ export default function Ventas() {
   )
 }
 
-function Stat({ label, value, tone = '' }) {
+/** Una compra: quién, qué pidió, a dónde va, cuánto y si ya salió. Abajo, las líneas cargadas para editar o borrar. */
+function Compra({ g, abierta, onToggle, onDespachar, onEdit, onDelete, productName }) {
+  const contacto = [g.handle && `@${g.handle}`, g.celular].filter(Boolean).join(' · ')
   return (
-    <div className="card" style={{ padding: '16px 18px' }}>
+    <div className={`venta ${g.despachada ? 'listo' : ''}`}>
+      <div className="venta-quien">
+        <div className="cell-title">{g.nombre || (g.handle ? `@${g.handle}` : <span className="muted">Sin nombre</span>)}</div>
+        {g.nombre && contacto && <div className="cell-sub">{contacto}</div>}
+        <div className="cell-sub">
+          {g.canal}
+          {g.pedido?.numero ? ` · ${g.pedido.numero}` : ''}
+          {g.pedido && g.createdAt ? ` · ${horaDe(g.createdAt)}` : ''}
+        </div>
+      </div>
+
+      <div className="venta-que">
+        {g.items.map((it, i) => (
+          <div key={i} className="venta-item">
+            <span className="strong">
+              {it.cant} × {it.nombre}
+            </span>
+            {it.detalle && <div className="cell-sub">{it.detalle}</div>}
+          </div>
+        ))}
+        {g.notas.map((n, i) => (
+          <div key={`n${i}`} className="cell-sub">
+            “{n}”
+          </div>
+        ))}
+      </div>
+
+      <div className="venta-donde">
+        {g.destino ? (
+          <>
+            <IconPin className="venta-pin" />
+            <div>
+              <div>{g.destino.linea || '—'}</div>
+              {g.destino.lugar && <div className="cell-sub">{g.destino.lugar}</div>}
+            </div>
+          </>
+        ) : (
+          <span className="muted small">Sin dirección cargada</span>
+        )}
+      </div>
+
+      <div className="venta-total">
+        <div className="strong">{fmtARS(g.total)}</div>
+        <div className="cell-sub">{g.pago}</div>
+      </div>
+
+      <div className="venta-acciones">
+        <button
+          className={`despacho ${g.despachada ? 'si' : 'no'}`}
+          onClick={() => onDespachar(!g.despachada)}
+          title={g.despachada ? 'Tocá para volver a Por despachar' : 'Tocá cuando ya salió'}
+        >
+          {g.despachada ? (
+            <>
+              <IconCheck /> {g.destino?.retira ? 'Entregado' : 'Despachado'}
+              {g.despachadaEl && <span className="despacho-fecha">{fmtDate(g.despachadaEl).slice(0, 5)}</span>}
+            </>
+          ) : (
+            <>
+              <IconShip /> {g.destino?.retira ? 'Por entregar' : 'Por despachar'}
+            </>
+          )}
+        </button>
+        <button className="btn btn-icon" onClick={onToggle} aria-label="Ver lo cargado" title="Ver lo cargado (editar o borrar)">
+          <IconChevronDown style={{ transform: abierta ? 'rotate(180deg)' : 'none' }} />
+        </button>
+      </div>
+
+      {abierta && (
+        <div className="venta-lineas">
+          {g.lineas.map((s) => (
+            <div key={s.id} className="venta-linea">
+              <span>
+                {fmtNum(s.qty)} × {productName(s.productId)} <span className="muted">· {fmtARS(s.unitPrice)} c/u{Number(s.shipping) > 0 ? ` + envío ${fmtARS(s.shipping)}` : ''} · {s.status}</span>
+              </span>
+              <span className="row" style={{ gap: 2 }}>
+                <button className="btn btn-icon" onClick={() => onEdit(s)} aria-label="Editar">
+                  <IconEdit />
+                </button>
+                <button className="btn btn-icon danger" onClick={() => onDelete(s)} aria-label="Borrar">
+                  <IconTrash />
+                </button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Stat({ label, value, sub, tone = '', onClick }) {
+  return (
+    <div className={`card ${onClick ? 'hoverable' : ''}`} style={{ padding: '16px 18px', cursor: onClick ? 'pointer' : undefined }} onClick={onClick}>
       <div className="kpi-label">{label}</div>
       <div className={`kpi-value sm ${tone}`} style={{ marginTop: 6 }}>
         {value}
       </div>
+      {sub && <div className="kpi-foot">{sub}</div>}
     </div>
   )
 }
@@ -241,6 +500,7 @@ function SaleForm({ sale, products, onClose, onSave }) {
       clientHandle: f.clientHandle.trim().replace(/^@/, ''),
       shipping: Number(f.shipping) || 0,
       status: f.status,
+      destino: String(f.destino || '').trim(),
       notes: f.notes.trim(),
     }
     onSave(data, sale?.id)
@@ -298,8 +558,11 @@ function SaleForm({ sale, products, onClose, onSave }) {
               ))}
             </select>
           </Field>
+          <Field label="A dónde va" full hint="Dirección y localidad, o “Retira en persona”">
+            <input className="input" placeholder="Ej.: Av. Corrientes 1234, CABA" value={f.destino} onChange={(e) => set('destino', e.target.value)} />
+          </Field>
           <Field label="Notas" full>
-            <textarea className="textarea" placeholder="Color, talle, dirección, lo que sea útil…" value={f.notes} onChange={(e) => set('notes', e.target.value)} />
+            <textarea className="textarea" placeholder="Color, talle, lo que sea útil…" value={f.notes} onChange={(e) => set('notes', e.target.value)} />
           </Field>
         </div>
 

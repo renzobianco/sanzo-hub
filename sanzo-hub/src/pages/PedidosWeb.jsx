@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { PageHeader, ConfirmDialog, EmptyState, Segmented, Modal, Field } from '../components/ui/Primitives.jsx'
 import { IconCheck, IconX, IconPhone, IconRefresh, IconTrash, IconShip, IconDownload, IconAlert } from '../components/ui/Icons.jsx'
 import { bajarPdf, llamarCorreo } from '../lib/correo.js'
+import { PUNTOS_RETIRO } from '../lib/entrega.js'
 import { fmtARS, fmtNum } from '../utils/format.js'
 
 // Pedidos que entran por la tienda (sanzo-web). Los pagados con Mercado Pago se pasan solos a
@@ -409,9 +410,6 @@ function Stat({ label, value, sub }) {
     </div>
   )
 }
-
-// Retiro en persona (sanzo-web/data/envios.ts → retiro.puntos): el pedido trae el id del lugar.
-const PUNTOS_RETIRO = { scalabrini: 'Av. Scalabrini Ortiz 2083', moldes: 'Moldes 1375' }
 
 function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenerarEnvio }) {
   const c = o.cliente || {}
