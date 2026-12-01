@@ -105,7 +105,9 @@ function armarMail(numero: string, c: DatosCheckout, t: Totales, pago: string, t
       ? [`${c.calle} ${c.altura}`, c.pisoDepto && `Piso/depto: ${c.pisoDepto}`, c.referencia && `Referencia: ${c.referencia}`]
           .filter(Boolean)
           .join(" · ")
-      : "—";
+      : c.entrega === "sucursal" && c.calle
+        ? `${c.calle} ${c.altura} (dirección del comprador; va a sucursal)`
+        : "—";
   const zona = detalleEnvio(t.envio) ? ` (${detalleEnvio(t.envio)})` : "";
   const envio = `${textoEnvio(t.envio)}${zona}`;
 

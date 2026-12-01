@@ -470,7 +470,12 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         )}
 
         <Grupo titulo={d.entrega === "domicilio" ? "Dirección de entrega" : d.entrega === "retiro" ? "Algo más" : "¿Dónde retirás?"}>
-          {d.entrega === "domicilio" && (
+          {d.entrega === "sucursal" && (
+            <p className="text-[14px] leading-relaxed text-tinta/75">
+              Elegimos la sucursal de Correo Argentino más cercana a tu código postal. Igual el Correo nos pide tu dirección para el envío.
+            </p>
+          )}
+          {d.entrega !== "retiro" && (
             <>
               <Campo id="calle" label="Calle" error={mostrar("calle")}>
                 <input
@@ -496,6 +501,10 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                   aria-describedby={mostrar("altura") ? "e-altura" : undefined}
                 />
               </Campo>
+            </>
+          )}
+          {d.entrega === "domicilio" && (
+            <>
               <Campo id="pisoDepto" label="Piso / depto" opcional>
                 <input
                   id="f-pisoDepto"

@@ -4,6 +4,7 @@ import { PageHeader, ConfirmDialog, EmptyState, Segmented, Modal, Field } from '
 import { IconCheck, IconX, IconPhone, IconRefresh, IconTrash, IconShip, IconDownload, IconAlert } from '../components/ui/Icons.jsx'
 import { bajarPdf, llamarCorreo } from '../lib/correo.js'
 import { PUNTOS_RETIRO } from '../lib/entrega.js'
+import { linkWhatsapp } from '../lib/whatsapp.js'
 import { fmtARS, fmtNum } from '../utils/format.js'
 
 // Pedidos que entran por la tienda (sanzo-web). Los pagados con Mercado Pago se pasan solos a
@@ -22,15 +23,6 @@ const cerrado = (o) => o.aplicado || o.estado === 'cancelado' || o.estado === 'r
 
 const fmtCuando = (iso) =>
   iso ? new Date(iso).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
-
-/** `texto`: mensaje que ya queda escrito al abrir el chat. */
-function linkWhatsapp(celular, texto) {
-  let d = String(celular || '').replace(/\D/g, '')
-  if (!d) return null
-  if (!d.startsWith('54')) d = '549' + d.replace(/^0/, '')
-  // api.whatsapp.com/send y no wa.me: la redirección de wa.me rompe los emojis (🐾 llegaba como �).
-  return `https://api.whatsapp.com/send?phone=${d}${texto ? `&text=${encodeURIComponent(texto)}` : ''}`
-}
 
 // Mismos horarios que la web (sanzo-web/data/envios.ts → retiro.horarios).
 const HORARIOS_RETIRO = 'miércoles, jueves y viernes de 11 a 16 h, o sábados de 12 a 15 h'
