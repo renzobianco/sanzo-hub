@@ -61,7 +61,7 @@ export default function Rotulos({ compras, onCambio }) {
       if (g.rotulo) borrarRotulos([g.rotulo]).catch(() => {})
       // El código de seguimiento sale del rótulo: queda cargado en el pedido para avisarle al cliente.
       const nuevoCodigo = codigo && codigo !== g.seguimiento
-      onCambio(g, { rotulo: path, rotuloImpreso: '', ...(nuevoCodigo ? { seguimiento: codigo, avisadoSeguimiento: '' } : {}) })
+      onCambio(g, { rotulo: path, rotuloImpreso: '', ...(nuevoCodigo ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}) })
       if (elegidos) setElegidos(new Set([...elegidos, g.key]))
       notify(codigo ? `Rótulo de ${quien(g)} cargado, con su seguimiento ${codigo}` : `Rótulo de ${quien(g)} cargado`)
     } catch (e) {

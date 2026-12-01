@@ -4359,3 +4359,48 @@ table.table {
   width: 12px;
   height: 12px;
 }
+
+.seguimientos {
+  padding: 4px 2px 8px;
+  font-size: 13.5px;
+}
+.seguimientos-cabeza {
+  padding: 6px 0 4px;
+}
+.seguimiento-fila .btn {
+  white-space: nowrap;
+}
+.seguimiento-fila .btn svg {
+  width: 14px;
+  height: 14px;
+}
+.seguimiento-input {
+  max-width: 280px;
+}
+@media (max-width: 640px) {
+  .seguimiento-fila {
+    flex-wrap: wrap;
+  }
+  .seguimiento-fila .rotulo-quien {
+    flex-basis: calc(100% - 40px);
+  }
+  .seguimiento-input {
+    max-width: none;
+    flex: 1;
+  }
+}
+@media (max-width: 640px) {
+  .toolbar .segmented {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .toolbar .segmented button {
+    white-space: nowrap;
+    padding: 7px 11px;
+    flex: none;
+  }
+  .seguimientos-cabeza > div {
+    flex-basis: calc(100% - 40px) !important;
+  }
+}

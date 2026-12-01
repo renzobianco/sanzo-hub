@@ -4,7 +4,7 @@ import { mandarSeguimientoAlCliente } from "@/lib/mailCliente";
 
 export const runtime = "nodejs";
 
-// El Hub llama acá cuando dejan los paquetes en el Correo ("Ya los dejamos: avisar"): le manda al cliente
+// El Hub llama acá desde Ventas → Seguimiento ("Mail" o "Mandar mail a N"): le manda al cliente
 // el mail con su código de seguimiento. Para que nadie lo use para mandar mails cualquiera, solo sale
 // al mail del pedido y solo si el código es el que el Hub tiene cargado en las ventas de ese pedido.
 
