@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { IconCheck } from './ui/Icons.jsx'
 import { fmtDate, todayISO } from '../utils/format.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { mensajeSeguimiento, mandarMailSeguimiento } from '../lib/seguimiento.js'
+import { bajarRotulo, leerSeguimiento, esCodigoCorreo } from '../lib/rotulos.js'
 
 const DIAS = 30 // los ya avisados de hace más de un mes no se muestran
 const haceDias = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
@@ -28,8 +29,26 @@ export default function AvisarEnvios({ compras, onCambio }) {
   const [mandando, setMandando] = useState(new Set()) // keys con el mail saliendo
   const [codigos, setCodigos] = useState({}) // lo que se va tipeando en los que no tienen código
 
+  const leidos = useRef(new Set())
+
+  // Rótulos subidos sin código leído (por ejemplo, los que se subieron antes de que el Hub los leyera):
+  // se bajan y se lee el código acá mismo, así queda cargado solo.
+  useEffect(() => {
+    const faltan = paraSeguimiento(compras).filter((g) => g.rotulo && !g.rotuloDeOtro && !esCodigoCorreo(g.seguimiento) && !leidos.current.has(g.rotulo))
+    for (const g of faltan) {
+      leidos.current.add(g.rotulo)
+      bajarRotulo(g.rotulo)
+        .then((pdf) => leerSeguimiento(pdf, g.nombre))
+        .then(({ codigo, coincide }) => {
+          if (!coincide) onCambio(g, { rotuloDeOtro: true })
+          else if (codigo) onCambio(g, { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' })
+        })
+        .catch(() => {})
+    }
+  }, [compras, onCambio])
+
   const lista = paraSeguimiento(compras).sort((a, b) => !!a.avisadoSeguimiento - !!b.avisadoSeguimiento || (b.despachadaEl || '').localeCompare(a.despachadaEl || ''))
-  const puedeMail = (g) => g.seguimiento && g.email && g.pedido?.numero
+  const puedeMail = (g) => esCodigoCorreo(g.seguimiento) && g.email && g.pedido?.numero
   const conMail = lista.filter((g) => puedeMail(g) && !g.avisadoMail)
   const aMandar = conMail.filter((g) => elegidos.has(g.key))
   const todos = conMail.length > 0 && aMandar.length === conMail.length
@@ -108,8 +127,9 @@ export default function AvisarEnvios({ compras, onCambio }) {
               <div className="rotulo-quien">
                 <b>{quien(g)}</b>
                 {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
+                {g.rotuloDeOtro && <div className="rotulo-de-otro">El rótulo que subiste parece de otra persona: cambialo en Despachadas</div>}
                 <div className="muted small">
-                  {g.seguimiento || 'Sin código'}
+                  {g.seguimiento || (g.rotulo && !g.rotuloDeOtro ? 'Leyendo el código del rótulo…' : 'Sin código')}
                   {g.despachadaEl ? ` · despachado ${dia(g.despachadaEl)}` : ''}
                   {g.avisadoMail ? ` · mail ✓ ${dia(g.avisadoMail)}` : ''}
                   {g.avisadoWa ? ` · WhatsApp ✓ ${dia(g.avisadoWa)}` : ''}

@@ -93,9 +93,20 @@ function textosDePagina(lib, doc, pagina) {
 
 const normalizar = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
+export const esCodigoCorreo = (c) => /^[A-Z]{2}\d{9}[A-Z]{2}$/.test(String(c || ''))
+
+/** Qué parte de las palabras del nombre (de más de 2 letras) aparecen en el texto del rótulo: 0 a 1. */
+function parecido(nombre, texto) {
+  const palabras = normalizar(nombre).split(/\s+/).filter((w) => w.length > 2)
+  if (!palabras.length) return 1
+  return palabras.filter((w) => texto.includes(w)).length / palabras.length
+}
+
 /**
- * Lee el código de seguimiento del PDF del rótulo de Fácil Uno. Si el PDF trae varios rótulos,
- * elige el del destinatario que coincide con `nombre`; si no puede decidir, devuelve ''.
+ * Lee el código de seguimiento del PDF del rótulo de Fácil Uno: { codigo, coincide }.
+ * Si el PDF trae varios rótulos, elige el del destinatario que más se parece a `nombre`.
+ * `coincide` es false cuando el rótulo es de otra persona (ej. se subió el PDF equivocado):
+ * en ese caso no se devuelve código, para no mandarle a un cliente el seguimiento de otro.
  */
 export async function leerSeguimiento(file, nombre = '') {
   try {
@@ -105,15 +116,15 @@ export async function leerSeguimiento(file, nombre = '') {
     for (const pagina of doc.getPages()) {
       const textos = textosDePagina(lib, doc, pagina)
       const codigo = textos.map((t) => RE_SEGUIMIENTO.exec(t)?.[1]).find(Boolean)
-      if (codigo) rotulos.push({ codigo, texto: normalizar(textos.join(' ')) })
+      if (codigo) rotulos.push({ codigo, nota: parecido(nombre, normalizar(textos.join(' '))) })
     }
-    const distintos = [...new Set(rotulos.map((r) => r.codigo))]
-    if (distintos.length <= 1) return distintos[0] || ''
-    const palabras = normalizar(nombre).split(/\s+/).filter((w) => w.length > 2)
-    const delCliente = rotulos.filter((r) => palabras.length && palabras.every((w) => r.texto.includes(w)))
-    return delCliente.length === 1 ? delCliente[0].codigo : ''
+    if (!rotulos.length) return { codigo: '', coincide: true }
+    const mejor = Math.max(...rotulos.map((r) => r.nota))
+    if (mejor < 0.5) return { codigo: '', coincide: false }
+    const distintos = [...new Set(rotulos.filter((r) => r.nota === mejor).map((r) => r.codigo))]
+    return { codigo: distintos.length === 1 ? distintos[0] : '', coincide: true }
   } catch {
-    return ''
+    return { codigo: '', coincide: true }
   }
 }
 
