@@ -108,6 +108,7 @@ function armarCompras(sales, webOrders, productName) {
         items,
         destino,
         notas,
+        nota: lineas.map((s) => s.nota).find(Boolean) || '',
         total: sumSales(lineas),
         despachada,
         despachadaEl: despachada ? lineas.map((s) => s.despachadoAt).filter(Boolean).sort().pop() : '',
@@ -142,6 +143,17 @@ function filaFacil(g) {
     g.pedido?.numero || '',
   ].map(limpio)
 }
+const URL_FACIL = 'https://www.facil.uno/dashboard/tienda'
+function abrirFacil() {
+  window.open(URL_FACIL, '_blank', 'noopener')
+}
+function PasosFacil() {
+  return (
+    <div className="pasos-facil">
+      Ya está copiado. En Fácil Uno: <b>Tu tienda → Importar</b> → pegá con <b>Ctrl+V</b> → <b>Leer pegado</b> → <b>Confirmar importación</b> → <b>Despachar</b>.
+    </div>
+  )
+}
 function tablaFacil(compras) {
   return [COLUMNAS_FACIL, ...compras.map(filaFacil)].map((f) => f.join('\t')).join('\n')
 }
@@ -172,7 +184,7 @@ export default function Ventas() {
       if (filters.channel && s.channel !== filters.channel) return false
       if (!inRange(s.date, desde, hasta)) return false
       if (q) {
-        const hay = `${s.clientName || ''} ${s.clientHandle || ''} ${s.notes || ''} ${s.destino || ''} ${productName(s.productId)} ${s.payment || ''}`.toLowerCase()
+        const hay = `${s.clientName || ''} ${s.clientHandle || ''} ${s.notes || ''} ${s.nota || ''} ${s.destino || ''} ${productName(s.productId)} ${s.payment || ''}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       return true
@@ -190,7 +202,7 @@ export default function Ventas() {
     try {
       await navigator.clipboard.writeText(texto)
       setCopiadoFacil(true)
-      setTimeout(() => setCopiadoFacil(false), 4000)
+      setTimeout(() => setCopiadoFacil(false), 20000)
     } catch {
       window.prompt('Copialo de acá:', texto)
     }
@@ -329,12 +341,14 @@ export default function Ventas() {
               <IconCheck /> Marcar todas como despachadas
             </button>
             {paraFacil.length > 0 && (
-              <button className="btn btn-primary btn-sm" onClick={copiarFacil}>
-                {copiadoFacil ? <><IconCheck /> Copiado: pegalo en Fácil Uno</> : `Copiar ${paraFacil.length} para Fácil Uno`}
+              <button className="btn btn-primary btn-sm" onClick={() => { copiarFacil(); abrirFacil() }}>
+                {copiadoFacil ? <><IconCheck /> Copiado: pegalo en Fácil Uno</> : `Copiar ${paraFacil.length} y abrir Fácil Uno`}
               </button>
             )}
           </div>
         )}
+
+        {copiadoFacil && <PasosFacil />}
 
         {sales.length === 0 ? (
           <EmptyState title="Todavía no hay ventas" text="Cuando llegue el lote y hagas la primera venta, cargala acá. El stock se descuenta solo." action={() => setModal('new')} actionLabel="Cargar la primera venta" />
@@ -362,6 +376,10 @@ export default function Ventas() {
                     abierta={abiertas.has(g.key)}
                     onToggle={() => toggleAbierta(g.key)}
                     onDespachar={(si) => setDespachada(g, si)}
+                    onNota={(texto) => {
+                      g.lineas.forEach((s, i) => updateSale(s.id, { nota: i === 0 ? texto : '' }))
+                      notify(texto ? 'Nota guardada' : 'Nota borrada')
+                    }}
                     onEdit={(s) => setModal(s)}
                     onDelete={(s) => {
                       setRestoreStock(true)
@@ -412,7 +430,18 @@ export default function Ventas() {
 }
 
 /** Una compra: quién, qué pidió, a dónde va, cuánto y si ya salió. Abajo, las líneas cargadas para editar o borrar. */
-function Compra({ g, abierta, onToggle, onDespachar, onEdit, onDelete, productName, verEnvio }) {
+function Compra({ g, abierta, onToggle, onDespachar, onNota, onEdit, onDelete, productName, verEnvio }) {
+  const [editandoNota, setEditandoNota] = useState(false)
+  const [textoNota, setTextoNota] = useState('')
+  const abrirNota = () => {
+    setTextoNota(g.nota)
+    setEditandoNota(true)
+  }
+  const guardarNota = () => {
+    const t = textoNota.trim()
+    if (t !== g.nota) onNota(t)
+    setEditandoNota(false)
+  }
   const contacto = [g.handle && `@${g.handle}`, g.celular].filter(Boolean).join(' · ')
   return (
     <div className={`venta ${g.despachada ? 'listo' : ''}`}>
@@ -473,10 +502,46 @@ function Compra({ g, abierta, onToggle, onDespachar, onEdit, onDelete, productNa
             </>
           )}
         </button>
+        <button className={`btn btn-icon ${g.nota ? 'con-nota' : ''}`} onClick={abrirNota} aria-label="Nota" title={g.nota ? 'Editar la nota' : 'Agregar una nota (un error, algo a revisar…)'}>
+          <IconNota />
+        </button>
         <button className="btn btn-icon" onClick={onToggle} aria-label="Ver lo cargado" title="Ver lo cargado (editar o borrar)">
           <IconChevronDown style={{ transform: abierta ? 'rotate(180deg)' : 'none' }} />
         </button>
       </div>
+
+      {editandoNota ? (
+        <div className="venta-nota editando">
+          <textarea
+            className="textarea"
+            autoFocus
+            rows={2}
+            placeholder="Ej: le mandamos mal el color, hay que reenviar…"
+            value={textoNota}
+            onChange={(e) => setTextoNota(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                guardarNota()
+              }
+              if (e.key === 'Escape') setEditandoNota(false)
+            }}
+          />
+          <div className="row" style={{ gap: 6 }}>
+            <button className="btn btn-primary btn-sm" onClick={guardarNota}>Guardar nota</button>
+            <button className="btn btn-sm" onClick={() => setEditandoNota(false)}>Cancelar</button>
+            {g.nota && (
+              <button className="btn btn-sm danger" onClick={() => { onNota(''); setEditandoNota(false) }}>Borrar</button>
+            )}
+          </div>
+        </div>
+      ) : (
+        g.nota && (
+          <button className="venta-nota" onClick={abrirNota} title="Tocá para editar">
+            <IconNota /> <span>{g.nota}</span>
+          </button>
+        )
+      )}
 
       {g.pedido && !g.destino?.retira && (verEnvio || abierta) && !g.despachada && <DatosEnvio pedido={g.pedido} g={g} />}
 
@@ -503,6 +568,16 @@ function Compra({ g, abierta, onToggle, onDespachar, onEdit, onDelete, productNa
   )
 }
 
+function IconNota(props) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M4 4h16v11l-5 5H4z" />
+      <path d="M15 20v-5h5" />
+      <path d="M8 9h8M8 13h5" />
+    </svg>
+  )
+}
+
 /** Datos del destinatario listos para pasar a Fácil Uno (o a cualquier correo): cada uno se copia con un toque. */
 function DatosEnvio({ pedido, g }) {
   const c = pedido.cliente || {}
@@ -526,7 +601,7 @@ function DatosEnvio({ pedido, g }) {
     try {
       await navigator.clipboard.writeText(String(texto))
       setCopiado(clave)
-      setTimeout(() => setCopiado((x) => (x === clave ? '' : x)), 1500)
+      setTimeout(() => setCopiado((x) => (x === clave ? '' : x)), clave === 'facil' ? 20000 : 1500)
     } catch {
       window.prompt('Copialo de acá:', String(texto))
     }
@@ -542,16 +617,12 @@ function DatosEnvio({ pedido, g }) {
           <button className="btn btn-ghost btn-sm" onClick={() => copiar('todo', todo)}>
             {copiado === 'todo' ? <><IconCheck /> Copiado</> : 'Copiar todo'}
           </button>
-          {g && (
-            <button className="btn btn-ghost btn-sm" onClick={() => copiar('facil', tablaFacil([g]))} title="Para pegar en Fácil Uno → Tu tienda → Importar">
-              {copiado === 'facil' ? <><IconCheck /> Copiado</> : 'Copiar para Fácil Uno'}
-            </button>
-          )}
-          <a className="btn btn-primary btn-sm" href="https://www.facil.uno/dashboard/tienda" target="_blank" rel="noreferrer">
-            Abrir Fácil Uno
-          </a>
+          <button className="btn btn-primary btn-sm" onClick={() => { copiar('facil', tablaFacil([g])); abrirFacil() }}>
+            {copiado === 'facil' ? <><IconCheck /> Copiado: pegalo en Fácil Uno</> : 'Copiar y abrir Fácil Uno'}
+          </button>
         </span>
       </div>
+      {copiado === 'facil' && <PasosFacil />}
       <div className="envio-campos">
         {campos.map(([k, v]) => (
           <button key={k} className={`envio-campo ${copiado === k ? 'ok' : ''}`} onClick={() => copiar(k, v)} title="Tocá para copiar">

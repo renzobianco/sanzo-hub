@@ -4153,3 +4153,47 @@ table.table {
   white-space: nowrap;
   max-width: 100%;
 }
+.pasos-facil {
+  grid-column: 1 / -1;
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--ink);
+  font-size: 13px;
+}
+.venta-nota {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  border: 1px solid var(--terra-soft);
+  border-radius: 10px;
+  background: var(--caramel-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.venta-nota svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--terra);
+}
+.venta-nota span {
+  white-space: pre-wrap;
+}
+.venta-nota.editando {
+  flex-direction: column;
+  cursor: default;
+}
+.venta-nota.editando .textarea {
+  width: 100%;
+  min-height: 0;
+}
+.btn-icon.con-nota {
+  color: var(--terra);
+}
