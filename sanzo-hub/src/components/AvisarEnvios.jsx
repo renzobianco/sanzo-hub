@@ -14,7 +14,7 @@ const dia = (iso) => fmtDate(iso).slice(0, 5)
 /** Despachados por correo que salen en la pestaña Seguimiento: los sin avisar y los avisados del último mes. */
 export function paraSeguimiento(compras) {
   return compras.filter(
-    (g) => g.despachada && !g.destino?.retira && (!g.avisadoSeguimiento || (g.despachadaEl || '') >= haceDias(DIAS)),
+    (g) => g.despachada && !g.destino?.retira && !g.rotuloOculto && (!g.avisadoSeguimiento || (g.despachadaEl || '') >= haceDias(DIAS)),
   )
 }
 
