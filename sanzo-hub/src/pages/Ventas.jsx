@@ -117,6 +117,7 @@ function armarCompras(sales, webOrders, productName) {
         rotuloImpreso: lineas.map((s) => s.rotuloImpreso).find(Boolean) || '',
         rotuloOculto: lineas.some((s) => s.rotuloOculto),
         rotuloDeOtro: lineas.some((s) => s.rotuloDeOtro),
+        seguimientoOculto: lineas.some((s) => s.seguimientoOculto),
         seguimiento: lineas.map((s) => s.seguimiento).find(Boolean) || '',
         avisadoSeguimiento: lineas.map((s) => s.avisadoSeguimiento).find(Boolean) || '',
         avisadoMail: lineas.map((s) => s.avisadoMail).find(Boolean) || '',
