@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
-import { analyzeAds } from '../lib/rinde.js'
+import { analyzeAds, COMISION_MP_DEFAULT } from '../lib/rinde.js'
 import { fmtNum, fmtDecimal } from '../utils/format.js'
 
 // Plata redonda, sin centavos y con el menos adelante: "− $ 55.044".
@@ -8,7 +8,7 @@ const fmtARS = (v) => `${v < 0 ? '− ' : ''}$ ${Math.round(Math.abs(v || 0)).to
 
 // "¿Subo, mantengo o bajo?": una tarjeta por línea (chapitas / kit) con semáforo.
 export default function AdsRinde({ ads, range }) {
-  const { state } = useApp()
+  const { state, updateSettings } = useApp()
   const r = useMemo(() => analyzeAds({ ads, range, state }), [ads, range, state])
   const [open, setOpen] = useState(false)
   if (!r.lines.length) return null
@@ -18,23 +18,25 @@ export default function AdsRinde({ ads, range }) {
         <div>
           <h3 className="section-title">¿Subo, mantengo o bajo?</h3>
           <div className="muted small">
-            Con las ventas pagadas de los últimos {r.days} días que llegaron desde el link del anuncio, comparadas con lo que deja cada venta.
+            {r.modo === 'anuncios'
+              ? `Con todas las ventas pagadas de los últimos ${r.days} días (por ahora casi todo viene de anuncios), comparadas con lo que deja cada venta.`
+              : `Con las ventas pagadas de los últimos ${r.days} días que llegaron por el link del anuncio, comparadas con lo que deja cada venta.`}
           </div>
         </div>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen((v) => !v)}>
           {open ? 'Ocultar cómo decide' : 'Cómo decide'}
         </button>
       </div>
-      {open && <Reglas />}
+      {open && <Reglas r={r} updateSettings={updateSettings} />}
       <div className="rinde-grid mt-12">
         {r.lines.map((l) => (
           <LineCard key={l.key} l={l} />
         ))}
       </div>
-      {r.sinEtiqueta.n > 0 && (
+      {r.modo === 'aparte' && r.sinEtiqueta.n > 0 && (
         <div className="muted small mt-8">
           Aparte hubo {fmtNum(r.sinEtiqueta.n)} {r.sinEtiqueta.n === 1 ? 'venta' : 'ventas'} ({fmtARS(r.sinEtiqueta.ars)}) que no llegaron por el link de un anuncio
-          (Instagram, link de la bio, a mano). Algunas pueden haber visto el anuncio antes, pero no se cuentan acá: el semáforo es a propósito exigente.
+          (Instagram, link de la bio, a mano). No se cuentan acá.
         </div>
       )}
     </div>
@@ -62,9 +64,21 @@ function LineCard({ l }) {
       <p className="rinde-why">{v.why}</p>
 
       <div className="rinde-stats">
-        <Stat label="Ventas pagadas del anuncio" value={fmtNum(l.sales)} foot={l.sales ? `${fmtARS(l.ars)} cobrados` : l.unpaid ? `${l.unpaid} sin pagar` : 'ninguna todavía'} />
+        <Stat
+          label="Ventas pagadas"
+          value={fmtNum(l.sales)}
+          foot={
+            l.sales
+              ? l.salesUntagged
+                ? `${l.salesTagged} por el link del anuncio · ${l.salesUntagged} por Instagram u otro lado`
+                : `${fmtARS(l.ars)} cobrados`
+              : l.unpaid
+                ? `${l.unpaid} sin pagar`
+                : 'ninguna todavía'
+          }
+        />
         <Stat label="Cada venta costó" value={l.cpa !== null ? fmtARS(l.cpa) : '—'} foot="en publicidad" tone={l.cpa === null ? '' : l.cpa <= l.margin ? 'pos' : 'neg'} />
-        <Stat label="Cada venta te deja" value={fmtARS(l.margin)} foot={l.marginFromSales ? 'promedio real, ya sin material' : 'estimado, ya sin material'} />
+        <Stat label="Cada venta te deja" value={fmtARS(l.margin)} foot={`${l.marginFromSales ? 'promedio real' : 'estimado'}, ya sin material ni Mercado Pago`} />
         <Stat
           label="Ganancia por venta"
           value={ganancia !== null ? fmtARS(ganancia) : '—'}
@@ -133,16 +147,51 @@ function Stat({ label, value, foot, tone = '' }) {
   )
 }
 
-function Reglas() {
+function Reglas({ r, updateSettings }) {
+  const [pct, setPct] = useState(String(r.pctMP).replace('.', ','))
+  const savePct = () => {
+    const v = Number(String(pct).replace(',', '.'))
+    if (Number.isFinite(v) && v >= 0 && v < 50) updateSettings({ comisionMP: v })
+    else setPct(String(r.pctMP).replace('.', ','))
+  }
   return (
     <div className="card beige mt-12 rinde-reglas">
       <p>
-        <strong>Lo que te deja una venta</strong> = lo que pagó el cliente menos lo que te costó la mercadería y el packaging (sin envío ni comisión de Mercado Pago). Ese
-        es el máximo que podés pagar de publicidad por venta sin perder.
+        <strong>Lo que te deja una venta</strong> = lo que pagó el cliente menos la mercadería, el packaging y la comisión de Mercado Pago (las transferencias no
+        pagan comisión). Ese es el máximo que podés pagar de publicidad por venta sin perder.
       </p>
-      <p>
-        <strong>Una venta cuenta para el anuncio</strong> solo si el pedido está pagado y entró por el link del anuncio (la web guarda de qué anuncio vino).
-      </p>
+      <div className="rinde-ajustes">
+        <label>
+          Comisión de Mercado Pago
+          <span className="rinde-pct">
+            <input
+              type="text"
+              inputMode="decimal"
+              value={pct}
+              onChange={(e) => setPct(e.target.value)}
+              onBlur={savePct}
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              placeholder={String(COMISION_MP_DEFAULT)}
+            />
+            %
+          </span>
+        </label>
+        <div>
+          <div>Ventas que no entraron por el link del anuncio (Instagram, link de la bio, a mano)</div>
+          <div className="row mt-8" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <button type="button" className={`chip-toggle ${r.modo === 'anuncios' ? 'on' : ''}`} onClick={() => updateSettings({ adsSinEtiqueta: 'anuncios' })}>
+              Contarlas como de anuncios
+            </button>
+            <button type="button" className={`chip-toggle ${r.modo === 'aparte' ? 'on' : ''}`} onClick={() => updateSettings({ adsSinEtiqueta: 'aparte' })}>
+              Solo las del link del anuncio
+            </button>
+          </div>
+          <div className="muted small mt-8">
+            Hoy casi todo viene de anuncios, así que se cuentan. Cuando crezca lo orgánico, pasalo a "Solo las del link del anuncio": cada venta va al anuncio exacto que la
+            trajo.
+          </div>
+        </div>
+      </div>
       <ul>
         <li><span className="rinde-mini rinde-verde" /> <strong>Subir 20%:</strong> cada venta cuesta 70% o menos de lo que deja, con 2 ventas o más. Subí de a 20% y esperá 3 días antes de volver a subir.</li>
         <li><span className="rinde-mini rinde-amarillo" /> <strong>Mantener:</strong> cada venta cuesta menos de lo que deja, pero con poco margen (o hay una sola venta).</li>

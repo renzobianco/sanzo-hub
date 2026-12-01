@@ -4549,3 +4549,7 @@ table.table {
   .rinde-spend { text-align: left; }
   .rinde-limits > div { flex-direction: column; gap: 2px; }
 }
+.rinde-ajustes { display: flex; flex-direction: column; gap: 14px; margin: 4px 0 14px; padding: 12px 14px; border-radius: var(--r-sm); background: var(--white); font-size: 13.5px; }
+.rinde-ajustes label { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 500; }
+.rinde-pct { display: inline-flex; align-items: center; gap: 6px; }
+.rinde-pct input { width: 64px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; text-align: right; background: var(--cream); }

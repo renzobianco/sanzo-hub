@@ -15,7 +15,7 @@ import { lineOfProduct, packagingPerLine } from '../utils/calc.js'
 
 export const RINDE_LINES = [
   { key: 'chapitas', label: 'Chapitas' },
-  { key: 'kits', label: 'Kit y combos' },
+  { key: 'kits', label: 'Kit y otros productos' },
 ]
 
 // Línea de un anuncio/conjunto por su nombre (mismo criterio que Neto por línea).
@@ -71,16 +71,29 @@ function orderMargin(sales, costUnit, pack) {
   return m
 }
 
+// Comisión de Mercado Pago (%), editable en "Cómo decide". Las transferencias no pagan comisión.
+export const COMISION_MP_DEFAULT = 6
+export const comisionMP = (settings) => {
+  const v = Number(settings?.comisionMP)
+  return Number.isFinite(v) && v >= 0 ? v : COMISION_MP_DEFAULT
+}
+const pagaComision = (o) => !!o && !(o.medioPago === 'transferencia' || o.pago?.manual || o.estado === 'transferencia')
+const orderFee = (o, pctMP) => (pagaComision(o) ? num(o.total) * (pctMP / 100) : 0)
+
+// Ventas sin etiqueta de anuncio: 'anuncios' = se cuentan como de anuncios (mientras casi todo venga de ahí);
+// 'aparte' = no cuentan. Se cambia en "Cómo decide".
+export const sinEtiquetaModo = (settings) => (settings?.adsSinEtiqueta === 'aparte' ? 'aparte' : 'anuncios')
+
 // Margen "típico" de una venta de cada línea, cuando todavía no hay ventas reales para promediar.
-function typicalMargin(line, products, costUnit, pack) {
+function typicalMargin(line, products, costUnit, pack, pctMP = 0) {
   const p = (id) => products.find((x) => x.id === id)
   if (line === 'chapitas') {
     // El 3x2: 3 chapitas por el precio de 2.
     const precio = num(p('chapita')?.priceARS) || 8000
-    return 2 * precio - 3 * ((costUnit.get('chapita') || 0) + num(pack.chapitas))
+    return 2 * precio * (1 - pctMP / 100) - 3 * ((costUnit.get('chapita') || 0) + num(pack.chapitas))
   }
   const kit = p('kit')
-  return num(kit?.priceARS) - (costUnit.get('kit') || 0) - num(pack.kits)
+  return num(kit?.priceARS) * (1 - pctMP / 100) - (costUnit.get('kit') || 0) - num(pack.kits)
 }
 
 // Semáforo. m = margen por venta, cpa = costo por venta real.
@@ -126,6 +139,9 @@ export function analyzeAds({ ads, range, state }) {
   const pack = packagingPerLine(state.settings)
   const days = Math.max(1, Math.round((Date.parse(range.until) - Date.parse(range.since)) / 864e5) + 1)
   const inRange = (d) => d && d >= range.since && d <= range.until
+  const pctMP = comisionMP(state.settings)
+  const modo = sinEtiquetaModo(state.settings)
+  const ordersById = new Map((state.webOrders || []).map((o) => [o.id, o]))
 
   const withLine = ads.map((a) => ({ ...a, line: lineOfAdName(a.name, a.adset, a.campaign) }))
   const salesByOrder = new Map()
@@ -137,7 +153,7 @@ export function analyzeAds({ ads, range, state }) {
 
   const byAd = new Map(withLine.map((a) => [a.id, { sales: 0, ars: 0, unpaid: 0 }]))
   const lines = Object.fromEntries(
-    RINDE_LINES.map((l) => [l.key, { ...l, spend: 0, sales: 0, ars: 0, marginSum: 0, unpaid: 0, unpaidARS: 0, ads: [], orders: [] }]),
+    RINDE_LINES.map((l) => [l.key, { ...l, spend: 0, sales: 0, salesTagged: 0, salesUntagged: 0, ars: 0, marginSum: 0, feeSum: 0, unpaid: 0, unpaidARS: 0, ads: [], orders: [] }]),
   )
   const attributedOrders = new Set()
   // Un pago rechazado que la misma persona después pagó no cuenta como "sin pagar".
@@ -152,11 +168,14 @@ export function analyzeAds({ ads, range, state }) {
     const L = lines[line]
     if (isPaid(o)) {
       attributedOrders.add(o.id)
-      const m = ventas.length ? orderMargin(ventas, costUnit, pack) : null
+      const fee = orderFee(o, pctMP)
+      const m = ventas.length ? orderMargin(ventas, costUnit, pack) - fee : null
       L.sales += 1
+      L.salesTagged += 1
       L.ars += num(o.total)
+      L.feeSum += fee
       if (m !== null) L.marginSum += m
-      else L.marginSum += typicalMargin(line, products, costUnit, pack)
+      else L.marginSum += typicalMargin(line, products, costUnit, pack, pctMP)
       L.orders.push({ id: o.numero || o.id, day, total: num(o.total), margin: m, ad: ad?.name || o.meta?.utm?.utm_content || '' })
       if (ad) {
         byAd.get(ad.id).sales += 1
@@ -169,6 +188,33 @@ export function analyzeAds({ ads, range, state }) {
     }
   }
 
+  // Ventas del período que no vinieron con etiqueta de anuncio (Instagram, link de la bio, a mano...).
+  const otherKeys = new Map()
+  for (const s of state.sales || []) {
+    if (!inRange(s.date)) continue
+    if (s.webOrderId && attributedOrders.has(s.webOrderId)) continue
+    const k = s.webOrderId ? `o:${s.webOrderId}` : `${s.date}|${(s.clientHandle || s.clientName || s.id || '').toLowerCase()}`
+    const prev = otherKeys.get(k) || { ars: 0, chapitas: false, otros: false, ventas: [], order: s.webOrderId ? ordersById.get(s.webOrderId) : null }
+    prev.ars += saleTotal(s)
+    prev.ventas.push(s)
+    if (s.productId === 'chapita') prev.chapitas = true
+    else prev.otros = true
+    otherKeys.set(k, prev)
+  }
+  if (modo === 'anuncios') {
+    // Mientras casi todo venga de anuncios: cada una va a la línea de lo que compró
+    // (solo chapitas → Chapitas; si tiene otra cosa → Kit y combos).
+    for (const g of otherKeys.values()) {
+      const L = lines[g.chapitas && !g.otros ? 'chapitas' : 'kits']
+      const fee = g.order ? orderFee(g.order, pctMP) : 0
+      L.sales += 1
+      L.salesUntagged += 1
+      L.ars += g.order ? num(g.order.total) : g.ars
+      L.feeSum += fee
+      L.marginSum += orderMargin(g.ventas, costUnit, pack) - fee
+    }
+  }
+
   for (const a of withLine) {
     const L = lines[a.line]
     L.spend += a.s.spend
@@ -177,7 +223,7 @@ export function analyzeAds({ ads, range, state }) {
 
   const out = RINDE_LINES.map((l) => {
     const L = lines[l.key]
-    const typical = typicalMargin(l.key, products, costUnit, pack)
+    const typical = typicalMargin(l.key, products, costUnit, pack, pctMP)
     const margin = L.sales ? L.marginSum / L.sales : typical
     const cpa = L.sales ? L.spend / L.sales : null
     const spendPerWeek = (L.spend / days) * 7
@@ -204,22 +250,12 @@ export function analyzeAds({ ads, range, state }) {
     return { ...L, ads, margin, marginFromSales: L.sales > 0, typical, cpa, spendPerWeek, salesPerWeekNeeded, salesPerWeekNow, verdict, days }
   }).filter((l) => l.spend > 0 || l.sales > 0)
 
-  // Ventas del período que no vinieron con etiqueta de anuncio (Instagram, link de la bio, a mano...).
-  const otherKeys = new Map()
-  for (const s of state.sales || []) {
-    if (!inRange(s.date)) continue
-    if (s.webOrderId && attributedOrders.has(s.webOrderId)) continue
-    const k = s.webOrderId ? `o:${s.webOrderId}` : `${s.date}|${(s.clientHandle || s.clientName || s.id || '').toLowerCase()}`
-    const prev = otherKeys.get(k) || { ars: 0, chapitas: false, otros: false }
-    prev.ars += saleTotal(s)
-    if (s.productId === 'chapita') prev.chapitas = true
-    else prev.otros = true
-    otherKeys.set(k, prev)
-  }
   const others = [...otherKeys.values()]
   return {
     lines: out,
     days,
+    pctMP,
+    modo,
     sinEtiqueta: { n: others.length, ars: others.reduce((a, o) => a + o.ars, 0), conChapitas: others.filter((o) => o.chapitas).length },
   }
 }
