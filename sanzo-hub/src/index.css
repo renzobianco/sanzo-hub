@@ -4214,10 +4214,6 @@ table.table {
   background: var(--beige-soft);
   font-size: 13.5px;
 }
-.rotulos.arrastrando {
-  border-color: var(--caramel);
-  background: var(--caramel-soft);
-}
 .rotulos-cabeza {
   display: flex;
   align-items: center;
@@ -4236,23 +4232,46 @@ table.table {
 .rotulo + .rotulo {
   border-top: 1px solid var(--line);
 }
-.rotulo-nombre {
+.rotulo {
+  padding: 8px 0;
+}
+.rotulo-quien {
   flex: 1;
   min-width: 0;
+}
+.rotulo-quien .small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-align: left;
+}
+.rotulo-num {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--paper, #fff);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+}
+.rotulo-pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: 0;
   background: none;
   padding: 0;
   font: inherit;
-  color: var(--ink);
+  font-weight: 600;
+  color: var(--green);
   cursor: pointer;
-  text-decoration: underline;
-  text-decoration-color: var(--line);
+  white-space: nowrap;
 }
-.rotulo.impreso .rotulo-nombre {
+.rotulo-pdf svg,
+.rotulo .btn svg {
+  width: 14px;
+  height: 14px;
+}
+.rotulo.impreso .rotulo-quien b {
   color: var(--muted);
 }
 .rotulos-impresos-toggle {
@@ -4275,7 +4294,4 @@ table.table {
   width: 14px;
   height: 14px;
   flex: none;
-}
-.btn-icon.con-rotulo {
-  color: var(--green);
 }
