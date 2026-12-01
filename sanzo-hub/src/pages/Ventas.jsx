@@ -505,6 +505,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onNota, onEdit, onDelete, p
             </>
           )}
         </button>
+        <div className="venta-iconos">
         {wa && (
           <a className="btn btn-icon wa-venta" href={wa} target="_blank" rel="noreferrer" aria-label="WhatsApp" title={`Escribirle por WhatsApp (${g.celular})`}>
             <IconWhatsapp />
@@ -516,6 +517,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onNota, onEdit, onDelete, p
         <button className="btn btn-icon" onClick={onToggle} aria-label="Ver lo cargado" title="Ver lo cargado (editar o borrar)">
           <IconChevronDown style={{ transform: abierta ? 'rotate(180deg)' : 'none' }} />
         </button>
+        </div>
       </div>
 
       {editandoNota ? (
