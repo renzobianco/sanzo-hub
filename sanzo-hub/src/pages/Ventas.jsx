@@ -7,6 +7,7 @@ import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../
 import { saleTotal, sumSales, inRange, normalizeHandle, countPurchases, purchaseKey } from '../utils/calc.js'
 import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido from '../components/ItemPedido.jsx'
+import Rotulos from '../components/Rotulos.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 
 const emptyForm = (products) => ({
@@ -111,6 +112,8 @@ function armarCompras(sales, webOrders, productName) {
         destino,
         notas,
         nota: lineas.map((s) => s.nota).find(Boolean) || '',
+        rotulo: lineas.map((s) => s.rotulo).find(Boolean) || '',
+        rotuloImpreso: lineas.map((s) => s.rotuloImpreso).find(Boolean) || '',
         total: sumSales(lineas),
         despachada,
         despachadaEl: despachada ? lineas.map((s) => s.despachadoAt).filter(Boolean).sort().pop() : '',
@@ -194,6 +197,8 @@ export default function Ventas() {
   }, [sales, filters, products, desde, hasta])
 
   const comprasPeriodo = useMemo(() => armarCompras(delPeriodo, webOrders || [], productName), [delPeriodo, webOrders, products])
+  // Para los rótulos: todos los despachados, sin importar el período elegido.
+  const todasCompras = useMemo(() => armarCompras(sales, webOrders || [], productName), [sales, webOrders, products])
   const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? !g.despachada : despacho === 'listo' ? g.despachada : true))
   const pendientes = comprasPeriodo.filter((g) => !g.despachada)
   // Los que se mandan por correo (pedidos web, sin los que retiran en persona).
@@ -231,6 +236,7 @@ export default function Ventas() {
     const hoy = todayISO()
     const status = si ? (g.destino?.retira ? 'Entregado' : 'Enviado') : 'Pagado'
     for (const s of g.lineas) updateSale(s.id, { status, despachadoAt: si ? hoy : '' })
+    if (si && !g.destino?.retira && g.pedido) notify('Despachado. Subile el rótulo en Despachadas.')
   }
 
   const onSave = (data, id) => {
@@ -351,6 +357,8 @@ export default function Ventas() {
         )}
 
         {copiadoFacil && <PasosFacil />}
+
+        {despacho === 'listo' && <Rotulos compras={todasCompras} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
 
         {sales.length === 0 ? (
           <EmptyState title="Todavía no hay ventas" text="Cuando llegue el lote y hagas la primera venta, cargala acá. El stock se descuenta solo." action={() => setModal('new')} actionLabel="Cargar la primera venta" />

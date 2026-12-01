@@ -4206,3 +4206,92 @@ table.table {
 .btn-icon.wa-venta {
   color: var(--green);
 }
+.rotulos {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: var(--beige-soft);
+  font-size: 13.5px;
+}
+.rotulos-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rotulos-lista {
+  margin-top: 8px;
+}
+.rotulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+.rotulo + .rotulo {
+  border-top: 1px solid var(--line);
+}
+.rotulo {
+  padding: 8px 0;
+}
+.rotulo-quien {
+  flex: 1;
+  min-width: 0;
+}
+.rotulo-quien .small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rotulo-num {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--paper, #fff);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+}
+.rotulo-pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--green);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rotulo-pdf svg,
+.rotulo .btn svg {
+  width: 14px;
+  height: 14px;
+}
+.rotulo.impreso .rotulo-quien b {
+  color: var(--muted);
+}
+.rotulos-impresos-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.rotulos-impresos-toggle {
+  white-space: nowrap;
+}
+.rotulos-impresos-toggle svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
