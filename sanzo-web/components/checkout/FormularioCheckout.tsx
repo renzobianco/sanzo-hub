@@ -19,12 +19,12 @@ import { textoOpcion } from "@/lib/combos";
 import { ahorroChapitas, ahorroTotal, precioDeLinea, zonaDeUbicacion } from "@/lib/carrito";
 import { trackMeta } from "@/lib/meta/cliente";
 import { datosDeContenidos, datosDeLineas } from "@/lib/meta/datos";
-import { transferencia } from "@/data/products";
+import { comoNosConociste, transferencia } from "@/data/products";
 import { descuentoTransferencia, totalTransferencia, transferenciaLista, type MedioPago } from "@/lib/transferencia";
 
 type Campo = keyof DatosCheckout;
 
-/** Datos que el cliente ya cargó en una compra anterior (o antes de irse a pagar). Las notas no se guardan. */
+/** Datos que el cliente ya cargó en una compra anterior (o antes de irse a pagar). Las notas y cómo nos conoció no se guardan. */
 function datosGuardados(): Partial<DatosCheckout> {
   try {
     const raw = window.localStorage.getItem(CLAVE_DATOS_CHECKOUT);
@@ -32,7 +32,7 @@ function datosGuardados(): Partial<DatosCheckout> {
     if (!g || typeof g !== "object") return {};
     const out: Partial<DatosCheckout> = {};
     for (const k of Object.keys(datosVacios) as Campo[]) {
-      if (k !== "notas" && typeof g[k] === "string") (out as Record<string, string>)[k] = g[k];
+      if (k !== "notas" && k !== "comoNosConociste" && typeof g[k] === "string") (out as Record<string, string>)[k] = g[k];
     }
     if (out.entrega !== "domicilio" && out.entrega !== "sucursal" && out.entrega !== "retiro") delete out.entrega;
     return out;
@@ -114,7 +114,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
   useEffect(() => {
     if (!inicializado.current) return;
     try {
-      const { notas: _notas, ...resto } = d;
+      const { notas: _notas, comoNosConociste: _origen, ...resto } = d;
       window.localStorage.setItem(CLAVE_DATOS_CHECKOUT, JSON.stringify(resto));
     } catch {
       // sin almacenamiento
@@ -587,6 +587,29 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
           </Campo>
             </>
           )}
+          <fieldset className="sm:col-span-2">
+            <legend className="etiqueta">
+              {comoNosConociste.titulo}
+              <span className="ml-1 text-tinta/60">(opcional)</span>
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {comoNosConociste.opciones.map((o) => (
+                <label key={o.valor} className="cursor-pointer">
+                  <input
+                    type="radio"
+                    name="comoNosConociste"
+                    value={o.valor}
+                    checked={d.comoNosConociste === o.valor}
+                    onChange={() => set("comoNosConociste", o.valor)}
+                    className="peer sr-only"
+                  />
+                  <span className="inline-block rounded-full border border-tinta/30 px-3.5 py-2 text-[14px] font-light transition-colors peer-checked:border-tinta peer-checked:bg-lino/60 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marron">
+                    {o.texto}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <Campo id="notas" label="Notas del pedido" opcional className="sm:col-span-2">
             <textarea
               id="f-notas"

@@ -33,10 +33,10 @@ export default function AdsRinde({ ads, range }) {
           <LineCard key={l.key} l={l} />
         ))}
       </div>
-      {r.modo === 'aparte' && r.sinEtiqueta.n > 0 && (
+      {r.sinEtiqueta.n > 0 && (
         <div className="muted small mt-8">
-          Aparte hubo {fmtNum(r.sinEtiqueta.n)} {r.sinEtiqueta.n === 1 ? 'venta' : 'ventas'} ({fmtARS(r.sinEtiqueta.ars)}) que no llegaron por el link de un anuncio
-          (Instagram, link de la bio, a mano). No se cuentan acá.
+          No se cuentan {fmtNum(r.sinEtiqueta.n)} {r.sinEtiqueta.n === 1 ? 'venta' : 'ventas'} ({fmtARS(r.sinEtiqueta.ars)}) que nos conocieron por otro lado
+          (Instagram sin anuncio, TikTok, recomendación) o que no entraron por el link del anuncio.
         </div>
       )}
     </div>
@@ -177,7 +177,7 @@ function Reglas({ r, updateSettings }) {
           </span>
         </label>
         <div>
-          <div>Ventas que no entraron por el link del anuncio (Instagram, link de la bio, a mano)</div>
+          <div>Ventas que no entraron por el link del anuncio y no sabemos cómo nos conocieron</div>
           <div className="row mt-8" style={{ gap: 6, flexWrap: 'wrap' }}>
             <button type="button" className={`chip-toggle ${r.modo === 'anuncios' ? 'on' : ''}`} onClick={() => updateSettings({ adsSinEtiqueta: 'anuncios' })}>
               Contarlas como de anuncios
@@ -187,8 +187,9 @@ function Reglas({ r, updateSettings }) {
             </button>
           </div>
           <div className="muted small mt-8">
-            Hoy casi todo viene de anuncios, así que se cuentan. Cuando crezca lo orgánico, pasalo a "Solo las del link del anuncio": cada venta va al anuncio exacto que la
-            trajo.
+            Si la venta tiene "¿Cómo nos conoció?" (la web lo pregunta en el checkout y en Ventas se carga a mano), se usa eso: "Anuncio" cuenta, lo demás no. Para las que
+            no lo tienen: hoy casi todo viene de anuncios, así que se cuentan. Cuando crezca lo orgánico, pasalo a "Solo las del link del anuncio".
+            {r.sinOrigen > 0 && ` En este período hay ${r.sinOrigen} sin "cómo nos conoció" cargado.`}
           </div>
         </div>
       </div>

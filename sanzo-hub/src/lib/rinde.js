@@ -13,6 +13,16 @@
 import { num, saleTotal } from '../utils/calc.js'
 import { lineOfProduct, packagingPerLine } from '../utils/calc.js'
 
+// "¿Cómo nos conoció?": la web lo pregunta en el checkout (cliente.comoNosConociste) y en Ventas se carga a mano (venta.origen).
+// Mismos valores que sanzo-web/data/products.ts (comoNosConociste).
+export const ORIGENES = [
+  { valor: 'anuncio', texto: 'Anuncio' },
+  { valor: 'instagram', texto: 'Instagram' },
+  { valor: 'tiktok', texto: 'TikTok' },
+  { valor: 'recomendacion', texto: 'Recomendación' },
+  { valor: 'otro', texto: 'Otro' },
+]
+
 export const RINDE_LINES = [
   { key: 'chapitas', label: 'Chapitas' },
   { key: 'kits', label: 'Kit y otros productos' },
@@ -194,17 +204,19 @@ export function analyzeAds({ ads, range, state }) {
     if (!inRange(s.date)) continue
     if (s.webOrderId && attributedOrders.has(s.webOrderId)) continue
     const k = s.webOrderId ? `o:${s.webOrderId}` : `${s.date}|${(s.clientHandle || s.clientName || s.id || '').toLowerCase()}`
-    const prev = otherKeys.get(k) || { ars: 0, chapitas: false, otros: false, ventas: [], order: s.webOrderId ? ordersById.get(s.webOrderId) : null }
+    const prev = otherKeys.get(k) || { ars: 0, chapitas: false, otros: false, ventas: [], order: s.webOrderId ? ordersById.get(s.webOrderId) : null, origen: '' }
+    prev.origen = prev.origen || s.origen || prev.order?.cliente?.comoNosConociste || ''
     prev.ars += saleTotal(s)
     prev.ventas.push(s)
     if (s.productId === 'chapita') prev.chapitas = true
     else prev.otros = true
     otherKeys.set(k, prev)
   }
-  if (modo === 'anuncios') {
-    // Mientras casi todo venga de anuncios: cada una va a la línea de lo que compró
-    // (solo chapitas → Chapitas; si tiene otra cosa → Kit y combos).
-    for (const g of otherKeys.values()) {
+  // Sin etiqueta en el link: si dijo "anuncio", cuenta; si dijo otra cosa (Instagram, TikTok, recomendación), no;
+  // si no se sabe, según el modo elegido. Va a la línea de lo que compró (solo chapitas → Chapitas; si no → Kit y otros).
+  const cuentaComoAnuncio = (g) => (g.origen ? g.origen === 'anuncio' : modo === 'anuncios')
+  {
+    for (const g of [...otherKeys.values()].filter(cuentaComoAnuncio)) {
       const L = lines[g.chapitas && !g.otros ? 'chapitas' : 'kits']
       const fee = g.order ? orderFee(g.order, pctMP) : 0
       L.sales += 1
@@ -250,12 +262,15 @@ export function analyzeAds({ ads, range, state }) {
     return { ...L, ads, margin, marginFromSales: L.sales > 0, typical, cpa, spendPerWeek, salesPerWeekNeeded, salesPerWeekNow, verdict, days }
   }).filter((l) => l.spend > 0 || l.sales > 0)
 
-  const others = [...otherKeys.values()]
+  const others = [...otherKeys.values()].filter((g) => !cuentaComoAnuncio(g))
+  const all = [...otherKeys.values()]
   return {
     lines: out,
     days,
     pctMP,
     modo,
+    conOrigen: all.filter((g) => g.origen).length,
+    sinOrigen: all.filter((g) => !g.origen).length,
     sinEtiqueta: { n: others.length, ars: others.reduce((a, o) => a + o.ars, 0), conChapitas: others.filter((o) => o.chapitas).length },
   }
 }

@@ -4553,3 +4553,21 @@ table.table {
 .rinde-ajustes label { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 500; }
 .rinde-pct { display: inline-flex; align-items: center; gap: 6px; }
 .rinde-pct input { width: 64px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; text-align: right; background: var(--cream); }
+.origen-select {
+  margin-top: 6px;
+  width: 100%;
+  max-width: 200px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.origen-select.on {
+  color: var(--caramel-dark);
+  background: var(--caramel-soft);
+  border: 1px solid transparent;
+}
