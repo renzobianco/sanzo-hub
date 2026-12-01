@@ -7,7 +7,7 @@ import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } fr
 import { ExchangeRate, DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
 import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff, IconX } from '../components/ui/Icons.jsx'
 import { fmtARS, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween } from '../utils/format.js'
-import { sumSales, sumExpenses, sumUnits, inRange, thisMonthRange, dailySeries, recovery, countPurchases, currentPhase, saleTotal, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES } from '../utils/calc.js'
+import { sumSales, sumExpenses, sumUnits, inRange, dailySeries, recovery, countPurchases, currentPhase, saleTotal, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, lineOfProduct, packagingPerLine } from '../utils/calc.js'
 import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
 import { fetchMeta, summarize } from '../lib/meta.js'
 import { MENU_COLORS } from '../lib/menu.js'
@@ -15,7 +15,7 @@ import { ChartsGrid } from './Graficos.jsx'
 
 // Compras de stock: ya están dentro del costo de cada producto vendido, así que no se
 // vuelven a restar en la ganancia neta (si no, se descontarían dos veces).
-const STOCK_CATEGORIES = STOCK_EXPENSE_CATEGORIES
+const STOCK_CATEGORIES = [...STOCK_EXPENSE_CATEGORIES, 'Packaging']
 
 export default function Dashboard({ navigate }) {
   const { state, updateSettings } = useApp()
@@ -29,26 +29,10 @@ export default function Dashboard({ navigate }) {
   const tint = (key) => (homeColors[key] ? { className: 'home-tint', style: { '--home-color': homeColors[key] } } : { className: '', style: undefined })
   const [editing, setEditing] = useState(false)
 
-  const m = useMemo(() => {
-    const { from, to } = thisMonthRange(today)
-    const ms = sales.filter((s) => inRange(s.date, from, to))
-    const me = expenses.filter((e) => inRange(e.date, from, to))
-    const ventas = sumSales(ms)
-    const gastos = sumExpenses(me, settings.exchangeRate)
-    const gastosOperativos = sumExpenses(me.filter((e) => !STOCK_CATEGORIES.includes(e.category)), settings.exchangeRate)
-    const costUnit = new Map(products.map((p) => [p.id, (Number(p.costUSD) || 0) * (Number(settings.exchangeRate) || 0)]))
-    const costo = ms.reduce((a, s) => a + (Number(s.qty) || 0) * (costUnit.get(s.productId) || 0), 0)
-    const neto = ventas - costo - gastosOperativos
-    // Por línea: ventas y costo del material de chapitas, kits y el resto de los productos.
-    const porLinea = Object.fromEntries(LINES.map((l) => [l.key, { ventas: 0, costo: 0 }]))
-    for (const s of ms) {
-      const l = porLinea[lineOfProduct(s.productId)]
-      l.ventas += saleTotal(s)
-      l.costo += (Number(s.qty) || 0) * (costUnit.get(s.productId) || 0)
-    }
-    return { ventas, gastos, gastosOperativos, costo, neto, porLinea, unidades: sumUnits(ms), cant: countPurchases(ms) }
-  }, [sales, expenses, products, settings.exchangeRate, today])
-  const ads = useAdSpendThisMonth(today, show('kpi_ads') || show('kpi_netoads') || show('lineas'))
+  const pack = useMemo(() => packagingPerLine(settings), [settings])
+  const monthData = (mk) => computeMonth({ sales, expenses, products, rate: settings.exchangeRate, pack, mk })
+  const m = useMemo(() => monthData(today.slice(0, 7)), [sales, expenses, products, settings.exchangeRate, pack, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ads = useAdSpend(today.slice(0, 8) + '01', today, show('kpi_ads') || show('kpi_netoads') || show('lineas'))
   const netoAds = ads.spend === null ? null : m.neto - ads.spend
 
   const kit = products.find((p) => p.isKit)
@@ -109,9 +93,9 @@ export default function Dashboard({ navigate }) {
       {visibleKpis > 0 && (
         <div className="grid grid-kpi">
           {show('kpi_ventas') && <Kpi key="kpi_ventas" tint={tint('kpi_ventas')} icon={IconTag} label="Ventas del mes" value={fmtARS(m.ventas)} foot={`${fmtNum(m.cant)} ${m.cant === 1 ? 'venta' : 'ventas'} este mes`} tone={m.ventas > 0 ? 'pos' : ''} />}
-          {show('kpi_costo') && <Kpi key="kpi_costo" tint={tint('kpi_costo')} icon={IconBox} label="Costo de lo vendido" value={fmtARS(m.costo)} foot="Lo que nos costó cada producto vendido este mes" tone={m.costo > 0 ? 'neg' : ''} />}
-          {show('kpi_gastos') && <Kpi key="kpi_gastos" tint={tint('kpi_gastos')} icon={IconReceipt} label="Gastos del mes" value={fmtARS(m.gastos)} foot={m.gastos !== m.gastosOperativos ? `${fmtARS(m.gastos - m.gastosOperativos, { compact: true })} son compra de stock (ya va en el costo)` : 'Convertidos al tipo de cambio cargado'} tone={m.gastos > 0 ? 'neg' : ''} />}
-          {show('kpi_neto') && <Kpi key="kpi_neto" tint={tint('kpi_neto')} icon={IconTrendUp} label="Ganancia neta del mes" value={fmtARS(m.neto)} foot="Ventas − costo de lo vendido − gastos" tone={m.neto > 0 ? 'pos' : m.neto < 0 ? 'neg' : ''} />}
+          {show('kpi_costo') && <Kpi key="kpi_costo" tint={tint('kpi_costo')} icon={IconBox} label="Costo de lo vendido" value={fmtARS(m.costo + m.packaging)} foot={`Material ${fmtARS(m.costo, { compact: true })} + packaging ${fmtARS(m.packaging, { compact: true })}`} tone={m.costo > 0 ? 'neg' : ''} />}
+          {show('kpi_gastos') && <Kpi key="kpi_gastos" tint={tint('kpi_gastos')} icon={IconReceipt} label="Gastos del mes" value={fmtARS(m.gastos)} foot={m.gastos !== m.gastosOperativos ? `${fmtARS(m.gastos - m.gastosOperativos, { compact: true })} son stock y packaging (ya van en el costo)` : 'Convertidos al tipo de cambio cargado'} tone={m.gastos > 0 ? 'neg' : ''} />}
+          {show('kpi_neto') && <Kpi key="kpi_neto" tint={tint('kpi_neto')} icon={IconTrendUp} label="Ganancia neta del mes" value={fmtARS(m.neto)} foot="Ventas − costo y packaging de lo vendido − gastos" tone={m.neto > 0 ? 'pos' : m.neto < 0 ? 'neg' : ''} />}
           {show('kpi_ads') && <Kpi key="kpi_ads" tint={tint('kpi_ads')} icon={IconFlame} label="Publicidad del mes" value={ads.spend === null ? '—' : fmtARS(ads.spend)} foot={ads.loading ? 'Trayendo lo gastado en Meta…' : ads.spend === null ? 'No se pudo traer de Meta Ads' : 'Gastado en Meta Ads desde el 1°'} tone={ads.spend > 0 ? 'neg' : ''} />}
           {show('kpi_netoads') && <Kpi key="kpi_netoads" tint={tint('kpi_netoads')} icon={IconWallet} label="Neto después de publicidad" value={netoAds === null ? '—' : fmtARS(netoAds)} foot="Ganancia neta − publicidad" tone={netoAds > 0 ? 'pos' : netoAds < 0 ? 'neg' : ''} />}
           {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos" />}
@@ -120,7 +104,7 @@ export default function Dashboard({ navigate }) {
         </div>
       )}
 
-      {show('lineas') && <NetoPorLinea m={m} ads={ads} tint={tint('lineas')} navigate={navigate} />}
+      {show('lineas') && <NetoPorLinea mActual={m} adsActual={ads} monthData={monthData} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} />}
 
       {show('misgraficos') && <MisGraficos tint={tint('misgraficos')} navigate={navigate} />}
 
@@ -368,18 +352,22 @@ function PhaseChip({ phase, onClick }) {
 
 // Lo gastado en Meta Ads en el mes (mismo endpoint que la pestaña Ads). Se guarda un rato
 // en la sesión para no pedirlo de nuevo cada vez que se vuelve al Inicio.
-const ADS_CACHE_KEY = 'sanzo_ads_mes'
-function useAdSpendThisMonth(today, enabled = true) {
-  const desde = today.slice(0, 8) + '01'
-  const [st, setSt] = useState(() => {
-    try {
-      const c = JSON.parse(sessionStorage.getItem(ADS_CACHE_KEY) || 'null')
-      if (c && c.desde === desde && c.hasta === today && Array.isArray(c.campaigns) && Date.now() - c.at < 15 * 60 * 1000) return { loading: false, spend: c.spend, campaigns: c.campaigns }
-    } catch {
-      /* sin caché */
-    }
-    return { loading: true, spend: null, campaigns: [] }
-  })
+const ADS_CACHE_KEY = 'sanzo_ads_'
+function readAdsCache(desde, hasta) {
+  try {
+    const c = JSON.parse(sessionStorage.getItem(ADS_CACHE_KEY + desde + '_' + hasta) || 'null')
+    if (c && Array.isArray(c.campaigns) && Date.now() - c.at < 15 * 60 * 1000) return { loading: false, spend: c.spend, campaigns: c.campaigns, key: desde + hasta }
+  } catch {
+    /* sin caché */
+  }
+  return null
+}
+function useAdSpend(desde, hasta, enabled = true) {
+  const key = desde + hasta
+  const [raw, setSt] = useState(() => readAdsCache(desde, hasta) || { loading: true, spend: null, campaigns: [], key })
+  // Si cambia el rango (ej. mes anterior), arranca de nuevo.
+  const st = raw.key === key ? raw : readAdsCache(desde, hasta) || { loading: true, spend: null, campaigns: [], key }
+  const today = hasta
   useEffect(() => {
     if (!st.loading || !enabled) return
     let cancel = false
@@ -393,18 +381,18 @@ function useAdSpendThisMonth(today, enabled = true) {
         }
         const campaigns = Object.entries(byName).map(([name, sp]) => ({ name, spend: sp }))
         if (cancel) return
-        setSt({ loading: false, spend, campaigns })
+        setSt({ loading: false, spend, campaigns, key })
         try {
-          sessionStorage.setItem(ADS_CACHE_KEY, JSON.stringify({ desde, hasta: today, spend, campaigns, at: Date.now() }))
+          sessionStorage.setItem(ADS_CACHE_KEY + desde + '_' + today, JSON.stringify({ spend, campaigns, at: Date.now() }))
         } catch {
           /* no pasa nada */
         }
       })
-      .catch(() => !cancel && setSt({ loading: false, spend: null, campaigns: [] }))
+      .catch(() => !cancel && setSt({ loading: false, spend: null, campaigns: [], key }))
     return () => {
       cancel = true
     }
-  }, [st.loading, enabled, desde, today])
+  }, [st.loading, enabled, desde, today, key])
   return st
 }
 
@@ -511,39 +499,89 @@ const LINES = [
   { key: 'kits', label: 'Kits' },
   { key: 'resto', label: 'Resto de productos' },
 ]
-function lineOfProduct(productId) {
-  if (productId === 'chapita') return 'chapitas'
-  if (productId === 'kit') return 'kits'
-  return 'resto'
-}
 function lineOfCampaign(name = '') {
   if (/chapit/i.test(name)) return 'chapitas'
   if (/kit|combo/i.test(name)) return 'kits'
   return 'resto'
 }
 
-function NetoPorLinea({ m, ads, tint, navigate }) {
+
+// Números de un mes (mk = 'AAAA-MM'): totales y desglose por línea.
+function computeMonth({ sales, expenses, products, rate, pack, mk }) {
+  const from = `${mk}-01`
+  const to = `${mk}-31`
+  const ms = sales.filter((s) => inRange(s.date, from, to))
+  const me = expenses.filter((e) => inRange(e.date, from, to))
+  const ventas = sumSales(ms)
+  const gastos = sumExpenses(me, rate)
+  const gastosOperativos = sumExpenses(me.filter((e) => !STOCK_CATEGORIES.includes(e.category)), rate)
+  const gastosPackaging = sumExpenses(me.filter((e) => e.category === 'Packaging'), rate)
+  const costUnit = new Map(products.map((p) => [p.id, (Number(p.costUSD) || 0) * (Number(rate) || 0)]))
+  const porLinea = Object.fromEntries(LINES.map((l) => [l.key, { ventas: 0, costo: 0, packaging: 0, unidades: 0 }]))
+  for (const s of ms) {
+    const key = lineOfProduct(s.productId)
+    const l = porLinea[key]
+    const q = Number(s.qty) || 0
+    l.ventas += saleTotal(s)
+    l.costo += q * (costUnit.get(s.productId) || 0)
+    l.packaging += q * (Number(pack[key]) || 0)
+    l.unidades += q
+  }
+  const costo = LINES.reduce((a, l) => a + porLinea[l.key].costo, 0)
+  const packaging = LINES.reduce((a, l) => a + porLinea[l.key].packaging, 0)
+  const neto = ventas - costo - packaging - gastosOperativos
+  return { ventas, gastos, gastosOperativos, gastosPackaging, costo, packaging, neto, porLinea, unidades: sumUnits(ms), cant: countPurchases(ms) }
+}
+
+function prevMonthKey(today) {
+  const [y, mo] = today.slice(0, 7).split('-').map(Number)
+  return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`
+}
+const MONTHS_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+function NetoPorLinea({ mActual, adsActual, monthData, today, pack, tint, navigate }) {
+  const { updateSettings } = useApp()
+  const [which, setWhich] = useState('actual')
+  const [editPack, setEditPack] = useState(false)
+  const prevMk = prevMonthKey(today)
+  const prevTo = `${prevMk}-${String(new Date(Number(prevMk.slice(0, 4)), Number(prevMk.slice(5, 7)), 0).getDate()).padStart(2, '0')}`
+  const adsPrev = useAdSpend(`${prevMk}-01`, prevTo, which === 'anterior')
+  const m = which === 'actual' ? mActual : monthData(prevMk)
+  const ads = which === 'actual' ? adsActual : adsPrev
+  const mesNombre = (mk) => MONTHS_ES[Number(mk.slice(5, 7)) - 1]
+
   const adsByLine = { chapitas: 0, kits: 0, resto: 0 }
   for (const c of ads.campaigns || []) adsByLine[lineOfCampaign(c.name)] += c.spend
   const sinAds = ads.spend === null
   const rows = LINES.map((l) => {
     const d = m.porLinea[l.key]
     const pub = sinAds ? 0 : adsByLine[l.key]
-    return { ...l, ventas: d.ventas, costo: d.costo, pub, neto: d.ventas - d.costo - pub }
+    return { ...l, ventas: d.ventas, costo: d.costo, packaging: d.packaging, pub, neto: d.ventas - d.costo - d.packaging - pub }
   }).filter((r) => r.ventas || r.costo || r.pub || r.key !== 'resto')
   const sumLines = rows.reduce((a, r) => a + r.neto, 0)
   const total = sumLines - m.gastosOperativos
   const money = (v, neg) => (v ? `${neg ? '− ' : ''}${fmtARS(v)}` : '—')
+  const setPack = (key, v) => updateSettings({ packagingPorLinea: { ...pack, [key]: Math.max(0, Number(v) || 0) } })
   return (
     <div className={`card mt-24 ${tint.className}`} style={tint.style}>
       <div className="card-head">
         <div>
           <div className="card-title">Neto por línea</div>
-          <div className="card-sub">Este mes: lo que se vendió, menos el material y la publicidad de cada línea</div>
+          <div className="card-sub">
+            {which === 'actual' ? 'Este mes' : `Mes anterior (${mesNombre(prevMk)})`}: lo que se vendió, menos material, packaging y publicidad de cada línea
+          </div>
         </div>
-        <button className="btn btn-ghost btn-sm" onClick={() => navigate('ads')}>
-          Ver Ads <IconChevronRight />
-        </button>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <button type="button" className={`chip-toggle ${which === 'actual' ? 'on' : ''}`} onClick={() => setWhich('actual')}>
+            Este mes
+          </button>
+          <button type="button" className={`chip-toggle ${which === 'anterior' ? 'on' : ''}`} onClick={() => setWhich('anterior')}>
+            {mesNombre(prevMk).replace(/^./, (c) => c.toUpperCase())}
+          </button>
+          <button className="btn btn-ghost btn-sm" onClick={() => navigate('ads')}>
+            Ver Ads <IconChevronRight />
+          </button>
+        </div>
       </div>
       <div className="table-wrap">
         <table className="table lineas-table">
@@ -552,6 +590,7 @@ function NetoPorLinea({ m, ads, tint, navigate }) {
               <th>Línea</th>
               <th className="num">Ventas</th>
               <th className="num">Material</th>
+              <th className="num">Packaging</th>
               <th className="num">Publicidad</th>
               <th className="num">Neto</th>
             </tr>
@@ -562,25 +601,46 @@ function NetoPorLinea({ m, ads, tint, navigate }) {
                 <td className="strong">{r.label}</td>
                 <td className="num">{money(r.ventas)}</td>
                 <td className="num neg">{money(r.costo, true)}</td>
+                <td className="num neg">{money(r.packaging, true)}</td>
                 <td className="num neg">{sinAds ? '?' : money(r.pub, true)}</td>
                 <td className={`num strong ${r.neto >= 0 ? 'pos' : 'neg'}`}>{fmtARS(r.neto)}</td>
               </tr>
             ))}
             <tr className="lineas-sub">
               <td>Otros gastos del mes</td>
-              <td colSpan={3} className="small muted">Packaging, envíos, apps, etc. (sin compra de stock)</td>
+              <td colSpan={4} className="small muted">Envíos, apps, comisiones, etc. (sin stock ni packaging, que ya van arriba)</td>
               <td className="num neg">{money(m.gastosOperativos, true)}</td>
             </tr>
             <tr className="lineas-total">
               <td>Total</td>
               <td className="num">{fmtARS(m.ventas)}</td>
               <td className="num neg">{money(m.costo, true)}</td>
+              <td className="num neg">{money(m.packaging, true)}</td>
               <td className="num neg">{sinAds ? '?' : money(ads.spend, true)}</td>
               <td className={`num ${total >= 0 ? 'pos' : 'neg'}`}>{fmtARS(total)}</td>
             </tr>
           </tbody>
         </table>
       </div>
+      <div className="row small muted" style={{ marginTop: 10, gap: 8, flexWrap: 'wrap' }}>
+        <span>
+          Packaging por unidad: chapita {fmtARS(pack.chapitas)} · kit {fmtARS(pack.kits)} · resto {fmtARS(pack.resto)}
+          {m.gastosPackaging > 0 && ` · en Gastos, este período se compraron ${fmtARS(m.gastosPackaging)} de packaging`}
+        </span>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditPack((v) => !v)}>
+          {editPack ? 'Listo' : 'Cambiar'}
+        </button>
+      </div>
+      {editPack && (
+        <div className="row" style={{ gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
+          {LINES.map((l) => (
+            <label key={l.key} className="field" style={{ minWidth: 140 }}>
+              <span className="small">{l.label} ($ por unidad)</span>
+              <input className="input" type="number" min="0" defaultValue={pack[l.key]} onBlur={(e) => setPack(l.key, e.target.value)} />
+            </label>
+          ))}
+        </div>
+      )}
       {sinAds && <div className="small muted" style={{ marginTop: 8 }}>{ads.loading ? 'Trayendo la publicidad de Meta…' : 'No se pudo traer la publicidad de Meta: el neto no la descuenta.'}</div>}
     </div>
   )

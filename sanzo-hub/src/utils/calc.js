@@ -175,10 +175,25 @@ function sortedByDate(items) {
 // Compras de stock: ya están dentro del costo de cada producto vendido.
 export const STOCK_EXPENSE_CATEGORIES = ['Mercadería', 'Flete y aduana']
 
+// Líneas para el neto: chapitas, kits y el resto de los productos.
+export function lineOfProduct(productId) {
+  if (productId === 'chapita') return 'chapitas'
+  if (productId === 'kit') return 'kits'
+  return 'resto'
+}
+
+// Packaging por unidad vendida de cada línea ($). Se edita en el Inicio (Neto por línea).
+// Con esto, las compras de packaging cargadas en Gastos no se vuelven a restar: ya van por unidad.
+export const PACKAGING_DEFAULT = { chapitas: 0, kits: 760, resto: 0 }
+export function packagingPerLine(settings) {
+  return { ...PACKAGING_DEFAULT, ...(settings?.packagingPorLinea || {}) }
+}
+
 // neto = ventas - costo de lo vendido - gastos (sin compra de stock, que ya va en el costo).
 // Sin `products` no se conoce el costo y queda como antes: ventas - gastos.
-export function monthlySeries(sales, expenses, rate, products) {
+export function monthlySeries(sales, expenses, rate, products, pack) {
   const cost = products ? new Map(products.map((p) => [p.id, num(p.costUSD) * num(rate)])) : null
+  const excluded = pack ? [...STOCK_EXPENSE_CATEGORIES, 'Packaging'] : STOCK_EXPENSE_CATEGORIES
   const map = new Map()
   const ensure = (k) => {
     if (!map.has(k)) map.set(k, { key: k, label: fmtMonth(k), ventas: 0, gastos: 0, gastosOperativos: 0, costo: 0, unidades: 0 })
@@ -189,12 +204,13 @@ export function monthlySeries(sales, expenses, rate, products) {
     m.ventas += saleTotal(s)
     m.unidades += num(s.qty)
     if (cost) m.costo += num(s.qty) * (cost.get(s.productId) || 0)
+    if (pack) m.costo += num(s.qty) * num(pack[lineOfProduct(s.productId)])
   }
   for (const e of expenses) {
     const m = ensure(monthKey(e.date))
     const v = expenseARS(e, rate)
     m.gastos += v
-    if (!STOCK_EXPENSE_CATEGORIES.includes(e.category)) m.gastosOperativos += v
+    if (!excluded.includes(e.category)) m.gastosOperativos += v
   }
   return [...map.values()]
     .filter((m) => m.key)
