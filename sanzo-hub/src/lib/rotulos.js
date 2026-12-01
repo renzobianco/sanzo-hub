@@ -60,13 +60,39 @@ export async function borrarRotulos(paths) {
   if (error) throw error
 }
 
-/** Junta varios PDFs en uno solo (para imprimir todo de una). */
+// Fácil Uno agrega después de cada rótulo una hoja A4 "RESUMEN DE SKU DESPACHADOS" que no hace falta imprimir.
+const RESUMEN = 'RESUMEN DE SKU DESPACHADOS'
+const RESUMEN_HEX = [...RESUMEN].map((c) => c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')).join('')
+
+function textoDePagina(lib, doc, pagina) {
+  const { PDFArray, PDFRawStream, decodePDFRawStream } = lib
+  const c = pagina.node.Contents()
+  if (!c) return ''
+  const streams = c instanceof PDFArray ? c.asArray().map((r) => doc.context.lookup(r)) : [c]
+  let txt = ''
+  for (const st of streams) {
+    if (!(st instanceof PDFRawStream)) continue
+    try {
+      txt += new TextDecoder('latin1').decode(decodePDFRawStream(st).decode())
+    } catch {
+      // un stream que no se puede leer: se deja la página
+    }
+  }
+  return txt
+}
+
+const esResumen = (txt) => txt.includes(RESUMEN) || txt.toUpperCase().includes(RESUMEN_HEX)
+
+/** Junta varios PDFs en uno solo (para imprimir todo de una), sin las hojas de resumen de Fácil Uno. */
 export async function unirPdfs(blobs) {
-  const { PDFDocument } = await import('pdf-lib')
-  const salida = await PDFDocument.create()
+  const lib = await import('pdf-lib')
+  const salida = await lib.PDFDocument.create()
   for (const b of blobs) {
-    const doc = await PDFDocument.load(await b.arrayBuffer(), { ignoreEncryption: true })
-    const paginas = await salida.copyPages(doc, doc.getPageIndices())
+    const doc = await lib.PDFDocument.load(await b.arrayBuffer(), { ignoreEncryption: true })
+    const todas = doc.getPageIndices()
+    const sinResumen = todas.filter((i) => !esResumen(textoDePagina(lib, doc, doc.getPage(i))))
+    // Si todo fuera "resumen" (no debería), se deja el PDF entero.
+    const paginas = await salida.copyPages(doc, sinResumen.length ? sinResumen : todas)
     paginas.forEach((p) => salida.addPage(p))
   }
   return new Blob([await salida.save()], { type: 'application/pdf' })
