@@ -297,15 +297,15 @@ export async function leerPedidoEnHub(numero: string): Promise<PedidoGuardado | 
 }
 
 /** Códigos de seguimiento que el Hub cargó en las ventas de un pedido web (los pone al subir el rótulo). */
-export async function seguimientosDelPedido(numero: string): Promise<string[]> {
+export async function seguimientosDelPedido(numero: string): Promise<{ seguimiento: string; facil: string }[]> {
   if (!hubActivo()) return [];
   const key = process.env.SUPABASE_ANON_KEY!.trim();
-  const res = await fetch(`${baseSupabase()}/rest/v1/sanzo_sales?payload->>webOrderId=eq.${encodeURIComponent(numero)}&select=payload->>seguimiento`, {
+  const res = await fetch(`${baseSupabase()}/rest/v1/sanzo_sales?payload->>webOrderId=eq.${encodeURIComponent(numero)}&select=seguimiento:payload->>seguimiento,facil:payload->>seguimientoFacil`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
   });
   if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
-  const filas = (await res.json()) as { seguimiento: string | null }[];
-  return filas.map((f) => f.seguimiento || "").filter(Boolean);
+  const filas = (await res.json()) as { seguimiento: string | null; facil: string | null }[];
+  return filas.filter((f) => f.seguimiento).map((f) => ({ seguimiento: f.seguimiento!, facil: f.facil || "" }));
 }
 
 export interface PedidoGuardado {
