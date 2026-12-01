@@ -102,8 +102,8 @@ function armarSeguimiento(p: PedidoGuardado, codigo: string, facil: string) {
   // Con el número de Fácil Uno el link abre directo el seguimiento; si no, la página del Correo (hay que pegar el código).
   const link = facil ? `https://www.facil.uno/seguimiento/${facil.toLowerCase()}` : SEGUIMIENTO_CORREO;
   const ayuda = facil
-    ? "Puede tardar 1 o 2 días hábiles en aparecer."
-    : 'En la página del Correo elegí "Origen Nacional - Destino Nacional" y pegá el código. Puede tardar 1 o 2 días hábiles en aparecer.';
+    ? ""
+    : 'En la página del Correo elegí "Origen Nacional - Destino Nacional" y pegá el código.';
   const nombre = p.cliente.nombre.trim().split(/\s+/)[0] || "";
   const destino = p.cliente.entrega === "sucursal" ? " a la sucursal" : "";
   const html = `
@@ -115,8 +115,8 @@ function armarSeguimiento(p: PedidoGuardado, codigo: string, facil: string) {
     <p style="margin:24px 0 0;font-size:16px;line-height:1.6">Hola${nombre ? ` ${esc(nombre)}` : ""}, ya dejamos tu pedido en Correo Argentino${destino}. Este es tu código de seguimiento:</p>
     <p style="margin:20px 0 0;text-align:center"><span style="display:inline-block;border:1px solid #A39282;padding:10px 20px;font-size:18px;letter-spacing:2px">${esc(codigo)}</span></p>
     <p style="margin:24px 0 0;text-align:center"><a href="${link}" style="display:inline-block;background:#946037;color:#F4EDE3;text-decoration:none;padding:12px 24px;font-size:13px;letter-spacing:2px;text-transform:uppercase">Seguir mi envío</a></p>
-    <p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#6b5d50;text-align:center">${esc(ayuda)}</p>
-    <p style="margin:28px 0 0;font-size:15px;line-height:1.6">Gracias por elegir sanzo para sus paseos.</p>
+    ${ayuda ? `<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#6b5d50;text-align:center">${esc(ayuda)}</p>` : ""}
+    <p style="margin:28px 0 0;font-size:15px;line-height:1.6">Gracias por elegir sanzo para sus paseos. 🤎</p>
     <p style="margin:24px 0 0;font-size:12px;color:#6b5d50;text-align:center">Si tenés alguna duda, respondé este mail o escribinos por Instagram @${esc(sitio.redes.instagram)}.</p>
   </div>
 </div>`;
@@ -125,9 +125,9 @@ function armarSeguimiento(p: PedidoGuardado, codigo: string, facil: string) {
     "",
     `Tu código de seguimiento es ${codigo}`,
     `Lo podés seguir acá: ${link}`,
-    ayuda,
+    ...(ayuda ? [ayuda] : []),
     "",
-    "Gracias por elegir sanzo para sus paseos.",
+    "Gracias por elegir sanzo para sus paseos. 🤎",
   ].join("\n");
   return { html, texto };
 }
