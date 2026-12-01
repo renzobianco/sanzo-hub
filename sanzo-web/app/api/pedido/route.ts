@@ -224,7 +224,7 @@ export async function POST(req: Request) {
   // Transferencia: sin Mercado Pago, con descuento sobre el total. Solo con el envío ya calculado.
   const transf: Transferencia | undefined =
     body.medioPago === "transferencia" && transferenciaLista() && sePuedeCobrar(totales)
-      ? { monto: totalTransferencia(totales), descuento: descuentoTransferencia(totales) }
+      ? { monto: totalTransferencia(totales), descuento: descuentoTransferencia(totales), clave: crypto.randomUUID() }
       : undefined;
 
   // Pago online con Mercado Pago (Checkout Pro): tarjeta de crédito/débito o cuenta de MP.
@@ -285,7 +285,7 @@ export async function POST(req: Request) {
       `${cliente.nombre} (${cliente.entrega === "retiro" ? `retira en ${puntoRetiro(cliente.puntoRetiro).direccion}` : cliente.provincia})`,
       ...totales.lineas.map((l) => `${l.cantidad} x ${l.producto.nombre}${l.opcion ? ` (${textoOpcion(l.producto, l.opcion)})` : ""}`),
       transf
-        ? `Paga por transferencia: esperá el comprobante de ${formatearPrecio(transf.monto)}.`
+        ? `Paga por transferencia: el comprobante de ${formatearPrecio(transf.monto)} lo sube en la web y aparece en Pedidos web.`
         : linkPago
           ? "Pago online: falta que lo apruebe Mercado Pago."
           : "Pago a coordinar: escribile con el link de pago.",

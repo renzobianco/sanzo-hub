@@ -25,7 +25,7 @@ export interface PedidoRespuesta {
   /** Datos de la compra para el Pixel de Meta (AddPaymentInfo y el Purchase de /gracias). */
   meta?: MetaRespuestaPedido;
   /** Eligió transferencia: lo que tiene que transferir (ya con el descuento) y cuánto se ahorró. */
-  transferencia?: { monto: number; descuento: number };
+  transferencia?: { monto: number; descuento: number; clave?: string };
   error?: string;
 }
 
