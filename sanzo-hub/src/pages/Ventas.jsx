@@ -116,6 +116,36 @@ function armarCompras(sales, webOrders, productName) {
     .sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')))
 }
 
+
+// Tabla para pegar en Fácil Uno (Tu tienda → Importar → pegar → «Leer pegado»): una fila por pedido, separada por tabs.
+const COLUMNAS_FACIL = ['Nombre', 'Teléfono', 'Email', 'DNI', 'Calle', 'Número', 'Piso/Depto', 'Código postal', 'Localidad', 'Provincia', 'Entrega', 'Producto', 'Cantidad', 'Precio', 'Pedido']
+function filaFacil(g) {
+  const c = g.pedido?.cliente || {}
+  const limpio = (v) => String(v ?? '').replace(/[\t\n\r]+/g, ' ').trim()
+  const productos = g.items.map((it) => `${it.cant > 1 ? `${it.cant}x ` : ''}${it.nombre}${it.opcion ? ` (${it.opcion})` : ''}`).join(' + ')
+  const cantidad = g.items.reduce((a, it) => a + (Number(it.cant) || 1), 0)
+  return [
+    c.nombre || g.nombre,
+    c.celular,
+    c.email,
+    c.dni,
+    c.entrega === 'sucursal' ? '' : c.calle,
+    c.entrega === 'sucursal' ? '' : c.altura,
+    c.entrega === 'sucursal' ? '' : c.pisoDepto,
+    c.codigoPostal && String(c.codigoPostal).toUpperCase(),
+    c.localidad,
+    c.provincia,
+    c.entrega === 'sucursal' ? 'Sucursal' : 'Domicilio',
+    productos,
+    cantidad,
+    Math.round(g.total),
+    g.pedido?.numero || '',
+  ].map(limpio)
+}
+function tablaFacil(compras) {
+  return [COLUMNAS_FACIL, ...compras.map(filaFacil)].map((f) => f.join('\t')).join('\n')
+}
+
 export default function Ventas() {
   const { state, addSale, updateSale, removeSale, notify } = useApp()
   const { sales, products } = state
@@ -152,6 +182,19 @@ export default function Ventas() {
   const comprasPeriodo = useMemo(() => armarCompras(delPeriodo, webOrders || [], productName), [delPeriodo, webOrders, products])
   const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? !g.despachada : despacho === 'listo' ? g.despachada : true))
   const pendientes = comprasPeriodo.filter((g) => !g.despachada)
+  // Los que se mandan por correo (pedidos web, sin los que retiran en persona).
+  const paraFacil = compras.filter((g) => !g.despachada && g.pedido && !g.destino?.retira)
+  const [copiadoFacil, setCopiadoFacil] = useState(false)
+  const copiarFacil = async () => {
+    const texto = tablaFacil(paraFacil)
+    try {
+      await navigator.clipboard.writeText(texto)
+      setCopiadoFacil(true)
+      setTimeout(() => setCopiadoFacil(false), 4000)
+    } catch {
+      window.prompt('Copialo de acá:', texto)
+    }
+  }
 
   // Agrupadas por día, para ver de un vistazo de cuándo es cada una.
   const porDia = useMemo(() => {
@@ -276,15 +319,20 @@ export default function Ventas() {
           </div>
         )}
 
-        {despacho === 'pendiente' && compras.length > 1 && (
+        {despacho === 'pendiente' && compras.length > 0 && (
           <div className="banner ventas-banner">
             <IconShip />
             <span style={{ flex: 1 }}>
-              {fmtNum(compras.length)} ventas sin marcar como despachadas {nombrePeriodo}. Si son viejas y ya salieron, las podés marcar todas juntas.
+              {fmtNum(compras.length)} {compras.length === 1 ? 'venta' : 'ventas'} por despachar {nombrePeriodo}. Para hacer las etiquetas: copialas y pegalas en Fácil Uno (Tu tienda → Importar → «Leer pegado»). Si son viejas y ya salieron, marcalas todas juntas.
             </span>
             <button className="btn btn-ghost btn-sm" onClick={() => setMarcarTodas(true)}>
               <IconCheck /> Marcar todas como despachadas
             </button>
+            {paraFacil.length > 0 && (
+              <button className="btn btn-primary btn-sm" onClick={copiarFacil}>
+                {copiadoFacil ? <><IconCheck /> Copiado: pegalo en Fácil Uno</> : `Copiar ${paraFacil.length} para Fácil Uno`}
+              </button>
+            )}
           </div>
         )}
 
@@ -430,7 +478,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onEdit, onDelete, productNa
         </button>
       </div>
 
-      {g.pedido && !g.destino?.retira && (verEnvio || abierta) && !g.despachada && <DatosEnvio pedido={g.pedido} />}
+      {g.pedido && !g.destino?.retira && (verEnvio || abierta) && !g.despachada && <DatosEnvio pedido={g.pedido} g={g} />}
 
       {abierta && (
         <div className="venta-lineas">
@@ -456,7 +504,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onEdit, onDelete, productNa
 }
 
 /** Datos del destinatario listos para pasar a Fácil Uno (o a cualquier correo): cada uno se copia con un toque. */
-function DatosEnvio({ pedido }) {
+function DatosEnvio({ pedido, g }) {
   const c = pedido.cliente || {}
   const [copiado, setCopiado] = useState('')
   const sucursal = c.entrega === 'sucursal'
@@ -494,7 +542,12 @@ function DatosEnvio({ pedido }) {
           <button className="btn btn-ghost btn-sm" onClick={() => copiar('todo', todo)}>
             {copiado === 'todo' ? <><IconCheck /> Copiado</> : 'Copiar todo'}
           </button>
-          <a className="btn btn-primary btn-sm" href="https://www.facil.uno/dashboard" target="_blank" rel="noreferrer">
+          {g && (
+            <button className="btn btn-ghost btn-sm" onClick={() => copiar('facil', tablaFacil([g]))} title="Para pegar en Fácil Uno → Tu tienda → Importar">
+              {copiado === 'facil' ? <><IconCheck /> Copiado</> : 'Copiar para Fácil Uno'}
+            </button>
+          )}
+          <a className="btn btn-primary btn-sm" href="https://www.facil.uno/dashboard/tienda" target="_blank" rel="noreferrer">
             Abrir Fácil Uno
           </a>
         </span>
