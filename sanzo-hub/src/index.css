@@ -3826,3 +3826,156 @@ table.table {
   top: 52px;
   z-index: 5;
 }
+
+/* ---------- Ventas: por día, qué pidió, a dónde va y si salió ---------- */
+.ventas-periodo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.kpi-value.warn {
+  color: #b8741f;
+}
+.ventas-banner {
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.ventas-dias section + section {
+  margin-top: 18px;
+}
+.ventas-dia {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 2px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.ventas-dia-titulo {
+  font-family: var(--serif);
+  font-size: 18px;
+  color: var(--ink);
+}
+.venta {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.1fr) minmax(180px, 1.6fr) minmax(170px, 1.4fr) 110px 190px;
+  gap: 14px;
+  align-items: start;
+  padding: 14px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.venta.listo .venta-quien,
+.venta.listo .venta-que,
+.venta.listo .venta-donde,
+.venta.listo .venta-total {
+  opacity: 0.62;
+}
+.venta-item + .venta-item {
+  margin-top: 4px;
+}
+.venta-donde {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.venta-pin {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--caramel);
+}
+.venta-total {
+  text-align: right;
+}
+.venta-acciones {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+.despacho {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  transition: all 0.2s var(--ease);
+}
+.despacho svg {
+  width: 15px;
+  height: 15px;
+}
+.despacho.no {
+  background: #f6e3c7;
+  color: #9a5d12;
+  border-color: #ecc994;
+}
+.despacho.no:hover {
+  background: #f0d3a8;
+}
+.despacho.si {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.despacho.si:hover {
+  border-color: var(--green);
+}
+.despacho-fecha {
+  font-weight: 500;
+  opacity: 0.8;
+}
+.venta-lineas {
+  grid-column: 1 / -1;
+  background: var(--beige-soft);
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+.venta-linea {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.venta-linea + .venta-linea {
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1100px) {
+  .venta {
+    grid-template-columns: 1fr 1fr;
+  }
+  .venta-total {
+    text-align: left;
+  }
+  .venta-acciones {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 560px) {
+  .venta {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .venta-total {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+}
+@media (max-width: 560px) {
+  .grid.ventas-stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .ventas-stats .card {
+    padding: 12px 14px !important;
+  }
+}
