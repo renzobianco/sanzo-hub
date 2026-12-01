@@ -41,7 +41,8 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
   const t = RECORTES[forma] || RECORTES.Circular
   const f = LETRAS[letra] || LETRAS.Moderna
   const { ancho: an, alto: al, z } = t
-  const n = f.mayus ? nombre.toUpperCase() : nombre
+  // Tal cual lo escribió el cliente: mayúsculas y minúsculas como las tipeó.
+  const n = nombre
   const hayTexto = !!(n || tel)
   const zAlto = (z.alto * al) / an
   const altoFoto = foto ? zAlto * (hayTexto ? 0.58 : 0.95) : 0
@@ -71,7 +72,7 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
           </span>
         )}
         {n && (
-          <span style={{ fontSize: cqw(tamNombre), fontFamily: f.familia, fontWeight: f.peso, letterSpacing: f.mayus ? '0.06em' : undefined }}>{n}</span>
+          <span style={{ fontSize: cqw(tamNombre), fontFamily: f.familia, fontWeight: f.peso, letterSpacing: f.mayus ? '0.04em' : undefined }}>{n}</span>
         )}
         {tel && <span style={{ fontSize: cqw(tamTel), letterSpacing: '0.04em', fontFamily: "'Jost', sans-serif" }}>{tel}</span>}
       </div>

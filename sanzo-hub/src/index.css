@@ -4089,3 +4089,67 @@ table.table {
   border: 1px dashed rgba(30, 28, 27, 0.55);
   line-height: 1;
 }
+
+/* Datos del destinatario para cargar el envío (Fácil Uno) */
+.envio-datos {
+  grid-column: 1 / -1;
+  border: 1px solid #ecc994;
+  background: #fdf6ec;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.envio-datos-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.envio-datos-top .strong svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: -3px;
+  margin-right: 4px;
+  color: #9a5d12;
+}
+.envio-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.envio-campo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  min-width: 0;
+  transition: border-color 0.15s;
+}
+.envio-campo:hover {
+  border-color: var(--caramel);
+}
+.envio-campo.ok {
+  border-color: var(--green);
+}
+.envio-campo-k {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.envio-campo.ok .envio-campo-k {
+  color: var(--green);
+}
+.envio-campo-v {
+  font-size: 13px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}

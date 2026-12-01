@@ -320,6 +320,7 @@ export default function Ventas() {
                       setToDelete(s)
                     }}
                     productName={productName}
+                    verEnvio={despacho === 'pendiente'}
                   />
                 ))}
               </section>
@@ -363,7 +364,7 @@ export default function Ventas() {
 }
 
 /** Una compra: quién, qué pidió, a dónde va, cuánto y si ya salió. Abajo, las líneas cargadas para editar o borrar. */
-function Compra({ g, abierta, onToggle, onDespachar, onEdit, onDelete, productName }) {
+function Compra({ g, abierta, onToggle, onDespachar, onEdit, onDelete, productName, verEnvio }) {
   const contacto = [g.handle && `@${g.handle}`, g.celular].filter(Boolean).join(' · ')
   return (
     <div className={`venta ${g.despachada ? 'listo' : ''}`}>
@@ -429,6 +430,8 @@ function Compra({ g, abierta, onToggle, onDespachar, onEdit, onDelete, productNa
         </button>
       </div>
 
+      {g.pedido && !g.destino?.retira && (verEnvio || abierta) && !g.despachada && <DatosEnvio pedido={g.pedido} />}
+
       {abierta && (
         <div className="venta-lineas">
           {g.lineas.map((s) => (
@@ -448,6 +451,62 @@ function Compra({ g, abierta, onToggle, onDespachar, onEdit, onDelete, productNa
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Datos del destinatario listos para pasar a Fácil Uno (o a cualquier correo): cada uno se copia con un toque. */
+function DatosEnvio({ pedido }) {
+  const c = pedido.cliente || {}
+  const [copiado, setCopiado] = useState('')
+  const sucursal = c.entrega === 'sucursal'
+  const campos = [
+    ['Nombre', c.nombre],
+    ['DNI', c.dni],
+    ['Celular', c.celular],
+    ['Email', c.email],
+    ['Entrega', sucursal ? 'Sucursal de Correo Argentino' : 'A domicilio'],
+    ['Calle', !sucursal && c.calle],
+    ['Altura', !sucursal && c.altura],
+    ['Piso/Depto', !sucursal && c.pisoDepto],
+    ['Código postal', c.codigoPostal && String(c.codigoPostal).toUpperCase()],
+    ['Localidad', c.localidad],
+    ['Provincia', c.provincia],
+    ['Referencia', c.referencia],
+  ].filter(([, v]) => v)
+  const copiar = async (clave, texto) => {
+    try {
+      await navigator.clipboard.writeText(String(texto))
+      setCopiado(clave)
+      setTimeout(() => setCopiado((x) => (x === clave ? '' : x)), 1500)
+    } catch {
+      window.prompt('Copialo de acá:', String(texto))
+    }
+  }
+  const todo = campos.map(([k, v]) => `${k}: ${v}`).join('\n')
+  return (
+    <div className="envio-datos">
+      <div className="envio-datos-top">
+        <span className="strong small">
+          <IconShip /> Datos para el envío{pedido.numero ? ` · ${pedido.numero}` : ''}
+        </span>
+        <span className="row" style={{ gap: 6 }}>
+          <button className="btn btn-ghost btn-sm" onClick={() => copiar('todo', todo)}>
+            {copiado === 'todo' ? <><IconCheck /> Copiado</> : 'Copiar todo'}
+          </button>
+          <a className="btn btn-primary btn-sm" href="https://www.facil.uno/dashboard" target="_blank" rel="noreferrer">
+            Abrir Fácil Uno
+          </a>
+        </span>
+      </div>
+      <div className="envio-campos">
+        {campos.map(([k, v]) => (
+          <button key={k} className={`envio-campo ${copiado === k ? 'ok' : ''}`} onClick={() => copiar(k, v)} title="Tocá para copiar">
+            <span className="envio-campo-k">{copiado === k ? 'Copiado ✓' : k}</span>
+            <span className="envio-campo-v">{v}</span>
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
