@@ -1,0 +1,172 @@
+// Cómo se ve cada cosa que pidió un cliente, para entenderla de un vistazo:
+// la chapita como en la vista de la web (foto con el grabado encima); el resto con su color y talle en etiquetas.
+import { IconPhone } from './ui/Icons.jsx'
+
+const FORMAS = ['Circular', 'Huesito', 'Corazón', 'Placa']
+
+// Muestras de color de la web (sanzo-web/data/products.ts) y de los parches.
+const COLORES = {
+  beige: '#C9AE8B',
+  océano: '#A8C3DB',
+  oceano: '#A8C3DB',
+  granate: '#7B2331',
+  jade: '#8FBDB2',
+  negro: '#2a2726',
+  natural: '#ece4d6',
+}
+
+// Mismo dibujo que la vista de la web (sanzo-web/components/carrito/OfertaChapita.tsx → VistaChapita):
+// la foto de la chapita sin fondo (public/chapitas, copiadas de la web) y el grabado encima, en la letra que eligió.
+const RECORTES = {
+  Huesito: { src: '/chapitas/huesito.webp', ancho: 750, alto: 566, z: { x: 0.505, y: 0.575, ancho: 0.62, alto: 0.34 } },
+  Corazón: { src: '/chapitas/corazon.webp', ancho: 512, alto: 684, z: { x: 0.5, y: 0.56, ancho: 0.62, alto: 0.32 } },
+  Circular: { src: '/chapitas/circular.webp', ancho: 481, alto: 716, z: { x: 0.5, y: 0.665, ancho: 0.68, alto: 0.4 } },
+  Placa: { src: '/chapitas/placa.webp', ancho: 448, alto: 900, z: { x: 0.5, y: 0.58, ancho: 0.74, alto: 0.62 } },
+}
+
+// Letras de la web (sanzo-web/lib/fuentes.ts), por el nombre que aparece en el pedido ("Letra Máquina").
+const LETRAS = {
+  Moderna: { familia: "'Jost', sans-serif", peso: 400, mayus: true },
+  Clásica: { familia: "'Playfair Display', serif", peso: 500 },
+  Romana: { familia: "'Cinzel', serif", peso: 500, mayus: true },
+  Firme: { familia: "'Bebas Neue', sans-serif", peso: 400, mayus: true },
+  Redonda: { familia: "'Fredoka', sans-serif", peso: 500 },
+  Máquina: { familia: "'Courier Prime', monospace", peso: 700 },
+  Cursiva: { familia: "'Great Vibes', cursive", peso: 400 },
+  Divertida: { familia: "'Pacifico', cursive", peso: 400 },
+  'A mano': { familia: "'Caveat', cursive", peso: 600 },
+}
+
+export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', tam = 1, foto = false, alto = 130, maxAncho = 140 }) {
+  const t = RECORTES[forma] || RECORTES.Circular
+  const f = LETRAS[letra] || LETRAS.Moderna
+  const { ancho: an, alto: al, z } = t
+  // Tal cual lo escribió el cliente: mayúsculas y minúsculas como las tipeó.
+  const n = nombre
+  const hayTexto = !!(n || tel)
+  const zAlto = (z.alto * al) / an
+  const altoFoto = foto ? zAlto * (hayTexto ? 0.58 : 0.95) : 0
+  const anchoFoto = foto ? Math.min(z.ancho * 0.85, altoFoto) : 0
+  const altoTexto = foto ? zAlto * 0.4 : zAlto
+  const tamNombre = Math.min(
+    Math.min(altoTexto * (tel ? 0.42 : 0.55), z.ancho / (Math.max(n.length, 3) * 0.6)) * tam,
+    altoTexto * (tel ? 0.6 : 0.9),
+    z.ancho / (Math.max(n.length, 2) * 0.56),
+  )
+  const tamTel = Math.min(
+    Math.min(altoTexto * (n ? 0.2 : 0.3), z.ancho / (Math.max(tel.length, 6) * 0.56)) * tam,
+    altoTexto * (n ? 0.3 : 0.5),
+    z.ancho / (Math.max(tel.length, 6) * 0.52),
+  )
+  const cqw = (x) => `${x * 100}cqw`
+  return (
+    <div className="vista-chapita" style={{ width: Math.min(maxAncho, (alto * an) / al), aspectRatio: `${an} / ${al}` }}>
+      <img src={t.src} alt={`Chapita ${forma}`} loading="lazy" />
+      <div
+        className="vista-chapita-texto"
+        style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: cqw(z.ancho), gap: cqw(zAlto * 0.04) }}
+      >
+        {foto && (
+          <span className="vista-chapita-foto" style={{ width: cqw(anchoFoto), fontSize: cqw(anchoFoto * 0.16) }}>
+            Su foto
+          </span>
+        )}
+        {n && (
+          <span style={{ fontSize: cqw(tamNombre), fontFamily: f.familia, fontWeight: f.peso, letterSpacing: f.mayus ? '0.04em' : undefined }}>{n}</span>
+        )}
+        {tel && <span style={{ fontSize: cqw(tamTel), letterSpacing: '0.04em', fontFamily: "'Jost', sans-serif" }}>{tel}</span>}
+      </div>
+    </div>
+  )
+}
+
+/** Separa la opción de la chapita: "Huesito · Loki · Tel. 11… · Letra Máquina · Tamaño 145 %" (en combos, antes va el talle). */
+function leerChapita(partes) {
+  const r = { forma: '', nombre: '', tel: '', letra: '', tam: 1, foto: false, etiquetas: [] }
+  for (const x of partes) {
+    if (FORMAS.includes(x)) r.forma = x
+    else if (x.startsWith('Tel. ')) r.tel = x.slice(5)
+    else if (x.startsWith('Letra ')) {
+      r.letra = x.slice(6)
+      r.etiquetas.push(x)
+    } else if (/^Tamaño \d+ %$/.test(x)) {
+      r.tam = Number(x.match(/\d+/)[0]) / 100
+      r.etiquetas.push(x)
+    } else if (/^Con (su foto|tu imagen)$/.test(x)) {
+      r.foto = true
+      r.etiquetas.unshift(x === 'Con su foto' ? '📷 Nos manda la foto de su perro' : '🖼️ Nos manda su imagen')
+    }
+    else if (/^(Talle )?(XS|S|M|L|XL|XXL)$/.test(x)) r.etiquetas.unshift(x.startsWith('Talle') ? x : `Talle ${x}`)
+    else if (!r.nombre) r.nombre = x
+    else r.etiquetas.push(x)
+  }
+  return r
+}
+
+function Etiqueta({ texto }) {
+  const color = COLORES[String(texto).replace(/^Color /i, '').trim().toLowerCase()]
+  return (
+    <span className="etiqueta">
+      {color && <span className="etiqueta-color" style={{ background: color }} />}
+      {texto.replace(/^Color /i, '')}
+    </span>
+  )
+}
+
+/** Una cosa del pedido: { cant, nombre, opcion, personalizacion }. */
+export default function ItemPedido({ cant, nombre, opcion, personalizacion }) {
+  const partes = String(opcion || '').split(' · ').map((x) => x.trim()).filter(Boolean)
+  const esChapita = /chapita/i.test(nombre) || partes.some((x) => FORMAS.includes(x))
+  const veces = Number(cant) > 1 ? <span className="item-cant">{cant}×</span> : null
+
+  if (esChapita && partes.some((x) => FORMAS.includes(x))) {
+    const c = leerChapita(partes)
+    const esSolo = /chapita/i.test(nombre)
+    return (
+      <div className="item-pedido item-chapita">
+        <VistaChapita forma={c.forma} nombre={c.nombre} tel={c.tel} letra={c.letra} tam={c.tam} foto={c.foto} />
+        <div style={{ minWidth: 0 }}>
+          <div className="item-titulo">
+            {veces}
+            {c.nombre ? <span className="item-grabado">{c.nombre}</span> : <span className="muted">Sin nombre</span>}
+            <span className="item-tipo">
+              {esSolo ? '' : `${nombre} · `}chapita {c.forma.toLowerCase()}
+            </span>
+          </div>
+          {c.tel && (
+            <div className="item-tel">
+              <IconPhone /> {c.tel}
+            </div>
+          )}
+          {(c.etiquetas.length > 0 || personalizacion) && (
+            <div className="item-etiquetas">
+              {c.etiquetas.map((t) => (
+                <Etiqueta key={t} texto={t} />
+              ))}
+              {personalizacion && <Etiqueta texto={`Parche: ${personalizacion}`} />}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="item-pedido">
+      <div style={{ minWidth: 0 }}>
+        <div className="item-titulo">
+          {veces}
+          <span className="strong">{nombre}</span>
+        </div>
+        {(partes.length > 0 || personalizacion) && (
+          <div className="item-etiquetas">
+            {partes.map((t) => (
+              <Etiqueta key={t} texto={t} />
+            ))}
+            {personalizacion && <Etiqueta texto={`Personalizado: ${personalizacion}`} />}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
