@@ -186,6 +186,8 @@ export function AppProvider({ children }) {
   const toastTimer = useRef(null)
   const stateRef = useRef(state)
   stateRef.current = state
+  // true recién cuando llegó la base de verdad (no la caché local, que puede ser vieja)
+  const [remoteLoaded, setRemoteLoaded] = useState(false)
 
   // ---- Cotización del dólar (DolarApi.com) ----
   const [dolar, setDolar] = useState(() => {
@@ -242,6 +244,7 @@ export function AppProvider({ children }) {
         if (cancelled) return
         setState(fresh)
         setDbStatus('ready')
+        setRemoteLoaded(true)
         setOnline(true)
       })
       .catch((e) => {
@@ -377,17 +380,33 @@ export function AppProvider({ children }) {
   )
 
   // ---- settings compartidos ----
+  // Se guarda solo lo que cambió, encima de lo que hay en la base en ese momento.
+  // Antes se subía la configuración entera que tenía este navegador: si era vieja (caché
+  // de otro día, o del otro socio) pisaba cosas guardadas desde otro lado, como el menú.
+  const saveSettingsPatch = useCallback(
+    async (patch, errorMsg) => {
+      try {
+        const { data, error } = await supabase.from(STATE_TABLE).select('payload').eq('id', 'settings').maybeSingle()
+        if (error) throw error
+        const remote = { ...(data?.payload || stateRef.current.settings) }
+        delete remote.currentUser
+        const next = { ...remote, ...patch }
+        const { error: upErr } = await supabase.from(STATE_TABLE).upsert({ id: 'settings', payload: next, updated_at: new Date().toISOString() })
+        if (upErr) throw upErr
+      } catch (e) {
+        reportError(errorMsg)(e)
+      }
+    },
+    [reportError],
+  )
+
   const updateSettings = useCallback(
     (patch) => {
       const { currentUser: _ignored, ...clean } = patch || {}
-      const next = { ...stateRef.current.settings, ...clean }
-      setState((s) => ({ ...s, settings: next }))
-      supabase
-        .from(STATE_TABLE)
-        .upsert({ id: 'settings', payload: next, updated_at: new Date().toISOString() })
-        .then(({ error }) => reportError('No se pudo guardar la configuración')(error))
+      setState((s) => ({ ...s, settings: { ...s.settings, ...clean } }))
+      saveSettingsPatch(clean, 'No se pudo guardar la configuración')
     },
-    [reportError],
+    [saveSettingsPatch],
   )
 
   const setExchangeRate = useCallback(
@@ -398,26 +417,24 @@ export function AppProvider({ children }) {
       if (cur.exchangeRate === r) return
       const entry = { id: uid(), date: todayISO(), at: new Date().toISOString(), rate: r, prev: cur.exchangeRate, source }
       const history = [entry, ...cur.exchangeRateHistory].slice(0, 200)
-      const next = { ...cur, exchangeRate: r, exchangeRateHistory: history }
-      setState((s) => ({ ...s, settings: next }))
-      supabase
-        .from(STATE_TABLE)
-        .upsert({ id: 'settings', payload: next, updated_at: new Date().toISOString() })
-        .then(({ error }) => reportError('No se pudo guardar el tipo de cambio')(error))
+      const patch = { exchangeRate: r, exchangeRateHistory: history }
+      setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }))
+      saveSettingsPatch(patch, 'No se pudo guardar el tipo de cambio')
     },
-    [reportError],
+    [saveSettingsPatch],
   )
 
   // Mientras el modo elegido sea automático (oficial/blue), mantenemos settings.exchangeRate
   // — que ya usa toda la app para convertir USD→ARS — sincronizado con la cotización vigente.
   // En modo manual no tocamos nada: se respeta lo que cargó el usuario.
   useEffect(() => {
-    if (dbStatus !== 'ready') return
+    // Esperar a la base real: con la caché vieja se pisaba la configuración guardada.
+    if (dbStatus !== 'ready' || !remoteLoaded) return
     const src = stateRef.current.settings.dolarSource
     if (src === 'manual') return
     const venta = dolar[src]?.venta
     if (venta > 0) setExchangeRate(venta, { source: 'auto' })
-  }, [dolar, dbStatus, setExchangeRate])
+  }, [dolar, dbStatus, remoteLoaded, setExchangeRate])
 
   const setDolarSource = useCallback(
     (source) => {
@@ -682,6 +699,7 @@ export function AppProvider({ children }) {
       .then((fresh) => {
         setState(fresh)
         setDbStatus('ready')
+        setRemoteLoaded(true)
         setOnline(true)
       })
       .catch((e) => {
