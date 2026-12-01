@@ -6,6 +6,7 @@ import { CHANNELS, PAYMENT_METHODS, SALE_STATUSES } from '../data/defaults.js'
 import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../utils/format.js'
 import { saleTotal, sumSales, inRange, normalizeHandle, countPurchases, purchaseKey } from '../utils/calc.js'
 import { destinoPedido, estaDespachada } from '../lib/entrega.js'
+import ItemPedido from '../components/ItemPedido.jsx'
 
 const emptyForm = (products) => ({
   date: todayISO(),
@@ -81,8 +82,8 @@ function armarCompras(sales, webOrders, productName) {
       const c = pedido?.cliente || {}
       // Qué pidió: del pedido web tal cual lo eligió (un kit es una línea, no seis piezas); si no, las ventas cargadas.
       const items = pedido?.items?.length
-        ? pedido.items.map((it) => ({ cant: Number(it.cantidad) || 1, nombre: it.nombre, detalle: [it.opcion, it.personalizacion && `Personalizado: ${it.personalizacion}`].filter(Boolean).join(' · ') }))
-        : lineas.map((s) => ({ cant: Number(s.qty) || 1, nombre: productName(s.productId), detalle: '' }))
+        ? pedido.items.map((it) => ({ cant: Number(it.cantidad) || 1, nombre: it.nombre, opcion: it.opcion || '', personalizacion: it.personalizacion || '' }))
+        : lineas.map((s) => ({ cant: Number(s.qty) || 1, nombre: productName(s.productId), opcion: '', personalizacion: '' }))
       let destino = null
       if (pedido) destino = destinoPedido(pedido)
       else {
@@ -378,12 +379,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onEdit, onDelete, productNa
 
       <div className="venta-que">
         {g.items.map((it, i) => (
-          <div key={i} className="venta-item">
-            <span className="strong">
-              {it.cant} × {it.nombre}
-            </span>
-            {it.detalle && <div className="cell-sub">{it.detalle}</div>}
-          </div>
+          <ItemPedido key={i} {...it} />
         ))}
         {g.notas.map((n, i) => (
           <div key={`n${i}`} className="cell-sub">

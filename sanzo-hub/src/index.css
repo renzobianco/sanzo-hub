@@ -3872,8 +3872,76 @@ table.table {
 .venta.listo .venta-total {
   opacity: 0.62;
 }
-.venta-item + .venta-item {
-  margin-top: 4px;
+.item-pedido {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.item-pedido + .item-pedido {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+.forma-chapita {
+  flex-shrink: 0;
+}
+.item-titulo {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.item-cant {
+  font-weight: 700;
+  color: var(--caramel-dark);
+}
+.item-grabado {
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.item-tipo {
+  font-size: 12px;
+  color: var(--muted);
+}
+.item-tel {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+.item-tel svg {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+.item-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--beige-soft);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.etiqueta-color {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
 }
 .venta-donde {
   display: flex;
