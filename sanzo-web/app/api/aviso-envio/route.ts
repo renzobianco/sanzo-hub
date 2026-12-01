@@ -40,8 +40,10 @@ export async function POST(req: Request) {
   try {
     const [pedido, codigos] = await Promise.all([leerPedidoEnHub(numero), seguimientosDelPedido(numero)]);
     if (!pedido) return responder(false, "No encontré ese pedido.", 404);
-    if (!codigos.includes(codigo)) return responder(false, "Ese código no está cargado en el pedido.", 409);
-    await mandarSeguimientoAlCliente(pedido, codigo);
+    const cargado = codigos.find((c) => c.seguimiento === codigo);
+    if (!cargado) return responder(false, "Ese código no está cargado en el pedido.", 409);
+    const facil = /^[A-Za-z0-9]{12,30}$/.test(cargado.facil) ? cargado.facil : "";
+    await mandarSeguimientoAlCliente(pedido, codigo, facil);
     return responder(true);
   } catch (e) {
     console.error(`[aviso-envio] ${numero}`, e);

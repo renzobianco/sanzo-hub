@@ -6,13 +6,19 @@ export const SEGUIMIENTO_CORREO = 'https://www.correoargentino.com.ar/formulario
 const WEB = (import.meta.env.VITE_WEB_URL || 'https://sanzo-web.vercel.app').replace(/\/+$/, '')
 
 /** Mensaje para avisarle al cliente que su pedido salió, con el código de seguimiento del Correo. */
+/** Link de seguimiento: el de Fácil Uno si está (se abre directo), si no la página del Correo. */
+export const linkFacil = (facil) => (facil ? `https://www.facil.uno/seguimiento/${facil.toLowerCase()}` : '')
+
 export function mensajeSeguimiento(g) {
+  const facil = linkFacil(g.seguimientoFacil)
   const nombre = (g.nombre || '').split(' ')[0]
   const destino = g.pedido?.cliente?.entrega === 'sucursal' ? ' a la sucursal' : ''
   return [
     `¡Hola${nombre ? ` ${nombre}` : ''}! Tu pedido${g.pedido?.numero ? ` ${g.pedido.numero}` : ''} de Sanzo ya salió 🐾`,
     `Va por Correo Argentino${destino}. Tu código de seguimiento es ${g.seguimiento}`,
-    `Lo podés seguir acá: ${SEGUIMIENTO_CORREO} (elegí "Origen Nacional - Destino Nacional" y pegá el código). Puede tardar 1 o 2 días hábiles en aparecer.`,
+    facil
+      ? `Lo podés seguir acá: ${facil} (puede tardar 1 o 2 días hábiles en aparecer).`
+      : `Lo podés seguir acá: ${SEGUIMIENTO_CORREO} (elegí "Origen Nacional - Destino Nacional" y pegá el código). Puede tardar 1 o 2 días hábiles en aparecer.`,
     '¡Gracias por tu compra!',
   ].join('\n\n')
 }

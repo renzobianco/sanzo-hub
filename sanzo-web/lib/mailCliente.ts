@@ -98,7 +98,12 @@ export async function mandarConfirmacionAlCliente(p: PedidoGuardado) {
 
 export const SEGUIMIENTO_CORREO = "https://www.correoargentino.com.ar/formularios/e-commerce";
 
-function armarSeguimiento(p: PedidoGuardado, codigo: string) {
+function armarSeguimiento(p: PedidoGuardado, codigo: string, facil: string) {
+  // Con el número de Fácil Uno el link abre directo el seguimiento; si no, la página del Correo (hay que pegar el código).
+  const link = facil ? `https://www.facil.uno/seguimiento/${facil.toLowerCase()}` : SEGUIMIENTO_CORREO;
+  const ayuda = facil
+    ? "Puede tardar 1 o 2 días hábiles en aparecer."
+    : 'En la página del Correo elegí "Origen Nacional - Destino Nacional" y pegá el código. Puede tardar 1 o 2 días hábiles en aparecer.';
   const nombre = p.cliente.nombre.trim().split(/\s+/)[0] || "";
   const destino = p.cliente.entrega === "sucursal" ? " a la sucursal" : "";
   const html = `
@@ -109,8 +114,8 @@ function armarSeguimiento(p: PedidoGuardado, codigo: string) {
     <h1 style="margin:10px 0 0;text-align:center;font-weight:400;font-size:24px;letter-spacing:2px;text-transform:uppercase">Tu pedido ya salió</h1>
     <p style="margin:24px 0 0;font-size:16px;line-height:1.6">Hola${nombre ? ` ${esc(nombre)}` : ""}, ya dejamos tu pedido en Correo Argentino${destino}. Este es tu código de seguimiento:</p>
     <p style="margin:20px 0 0;text-align:center"><span style="display:inline-block;border:1px solid #A39282;padding:10px 20px;font-size:18px;letter-spacing:2px">${esc(codigo)}</span></p>
-    <p style="margin:24px 0 0;text-align:center"><a href="${SEGUIMIENTO_CORREO}" style="display:inline-block;background:#946037;color:#F4EDE3;text-decoration:none;padding:12px 24px;font-size:13px;letter-spacing:2px;text-transform:uppercase">Seguir mi envío</a></p>
-    <p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#6b5d50;text-align:center">En la página del Correo elegí "Origen Nacional - Destino Nacional" y pegá el código. Puede tardar 1 o 2 días hábiles en aparecer.</p>
+    <p style="margin:24px 0 0;text-align:center"><a href="${link}" style="display:inline-block;background:#946037;color:#F4EDE3;text-decoration:none;padding:12px 24px;font-size:13px;letter-spacing:2px;text-transform:uppercase">Seguir mi envío</a></p>
+    <p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#6b5d50;text-align:center">${esc(ayuda)}</p>
     <p style="margin:28px 0 0;font-size:15px;line-height:1.6">Gracias por elegir sanzo para sus paseos.</p>
     <p style="margin:24px 0 0;font-size:12px;color:#6b5d50;text-align:center">Si tenés alguna duda, respondé este mail o escribinos por Instagram @${esc(sitio.redes.instagram)}.</p>
   </div>
@@ -119,7 +124,8 @@ function armarSeguimiento(p: PedidoGuardado, codigo: string) {
     `Hola${nombre ? ` ${nombre}` : ""}, ya dejamos tu pedido ${p.numero} en Correo Argentino${destino}.`,
     "",
     `Tu código de seguimiento es ${codigo}`,
-    `Lo podés seguir acá: ${SEGUIMIENTO_CORREO} (elegí "Origen Nacional - Destino Nacional" y pegá el código). Puede tardar 1 o 2 días hábiles en aparecer.`,
+    `Lo podés seguir acá: ${link}`,
+    ayuda,
     "",
     "Gracias por elegir sanzo para sus paseos.",
   ].join("\n");
@@ -127,13 +133,13 @@ function armarSeguimiento(p: PedidoGuardado, codigo: string) {
 }
 
 /** Mail al cliente con el código de seguimiento, cuando dejamos el paquete en el Correo. Tira error si no se pudo. */
-export async function mandarSeguimientoAlCliente(p: PedidoGuardado, codigo: string) {
+export async function mandarSeguimientoAlCliente(p: PedidoGuardado, codigo: string, facil = "") {
   const usuario = process.env.GMAIL_USUARIO?.trim();
   const clave = process.env.GMAIL_CLAVE_APP?.replace(/\s+/g, "");
   const para = p.cliente.email?.trim();
   if (!usuario || !clave) throw new Error("Falta configurar el Gmail de sanzo en Vercel.");
   if (!para) throw new Error("El pedido no tiene mail.");
   const transporte = nodemailer.createTransport({ service: "gmail", auth: { user: usuario, pass: clave } });
-  const { html, texto } = armarSeguimiento(p, codigo);
+  const { html, texto } = armarSeguimiento(p, codigo, facil);
   await transporte.sendMail({ from: `sanzo <${usuario}>`, to: para, subject: `Tu pedido ${p.numero} ya salió 🐾`, html, text: texto });
 }

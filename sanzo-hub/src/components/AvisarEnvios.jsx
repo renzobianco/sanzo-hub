@@ -34,14 +34,15 @@ export default function AvisarEnvios({ compras, onCambio }) {
   // Rótulos subidos sin código leído (por ejemplo, los que se subieron antes de que el Hub los leyera):
   // se bajan y se lee el código acá mismo, así queda cargado solo.
   useEffect(() => {
-    const faltan = paraSeguimiento(compras).filter((g) => g.rotulo && !g.rotuloDeOtro && !esCodigoCorreo(g.seguimiento) && !leidos.current.has(g.rotulo))
+    const faltan = paraSeguimiento(compras).filter((g) => g.rotulo && !g.rotuloDeOtro && (!esCodigoCorreo(g.seguimiento) || !g.seguimientoFacil) && !leidos.current.has(g.rotulo))
     for (const g of faltan) {
       leidos.current.add(g.rotulo)
       bajarRotulo(g.rotulo)
         .then((pdf) => leerSeguimiento(pdf, g.nombre))
-        .then(({ codigo, coincide }) => {
+        .then(({ codigo, facil, coincide }) => {
           if (!coincide) onCambio(g, { rotuloDeOtro: true })
-          else if (codigo) onCambio(g, { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' })
+          else if (codigo && codigo !== g.seguimiento) onCambio(g, { seguimiento: codigo, seguimientoFacil: facil, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' })
+          else if (facil && facil !== g.seguimientoFacil) onCambio(g, { seguimientoFacil: facil })
         })
         .catch(() => {})
     }
