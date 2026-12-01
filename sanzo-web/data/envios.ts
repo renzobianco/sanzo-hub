@@ -74,31 +74,38 @@ export const cotizacion = {
   pesoKg: 1,
   /** Desde dónde despachamos. */
   cpOrigen: "1414",
-  fuente: "Correo Argentino vía Fácil Uno, despachando desde CABA, vigentes desde noviembre 2026",
+  fuente: "Correo Argentino vía Fácil Uno, despachando desde CABA, cotizadas el 1 de diciembre de 2026",
   /** Lo que tarda el Correo (se muestra en el cotizador). */
   plazo: "2 a 5 días hábiles",
 };
 
 export interface ZonaEnvio {
-  /** Las tres zonas de Fácil Uno. */
-  id: 1 | 2 | 3;
+  /** Las cuatro zonas de Correo Argentino en Fácil Uno. */
+  id: 1 | 2 | 3 | 4;
   nombre: string;
   detalle: string;
+  /** Provincias que caen en esta zona (Buenos Aires va aparte: GBA → 1, el resto → 2). */
+  provincias: string[];
   /** Precio en pesos por tipo de entrega, paquete de hasta 1 kg (`cotizacion.pesoKg`); null → "A cotizar". */
   precio: Record<TipoEntrega, number | null>;
   /**
    * Escalones para pedidos más pesados (hasta 3 kg y hasta 5 kg). Todavía NO se usan: falta el peso de
-   * cada producto. Fácil Uno pasó solo la tarifa a domicilio; la de sucursal queda en null hasta tenerla.
+   * cada producto. Son los de noviembre (3 zonas): hay que volver a cotizarlos antes de usarlos.
    */
   porPeso: { hastaKg: number; domicilio: number; sucursal: number | null }[];
 }
 
+/**
+ * Cotizado en Fácil Uno el 2026-12-01 (Correo Argentino, paquete de 600 g → franja de 501 a 1000 g, desde CABA),
+ * provincia por provincia. Fácil Uno usa 4 zonas, no 3: antes la web cobraba de menos al NOA, NEA, Cuyo y Patagonia.
+ */
 export const zonas: ZonaEnvio[] = [
   {
     id: 1,
     nombre: "AMBA",
     detalle: "Ciudad de Buenos Aires y Gran Buenos Aires.",
-    precio: { domicilio: 7830, sucursal: 5510 },
+    provincias: ["Ciudad Autónoma de Buenos Aires"],
+    precio: { domicilio: 8398, sucursal: 5910 },
     porPeso: [
       { hastaKg: 3, domicilio: 12179, sucursal: null },
       { hastaKg: 5, domicilio: 16096, sucursal: null },
@@ -106,9 +113,10 @@ export const zonas: ZonaEnvio[] = [
   },
   {
     id: 2,
-    nombre: "Interior",
-    detalle: "El resto del país, incluido el interior de la provincia de Buenos Aires (sin Patagonia).",
-    precio: { domicilio: 10226, sucursal: 7526 },
+    nombre: "Centro",
+    detalle: "Interior de la provincia de Buenos Aires, Córdoba, Santa Fe, Entre Ríos y La Pampa.",
+    provincias: ["Córdoba", "Santa Fe", "Entre Ríos", "La Pampa"],
+    precio: { domicilio: 10069, sucursal: 7337 },
     porPeso: [
       { hastaKg: 3, domicilio: 15842, sucursal: null },
       { hastaKg: 5, domicilio: 23942, sucursal: null },
@@ -116,9 +124,24 @@ export const zonas: ZonaEnvio[] = [
   },
   {
     id: 3,
-    nombre: "Patagonia",
-    detalle: "Neuquén, Río Negro, Chubut, Santa Cruz y Tierra del Fuego.",
-    precio: { domicilio: 10301, sucursal: 7862 },
+    nombre: "Interior",
+    detalle: "NEA, Cuyo, Tucumán, Santiago del Estero, Catamarca, La Rioja, Neuquén y Río Negro.",
+    provincias: [
+      "Catamarca", "Chaco", "Corrientes", "Formosa", "La Rioja", "Mendoza", "Misiones", "San Juan",
+      "San Luis", "Santiago del Estero", "Tucumán", "Neuquén", "Río Negro",
+    ],
+    precio: { domicilio: 10968, sucursal: 8072 },
+    porPeso: [
+      { hastaKg: 3, domicilio: 16901, sucursal: null },
+      { hastaKg: 5, domicilio: 26411, sucursal: null },
+    ],
+  },
+  {
+    id: 4,
+    nombre: "Norte y sur",
+    detalle: "Salta, Jujuy, Chubut, Santa Cruz y Tierra del Fuego.",
+    provincias: ["Salta", "Jujuy", "Chubut", "Santa Cruz", "Tierra del Fuego"],
+    precio: { domicilio: 11047, sucursal: 8432 },
     porPeso: [
       { hastaKg: 3, domicilio: 16901, sucursal: null },
       { hastaKg: 5, domicilio: 26411, sucursal: null },
@@ -126,7 +149,7 @@ export const zonas: ZonaEnvio[] = [
   },
 ];
 
-const [AMBA, INTERIOR, PATAGONIA_ZONA] = zonas;
+const [AMBA, CENTRO] = zonas;
 
 export const envioInfo = {
   correo: "Correo Argentino",
@@ -144,12 +167,10 @@ export const envioInfo = {
   sinCP: "Poné tu CP para ver el precio",
 };
 
-const PATAGONIA: string[] = ["Neuquén", "Río Negro", "Chubut", "Santa Cruz", "Tierra del Fuego"];
-
 /**
  * Gran Buenos Aires por código postal (los 4 números, o el CPA B1636ABC): 1600–1899 (Vicente López,
  * San Isidro, Tigre, Pilar, Moreno, Merlo, La Matanza, Lomas, Quilmes, Berazategui, Varela, Ezeiza…).
- * Es aproximado: La Plata (1900) y el resto de la provincia van como Interior.
+ * Es aproximado: La Plata (1900) y el resto de la provincia van como Centro.
  */
 export function esGBA(cp: string) {
   const m = /^B?(\d{4})(?:[A-Z]{3})?$/.exec(cp.trim().toUpperCase());
@@ -157,39 +178,50 @@ export function esGBA(cp: string) {
   return n >= 1600 && n < 1900;
 }
 
-/**
- * Zona según la provincia. Provincia de Buenos Aires: AMBA si el código postal es del GBA; si no hay
- * código postal (o es del interior), Interior.
- */
+/** Zona según la provincia. Provincia de Buenos Aires: AMBA si el código postal es del GBA; si no, Centro. */
 export function zonaPorProvincia(provincia: string, cp = ""): ZonaEnvio | null {
-  if (provincia === "Ciudad Autónoma de Buenos Aires") return AMBA;
-  if (provincia === "Buenos Aires") return esGBA(cp) ? AMBA : INTERIOR;
-  if (PATAGONIA.includes(provincia)) return PATAGONIA_ZONA;
-  if ((PROVINCIAS as readonly string[]).includes(provincia)) return INTERIOR;
-  return null;
+  if (provincia === "Buenos Aires") return esGBA(cp) ? AMBA : CENTRO;
+  return zonas.find((z) => z.provincias.includes(provincia)) ?? null;
 }
 
-/** Letra de provincia del CPA (C1425ABC) → zona. B (provincia de Buenos Aires) depende de los números. */
-const LETRA_PATAGONIA = ["Q", "R", "U", "Z", "V"];
+/** Letra de provincia del CPA (C1425ABC). */
+const PROVINCIA_POR_LETRA: Record<string, string> = {
+  A: "Salta", C: "Ciudad Autónoma de Buenos Aires", D: "San Luis", E: "Entre Ríos", F: "La Rioja",
+  G: "Santiago del Estero", H: "Chaco", J: "San Juan", K: "Catamarca", L: "La Pampa", M: "Mendoza",
+  N: "Misiones", P: "Formosa", Q: "Neuquén", R: "Río Negro", S: "Santa Fe", T: "Tucumán", U: "Chubut",
+  V: "Tierra del Fuego", W: "Corrientes", X: "Córdoba", Y: "Jujuy", Z: "Santa Cruz",
+};
+
+/** Provincia aproximada por los 4 números del código postal (para cuando no eligieron provincia). */
+const RANGOS_CP: [desde: number, hasta: number, provincia: string][] = [
+  [1000, 1499, "Ciudad Autónoma de Buenos Aires"],
+  [3000, 3099, "Santa Fe"], [3100, 3299, "Entre Ríos"], [3300, 3399, "Misiones"], [3400, 3499, "Corrientes"],
+  [3500, 3599, "Chaco"], [3600, 3699, "Formosa"], [3700, 3799, "Chaco"],
+  [4000, 4199, "Tucumán"], [4200, 4399, "Santiago del Estero"], [4400, 4599, "Salta"], [4600, 4699, "Jujuy"],
+  [4700, 4799, "Catamarca"],
+  [5000, 5299, "Córdoba"], [5300, 5399, "La Rioja"], [5400, 5499, "San Juan"], [5500, 5699, "Mendoza"],
+  [5700, 5799, "San Luis"], [5800, 5999, "Córdoba"],
+  [6300, 6399, "La Pampa"], [8300, 8399, "Neuquén"], [8400, 8599, "Río Negro"],
+  [9000, 9299, "Chubut"], [9300, 9409, "Santa Cruz"], [9410, 9499, "Tierra del Fuego"],
+];
 
 /**
  * Zona según el código postal. Con el CPA (C1425ABC) es exacta por la letra (y los números para
- * Buenos Aires). Con los 4 números es aproximada: 1000–1499 CABA y 1600–1899 GBA → AMBA;
- * 8300–8599 y 9000–9999 → Patagonia; el resto → Interior.
+ * Buenos Aires). Con los 4 números es aproximada, por rangos; lo que no cae en ninguno es provincia de
+ * Buenos Aires (o Santa Fe), que es Centro salvo el GBA.
  */
 export function zonaPorCP(cp: string): ZonaEnvio | null {
   const t = cp.trim().toUpperCase();
   const cpa = /^([A-HJ-NP-Z])\d{4}[A-Z]{3}$/.exec(t);
   if (cpa) {
-    const letra = cpa[1];
-    if (letra === "C") return AMBA;
-    if (letra === "B") return esGBA(t) ? AMBA : INTERIOR;
-    return LETRA_PATAGONIA.includes(letra) ? PATAGONIA_ZONA : INTERIOR;
+    if (cpa[1] === "B") return esGBA(t) ? AMBA : CENTRO;
+    const prov = PROVINCIA_POR_LETRA[cpa[1]];
+    return prov ? zonaPorProvincia(prov) : null;
   }
   if (!/^\d{4}$/.test(t)) return null;
   const n = Number(t);
   if (n < 1000) return null;
-  if (n < 1500 || esGBA(t)) return AMBA;
-  if ((n >= 8300 && n < 8600) || n >= 9000) return PATAGONIA_ZONA;
-  return INTERIOR;
+  if (esGBA(t)) return AMBA;
+  const rango = RANGOS_CP.find(([d, h]) => n >= d && n <= h);
+  return rango ? zonaPorProvincia(rango[2]) : CENTRO;
 }

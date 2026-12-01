@@ -114,6 +114,9 @@ function armarCompras(sales, webOrders, productName) {
         nota: lineas.map((s) => s.nota).find(Boolean) || '',
         rotulo: lineas.map((s) => s.rotulo).find(Boolean) || '',
         rotuloImpreso: lineas.map((s) => s.rotuloImpreso).find(Boolean) || '',
+        seguimiento: lineas.map((s) => s.seguimiento).find(Boolean) || '',
+        avisadoSeguimiento: lineas.map((s) => s.avisadoSeguimiento).find(Boolean) || '',
+        email: c.email || '',
         total: sumSales(lineas),
         despachada,
         despachadaEl: despachada ? lineas.map((s) => s.despachadoAt).filter(Boolean).sort().pop() : '',
@@ -386,6 +389,7 @@ export default function Ventas() {
                     abierta={abiertas.has(g.key)}
                     onToggle={() => toggleAbierta(g.key)}
                     onDespachar={(si) => setDespachada(g, si)}
+                    onSeguimiento={(patch) => updateSale(g.lineas[0].id, patch)}
                     onNota={(texto) => {
                       g.lineas.forEach((s, i) => updateSale(s.id, { nota: i === 0 ? texto : '' }))
                       notify(texto ? 'Nota guardada' : 'Nota borrada')
@@ -440,7 +444,7 @@ export default function Ventas() {
 }
 
 /** Una compra: quién, qué pidió, a dónde va, cuánto y si ya salió. Abajo, las líneas cargadas para editar o borrar. */
-function Compra({ g, abierta, onToggle, onDespachar, onNota, onEdit, onDelete, productName, verEnvio }) {
+function Compra({ g, abierta, onToggle, onDespachar, onNota, onSeguimiento, onEdit, onDelete, productName, verEnvio }) {
   const [editandoNota, setEditandoNota] = useState(false)
   const [textoNota, setTextoNota] = useState('')
   const abrirNota = () => {
@@ -563,6 +567,8 @@ function Compra({ g, abierta, onToggle, onDespachar, onNota, onEdit, onDelete, p
 
       {g.pedido && !g.destino?.retira && (verEnvio || abierta) && !g.despachada && <DatosEnvio pedido={g.pedido} g={g} />}
 
+      {g.despachada && !g.destino?.retira && <Seguimiento g={g} onCambio={onSeguimiento} />}
+
       {abierta && (
         <div className="venta-lineas">
           {g.lineas.map((s) => (
@@ -581,6 +587,72 @@ function Compra({ g, abierta, onToggle, onDespachar, onNota, onEdit, onDelete, p
             </div>
           ))}
         </div>
+      )}
+    </div>
+  )
+}
+
+const SEGUIMIENTO_CORREO = 'https://www.correoargentino.com.ar/formularios/e-commerce'
+
+/** Mensaje para avisarle al cliente que su pedido salió, con el código de seguimiento del Correo. */
+function mensajeSeguimiento(g) {
+  const nombre = (g.nombre || '').split(' ')[0]
+  const destino = g.pedido?.cliente?.entrega === 'sucursal' ? ' a la sucursal' : ''
+  return [
+    `¡Hola${nombre ? ` ${nombre}` : ''}! Tu pedido${g.pedido?.numero ? ` ${g.pedido.numero}` : ''} de Sanzo ya salió 🐾`,
+    `Va por Correo Argentino${destino}. Tu código de seguimiento es ${g.seguimiento}`,
+    `Lo podés seguir acá: ${SEGUIMIENTO_CORREO} (elegí "Origen Nacional - Destino Nacional" y pegá el código).`,
+    '¡Gracias por tu compra!',
+  ].join('\n\n')
+}
+
+/** Despachado por correo: el código de seguimiento de Fácil Uno y el aviso al cliente por WhatsApp o mail. */
+function Seguimiento({ g, onCambio }) {
+  const [editando, setEditando] = useState(!g.seguimiento)
+  const [codigo, setCodigo] = useState(g.seguimiento)
+  const guardar = () => {
+    const c = codigo.replace(/\s+/g, '').toUpperCase()
+    if (c !== g.seguimiento) onCambio({ seguimiento: c, avisadoSeguimiento: '' })
+    setEditando(false)
+  }
+  const avisado = () => onCambio({ avisadoSeguimiento: todayISO() })
+  if (editando) {
+    return (
+      <div className="venta-seguimiento">
+        <IconShip />
+        <input
+          className="input"
+          placeholder="Código de seguimiento (lo da Fácil Uno al despachar)"
+          value={codigo}
+          onChange={(e) => setCodigo(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && guardar()}
+        />
+        <button className="btn btn-sm btn-primary" disabled={!codigo.trim()} onClick={guardar}>Guardar</button>
+        {g.seguimiento && <button className="btn btn-sm" onClick={() => setEditando(false)}>Cancelar</button>}
+      </div>
+    )
+  }
+  const texto = mensajeSeguimiento(g)
+  const wa = linkWhatsapp(g.celular, texto)
+  const mail = g.email && `mailto:${g.email}?subject=${encodeURIComponent('Tu pedido de Sanzo ya salió 🐾')}&body=${encodeURIComponent(texto)}`
+  return (
+    <div className="venta-seguimiento">
+      <IconShip />
+      <span>
+        Seguimiento <button className="venta-seguimiento-codigo" onClick={() => { setCodigo(g.seguimiento); setEditando(true) }} title="Cambiar el código">{g.seguimiento}</button>
+      </span>
+      <span className="muted small" style={{ flex: 1 }}>
+        {g.avisadoSeguimiento ? <><IconCheck /> Avisado el {fmtDate(g.avisadoSeguimiento).slice(0, 5)}</> : 'Falta avisarle'}
+      </span>
+      {wa && (
+        <a className="btn btn-sm wa-aviso" href={wa} target="_blank" rel="noreferrer" onClick={avisado}>
+          <IconWhatsapp /> Avisar por WhatsApp
+        </a>
+      )}
+      {mail && (
+        <a className="btn btn-sm" href={mail} onClick={avisado}>
+          Avisar por mail
+        </a>
       )}
     </div>
   )
