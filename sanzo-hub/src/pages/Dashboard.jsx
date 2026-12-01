@@ -1,19 +1,28 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Modal } from '../components/ui/Primitives.jsx'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { useApp } from '../context/AppContext.jsx'
 import { ImageUpload } from '../components/ui/ImageUpload.jsx'
 import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } from '../components/ui/Primitives.jsx'
 import { ExchangeRate, DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
-import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck } from '../components/ui/Icons.jsx'
+import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff } from '../components/ui/Icons.jsx'
 import { fmtARS, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween } from '../utils/format.js'
 import { sumSales, sumExpenses, sumUnits, inRange, thisMonthRange, dailySeries, recovery, countPurchases, currentPhase, saleTotal, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress } from '../utils/calc.js'
 import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
+import { fetchMeta, summarize } from '../lib/meta.js'
+
+// Compras de stock: ya están dentro del costo de cada producto vendido, así que no se
+// vuelven a restar en la ganancia neta (si no, se descontarían dos veces).
+const STOCK_CATEGORIES = ['Mercadería', 'Flete y aduana']
 
 export default function Dashboard({ navigate }) {
   const { state, updateSettings } = useApp()
   const { sales, expenses, products, settings, partners, phases, contentPosts, notes } = state
   const today = todayISO()
   const partner = partners[settings.currentUser]
+  const hidden = settings.homeHidden?.[settings.currentUser] || []
+  const show = (key) => !hidden.includes(key)
+  const [editing, setEditing] = useState(false)
 
   const m = useMemo(() => {
     const { from, to } = thisMonthRange(today)
@@ -21,8 +30,14 @@ export default function Dashboard({ navigate }) {
     const me = expenses.filter((e) => inRange(e.date, from, to))
     const ventas = sumSales(ms)
     const gastos = sumExpenses(me, settings.exchangeRate)
-    return { ventas, gastos, neto: ventas - gastos, unidades: sumUnits(ms), cant: countPurchases(ms) }
-  }, [sales, expenses, settings.exchangeRate, today])
+    const gastosOperativos = sumExpenses(me.filter((e) => !STOCK_CATEGORIES.includes(e.category)), settings.exchangeRate)
+    const costUnit = new Map(products.map((p) => [p.id, (Number(p.costUSD) || 0) * (Number(settings.exchangeRate) || 0)]))
+    const costo = ms.reduce((a, s) => a + (Number(s.qty) || 0) * (costUnit.get(s.productId) || 0), 0)
+    const neto = ventas - costo - gastosOperativos
+    return { ventas, gastos, gastosOperativos, costo, neto, unidades: sumUnits(ms), cant: countPurchases(ms) }
+  }, [sales, expenses, products, settings.exchangeRate, today])
+  const ads = useAdSpendThisMonth(today, show('kpi_ads') || show('kpi_netoads'))
+  const netoAds = ads.spend === null ? null : m.neto - ads.spend
 
   const kit = products.find((p) => p.isKit)
   const rec = useMemo(() => recovery(state), [state])
@@ -38,6 +53,10 @@ export default function Dashboard({ navigate }) {
     ]
     return all.sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || ''))).slice(0, 5)
   }, [sales, expenses, products, settings.exchangeRate])
+
+  const visibleKpis = KPI_KEYS.filter(show).length
+  const showChart = show('grafico')
+  const sideBlocks = show('movimientos') || show('dolar')
 
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Buen día' : hour < 19 ? 'Buenas tardes' : 'Buenas noches'
@@ -69,19 +88,29 @@ export default function Dashboard({ navigate }) {
           <SanzoAgeChip today={today} />
           <PhaseChip phase={phase} onClick={() => navigate('objetivos')} />
           <ExchangeRate />
+          <button className="btn btn-soft btn-sm" onClick={() => setEditing(true)} title="Elegir qué se ve en el Inicio">
+            <IconEye /> Personalizar
+          </button>
         </div>
       </div>
 
-      <div className="grid grid-kpi">
-        <Kpi icon={IconTag} label="Ventas del mes" value={fmtARS(m.ventas)} foot={`${fmtNum(m.cant)} ${m.cant === 1 ? 'venta' : 'ventas'} este mes`} tone={m.ventas > 0 ? 'pos' : ''} />
-        <Kpi icon={IconReceipt} label="Gastos del mes" value={fmtARS(m.gastos)} foot="Convertidos al tipo de cambio cargado" tone={m.gastos > 0 ? 'neg' : ''} />
-        <Kpi icon={IconTrendUp} label="Ganancia neta del mes" value={fmtARS(m.neto)} foot="Ventas menos gastos" tone={m.neto > 0 ? 'pos' : m.neto < 0 ? 'neg' : ''} />
-        <Kpi icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos" />
-        <Kpi icon={IconCoins} label="Stock de kits" value={fmtNum(kit?.stock || 0)} foot={kit?.initialStock ? `de ${fmtNum(kit.initialStock)} del lote` : 'Cargá el lote en Productos'} tone={kit && kit.stock > 0 && kit.stock < settings.stockThreshold ? 'neg' : ''} />
-        <Kpi icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct} />
-      </div>
+      {visibleKpis > 0 && (
+        <div className="grid grid-kpi">
+          {show('kpi_ventas') && <Kpi key="kpi_ventas" icon={IconTag} label="Ventas del mes" value={fmtARS(m.ventas)} foot={`${fmtNum(m.cant)} ${m.cant === 1 ? 'venta' : 'ventas'} este mes`} tone={m.ventas > 0 ? 'pos' : ''} />}
+          {show('kpi_costo') && <Kpi key="kpi_costo" icon={IconBox} label="Costo de lo vendido" value={fmtARS(m.costo)} foot="Lo que nos costó cada producto vendido este mes" tone={m.costo > 0 ? 'neg' : ''} />}
+          {show('kpi_gastos') && <Kpi key="kpi_gastos" icon={IconReceipt} label="Gastos del mes" value={fmtARS(m.gastos)} foot={m.gastos !== m.gastosOperativos ? `${fmtARS(m.gastos - m.gastosOperativos, { compact: true })} son compra de stock (ya va en el costo)` : 'Convertidos al tipo de cambio cargado'} tone={m.gastos > 0 ? 'neg' : ''} />}
+          {show('kpi_neto') && <Kpi key="kpi_neto" icon={IconTrendUp} label="Ganancia neta del mes" value={fmtARS(m.neto)} foot="Ventas − costo de lo vendido − gastos" tone={m.neto > 0 ? 'pos' : m.neto < 0 ? 'neg' : ''} />}
+          {show('kpi_ads') && <Kpi key="kpi_ads" icon={IconFlame} label="Publicidad del mes" value={ads.spend === null ? '—' : fmtARS(ads.spend)} foot={ads.loading ? 'Trayendo lo gastado en Meta…' : ads.spend === null ? 'No se pudo traer de Meta Ads' : 'Gastado en Meta Ads desde el 1°'} tone={ads.spend > 0 ? 'neg' : ''} />}
+          {show('kpi_netoads') && <Kpi key="kpi_netoads" icon={IconWallet} label="Neto después de publicidad" value={netoAds === null ? '—' : fmtARS(netoAds)} foot="Ganancia neta − publicidad" tone={netoAds > 0 ? 'pos' : netoAds < 0 ? 'neg' : ''} />}
+          {show('kpi_unidades') && <Kpi key="kpi_unidades" icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos" />}
+          {show('kpi_stock') && <Kpi key="kpi_stock" icon={IconCoins} label="Stock de kits" value={fmtNum(kit?.stock || 0)} foot={kit?.initialStock ? `de ${fmtNum(kit.initialStock)} del lote` : 'Cargá el lote en Productos'} tone={kit && kit.stock > 0 && kit.stock < settings.stockThreshold ? 'neg' : ''} />}
+          {show('kpi_recupero') && <Kpi key="kpi_recupero" icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct} />}
+        </div>
+      )}
 
-      <div className="grid grid-3 mt-24">
+      {(showChart || sideBlocks) && (
+      <div className={`grid ${showChart ? 'grid-3' : 'grid-2'} mt-24`}>
+        {showChart && (
         <div className="card span-2">
           <div className="card-head">
             <div>
@@ -113,8 +142,11 @@ export default function Dashboard({ navigate }) {
             <EmptyState compact title="Todavía no hay ventas" text="Cuando registres la primera, acá vas a ver cómo evoluciona día a día." action={() => navigate('ventas')} actionLabel="Cargar una venta" />
           )}
         </div>
+        )}
 
-        <div className="stack" style={{ gap: 24 }}>
+        {sideBlocks && (
+        <div className={showChart ? 'stack' : 'grid grid-2 span-all'} style={showChart ? { gap: 24 } : { gridColumn: '1 / -1' }}>
+          {show('movimientos') && (
           <div className="card">
             <div className="card-head">
               <div>
@@ -144,12 +176,17 @@ export default function Dashboard({ navigate }) {
               </div>
             )}
           </div>
-          <DolarTodayCard />
+          )}
+          {show('dolar') && <DolarTodayCard />}
         </div>
+        )}
       </div>
+      )}
 
-      <ContentToday contentPosts={contentPosts} today={today} navigate={navigate} />
-      <PinnedNotes notes={notes} navigate={navigate} />
+      {show('contenido') && <ContentToday contentPosts={contentPosts} today={today} navigate={navigate} />}
+      {show('notas') && <PinnedNotes notes={notes} navigate={navigate} />}
+
+      <HomeEditor open={editing} onClose={() => setEditing(false)} hidden={hidden} />
     </div>
   )
 }
@@ -300,3 +337,97 @@ function PhaseChip({ phase, onClick }) {
   )
 }
 
+
+// Lo gastado en Meta Ads en el mes (mismo endpoint que la pestaña Ads). Se guarda un rato
+// en la sesión para no pedirlo de nuevo cada vez que se vuelve al Inicio.
+const ADS_CACHE_KEY = 'sanzo_ads_mes'
+function useAdSpendThisMonth(today, enabled = true) {
+  const desde = today.slice(0, 8) + '01'
+  const [st, setSt] = useState(() => {
+    try {
+      const c = JSON.parse(sessionStorage.getItem(ADS_CACHE_KEY) || 'null')
+      if (c && c.desde === desde && c.hasta === today && Date.now() - c.at < 15 * 60 * 1000) return { loading: false, spend: c.spend }
+    } catch {
+      /* sin caché */
+    }
+    return { loading: true, spend: null }
+  })
+  useEffect(() => {
+    if (!st.loading || !enabled) return
+    let cancel = false
+    fetchMeta('ads', { desde, hasta: today })
+      .then((data) => {
+        const spend = summarize(data.total)?.spend || 0
+        if (cancel) return
+        setSt({ loading: false, spend })
+        try {
+          sessionStorage.setItem(ADS_CACHE_KEY, JSON.stringify({ desde, hasta: today, spend, at: Date.now() }))
+        } catch {
+          /* no pasa nada */
+        }
+      })
+      .catch(() => !cancel && setSt({ loading: false, spend: null }))
+    return () => {
+      cancel = true
+    }
+  }, [st.loading, enabled, desde, today])
+  return st
+}
+
+// ---------- Qué se ve en el Inicio (cada socio elige el suyo) ----------
+const HOME_ITEMS = [
+  { group: 'Tarjetas', items: [
+    ['kpi_ventas', 'Ventas del mes'],
+    ['kpi_costo', 'Costo de lo vendido'],
+    ['kpi_gastos', 'Gastos del mes'],
+    ['kpi_neto', 'Ganancia neta del mes'],
+    ['kpi_ads', 'Publicidad del mes'],
+    ['kpi_netoads', 'Neto después de publicidad'],
+    ['kpi_unidades', 'Unidades vendidas'],
+    ['kpi_stock', 'Stock de kits'],
+    ['kpi_recupero', 'Inversión recuperada'],
+  ] },
+  { group: 'Bloques', items: [
+    ['grafico', 'Gráfico de los últimos 30 días'],
+    ['movimientos', 'Últimos movimientos'],
+    ['dolar', 'Dólar de hoy'],
+    ['contenido', 'Contenido de hoy'],
+    ['notas', 'Notas fijadas'],
+  ] },
+]
+const KPI_KEYS = HOME_ITEMS[0].items.map(([k]) => k)
+
+function HomeEditor({ open, onClose, hidden }) {
+  const { state, updateSettings } = useApp()
+  const user = state.settings.currentUser
+  const toggle = (key) => {
+    const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key]
+    updateSettings({ homeHidden: { ...(state.settings.homeHidden || {}), [user]: next } })
+  }
+  return (
+    <Modal open={open} onClose={onClose} title="Personalizar el Inicio" subtitle="Tocá para mostrar u ocultar. Se guarda solo, para vos." size="narrow">
+      {HOME_ITEMS.map((g) => (
+        <div key={g.group} style={{ marginBottom: 16 }}>
+          <div className="menu-editor-sep" style={{ borderTop: 0, marginTop: 0 }}>{g.group}</div>
+          <div className="menu-editor">
+            {g.items.map(([key, label]) => {
+              const on = !hidden.includes(key)
+              return (
+                <button type="button" key={key} className={`menu-editor-row home-toggle ${on ? '' : 'off'}`} onClick={() => toggle(key)}>
+                  <span className="menu-editor-icon">{on ? <IconEye /> : <IconEyeOff />}</span>
+                  <span className="menu-editor-label">{label}</span>
+                  <span className={`chip ${on ? 'green' : ''}`}>{on ? 'Se ve' : 'Oculto'}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+      <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
+        <button className="btn btn-primary" onClick={onClose}>
+          <IconCheck /> Listo
+        </button>
+      </div>
+    </Modal>
+  )
+}
