@@ -4410,3 +4410,16 @@ table.table {
     flex-basis: calc(100% - 40px) !important;
   }
 }
+.rotulo-de-otro {
+  display: inline-block;
+  margin: 2px 0 0 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--terra-soft);
+  color: var(--terra);
+  font-size: 12px;
+  font-weight: 600;
+}
+.seguimiento-fila .rotulo-de-otro {
+  margin-left: 0;
+}

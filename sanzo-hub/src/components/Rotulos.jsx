@@ -57,13 +57,14 @@ export default function Rotulos({ compras, onCambio }) {
     setOcupado(g.key)
     try {
       const etiqueta = [quien(g), g.pedido?.numero].filter(Boolean).join(' ')
-      const [path, codigo] = await Promise.all([subirRotulo(file, etiqueta), leerSeguimiento(file, g.nombre)])
+      const [path, { codigo, coincide }] = await Promise.all([subirRotulo(file, etiqueta), leerSeguimiento(file, g.nombre)])
       if (g.rotulo) borrarRotulos([g.rotulo]).catch(() => {})
       // El código de seguimiento sale del rótulo: queda cargado en el pedido para avisarle al cliente.
       const nuevoCodigo = codigo && codigo !== g.seguimiento
-      onCambio(g, { rotulo: path, rotuloImpreso: '', ...(nuevoCodigo ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}) })
+      onCambio(g, { rotulo: path, rotuloImpreso: '', rotuloDeOtro: !coincide, ...(nuevoCodigo ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}) })
       if (elegidos) setElegidos(new Set([...elegidos, g.key]))
-      notify(codigo ? `Rótulo de ${quien(g)} cargado, con su seguimiento ${codigo}` : `Rótulo de ${quien(g)} cargado`)
+      if (!coincide) notify(`Ojo: ese PDF no parece ser el rótulo de ${quien(g)} (no aparece su nombre). Fijate si subiste el de otra persona.`, 'error')
+      else notify(codigo ? `Rótulo de ${quien(g)} cargado, con su seguimiento ${codigo}` : `Rótulo de ${quien(g)} cargado`)
     } catch (e) {
       notify('No se pudo subir el rótulo: ' + e.message, 'error')
     }
@@ -143,6 +144,7 @@ export default function Rotulos({ compras, onCambio }) {
             <div className="rotulo-quien">
               <b>{quien(g)}</b>
               {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
+              {g.rotuloDeOtro && <span className="rotulo-de-otro">Este PDF parece de otra persona</span>}
               {g.rotuloImpreso && (
                 <span className="rotulo-impreso">
                   <IconCheck /> Impreso {fmtDate(g.rotuloImpreso).slice(0, 5)}
