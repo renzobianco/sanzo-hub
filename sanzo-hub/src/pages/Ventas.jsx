@@ -114,6 +114,7 @@ function armarCompras(sales, webOrders, productName) {
         nota: lineas.map((s) => s.nota).find(Boolean) || '',
         rotulo: lineas.map((s) => s.rotulo).find(Boolean) || '',
         rotuloImpreso: lineas.map((s) => s.rotuloImpreso).find(Boolean) || '',
+        rotuloOculto: lineas.some((s) => s.rotuloOculto),
         seguimiento: lineas.map((s) => s.seguimiento).find(Boolean) || '',
         avisadoSeguimiento: lineas.map((s) => s.avisadoSeguimiento).find(Boolean) || '',
         email: c.email || '',

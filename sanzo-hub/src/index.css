@@ -4335,3 +4335,27 @@ table.table {
 .btn.wa-aviso {
   color: var(--green);
 }
+.rotulo-check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--caramel);
+  cursor: pointer;
+}
+.rotulo-check:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+.rotulo-impreso {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green);
+}
+.rotulo-impreso svg {
+  width: 12px;
+  height: 12px;
+}

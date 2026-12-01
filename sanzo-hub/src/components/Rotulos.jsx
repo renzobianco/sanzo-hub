@@ -1,45 +1,56 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
-import { IconCheck, IconChevronDown, IconUpload, IconX } from './ui/Icons.jsx'
-import { fmtDate } from '../utils/format.js'
-import { listarRotulos, subirRotulo, bajarRotulo, marcarImpreso, borrarRotulos, unirPdfs, PENDIENTES, IMPRESOS, aImpresos } from '../lib/rotulos.js'
+import { IconCheck, IconUpload, IconX, IconEye } from './ui/Icons.jsx'
+import { fmtDate, todayISO } from '../utils/format.js'
+import { listarRotulos, subirRotulo, bajarRotulo, borrarRotulos, unirPdfs, PENDIENTES } from '../lib/rotulos.js'
 
-const DIAS_GUARDADOS = 30
-const DIAS_PARA_ATRAS = 14 // despachados más viejos que esto no se piden (son de antes de usar esto)
+const DIAS_PARA_ATRAS = 14 // despachados más viejos que esto no aparecen (salvo que tengan un PDF sin imprimir)
 
 const haceDias = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
 const quien = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
 const queLleva = (g) => g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : ''}${it.nombre}${it.opcion ? ` ${it.opcion}` : ''}`).join(' · ')
 
 /**
- * Despachados que salen por correo: a cada uno se le sube el PDF del rótulo de Fácil Uno
- * y después se imprimen todos juntos en un solo PDF.
+ * Despachados que salen por correo: a cada uno se le sube el PDF del rótulo de Fácil Uno,
+ * se eligen los que se quieren imprimir y salen todos juntos en un solo PDF.
+ * Imprimir no los saca de la lista: quedan marcados "Impreso" y se pueden volver a imprimir.
+ * La X saca un pedido de la lista (por ejemplo, uno viejo que ya se entregó).
  * `compras`: todas las compras (armarCompras). `onCambio(g, patch)`: guarda en la venta.
  */
 export default function Rotulos({ compras, onCambio }) {
   const { notify } = useApp()
   const [estado, setEstado] = useState('cargando') // cargando | listo | sin-bucket
   const [ocupado, setOcupado] = useState('') // '' | 'imprimiendo' | key del pedido que se está subiendo
-  const [verImpresos, setVerImpresos] = useState(false)
+  const [elegidos, setElegidos] = useState(null) // null → los que tienen PDF y todavía no se imprimieron
   const inputs = useRef({})
 
-  // Chequea que exista el bucket y borra los impresos viejos (tienen datos de clientes y ya no sirven).
+  // Solo para saber si el almacenamiento responde.
   useEffect(() => {
-    listarRotulos(IMPRESOS)
-      .then((i) => {
-        const limite = Date.now() - DIAS_GUARDADOS * 86400000
-        const viejos = i.filter((r) => r.subido && new Date(r.subido).getTime() < limite)
-        if (viejos.length) borrarRotulos(viejos.map((r) => r.path)).catch(() => {})
-        setEstado('listo')
-      })
+    listarRotulos(PENDIENTES)
+      .then(() => setEstado('listo'))
       .catch(() => setEstado('sin-bucket'))
   }, [])
 
-  const porCorreo = compras.filter((g) => g.despachada && !g.destino?.retira)
-  const sinImprimir = porCorreo.filter((g) => !g.rotuloImpreso && (g.rotulo || (g.despachadaEl || '') >= haceDias(DIAS_PARA_ATRAS)))
-  const listos = sinImprimir.filter((g) => g.rotulo)
-  const faltan = sinImprimir.length - listos.length
-  const impresos = porCorreo.filter((g) => g.rotuloImpreso && g.rotuloImpreso >= haceDias(DIAS_GUARDADOS))
+  const lista = compras.filter(
+    (g) =>
+      g.despachada &&
+      !g.destino?.retira &&
+      !g.rotuloOculto &&
+      ((g.despachadaEl || '') >= haceDias(DIAS_PARA_ATRAS) || (g.rotulo && !g.rotuloImpreso)),
+  )
+  const conPdf = lista.filter((g) => g.rotulo)
+  const faltan = lista.length - conPdf.length
+  const marcados = elegidos ?? new Set(conPdf.filter((g) => !g.rotuloImpreso).map((g) => g.key))
+  const aImprimir = conPdf.filter((g) => marcados.has(g.key))
+
+  const alternar = (g) => {
+    const s = new Set(marcados)
+    if (s.has(g.key)) s.delete(g.key)
+    else s.add(g.key)
+    setElegidos(s)
+  }
+  const todos = aImprimir.length === conPdf.length && conPdf.length > 0
+  const alternarTodos = () => setElegidos(new Set(todos ? [] : conPdf.map((g) => g.key)))
 
   const subir = async (g, file) => {
     if (!file) return
@@ -49,6 +60,7 @@ export default function Rotulos({ compras, onCambio }) {
       const path = await subirRotulo(file, etiqueta)
       if (g.rotulo) borrarRotulos([g.rotulo]).catch(() => {})
       onCambio(g, { rotulo: path, rotuloImpreso: '' })
+      if (elegidos) setElegidos(new Set([...elegidos, g.key]))
       notify(`Rótulo de ${quien(g)} cargado`)
     } catch (e) {
       notify('No se pudo subir el rótulo: ' + e.message, 'error')
@@ -56,35 +68,32 @@ export default function Rotulos({ compras, onCambio }) {
     setOcupado('')
   }
 
-  const sacar = (g) => {
-    borrarRotulos([g.rotulo]).catch(() => {})
-    onCambio(g, { rotulo: '', rotuloImpreso: '' })
-  }
-
-  const abrir = async (lista, { marcar }) => {
+  const abrir = async (cuales, { marcar }) => {
     // La pestaña se abre antes de esperar la descarga, si no el navegador la bloquea.
     const ventana = window.open('', '_blank')
     if (marcar) setOcupado('imprimiendo')
     try {
-      const blobs = await Promise.all(lista.map((g) => bajarRotulo(g.rotulo)))
+      const blobs = await Promise.all(cuales.map((g) => bajarRotulo(g.rotulo)))
       const pdf = await unirPdfs(blobs) // también con uno solo: le saca la hoja de resumen de Fácil Uno
       const url = URL.createObjectURL(pdf)
       if (ventana) ventana.location.href = url
       else window.location.href = url
       if (marcar) {
-        const hoy = new Date().toISOString().slice(0, 10)
-        for (const g of lista) {
-          // Si se está reimprimiendo, ya está en impresos/.
-          if (g.rotulo.startsWith(`${PENDIENTES}/`)) await marcarImpreso(g.rotulo)
-          onCambio(g, { rotulo: aImpresos(g.rotulo), rotuloImpreso: hoy })
-        }
-        notify(lista.length === 1 ? 'Rótulo listo para imprimir' : `${lista.length} rótulos en un solo PDF, listos para imprimir`)
+        const hoy = todayISO()
+        for (const g of cuales) onCambio(g, { rotuloImpreso: hoy })
+        setElegidos(new Set())
+        notify(cuales.length === 1 ? 'Rótulo listo para imprimir' : `${cuales.length} rótulos en un solo PDF, listos para imprimir`)
       }
     } catch (e) {
       ventana?.close()
-      notify('No se pudieron abrir los rótulos: ' + e.message, 'error')
+      notify('No se pudo abrir el PDF: ' + e.message, 'error')
     }
     setOcupado('')
+  }
+
+  const sacar = (g) => {
+    onCambio(g, { rotuloOculto: true })
+    notify(`${quien(g)} salió de la lista de rótulos`)
   }
 
   if (estado === 'sin-bucket') {
@@ -98,99 +107,80 @@ export default function Rotulos({ compras, onCambio }) {
     )
   }
 
-  if (!sinImprimir.length && !impresos.length) return null
+  if (!lista.length) return null
 
   return (
     <div className="rotulos">
       <div className="rotulos-cabeza">
+        {conPdf.length > 0 && (
+          <input type="checkbox" className="rotulo-check" checked={todos} onChange={alternarTodos} title={todos ? 'No elegir ninguno' : 'Elegir todos'} />
+        )}
         <div style={{ flex: 1 }}>
           <b>Rótulos</b>{' '}
           <span className="muted small">
-            {!sinImprimir.length
-              ? 'Todos impresos.'
-              : faltan
-                ? `Subí el PDF de Fácil Uno de cada pedido. ${listos.length ? `${listos.length} listo${listos.length === 1 ? '' : 's'}, ` : ''}faltan ${faltan}.`
-                : `Los ${listos.length} tienen su PDF.`}
+            {faltan ? `Subí el PDF de Fácil Uno de cada pedido (faltan ${faltan}). ` : ''}
+            Elegí cuáles imprimir; la X saca un pedido de la lista.
           </span>
         </div>
-        {listos.length > 0 && (
-          <button className="btn btn-primary btn-sm" disabled={!!ocupado} onClick={() => abrir(listos, { marcar: true })}>
-            {ocupado === 'imprimiendo' ? 'Armando PDF…' : `Imprimir ${listos.length === 1 ? 'el rótulo' : `los ${listos.length}`}`}
-          </button>
-        )}
+        <button className="btn btn-primary btn-sm" disabled={!!ocupado || !aImprimir.length} onClick={() => abrir(aImprimir, { marcar: true })}>
+          {ocupado === 'imprimiendo' ? 'Armando PDF…' : aImprimir.length ? `Imprimir ${aImprimir.length === 1 ? '1 rótulo' : `${aImprimir.length} rótulos`}` : 'Elegí cuáles imprimir'}
+        </button>
       </div>
 
-      {sinImprimir.length > 0 && (
-        <div className="rotulos-lista">
-          {sinImprimir.map((g) => (
-            <div key={g.key} className={`rotulo ${g.rotulo ? 'cargado' : ''}`}>
-              <div className="rotulo-quien">
-                <b>{quien(g)}</b>
-                {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
-                <div className="muted small">
-                  {queLleva(g)}
-                  {g.destino?.linea ? ` · ${g.destino.linea}` : ''}
-                </div>
-              </div>
-              <input
-                ref={(el) => (inputs.current[g.key] = el)}
-                type="file"
-                accept="application/pdf,.pdf"
-                hidden
-                onChange={(e) => {
-                  subir(g, e.target.files[0])
-                  e.target.value = ''
-                }}
-              />
-              {g.rotulo ? (
-                <>
-                  <button className="rotulo-pdf" onClick={() => abrir([g], { marcar: false })} title="Ver el PDF">
-                    <IconCheck /> PDF cargado
-                  </button>
-                  <button className="btn btn-ghost btn-sm" disabled={!!ocupado} onClick={() => inputs.current[g.key]?.click()} title="Subir otro PDF en lugar de este">
-                    Cambiar
-                  </button>
-                  <button className="btn btn-icon" onClick={() => sacar(g)} aria-label="Sacar el PDF" title="Sacar el PDF">
-                    <IconX />
-                  </button>
-                </>
-              ) : (
-                <button className="btn btn-sm" disabled={!!ocupado} onClick={() => inputs.current[g.key]?.click()}>
-                  <IconUpload /> {ocupado === g.key ? 'Subiendo…' : 'Subir PDF'}
-                </button>
+      <div className="rotulos-lista">
+        {lista.map((g) => (
+          <div key={g.key} className={`rotulo ${g.rotuloImpreso ? 'impreso' : ''}`}>
+            <input
+              type="checkbox"
+              className="rotulo-check"
+              checked={marcados.has(g.key) && !!g.rotulo}
+              disabled={!g.rotulo}
+              onChange={() => alternar(g)}
+              title={g.rotulo ? 'Imprimir este' : 'Primero subí su PDF'}
+            />
+            <div className="rotulo-quien">
+              <b>{quien(g)}</b>
+              {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
+              {g.rotuloImpreso && (
+                <span className="rotulo-impreso">
+                  <IconCheck /> Impreso {fmtDate(g.rotuloImpreso).slice(0, 5)}
+                </span>
               )}
+              <div className="muted small">
+                {queLleva(g)}
+                {g.destino?.linea ? ` · ${g.destino.linea}` : ''}
+              </div>
             </div>
-          ))}
-        </div>
-      )}
-
-      {impresos.length > 0 && (
-        <>
-          <button className="rotulos-impresos-toggle" onClick={() => setVerImpresos((v) => !v)}>
-            <IconCheck /> {impresos.length} ya {impresos.length === 1 ? 'impreso' : 'impresos'} (se guardan {DIAS_GUARDADOS} días)
-            <IconChevronDown style={{ transform: verImpresos ? 'rotate(180deg)' : 'none' }} />
-          </button>
-          {verImpresos && (
-            <div className="rotulos-lista">
-              {impresos.map((g) => (
-                <div key={g.key} className="rotulo impreso">
-                  <div className="rotulo-quien">
-                    <b>{quien(g)}</b>
-                    {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
-                    <div className="muted small">Impreso el {fmtDate(g.rotuloImpreso)}</div>
-                  </div>
-                  <button className="btn btn-ghost btn-sm" onClick={() => abrir([g], { marcar: false })}>
-                    Volver a abrir
-                  </button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => onCambio(g, { rotuloImpreso: '', rotulo: g.rotulo })} title="Volver a ponerlo en la lista para imprimir">
-                    Reimprimir
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+            <input
+              ref={(el) => (inputs.current[g.key] = el)}
+              type="file"
+              accept="application/pdf,.pdf"
+              hidden
+              onChange={(e) => {
+                subir(g, e.target.files[0])
+                e.target.value = ''
+              }}
+            />
+            {g.rotulo ? (
+              <>
+                <button className="btn btn-ghost btn-sm" onClick={() => abrir([g], { marcar: false })} title="Abrir el PDF de este pedido">
+                  <IconEye /> Ver PDF
+                </button>
+                <button className="btn btn-ghost btn-sm" disabled={!!ocupado} onClick={() => inputs.current[g.key]?.click()} title="Subir otro PDF en lugar de este">
+                  Cambiar
+                </button>
+              </>
+            ) : (
+              <button className="btn btn-sm" disabled={!!ocupado} onClick={() => inputs.current[g.key]?.click()}>
+                <IconUpload /> {ocupado === g.key ? 'Subiendo…' : 'Subir PDF'}
+              </button>
+            )}
+            <button className="btn btn-icon" onClick={() => sacar(g)} aria-label="Sacar de la lista" title="Sacar de la lista (ya no hace falta imprimirlo)">
+              <IconX />
+            </button>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
