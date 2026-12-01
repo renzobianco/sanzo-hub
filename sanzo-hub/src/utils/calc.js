@@ -172,22 +172,34 @@ function sortedByDate(items) {
   return [...items].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
 }
 
-export function monthlySeries(sales, expenses, rate) {
+// Compras de stock: ya están dentro del costo de cada producto vendido.
+export const STOCK_EXPENSE_CATEGORIES = ['Mercadería', 'Flete y aduana']
+
+// neto = ventas - costo de lo vendido - gastos (sin compra de stock, que ya va en el costo).
+// Sin `products` no se conoce el costo y queda como antes: ventas - gastos.
+export function monthlySeries(sales, expenses, rate, products) {
+  const cost = products ? new Map(products.map((p) => [p.id, num(p.costUSD) * num(rate)])) : null
   const map = new Map()
   const ensure = (k) => {
-    if (!map.has(k)) map.set(k, { key: k, label: fmtMonth(k), ventas: 0, gastos: 0, unidades: 0 })
+    if (!map.has(k)) map.set(k, { key: k, label: fmtMonth(k), ventas: 0, gastos: 0, gastosOperativos: 0, costo: 0, unidades: 0 })
     return map.get(k)
   }
   for (const s of sales) {
     const m = ensure(monthKey(s.date))
     m.ventas += saleTotal(s)
     m.unidades += num(s.qty)
+    if (cost) m.costo += num(s.qty) * (cost.get(s.productId) || 0)
   }
-  for (const e of expenses) ensure(monthKey(e.date)).gastos += expenseARS(e, rate)
+  for (const e of expenses) {
+    const m = ensure(monthKey(e.date))
+    const v = expenseARS(e, rate)
+    m.gastos += v
+    if (!STOCK_EXPENSE_CATEGORIES.includes(e.category)) m.gastosOperativos += v
+  }
   return [...map.values()]
     .filter((m) => m.key)
     .sort((a, b) => (a.key < b.key ? -1 : 1))
-    .map((m) => ({ ...m, neto: m.ventas - m.gastos }))
+    .map((m) => ({ ...m, neto: cost ? m.ventas - m.costo - m.gastosOperativos : m.ventas - m.gastos }))
 }
 
 export function dailySeries(sales, days = 30, endISO = todayISO()) {

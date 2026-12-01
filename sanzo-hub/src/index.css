@@ -377,6 +377,70 @@ button {
   height: 15px;
 }
 
+.chart-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.chip-toggle {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--muted);
+}
+
+.chip-toggle.on {
+  background: var(--caramel);
+  border-color: var(--caramel);
+  color: var(--white);
+}
+
+/* Colores del Inicio (cada socio elige) */
+.card.home-tint,
+.home-tint > .card {
+  border-top: 4px solid var(--home-color);
+}
+
+.card.kpi.home-tint .kpi-label svg {
+  color: var(--home-color);
+}
+
+.home-eye {
+  border: 0;
+  cursor: pointer;
+}
+
+.menu-editor-row.home-off {
+  opacity: 0.55;
+}
+
+.lineas-table td,
+.lineas-table th {
+  white-space: nowrap;
+}
+
+.lineas-table .pos {
+  color: var(--green);
+}
+
+.lineas-table .neg {
+  color: var(--terra);
+}
+
+.lineas-table .lineas-sub td {
+  border-top: 1px dashed var(--line);
+}
+
+.lineas-table .lineas-total td {
+  font-weight: 700;
+  border-top: 2px solid var(--line);
+}
+
 .home-toggle {
   width: 100%;
   text-align: left;

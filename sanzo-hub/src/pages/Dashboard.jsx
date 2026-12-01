@@ -5,15 +5,17 @@ import { useApp } from '../context/AppContext.jsx'
 import { ImageUpload } from '../components/ui/ImageUpload.jsx'
 import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } from '../components/ui/Primitives.jsx'
 import { ExchangeRate, DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
-import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff } from '../components/ui/Icons.jsx'
+import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff, IconX } from '../components/ui/Icons.jsx'
 import { fmtARS, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween } from '../utils/format.js'
-import { sumSales, sumExpenses, sumUnits, inRange, thisMonthRange, dailySeries, recovery, countPurchases, currentPhase, saleTotal, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress } from '../utils/calc.js'
+import { sumSales, sumExpenses, sumUnits, inRange, thisMonthRange, dailySeries, recovery, countPurchases, currentPhase, saleTotal, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES } from '../utils/calc.js'
 import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
 import { fetchMeta, summarize } from '../lib/meta.js'
+import { MENU_COLORS } from '../lib/menu.js'
+import { ChartsGrid } from './Graficos.jsx'
 
 // Compras de stock: ya están dentro del costo de cada producto vendido, así que no se
 // vuelven a restar en la ganancia neta (si no, se descontarían dos veces).
-const STOCK_CATEGORIES = ['Mercadería', 'Flete y aduana']
+const STOCK_CATEGORIES = STOCK_EXPENSE_CATEGORIES
 
 export default function Dashboard({ navigate }) {
   const { state, updateSettings } = useApp()
@@ -22,6 +24,9 @@ export default function Dashboard({ navigate }) {
   const partner = partners[settings.currentUser]
   const hidden = settings.homeHidden?.[settings.currentUser] || []
   const show = (key) => !hidden.includes(key)
+  const homeColors = settings.homeColors?.[settings.currentUser] || {}
+  // Color elegido para un bloque: borde de arriba e ícono de ese color.
+  const tint = (key) => (homeColors[key] ? { className: 'home-tint', style: { '--home-color': homeColors[key] } } : { className: '', style: undefined })
   const [editing, setEditing] = useState(false)
 
   const m = useMemo(() => {
@@ -34,9 +39,16 @@ export default function Dashboard({ navigate }) {
     const costUnit = new Map(products.map((p) => [p.id, (Number(p.costUSD) || 0) * (Number(settings.exchangeRate) || 0)]))
     const costo = ms.reduce((a, s) => a + (Number(s.qty) || 0) * (costUnit.get(s.productId) || 0), 0)
     const neto = ventas - costo - gastosOperativos
-    return { ventas, gastos, gastosOperativos, costo, neto, unidades: sumUnits(ms), cant: countPurchases(ms) }
+    // Por línea: ventas y costo del material de chapitas, kits y el resto de los productos.
+    const porLinea = Object.fromEntries(LINES.map((l) => [l.key, { ventas: 0, costo: 0 }]))
+    for (const s of ms) {
+      const l = porLinea[lineOfProduct(s.productId)]
+      l.ventas += saleTotal(s)
+      l.costo += (Number(s.qty) || 0) * (costUnit.get(s.productId) || 0)
+    }
+    return { ventas, gastos, gastosOperativos, costo, neto, porLinea, unidades: sumUnits(ms), cant: countPurchases(ms) }
   }, [sales, expenses, products, settings.exchangeRate, today])
-  const ads = useAdSpendThisMonth(today, show('kpi_ads') || show('kpi_netoads'))
+  const ads = useAdSpendThisMonth(today, show('kpi_ads') || show('kpi_netoads') || show('lineas'))
   const netoAds = ads.spend === null ? null : m.neto - ads.spend
 
   const kit = products.find((p) => p.isKit)
@@ -96,22 +108,26 @@ export default function Dashboard({ navigate }) {
 
       {visibleKpis > 0 && (
         <div className="grid grid-kpi">
-          {show('kpi_ventas') && <Kpi key="kpi_ventas" icon={IconTag} label="Ventas del mes" value={fmtARS(m.ventas)} foot={`${fmtNum(m.cant)} ${m.cant === 1 ? 'venta' : 'ventas'} este mes`} tone={m.ventas > 0 ? 'pos' : ''} />}
-          {show('kpi_costo') && <Kpi key="kpi_costo" icon={IconBox} label="Costo de lo vendido" value={fmtARS(m.costo)} foot="Lo que nos costó cada producto vendido este mes" tone={m.costo > 0 ? 'neg' : ''} />}
-          {show('kpi_gastos') && <Kpi key="kpi_gastos" icon={IconReceipt} label="Gastos del mes" value={fmtARS(m.gastos)} foot={m.gastos !== m.gastosOperativos ? `${fmtARS(m.gastos - m.gastosOperativos, { compact: true })} son compra de stock (ya va en el costo)` : 'Convertidos al tipo de cambio cargado'} tone={m.gastos > 0 ? 'neg' : ''} />}
-          {show('kpi_neto') && <Kpi key="kpi_neto" icon={IconTrendUp} label="Ganancia neta del mes" value={fmtARS(m.neto)} foot="Ventas − costo de lo vendido − gastos" tone={m.neto > 0 ? 'pos' : m.neto < 0 ? 'neg' : ''} />}
-          {show('kpi_ads') && <Kpi key="kpi_ads" icon={IconFlame} label="Publicidad del mes" value={ads.spend === null ? '—' : fmtARS(ads.spend)} foot={ads.loading ? 'Trayendo lo gastado en Meta…' : ads.spend === null ? 'No se pudo traer de Meta Ads' : 'Gastado en Meta Ads desde el 1°'} tone={ads.spend > 0 ? 'neg' : ''} />}
-          {show('kpi_netoads') && <Kpi key="kpi_netoads" icon={IconWallet} label="Neto después de publicidad" value={netoAds === null ? '—' : fmtARS(netoAds)} foot="Ganancia neta − publicidad" tone={netoAds > 0 ? 'pos' : netoAds < 0 ? 'neg' : ''} />}
-          {show('kpi_unidades') && <Kpi key="kpi_unidades" icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos" />}
-          {show('kpi_stock') && <Kpi key="kpi_stock" icon={IconCoins} label="Stock de kits" value={fmtNum(kit?.stock || 0)} foot={kit?.initialStock ? `de ${fmtNum(kit.initialStock)} del lote` : 'Cargá el lote en Productos'} tone={kit && kit.stock > 0 && kit.stock < settings.stockThreshold ? 'neg' : ''} />}
-          {show('kpi_recupero') && <Kpi key="kpi_recupero" icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct} />}
+          {show('kpi_ventas') && <Kpi key="kpi_ventas" tint={tint('kpi_ventas')} icon={IconTag} label="Ventas del mes" value={fmtARS(m.ventas)} foot={`${fmtNum(m.cant)} ${m.cant === 1 ? 'venta' : 'ventas'} este mes`} tone={m.ventas > 0 ? 'pos' : ''} />}
+          {show('kpi_costo') && <Kpi key="kpi_costo" tint={tint('kpi_costo')} icon={IconBox} label="Costo de lo vendido" value={fmtARS(m.costo)} foot="Lo que nos costó cada producto vendido este mes" tone={m.costo > 0 ? 'neg' : ''} />}
+          {show('kpi_gastos') && <Kpi key="kpi_gastos" tint={tint('kpi_gastos')} icon={IconReceipt} label="Gastos del mes" value={fmtARS(m.gastos)} foot={m.gastos !== m.gastosOperativos ? `${fmtARS(m.gastos - m.gastosOperativos, { compact: true })} son compra de stock (ya va en el costo)` : 'Convertidos al tipo de cambio cargado'} tone={m.gastos > 0 ? 'neg' : ''} />}
+          {show('kpi_neto') && <Kpi key="kpi_neto" tint={tint('kpi_neto')} icon={IconTrendUp} label="Ganancia neta del mes" value={fmtARS(m.neto)} foot="Ventas − costo de lo vendido − gastos" tone={m.neto > 0 ? 'pos' : m.neto < 0 ? 'neg' : ''} />}
+          {show('kpi_ads') && <Kpi key="kpi_ads" tint={tint('kpi_ads')} icon={IconFlame} label="Publicidad del mes" value={ads.spend === null ? '—' : fmtARS(ads.spend)} foot={ads.loading ? 'Trayendo lo gastado en Meta…' : ads.spend === null ? 'No se pudo traer de Meta Ads' : 'Gastado en Meta Ads desde el 1°'} tone={ads.spend > 0 ? 'neg' : ''} />}
+          {show('kpi_netoads') && <Kpi key="kpi_netoads" tint={tint('kpi_netoads')} icon={IconWallet} label="Neto después de publicidad" value={netoAds === null ? '—' : fmtARS(netoAds)} foot="Ganancia neta − publicidad" tone={netoAds > 0 ? 'pos' : netoAds < 0 ? 'neg' : ''} />}
+          {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos" />}
+          {show('kpi_stock') && <Kpi key="kpi_stock" tint={tint('kpi_stock')} icon={IconCoins} label="Stock de kits" value={fmtNum(kit?.stock || 0)} foot={kit?.initialStock ? `de ${fmtNum(kit.initialStock)} del lote` : 'Cargá el lote en Productos'} tone={kit && kit.stock > 0 && kit.stock < settings.stockThreshold ? 'neg' : ''} />}
+          {show('kpi_recupero') && <Kpi key="kpi_recupero" tint={tint('kpi_recupero')} icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct} />}
         </div>
       )}
+
+      {show('lineas') && <NetoPorLinea m={m} ads={ads} tint={tint('lineas')} navigate={navigate} />}
+
+      {show('misgraficos') && <MisGraficos tint={tint('misgraficos')} navigate={navigate} />}
 
       {(showChart || sideBlocks) && (
       <div className={`grid ${showChart ? 'grid-3' : 'grid-2'} mt-24`}>
         {showChart && (
-        <div className="card span-2">
+        <div className={`card span-2 ${tint('grafico').className}`} style={tint('grafico').style}>
           <div className="card-head">
             <div>
               <div className="card-title">Últimos 30 días</div>
@@ -147,7 +163,7 @@ export default function Dashboard({ navigate }) {
         {sideBlocks && (
         <div className={showChart ? 'stack' : 'grid grid-2 span-all'} style={showChart ? { gap: 24 } : { gridColumn: '1 / -1' }}>
           {show('movimientos') && (
-          <div className="card">
+          <div className={`card ${tint('movimientos').className}`} style={tint('movimientos').style}>
             <div className="card-head">
               <div>
                 <div className="card-title">Últimos movimientos</div>
@@ -177,16 +193,28 @@ export default function Dashboard({ navigate }) {
             )}
           </div>
           )}
-          {show('dolar') && <DolarTodayCard />}
+          {show('dolar') && (
+            <div className={tint('dolar').className} style={tint('dolar').style}>
+              <DolarTodayCard />
+            </div>
+          )}
         </div>
         )}
       </div>
       )}
 
-      {show('contenido') && <ContentToday contentPosts={contentPosts} today={today} navigate={navigate} />}
-      {show('notas') && <PinnedNotes notes={notes} navigate={navigate} />}
+      {show('contenido') && (
+        <div className={tint('contenido').className} style={tint('contenido').style}>
+          <ContentToday contentPosts={contentPosts} today={today} navigate={navigate} />
+        </div>
+      )}
+      {show('notas') && (
+        <div className={tint('notas').className} style={tint('notas').style}>
+          <PinnedNotes notes={notes} navigate={navigate} />
+        </div>
+      )}
 
-      <HomeEditor open={editing} onClose={() => setEditing(false)} hidden={hidden} />
+      <HomeEditor open={editing} onClose={() => setEditing(false)} hidden={hidden} colors={homeColors} />
     </div>
   )
 }
@@ -291,9 +319,9 @@ function ContentToday({ contentPosts, today, navigate }) {
   )
 }
 
-function Kpi({ icon: Icon, label, value, foot, tone = '', progress }) {
+function Kpi({ icon: Icon, label, value, foot, tone = '', progress, tint }) {
   return (
-    <div className="card kpi hoverable">
+    <div className={`card kpi hoverable ${tint?.className || ''}`} style={tint?.style}>
       <div className="kpi-label">
         <Icon /> {label}
       </div>
@@ -346,11 +374,11 @@ function useAdSpendThisMonth(today, enabled = true) {
   const [st, setSt] = useState(() => {
     try {
       const c = JSON.parse(sessionStorage.getItem(ADS_CACHE_KEY) || 'null')
-      if (c && c.desde === desde && c.hasta === today && Date.now() - c.at < 15 * 60 * 1000) return { loading: false, spend: c.spend }
+      if (c && c.desde === desde && c.hasta === today && Array.isArray(c.campaigns) && Date.now() - c.at < 15 * 60 * 1000) return { loading: false, spend: c.spend, campaigns: c.campaigns }
     } catch {
       /* sin caché */
     }
-    return { loading: true, spend: null }
+    return { loading: true, spend: null, campaigns: [] }
   })
   useEffect(() => {
     if (!st.loading || !enabled) return
@@ -358,15 +386,21 @@ function useAdSpendThisMonth(today, enabled = true) {
     fetchMeta('ads', { desde, hasta: today })
       .then((data) => {
         const spend = summarize(data.total)?.spend || 0
+        const byName = {}
+        for (const r of data.byAd || []) {
+          const name = r.campaign_name || 'Sin nombre'
+          byName[name] = (byName[name] || 0) + (Number(r.spend) || 0)
+        }
+        const campaigns = Object.entries(byName).map(([name, sp]) => ({ name, spend: sp }))
         if (cancel) return
-        setSt({ loading: false, spend })
+        setSt({ loading: false, spend, campaigns })
         try {
-          sessionStorage.setItem(ADS_CACHE_KEY, JSON.stringify({ desde, hasta: today, spend, at: Date.now() }))
+          sessionStorage.setItem(ADS_CACHE_KEY, JSON.stringify({ desde, hasta: today, spend, campaigns, at: Date.now() }))
         } catch {
           /* no pasa nada */
         }
       })
-      .catch(() => !cancel && setSt({ loading: false, spend: null }))
+      .catch(() => !cancel && setSt({ loading: false, spend: null, campaigns: [] }))
     return () => {
       cancel = true
     }
@@ -388,6 +422,8 @@ const HOME_ITEMS = [
     ['kpi_recupero', 'Inversión recuperada'],
   ] },
   { group: 'Bloques', items: [
+    ['lineas', 'Neto por línea'],
+    ['misgraficos', 'Mis gráficos'],
     ['grafico', 'Gráfico de los últimos 30 días'],
     ['movimientos', 'Últimos movimientos'],
     ['dolar', 'Dólar de hoy'],
@@ -397,27 +433,62 @@ const HOME_ITEMS = [
 ]
 const KPI_KEYS = HOME_ITEMS[0].items.map(([k]) => k)
 
-function HomeEditor({ open, onClose, hidden }) {
+function HomeEditor({ open, onClose, hidden, colors }) {
   const { state, updateSettings } = useApp()
   const user = state.settings.currentUser
+  const [picking, setPicking] = useState(null)
+  const setColor = (key, color) => {
+    const next = { ...colors }
+    if (color) next[key] = color
+    else delete next[key]
+    updateSettings({ homeColors: { ...(state.settings.homeColors || {}), [user]: next } })
+    setPicking(null)
+  }
   const toggle = (key) => {
     const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key]
     updateSettings({ homeHidden: { ...(state.settings.homeHidden || {}), [user]: next } })
   }
   return (
-    <Modal open={open} onClose={onClose} title="Personalizar el Inicio" subtitle="Tocá para mostrar u ocultar. Se guarda solo, para vos." size="narrow">
+    <Modal open={open} onClose={onClose} title="Personalizar el Inicio" subtitle="Tocá el ojito para mostrar u ocultar y el circulito para ponerle color. Se guarda solo, para vos." size="narrow">
       {HOME_ITEMS.map((g) => (
         <div key={g.group} style={{ marginBottom: 16 }}>
           <div className="menu-editor-sep" style={{ borderTop: 0, marginTop: 0 }}>{g.group}</div>
           <div className="menu-editor">
             {g.items.map(([key, label]) => {
               const on = !hidden.includes(key)
+              const color = colors[key]
               return (
-                <button type="button" key={key} className={`menu-editor-row home-toggle ${on ? '' : 'off'}`} onClick={() => toggle(key)}>
-                  <span className="menu-editor-icon">{on ? <IconEye /> : <IconEyeOff />}</span>
-                  <span className="menu-editor-label">{label}</span>
-                  <span className={`chip ${on ? 'green' : ''}`}>{on ? 'Se ve' : 'Oculto'}</span>
-                </button>
+                <div key={key}>
+                  <div className={`menu-editor-row ${on ? '' : 'home-off'}`}>
+                    <button type="button" className="menu-editor-icon home-eye" onClick={() => toggle(key)} title={on ? 'Ocultar' : 'Mostrar'} style={color ? { color, background: `${color}1f` } : undefined}>
+                      {on ? <IconEye /> : <IconEyeOff />}
+                    </button>
+                    <span className="menu-editor-label" onClick={() => toggle(key)} style={{ cursor: 'pointer' }}>
+                      {label}
+                    </span>
+                    <span className={`chip ${on ? 'green' : ''}`}>{on ? 'Se ve' : 'Oculto'}</span>
+                    <button
+                      type="button"
+                      className="menu-editor-swatch"
+                      style={color ? { background: color, borderColor: color } : undefined}
+                      onClick={() => setPicking(picking === key ? null : key)}
+                      aria-label={`Color de ${label}`}
+                      title="Elegir color"
+                    />
+                  </div>
+                  {picking === key && (
+                    <div className="menu-editor-palette">
+                      <button type="button" className={`menu-editor-color none ${!color ? 'selected' : ''}`} onClick={() => setColor(key, null)} title="Sin color" aria-label="Sin color">
+                        <IconX />
+                      </button>
+                      {MENU_COLORS.map((c) => (
+                        <button type="button" key={c.value} className={`menu-editor-color ${color === c.value ? 'selected' : ''}`} style={{ background: c.value }} onClick={() => setColor(key, c.value)} title={c.name} aria-label={c.name}>
+                          {color === c.value && <IconCheck />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )
             })}
           </div>
@@ -429,5 +500,128 @@ function HomeEditor({ open, onClose, hidden }) {
         </button>
       </div>
     </Modal>
+  )
+}
+
+// ---------- Neto por línea ----------
+// Cada línea: lo que se vendió, menos lo que costó el material, menos la publicidad de sus campañas.
+// La campaña se asigna por su nombre en Meta: si dice "chapita" va a Chapitas; "kit" o "combo", a Kits.
+const LINES = [
+  { key: 'chapitas', label: 'Chapitas' },
+  { key: 'kits', label: 'Kits' },
+  { key: 'resto', label: 'Resto de productos' },
+]
+function lineOfProduct(productId) {
+  if (productId === 'chapita') return 'chapitas'
+  if (productId === 'kit') return 'kits'
+  return 'resto'
+}
+function lineOfCampaign(name = '') {
+  if (/chapit/i.test(name)) return 'chapitas'
+  if (/kit|combo/i.test(name)) return 'kits'
+  return 'resto'
+}
+
+function NetoPorLinea({ m, ads, tint, navigate }) {
+  const adsByLine = { chapitas: 0, kits: 0, resto: 0 }
+  for (const c of ads.campaigns || []) adsByLine[lineOfCampaign(c.name)] += c.spend
+  const sinAds = ads.spend === null
+  const rows = LINES.map((l) => {
+    const d = m.porLinea[l.key]
+    const pub = sinAds ? 0 : adsByLine[l.key]
+    return { ...l, ventas: d.ventas, costo: d.costo, pub, neto: d.ventas - d.costo - pub }
+  }).filter((r) => r.ventas || r.costo || r.pub || r.key !== 'resto')
+  const sumLines = rows.reduce((a, r) => a + r.neto, 0)
+  const total = sumLines - m.gastosOperativos
+  const money = (v, neg) => (v ? `${neg ? '− ' : ''}${fmtARS(v)}` : '—')
+  return (
+    <div className={`card mt-24 ${tint.className}`} style={tint.style}>
+      <div className="card-head">
+        <div>
+          <div className="card-title">Neto por línea</div>
+          <div className="card-sub">Este mes: lo que se vendió, menos el material y la publicidad de cada línea</div>
+        </div>
+        <button className="btn btn-ghost btn-sm" onClick={() => navigate('ads')}>
+          Ver Ads <IconChevronRight />
+        </button>
+      </div>
+      <div className="table-wrap">
+        <table className="table lineas-table">
+          <thead>
+            <tr>
+              <th>Línea</th>
+              <th className="num">Ventas</th>
+              <th className="num">Material</th>
+              <th className="num">Publicidad</th>
+              <th className="num">Neto</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td className="strong">{r.label}</td>
+                <td className="num">{money(r.ventas)}</td>
+                <td className="num neg">{money(r.costo, true)}</td>
+                <td className="num neg">{sinAds ? '?' : money(r.pub, true)}</td>
+                <td className={`num strong ${r.neto >= 0 ? 'pos' : 'neg'}`}>{fmtARS(r.neto)}</td>
+              </tr>
+            ))}
+            <tr className="lineas-sub">
+              <td>Otros gastos del mes</td>
+              <td colSpan={3} className="small muted">Packaging, envíos, apps, etc. (sin compra de stock)</td>
+              <td className="num neg">{money(m.gastosOperativos, true)}</td>
+            </tr>
+            <tr className="lineas-total">
+              <td>Total</td>
+              <td className="num">{fmtARS(m.ventas)}</td>
+              <td className="num neg">{money(m.costo, true)}</td>
+              <td className="num neg">{sinAds ? '?' : money(ads.spend, true)}</td>
+              <td className={`num ${total >= 0 ? 'pos' : 'neg'}`}>{fmtARS(total)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {sinAds && <div className="small muted" style={{ marginTop: 8 }}>{ads.loading ? 'Trayendo la publicidad de Meta…' : 'No se pudo traer la publicidad de Meta: el neto no la descuenta.'}</div>}
+    </div>
+  )
+}
+
+// Gráficos que cada socio fija desde la pestaña Gráficos (botón "Al Inicio").
+function MisGraficos({ tint, navigate }) {
+  const { state, updateSettings } = useApp()
+  const user = state.settings.currentUser
+  const pinned = state.settings.homeCharts?.[user] || []
+  const [period, setPeriod] = useState('month')
+  const unpin = (key) => updateSettings({ homeCharts: { ...(state.settings.homeCharts || {}), [user]: pinned.filter((k) => k !== key) } })
+  return (
+    <div className={`mt-24 ${tint.className}`} style={tint.style}>
+      <div className="card mis-graficos-head">
+        <div className="card-head" style={{ marginBottom: 0 }}>
+          <div>
+            <div className="card-title">Mis gráficos</div>
+            <div className="card-sub">{pinned.length ? 'Los que fijaste desde Gráficos' : 'En Gráficos tocá "Al Inicio" en los que quieras tener acá'}</div>
+          </div>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            {pinned.length > 0 && (
+              <div className="row" style={{ gap: 4 }}>
+                {[['month', 'Este mes'], ['3m', '3 meses'], ['all', 'Todo']].map(([v, l]) => (
+                  <button type="button" key={v} className={`chip-toggle ${period === v ? 'on' : ''}`} onClick={() => setPeriod(v)}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button className="btn btn-ghost btn-sm" onClick={() => navigate('graficos')}>
+              {pinned.length ? 'Elegir' : 'Ir a Gráficos'} <IconChevronRight />
+            </button>
+          </div>
+        </div>
+      </div>
+      {pinned.length > 0 && (
+        <div className="mt-16">
+          <ChartsGrid period={period} only={pinned} pinned={pinned} onPin={unpin} />
+        </div>
+      )}
+    </div>
   )
 }
