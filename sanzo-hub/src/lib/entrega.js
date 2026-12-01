@@ -8,7 +8,14 @@ export function destinoPedido(o) {
   const c = o?.cliente || {}
   const lugar = [c.localidad, c.provincia, c.codigoPostal && `CP ${String(c.codigoPostal).toUpperCase()}`].filter(Boolean).join(' · ')
   if (c.entrega === 'retiro') return { linea: `Retira en persona · ${PUNTOS_RETIRO[c.puntoRetiro] || 'a coordinar'}`, lugar: '', retira: true }
-  if (c.entrega === 'sucursal') return { linea: 'Sucursal de Correo Argentino', lugar, retira: false }
+  if (c.entrega === 'sucursal') {
+    const casa = `${c.calle || ''} ${c.altura || ''}`.trim()
+    return {
+      linea: `Sucursal de Correo Argentino${c.referencia ? ` · prefiere: ${c.referencia}` : ''}`,
+      lugar: [casa && `Su casa: ${casa}`, lugar].filter(Boolean).join(' · '),
+      retira: false,
+    }
+  }
   return { linea: [`${c.calle || ''} ${c.altura || ''}`.trim(), c.pisoDepto].filter(Boolean).join(', '), lugar, retira: false }
 }
 

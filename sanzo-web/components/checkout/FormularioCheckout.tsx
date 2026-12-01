@@ -470,9 +470,14 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         )}
 
         <Grupo titulo={d.entrega === "domicilio" ? "Dirección de entrega" : d.entrega === "retiro" ? "Algo más" : "¿Dónde retirás?"}>
-          {d.entrega === "domicilio" && (
+          {d.entrega === "sucursal" && (
+            <p className="text-[14px] leading-relaxed text-tinta/75">
+              Poné la dirección de tu casa (no la de la sucursal): el Correo la pide para hacer el envío. Te lo mandamos a la sucursal más cercana a tu código postal.
+            </p>
+          )}
+          {d.entrega !== "retiro" && (
             <>
-              <Campo id="calle" label="Calle" error={mostrar("calle")}>
+              <Campo id="calle" label={d.entrega === "sucursal" ? "Calle de tu casa" : "Calle"} error={mostrar("calle")}>
                 <input
                   id="f-calle"
                   className="campo"
@@ -496,6 +501,21 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                   aria-describedby={mostrar("altura") ? "e-altura" : undefined}
                 />
               </Campo>
+              {d.entrega === "sucursal" && (
+                <Campo id="referencia" label="¿Qué sucursal te queda cómoda?" opcional>
+                  <input
+                    id="f-referencia"
+                    className="campo"
+                    placeholder="Ej. la de Av. Colón"
+                    value={d.referencia}
+                    onChange={(e) => set("referencia", e.target.value)}
+                  />
+                </Campo>
+              )}
+            </>
+          )}
+          {d.entrega === "domicilio" && (
+            <>
               <Campo id="pisoDepto" label="Piso / depto" opcional>
                 <input
                   id="f-pisoDepto"

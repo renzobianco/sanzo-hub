@@ -60,7 +60,8 @@ export function validarCheckout(d: DatosCheckout): ErroresCheckout {
   if (!cel) e.celular = "Ingresá tu celular.";
   else if (cel.length < 8 || cel.length > 13) e.celular = "Revisá el celular (con código de área, ej. 11 2345 6789).";
 
-  if (d.entrega === "domicilio") {
+  // Sucursal también: el Correo pide la dirección del destinatario para hacer el rótulo.
+  if (d.entrega !== "retiro") {
     if (!d.calle.trim()) e.calle = "Ingresá la calle.";
     if (!d.altura.trim()) e.altura = "Ingresá la altura.";
     else if (!/^\d{1,6}$/.test(d.altura.trim())) e.altura = "La altura tiene que ser un número.";

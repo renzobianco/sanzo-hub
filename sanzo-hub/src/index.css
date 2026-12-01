@@ -3859,8 +3859,8 @@ table.table {
 }
 .venta {
   display: grid;
-  grid-template-columns: minmax(130px, 1fr) minmax(280px, 2.3fr) minmax(160px, 1.3fr) 110px 190px;
-  gap: 14px;
+  grid-template-columns: minmax(130px, 1fr) minmax(280px, 2.3fr) minmax(160px, 1.3fr) 110px 150px;
+  gap: 18px;
   align-items: start;
   padding: 14px 2px;
   border-bottom: 1px solid var(--line);
@@ -3960,9 +3960,13 @@ table.table {
 }
 .venta-acciones {
   display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 4px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.venta-iconos {
+  display: flex;
+  gap: 2px;
 }
 .despacho {
   display: inline-flex;
@@ -4024,7 +4028,9 @@ table.table {
     text-align: left;
   }
   .venta-acciones {
+    flex-direction: row;
     justify-content: flex-start;
+    align-items: center;
   }
 }
 @media (max-width: 560px) {
@@ -4196,4 +4202,7 @@ table.table {
 }
 .btn-icon.con-nota {
   color: var(--terra);
+}
+.btn-icon.wa-venta {
+  color: var(--green);
 }

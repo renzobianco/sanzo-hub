@@ -7,6 +7,7 @@ import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../
 import { saleTotal, sumSales, inRange, normalizeHandle, countPurchases, purchaseKey } from '../utils/calc.js'
 import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido from '../components/ItemPedido.jsx'
+import { linkWhatsapp } from '../lib/whatsapp.js'
 
 const emptyForm = (products) => ({
   date: todayISO(),
@@ -17,6 +18,7 @@ const emptyForm = (products) => ({
   payment: 'Transferencia',
   clientName: '',
   clientHandle: '',
+  clientPhone: '',
   shipping: '',
   status: 'Pagado',
   destino: '',
@@ -102,7 +104,7 @@ function armarCompras(sales, webOrders, productName) {
         createdAt: s0.createdAt,
         nombre: c.nombre || lineas.map((s) => s.clientName).find(Boolean) || '',
         handle: handle ? normalizeHandle(handle) : '',
-        celular: c.celular || '',
+        celular: c.celular || lineas.map((s) => s.clientPhone).find(Boolean) || '',
         canal: s0.channel,
         pago: s0.payment,
         items,
@@ -130,8 +132,8 @@ function filaFacil(g) {
     c.celular,
     c.email,
     c.dni,
-    c.entrega === 'sucursal' ? '' : c.calle,
-    c.entrega === 'sucursal' ? '' : c.altura,
+    c.calle,
+    c.altura,
     c.entrega === 'sucursal' ? '' : c.pisoDepto,
     c.codigoPostal && String(c.codigoPostal).toUpperCase(),
     c.localidad,
@@ -442,6 +444,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onNota, onEdit, onDelete, p
     if (t !== g.nota) onNota(t)
     setEditandoNota(false)
   }
+  const wa = linkWhatsapp(g.celular)
   const contacto = [g.handle && `@${g.handle}`, g.celular].filter(Boolean).join(' · ')
   return (
     <div className={`venta ${g.despachada ? 'listo' : ''}`}>
@@ -502,12 +505,19 @@ function Compra({ g, abierta, onToggle, onDespachar, onNota, onEdit, onDelete, p
             </>
           )}
         </button>
+        <div className="venta-iconos">
+        {wa && (
+          <a className="btn btn-icon wa-venta" href={wa} target="_blank" rel="noreferrer" aria-label="WhatsApp" title={`Escribirle por WhatsApp (${g.celular})`}>
+            <IconWhatsapp />
+          </a>
+        )}
         <button className={`btn btn-icon ${g.nota ? 'con-nota' : ''}`} onClick={abrirNota} aria-label="Nota" title={g.nota ? 'Editar la nota' : 'Agregar una nota (un error, algo a revisar…)'}>
           <IconNota />
         </button>
         <button className="btn btn-icon" onClick={onToggle} aria-label="Ver lo cargado" title="Ver lo cargado (editar o borrar)">
           <IconChevronDown style={{ transform: abierta ? 'rotate(180deg)' : 'none' }} />
         </button>
+        </div>
       </div>
 
       {editandoNota ? (
@@ -565,6 +575,15 @@ function Compra({ g, abierta, onToggle, onDespachar, onNota, onEdit, onDelete, p
         </div>
       )}
     </div>
+  )
+}
+
+function IconWhatsapp(props) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.4z" />
+      <path d="M9 8.5c0 3.3 2.9 6.5 6.5 6.5l.9-1.6-2-1-.9.9c-1-.4-2.4-1.8-2.8-2.8l.9-.9-1-2L9 8.5z" />
+    </svg>
   )
 }
 
@@ -677,6 +696,7 @@ function SaleForm({ sale, products, onClose, onSave }) {
       payment: f.payment,
       clientName: f.clientName.trim(),
       clientHandle: f.clientHandle.trim().replace(/^@/, ''),
+      clientPhone: String(f.clientPhone || '').trim(),
       shipping: Number(f.shipping) || 0,
       status: f.status,
       destino: String(f.destino || '').trim(),
@@ -726,6 +746,9 @@ function SaleForm({ sale, products, onClose, onSave }) {
           </Field>
           <Field label="@usuario de la red (opcional)">
             <input className="input" placeholder="@usuario" value={f.clientHandle} onChange={(e) => set('clientHandle', e.target.value)} />
+          </Field>
+          <Field label="Celular / WhatsApp (opcional)">
+            <input className="input" inputMode="tel" placeholder="11 2345 6789" value={f.clientPhone || ''} onChange={(e) => set('clientPhone', e.target.value)} />
           </Field>
           <Field label="Costo de envío (ARS)" hint="Lo que se le cobra al cliente por el envío">
             <MoneyInput value={f.shipping} onChange={(e) => set('shipping', e.target.value)} placeholder="0,00" />
