@@ -82,6 +82,17 @@ export default function AvisarEnvios({ compras, onCambio }) {
     else notify(ok === 1 ? `Mail con el seguimiento enviado a ${quien(cuales[0])}` : `${ok} mails con el seguimiento enviados`)
   }
 
+  const [copiado, setCopiado] = useState('')
+  const copiar = async (g) => {
+    try {
+      await navigator.clipboard.writeText(mensajeSeguimiento(g))
+      setCopiado(g.key)
+      setTimeout(() => setCopiado((k) => (k === g.key ? '' : k)), 2000)
+    } catch {
+      notify('No se pudo copiar', 'error')
+    }
+  }
+
   const whatsapp = (g) => onCambio(g, { avisadoWa: todayISO(), avisadoSeguimiento: g.avisadoSeguimiento || todayISO() })
 
   const guardarCodigo = (g) => {
@@ -138,6 +149,9 @@ export default function AvisarEnvios({ compras, onCambio }) {
               </div>
               {g.seguimiento ? (
                 <>
+                  <button className="btn btn-sm btn-ghost" onClick={() => copiar(g)} title="Copiar el mensaje con el código para pegarlo donde quieras">
+                    {copiado === g.key ? <><IconCheck /> Copiado</> : 'Copiar mensaje'}
+                  </button>
                   {wa ? (
                     <a className={`btn btn-sm ${g.avisadoWa ? 'btn-ghost' : 'wa-aviso'}`} href={wa} target="_blank" rel="noreferrer" onClick={() => whatsapp(g)}>
                       {g.avisadoWa ? 'WhatsApp otra vez' : 'WhatsApp'}
