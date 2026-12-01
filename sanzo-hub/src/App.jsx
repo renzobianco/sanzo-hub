@@ -1,23 +1,25 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useApp } from './context/AppContext.jsx'
 import { Sidebar, BottomNav, TopBar, BackupBanner, UserPicker, useDocumentTitle } from './components/layout/Layout.jsx'
 import { Toast } from './components/ui/Primitives.jsx'
 import { IconHome, IconTag, IconReceipt, IconBox, IconChart, IconShip, IconTarget, IconUsers, IconCalendar, IconSettings, IconNote, IconSend, IconTrendUp } from './components/ui/Icons.jsx'
 import Dashboard from './pages/Dashboard.jsx'
-import Ventas from './pages/Ventas.jsx'
-import Gastos from './pages/Gastos.jsx'
-import Productos from './pages/Productos.jsx'
-import Graficos from './pages/Graficos.jsx'
-import Pedidos from './pages/Pedidos.jsx'
-import Objetivos from './pages/Objetivos.jsx'
-import Clientes from './pages/Clientes.jsx'
-import Calendario from './pages/Calendario.jsx'
-import Ajustes from './pages/Ajustes.jsx'
-import Notas from './pages/Notas.jsx'
-import PedidosWeb from './pages/PedidosWeb.jsx'
-import Ads from './pages/Ads.jsx'
 import { applyMenuLayout } from './lib/menu.js'
 import { MenuEditor } from './components/layout/MenuEditor.jsx'
+
+// Las demás pestañas se cargan recién cuando se abren: el Inicio arranca más rápido.
+const Ventas = lazy(() => import('./pages/Ventas.jsx'))
+const Gastos = lazy(() => import('./pages/Gastos.jsx'))
+const Productos = lazy(() => import('./pages/Productos.jsx'))
+const Graficos = lazy(() => import('./pages/Graficos.jsx'))
+const Pedidos = lazy(() => import('./pages/Pedidos.jsx'))
+const Objetivos = lazy(() => import('./pages/Objetivos.jsx'))
+const Clientes = lazy(() => import('./pages/Clientes.jsx'))
+const Calendario = lazy(() => import('./pages/Calendario.jsx'))
+const Ajustes = lazy(() => import('./pages/Ajustes.jsx'))
+const Notas = lazy(() => import('./pages/Notas.jsx'))
+const PedidosWeb = lazy(() => import('./pages/PedidosWeb.jsx'))
+const Ads = lazy(() => import('./pages/Ads.jsx'))
 
 const NAV = [
   { key: 'dashboard', label: 'Inicio', icon: IconHome, page: Dashboard },
@@ -80,7 +82,9 @@ export default function App() {
         <TopBar title={item.label} accent={item.color} />
         <main className="page" key={current}>
           <BackupBanner />
-          <Page navigate={navigate} />
+          <Suspense fallback={<div className="muted small" style={{ padding: 24 }}>Cargando…</div>}>
+            <Page navigate={navigate} />
+          </Suspense>
         </main>
       </div>
       <BottomNav items={nav} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} />
