@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { IconCheck, IconChevronDown, IconUpload, IconX } from './ui/Icons.jsx'
 import { fmtDate } from '../utils/format.js'
-import { listarRotulos, subirRotulo, bajarRotulo, marcarImpreso, borrarRotulos, unirPdfs } from '../lib/rotulos.js'
+import { listarRotulos, subirRotulo, bajarRotulo, marcarImpreso, borrarRotulos, unirPdfs, PENDIENTES, IMPRESOS, aImpresos } from '../lib/rotulos.js'
 
 const DIAS_GUARDADOS = 30
 const DIAS_PARA_ATRAS = 14 // despachados más viejos que esto no se piden (son de antes de usar esto)
@@ -25,7 +25,7 @@ export default function Rotulos({ compras, onCambio }) {
 
   // Chequea que exista el bucket y borra los impresos viejos (tienen datos de clientes y ya no sirven).
   useEffect(() => {
-    listarRotulos('impresos')
+    listarRotulos(IMPRESOS)
       .then((i) => {
         const limite = Date.now() - DIAS_GUARDADOS * 86400000
         const viejos = i.filter((r) => r.subido && new Date(r.subido).getTime() < limite)
@@ -75,8 +75,8 @@ export default function Rotulos({ compras, onCambio }) {
         const hoy = new Date().toISOString().slice(0, 10)
         for (const g of lista) {
           // Si se está reimprimiendo, ya está en impresos/.
-          if (g.rotulo.startsWith('pendientes/')) await marcarImpreso(g.rotulo)
-          onCambio(g, { rotulo: g.rotulo.replace(/^pendientes\//, 'impresos/'), rotuloImpreso: hoy })
+          if (g.rotulo.startsWith(`${PENDIENTES}/`)) await marcarImpreso(g.rotulo)
+          onCambio(g, { rotulo: aImpresos(g.rotulo), rotuloImpreso: hoy })
         }
         notify(lista.length === 1 ? 'Rótulo listo para imprimir' : `${lista.length} rótulos en un solo PDF, listos para imprimir`)
       }
@@ -92,7 +92,7 @@ export default function Rotulos({ compras, onCambio }) {
       <div className="rotulos">
         <div className="rotulos-cabeza">
           <b>Rótulos</b>
-          <span className="muted small">Falta un paso de una sola vez: correr supabase/migrations/008_rotulos_storage.sql en Supabase (SQL Editor). Después recargá.</span>
+          <span className="muted small">No se pudo conectar con el almacenamiento de archivos. Recargá la página; si sigue, avisá.</span>
         </div>
       </div>
     )

@@ -1,8 +1,12 @@
-// Rótulos de Fácil Uno guardados en el Hub (bucket privado sanzo-rotulos, ver supabase/migrations/008_rotulos_storage.sql).
-// pendientes/ = subidos y sin imprimir; impresos/ = ya impresos.
+// Rótulos de Fácil Uno guardados en el Hub, en el bucket que ya existe para el Calendario
+// (sanzo-content-media, ver supabase/migrations/003_content_media_storage.sql), así no hace falta otro SQL.
+// rotulos/pendientes/ = subidos y sin imprimir; rotulos/impresos/ = ya impresos.
+// El nombre lleva una parte al azar larga para que no se pueda adivinar el link.
 import { supabase } from './supabase.js'
 
-export const ROTULOS_BUCKET = 'sanzo-rotulos'
+export const ROTULOS_BUCKET = 'sanzo-content-media'
+export const PENDIENTES = 'rotulos/pendientes'
+export const IMPRESOS = 'rotulos/impresos'
 const bucket = () => supabase.storage.from(ROTULOS_BUCKET)
 
 /** Lista una carpeta, del más nuevo al más viejo: [{ path, nombre, subido }]. */
@@ -23,7 +27,8 @@ export async function subirRotulo(file, etiqueta) {
   if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) throw new Error(`${file.name} no es un PDF.`)
   const base = (etiqueta ? `${etiqueta}.pdf` : file.name).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   const limpio = base.replace(/[^\w.-]+/g, '_').slice(-80)
-  const path = `pendientes/${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${limpio}`
+  const azar = crypto.getRandomValues(new Uint32Array(3)).reduce((a, n) => a + n.toString(36), '')
+  const path = `${PENDIENTES}/${Date.now()}_${azar}_${limpio}`
   const { error } = await bucket().upload(path, file, { contentType: 'application/pdf', upsert: false })
   if (error) throw error
   avisarCambio()
@@ -42,8 +47,10 @@ export async function bajarRotulo(path) {
   return data
 }
 
+export const aImpresos = (path) => path.replace(`${PENDIENTES}/`, `${IMPRESOS}/`)
+
 export async function marcarImpreso(path) {
-  const { error } = await bucket().move(path, path.replace(/^pendientes\//, 'impresos/'))
+  const { error } = await bucket().move(path, aImpresos(path))
   if (error) throw error
 }
 
