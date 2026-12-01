@@ -9,6 +9,7 @@ import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido from '../components/ItemPedido.jsx'
 import Rotulos from '../components/Rotulos.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
+import AvisarEnvios, { paraSeguimiento } from '../components/AvisarEnvios.jsx'
 
 const emptyForm = (products) => ({
   date: todayISO(),
@@ -117,6 +118,8 @@ function armarCompras(sales, webOrders, productName) {
         rotuloOculto: lineas.some((s) => s.rotuloOculto),
         seguimiento: lineas.map((s) => s.seguimiento).find(Boolean) || '',
         avisadoSeguimiento: lineas.map((s) => s.avisadoSeguimiento).find(Boolean) || '',
+        avisadoMail: lineas.map((s) => s.avisadoMail).find(Boolean) || '',
+        avisadoWa: lineas.map((s) => s.avisadoWa).find(Boolean) || '',
         email: c.email || '',
         total: sumSales(lineas),
         despachada,
@@ -175,7 +178,7 @@ export default function Ventas() {
   const [toDelete, setToDelete] = useState(null)
   const [restoreStock, setRestoreStock] = useState(true)
   const [periodo, setPeriodo] = useState('7d')
-  const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'listo'
+  const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'listo' | 'seguimiento'
   const [filters, setFilters] = useState(FILTROS_VACIOS)
   const [masFiltros, setMasFiltros] = useState(false)
   const [abiertas, setAbiertas] = useState(() => new Set())
@@ -203,6 +206,7 @@ export default function Ventas() {
   const comprasPeriodo = useMemo(() => armarCompras(delPeriodo, webOrders || [], productName), [delPeriodo, webOrders, products])
   // Para los rótulos: todos los despachados, sin importar el período elegido.
   const todasCompras = useMemo(() => armarCompras(sales, webOrders || [], productName), [sales, webOrders, products])
+  const sinAvisar = paraSeguimiento(todasCompras).filter((g) => g.seguimiento && !g.avisadoSeguimiento).length
   const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? !g.despachada : despacho === 'listo' ? g.despachada : true))
   const pendientes = comprasPeriodo.filter((g) => !g.despachada)
   // Los que se mandan por correo (pedidos web, sin los que retiran en persona).
@@ -303,6 +307,7 @@ export default function Ventas() {
               { value: '', label: 'Todas' },
               { value: 'pendiente', label: `Por despachar${pendientes.length ? ` (${pendientes.length})` : ''}` },
               { value: 'listo', label: 'Despachadas' },
+              { value: 'seguimiento', label: `Seguimiento${sinAvisar ? ` (${sinAvisar})` : ''}` },
             ]}
           />
           <div className="search">
@@ -363,8 +368,9 @@ export default function Ventas() {
         {copiadoFacil && <PasosFacil />}
 
         {despacho === 'listo' && <Rotulos compras={todasCompras} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
+        {despacho === 'seguimiento' && <AvisarEnvios compras={todasCompras} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
 
-        {sales.length === 0 ? (
+        {despacho === 'seguimiento' ? null : sales.length === 0 ? (
           <EmptyState title="Todavía no hay ventas" text="Cuando llegue el lote y hagas la primera venta, cargala acá. El stock se descuenta solo." action={() => setModal('new')} actionLabel="Cargar la primera venta" />
         ) : compras.length === 0 ? (
           <EmptyState
@@ -593,30 +599,15 @@ function Compra({ g, abierta, onToggle, onDespachar, onNota, onSeguimiento, onEd
   )
 }
 
-const SEGUIMIENTO_CORREO = 'https://www.correoargentino.com.ar/formularios/e-commerce'
-
-/** Mensaje para avisarle al cliente que su pedido salió, con el código de seguimiento del Correo. */
-function mensajeSeguimiento(g) {
-  const nombre = (g.nombre || '').split(' ')[0]
-  const destino = g.pedido?.cliente?.entrega === 'sucursal' ? ' a la sucursal' : ''
-  return [
-    `¡Hola${nombre ? ` ${nombre}` : ''}! Tu pedido${g.pedido?.numero ? ` ${g.pedido.numero}` : ''} de Sanzo ya salió 🐾`,
-    `Va por Correo Argentino${destino}. Tu código de seguimiento es ${g.seguimiento}`,
-    `Lo podés seguir acá: ${SEGUIMIENTO_CORREO} (elegí "Origen Nacional - Destino Nacional" y pegá el código).`,
-    '¡Gracias por tu compra!',
-  ].join('\n\n')
-}
-
 /** Despachado por correo: el código de seguimiento de Fácil Uno y el aviso al cliente por WhatsApp o mail. */
 function Seguimiento({ g, onCambio }) {
   const [editando, setEditando] = useState(!g.seguimiento)
   const [codigo, setCodigo] = useState(g.seguimiento)
   const guardar = () => {
     const c = codigo.replace(/\s+/g, '').toUpperCase()
-    if (c !== g.seguimiento) onCambio({ seguimiento: c, avisadoSeguimiento: '' })
+    if (c !== g.seguimiento) onCambio({ seguimiento: c, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' })
     setEditando(false)
   }
-  const avisado = () => onCambio({ avisadoSeguimiento: todayISO() })
   if (editando) {
     return (
       <div className="venta-seguimiento">
@@ -633,9 +624,6 @@ function Seguimiento({ g, onCambio }) {
       </div>
     )
   }
-  const texto = mensajeSeguimiento(g)
-  const wa = linkWhatsapp(g.celular, texto)
-  const mail = g.email && `mailto:${g.email}?subject=${encodeURIComponent('Tu pedido de Sanzo ya salió 🐾')}&body=${encodeURIComponent(texto)}`
   return (
     <div className="venta-seguimiento">
       <IconShip />
@@ -643,18 +631,8 @@ function Seguimiento({ g, onCambio }) {
         Seguimiento <button className="venta-seguimiento-codigo" onClick={() => { setCodigo(g.seguimiento); setEditando(true) }} title="Cambiar el código">{g.seguimiento}</button>
       </span>
       <span className="muted small" style={{ flex: 1 }}>
-        {g.avisadoSeguimiento ? <><IconCheck /> Avisado el {fmtDate(g.avisadoSeguimiento).slice(0, 5)}</> : 'Falta avisarle'}
+        {g.avisadoSeguimiento ? <><IconCheck /> Avisado el {fmtDate(g.avisadoSeguimiento).slice(0, 5)}</> : 'Se avisa desde la pestaña Seguimiento'}
       </span>
-      {wa && (
-        <a className="btn btn-sm wa-aviso" href={wa} target="_blank" rel="noreferrer" onClick={avisado}>
-          <IconWhatsapp /> Avisar por WhatsApp
-        </a>
-      )}
-      {mail && (
-        <a className="btn btn-sm" href={mail} onClick={avisado}>
-          Avisar por mail
-        </a>
-      )}
     </div>
   )
 }

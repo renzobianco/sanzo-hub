@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { IconCheck, IconUpload, IconX, IconEye } from './ui/Icons.jsx'
 import { fmtDate, todayISO } from '../utils/format.js'
-import { listarRotulos, subirRotulo, bajarRotulo, borrarRotulos, unirPdfs, PENDIENTES } from '../lib/rotulos.js'
+import { listarRotulos, subirRotulo, bajarRotulo, borrarRotulos, unirPdfs, leerSeguimiento, PENDIENTES } from '../lib/rotulos.js'
 
 const DIAS_PARA_ATRAS = 14 // despachados más viejos que esto no aparecen (salvo que tengan un PDF sin imprimir)
 
@@ -57,11 +57,13 @@ export default function Rotulos({ compras, onCambio }) {
     setOcupado(g.key)
     try {
       const etiqueta = [quien(g), g.pedido?.numero].filter(Boolean).join(' ')
-      const path = await subirRotulo(file, etiqueta)
+      const [path, codigo] = await Promise.all([subirRotulo(file, etiqueta), leerSeguimiento(file, g.nombre)])
       if (g.rotulo) borrarRotulos([g.rotulo]).catch(() => {})
-      onCambio(g, { rotulo: path, rotuloImpreso: '' })
+      // El código de seguimiento sale del rótulo: queda cargado en el pedido para avisarle al cliente.
+      const nuevoCodigo = codigo && codigo !== g.seguimiento
+      onCambio(g, { rotulo: path, rotuloImpreso: '', ...(nuevoCodigo ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}) })
       if (elegidos) setElegidos(new Set([...elegidos, g.key]))
-      notify(`Rótulo de ${quien(g)} cargado`)
+      notify(codigo ? `Rótulo de ${quien(g)} cargado, con su seguimiento ${codigo}` : `Rótulo de ${quien(g)} cargado`)
     } catch (e) {
       notify('No se pudo subir el rótulo: ' + e.message, 'error')
     }
