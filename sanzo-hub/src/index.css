@@ -4276,3 +4276,6 @@ table.table {
   height: 14px;
   flex: none;
 }
+.btn-icon.con-rotulo {
+  color: var(--green);
+}

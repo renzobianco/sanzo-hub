@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { PageHeader, Modal, ConfirmDialog, EmptyState, Field, MoneyInput, Segmented } from '../components/ui/Primitives.jsx'
 import { IconPlus, IconEdit, IconTrash, IconSearch, IconAlert, IconX, IconCheck, IconShip, IconChevronDown, IconPin } from '../components/ui/Icons.jsx'
@@ -8,6 +8,7 @@ import { saleTotal, sumSales, inRange, normalizeHandle, countPurchases, purchase
 import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido from '../components/ItemPedido.jsx'
 import Rotulos from '../components/Rotulos.jsx'
+import { subirRotulo, bajarRotulo } from '../lib/rotulos.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 
 const emptyForm = (products) => ({
@@ -112,6 +113,7 @@ function armarCompras(sales, webOrders, productName) {
         destino,
         notas,
         nota: lineas.map((s) => s.nota).find(Boolean) || '',
+        rotulo: lineas.map((s) => s.rotulo).find(Boolean) || '',
         total: sumSales(lineas),
         despachada,
         despachadaEl: despachada ? lineas.map((s) => s.despachadoAt).filter(Boolean).sort().pop() : '',
@@ -381,6 +383,11 @@ export default function Ventas() {
                     abierta={abiertas.has(g.key)}
                     onToggle={() => toggleAbierta(g.key)}
                     onDespachar={(si) => setDespachada(g, si)}
+                    onRotulo={(path) => {
+                      updateSale(g.lineas[0].id, { rotulo: path })
+                      notify('Rótulo guardado en el pedido')
+                    }}
+                    onError={(m) => notify(m, 'error')}
                     onNota={(texto) => {
                       g.lineas.forEach((s, i) => updateSale(s.id, { nota: i === 0 ? texto : '' }))
                       notify(texto ? 'Nota guardada' : 'Nota borrada')
@@ -435,7 +442,31 @@ export default function Ventas() {
 }
 
 /** Una compra: quién, qué pidió, a dónde va, cuánto y si ya salió. Abajo, las líneas cargadas para editar o borrar. */
-function Compra({ g, abierta, onToggle, onDespachar, onNota, onEdit, onDelete, productName, verEnvio }) {
+function Compra({ g, abierta, onToggle, onDespachar, onNota, onRotulo, onError, onEdit, onDelete, productName, verEnvio }) {
+  const [subiendoRotulo, setSubiendoRotulo] = useState(false)
+  const inputRotulo = useRef(null)
+  const subirElRotulo = async (file) => {
+    if (!file) return
+    setSubiendoRotulo(true)
+    try {
+      const etiqueta = [g.nombre || g.handle, g.pedido?.numero].filter(Boolean).join(' ')
+      onRotulo(await subirRotulo(file, etiqueta))
+    } catch (e) {
+      onError('No se pudo subir el rótulo: ' + e.message)
+    }
+    setSubiendoRotulo(false)
+  }
+  const verRotulo = async () => {
+    const ventana = window.open('', '_blank')
+    try {
+      // Si ya se imprimió, está en impresos/.
+      const pdf = await bajarRotulo(g.rotulo).catch(() => bajarRotulo(g.rotulo.replace(/^pendientes\//, 'impresos/')))
+      ventana.location.href = URL.createObjectURL(pdf)
+    } catch {
+      ventana?.close()
+      onError('No se encontró el rótulo (puede que ya se haya borrado). Subilo de nuevo.')
+    }
+  }
   const [editandoNota, setEditandoNota] = useState(false)
   const [textoNota, setTextoNota] = useState('')
   const abrirNota = () => {
@@ -514,6 +545,21 @@ function Compra({ g, abierta, onToggle, onDespachar, onNota, onEdit, onDelete, p
             <IconWhatsapp />
           </a>
         )}
+        {!g.destino?.retira && (
+          <>
+            <input ref={inputRotulo} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { subirElRotulo(e.target.files[0]); e.target.value = '' }} />
+            <button
+              className={`btn btn-icon ${g.rotulo ? 'con-rotulo' : ''}`}
+              disabled={subiendoRotulo}
+              onClick={() => (g.rotulo ? verRotulo() : inputRotulo.current?.click())}
+              onContextMenu={(e) => { if (g.rotulo) { e.preventDefault(); inputRotulo.current?.click() } }}
+              aria-label="Rótulo"
+              title={g.rotulo ? 'Ver el rótulo (clic derecho para reemplazarlo)' : 'Subir el rótulo de Fácil Uno (PDF)'}
+            >
+              <IconRotulo />
+            </button>
+          </>
+        )}
         <button className={`btn btn-icon ${g.nota ? 'con-nota' : ''}`} onClick={abrirNota} aria-label="Nota" title={g.nota ? 'Editar la nota' : 'Agregar una nota (un error, algo a revisar…)'}>
           <IconNota />
         </button>
@@ -578,6 +624,15 @@ function Compra({ g, abierta, onToggle, onDespachar, onNota, onEdit, onDelete, p
         </div>
       )}
     </div>
+  )
+}
+
+function IconRotulo(props) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M6 3h9l3 3v15H6z" />
+      <path d="M9 9h6M9 13h6M9 17h3" />
+    </svg>
   )
 }
 

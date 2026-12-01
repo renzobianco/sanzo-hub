@@ -11,15 +11,29 @@ export async function listarRotulos(carpeta) {
   if (error) throw error
   return (data || [])
     .filter((f) => f.name && f.name !== '.emptyFolderPlaceholder')
-    .map((f) => ({ path: `${carpeta}/${f.name}`, nombre: f.name.replace(/^\d+_[a-z0-9]+_/, ''), subido: f.created_at }))
+    .map((f) => ({
+      path: `${carpeta}/${f.name}`,
+      nombre: f.name.replace(/^\d+_[a-z0-9]+_/, '').replace(/\.pdf$/i, '').replace(/_+/g, ' ').trim(),
+      subido: f.created_at,
+    }))
 }
 
-export async function subirRotulo(file) {
+/** `etiqueta`: de quién es (ej. "Lucía Fernández SZ-1042"); si no viene, queda el nombre del archivo. Devuelve el path. */
+export async function subirRotulo(file, etiqueta) {
   if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) throw new Error(`${file.name} no es un PDF.`)
-  const limpio = file.name.replace(/[^\w.-]+/g, '_').slice(-80)
+  const base = (etiqueta ? `${etiqueta}.pdf` : file.name).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const limpio = base.replace(/[^\w.-]+/g, '_').slice(-80)
   const path = `pendientes/${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${limpio}`
   const { error } = await bucket().upload(path, file, { contentType: 'application/pdf', upsert: false })
   if (error) throw error
+  avisarCambio()
+  return path
+}
+
+/** Para que la sección Rótulos se actualice cuando se sube uno desde un pedido. */
+export const EVENTO_ROTULOS = 'sanzo-rotulos-cambio'
+export function avisarCambio() {
+  window.dispatchEvent(new Event(EVENTO_ROTULOS))
 }
 
 export async function bajarRotulo(path) {

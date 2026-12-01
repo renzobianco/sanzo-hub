@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { IconCheck, IconTrash, IconChevronDown } from './ui/Icons.jsx'
 import { fmtDate } from '../utils/format.js'
-import { listarRotulos, subirRotulo, bajarRotulo, marcarImpreso, borrarRotulos, unirPdfs } from '../lib/rotulos.js'
+import { listarRotulos, subirRotulo, bajarRotulo, marcarImpreso, borrarRotulos, unirPdfs, EVENTO_ROTULOS } from '../lib/rotulos.js'
 
 const DIAS_GUARDADOS = 30
 
@@ -34,6 +34,8 @@ export default function Rotulos() {
 
   useEffect(() => {
     cargar()
+    window.addEventListener(EVENTO_ROTULOS, cargar)
+    return () => window.removeEventListener(EVENTO_ROTULOS, cargar)
   }, [cargar])
 
   const subir = async (files) => {
@@ -119,7 +121,7 @@ export default function Rotulos() {
               ? 'Cargando…'
               : pendientes.length
                 ? `${pendientes.length} por imprimir`
-                : 'Subí acá los PDF que te baja Fácil Uno al despachar (o arrastralos).'}
+                : 'Subí el rótulo desde cada pedido (botón Rótulo) o arrastrá los PDF acá.'}
           </span>
         </div>
         <input ref={input} type="file" accept="application/pdf,.pdf" multiple hidden onChange={(e) => { subir(e.target.files); e.target.value = '' }} />
