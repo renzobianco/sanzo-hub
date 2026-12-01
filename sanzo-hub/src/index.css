@@ -4206,3 +4206,73 @@ table.table {
 .btn-icon.wa-venta {
   color: var(--green);
 }
+.rotulos {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: var(--beige-soft);
+  font-size: 13.5px;
+}
+.rotulos.arrastrando {
+  border-color: var(--caramel);
+  background: var(--caramel-soft);
+}
+.rotulos-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rotulos-lista {
+  margin-top: 8px;
+}
+.rotulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+.rotulo + .rotulo {
+  border-top: 1px solid var(--line);
+}
+.rotulo-nombre {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+}
+.rotulo.impreso .rotulo-nombre {
+  color: var(--muted);
+}
+.rotulos-impresos-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.rotulos-impresos-toggle {
+  white-space: nowrap;
+}
+.rotulos-impresos-toggle svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}

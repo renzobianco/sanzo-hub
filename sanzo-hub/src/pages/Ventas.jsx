@@ -7,6 +7,7 @@ import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../
 import { saleTotal, sumSales, inRange, normalizeHandle, countPurchases, purchaseKey } from '../utils/calc.js'
 import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido from '../components/ItemPedido.jsx'
+import Rotulos from '../components/Rotulos.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 
 const emptyForm = (products) => ({
@@ -351,6 +352,8 @@ export default function Ventas() {
         )}
 
         {copiadoFacil && <PasosFacil />}
+
+        <Rotulos />
 
         {sales.length === 0 ? (
           <EmptyState title="Todavía no hay ventas" text="Cuando llegue el lote y hagas la primera venta, cargala acá. El stock se descuenta solo." action={() => setModal('new')} actionLabel="Cargar la primera venta" />
