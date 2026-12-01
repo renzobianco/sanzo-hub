@@ -21,6 +21,7 @@ import {
   contentByPillar,
   contentByResponsible,
   contentPublishedByMonth,
+  packagingPerLine,
 } from '../utils/calc.js'
 
 // Paleta de marca para series
@@ -53,7 +54,8 @@ function useChartData(period) {
   const fs = useMemo(() => sales.filter((s) => inRange(s.date, from, to)), [sales, from, to])
   const fe = useMemo(() => expenses.filter((e) => inRange(e.date, from, to)), [expenses, from, to])
   const fc = useMemo(() => contentPosts.filter((p) => inRange(p.date, from, to)), [contentPosts, from, to])
-  const monthly = useMemo(() => monthlySeries(fs, fe, rate, products), [fs, fe, rate, products])
+  const pack = useMemo(() => packagingPerLine(settings), [settings])
+  const monthly = useMemo(() => monthlySeries(fs, fe, rate, products, pack), [fs, fe, rate, products, pack])
   const daily = useMemo(() => dailySeriesInRange(fs, from, to), [fs, from, to])
   const prod = useMemo(() => byProduct(fs, products), [fs, products])
   const chan = useMemo(() => byChannel(fs, CHANNELS), [fs])
@@ -147,7 +149,7 @@ export function ChartsGrid({ period, only, pinned = [], onPin }) {
             )}
           </ChartCard>
   
-          <ChartCard id="neto_mensual" title="Ganancia neta mensual" sub="Ventas − costo de lo vendido − gastos, mes a mes (sin publicidad de Meta)">
+          <ChartCard id="neto_mensual" title="Ganancia neta mensual" sub="Ventas − material y packaging de lo vendido − gastos, mes a mes (sin publicidad de Meta)">
             {noSales && noExp ? (
               <Empty text="Cargá ventas y gastos para ver la ganancia neta." />
             ) : (
