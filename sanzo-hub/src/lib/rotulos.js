@@ -83,6 +83,40 @@ function textoDePagina(lib, doc, pagina) {
 
 const esResumen = (txt) => txt.includes(RESUMEN) || txt.toUpperCase().includes(RESUMEN_HEX)
 
+// Código de seguimiento de Correo Argentino impreso en el rótulo: "T&T HC583605805AR".
+const RE_SEGUIMIENTO = /T&T\s+([A-Z]{2}\d{9}[A-Z]{2})/
+
+/** Textos sueltos de una página (los "(...)" de los operadores Tj/TJ). */
+function textosDePagina(lib, doc, pagina) {
+  return [...textoDePagina(lib, doc, pagina).matchAll(/\(((?:\\.|[^\\)])*)\)/g)].map((m) => m[1].replace(/\\(.)/g, '$1'))
+}
+
+const normalizar = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+/**
+ * Lee el código de seguimiento del PDF del rótulo de Fácil Uno. Si el PDF trae varios rótulos,
+ * elige el del destinatario que coincide con `nombre`; si no puede decidir, devuelve ''.
+ */
+export async function leerSeguimiento(file, nombre = '') {
+  try {
+    const lib = await import('pdf-lib')
+    const doc = await lib.PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true })
+    const rotulos = []
+    for (const pagina of doc.getPages()) {
+      const textos = textosDePagina(lib, doc, pagina)
+      const codigo = textos.map((t) => RE_SEGUIMIENTO.exec(t)?.[1]).find(Boolean)
+      if (codigo) rotulos.push({ codigo, texto: normalizar(textos.join(' ')) })
+    }
+    const distintos = [...new Set(rotulos.map((r) => r.codigo))]
+    if (distintos.length <= 1) return distintos[0] || ''
+    const palabras = normalizar(nombre).split(/\s+/).filter((w) => w.length > 2)
+    const delCliente = rotulos.filter((r) => palabras.length && palabras.every((w) => r.texto.includes(w)))
+    return delCliente.length === 1 ? delCliente[0].codigo : ''
+  } catch {
+    return ''
+  }
+}
+
 /** Junta varios PDFs en uno solo (para imprimir todo de una), sin las hojas de resumen de Fácil Uno. */
 export async function unirPdfs(blobs) {
   const lib = await import('pdf-lib')
