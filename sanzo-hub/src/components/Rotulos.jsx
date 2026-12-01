@@ -67,7 +67,7 @@ export default function Rotulos({ compras, onCambio }) {
     if (marcar) setOcupado('imprimiendo')
     try {
       const blobs = await Promise.all(lista.map((g) => bajarRotulo(g.rotulo)))
-      const pdf = blobs.length === 1 ? blobs[0] : await unirPdfs(blobs)
+      const pdf = await unirPdfs(blobs) // también con uno solo: le saca la hoja de resumen de Fácil Uno
       const url = URL.createObjectURL(pdf)
       if (ventana) ventana.location.href = url
       else window.location.href = url
