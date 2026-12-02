@@ -87,7 +87,7 @@ function armarCompras(sales, webOrders, productName) {
       const c = pedido?.cliente || {}
       // Qué pidió: del pedido web tal cual lo eligió (un kit es una línea, no seis piezas); si no, las ventas cargadas.
       const items = pedido?.items?.length
-        ? pedido.items.map((it) => ({ cant: Number(it.cantidad) || 1, nombre: it.nombre, opcion: it.opcion || '', personalizacion: it.personalizacion || '' }))
+        ? pedido.items.map((it) => ({ cant: Number(it.cantidad) || 1, nombre: it.nombre, opcion: it.opcion || '', personalizacion: it.personalizacion || '', vista: it.vista || '', ubicacion: it.ubicacion || [] }))
         : lineas.map((s) => ({ cant: Number(s.qty) || 1, nombre: productName(s.productId), opcion: '', personalizacion: '' }))
       let destino = null
       if (pedido) destino = destinoPedido(pedido)
