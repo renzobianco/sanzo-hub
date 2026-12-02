@@ -150,6 +150,8 @@ export default function MercadoLibre() {
         )}
       </div>
 
+      <CargarAMano />
+
       <div className="card">
         <h3 className="card-title">Ventas de Mercado Libre</h3>
         {pedidos.length === 0 ? (
@@ -247,6 +249,145 @@ function Pregunta({ p, onRespondida }) {
           <IconSend /> {mandando ? 'Mandando…' : 'Responder'}
         </button>
       </div>
+    </div>
+  )
+}
+
+// Para cargar una venta de ML mientras la cuenta no está conectada. Queda igual que las automáticas
+// (pedido ML-<número de venta>), así cuando se conecte no se carga dos veces.
+const VACIO = { numero: '', productId: 'portabolsa', qty: 1, precio: '', comision: '', fecha: new Date().toISOString().slice(0, 10), nombre: '', personalizado: false }
+function CargarAMano() {
+  const { state, notify } = useApp()
+  const [abierto, setAbierto] = useState(false)
+  const [f, setF] = useState(VACIO)
+  const [guardando, setGuardando] = useState(false)
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
+  const productos = state.products || []
+
+  const guardar = async () => {
+    const numero = f.numero.replace(/\D/g, '')
+    const precio = Number(f.precio)
+    const comision = Number(f.comision) || 0
+    const qty = Math.max(1, Number(f.qty) || 1)
+    if (!numero || !precio) return notify('Falta el número de venta o el precio', 'error')
+    const id = `ML-${numero}`
+    if ((state.webOrders || []).some((o) => o.id === id)) return notify('Esa venta ya está cargada', 'error')
+    setGuardando(true)
+    try {
+      const nombreProd = productos.find((p) => p.id === f.productId)?.name || f.productId
+      const total = precio * qty
+      const link = `https://www.mercadolibre.com.ar/ventas/${numero}/detalle`
+      const payload = {
+        numero: id,
+        canal: 'mercadolibre',
+        createdAt: new Date(`${f.fecha}T12:00:00-03:00`).toISOString(),
+        estado: 'a_coordinar',
+        medioPago: 'mercadolibre',
+        aplicado: false,
+        pagoOnline: true,
+        cliente: { nombre: f.nombre.trim() || 'Comprador de ML', entrega: 'mercadolibre' },
+        items: [{ nombre: nombreProd, opcion: '', personalizacion: f.personalizado ? 'Personalizado (se coordina por mensaje en ML)' : '', cantidad: qty, subtotal: total }],
+        subtotal: total,
+        ahorro: 0,
+        envio: 'Envío por Mercado Libre',
+        total,
+        comisionML: comision,
+        ml: { ordenes: [Number(numero)], comprador: '', cargoPorVender: comision, costoEnvio: 0, link, aMano: true },
+        ventas: [
+          {
+            id: `${id}-1`,
+            productId: f.productId,
+            qty,
+            unitPrice: precio,
+            shipping: 0,
+            channel: 'Mercado Libre',
+            payment: 'Mercado Libre',
+            status: 'Pagado',
+            clientName: f.nombre.trim() || 'Comprador de ML',
+            clientHandle: '',
+            origen: 'mercadolibre',
+            notes: `Mercado Libre ${numero}${f.personalizado ? ' · Personalizado' : ''}`,
+          },
+        ],
+      }
+      const ahora = new Date().toISOString()
+      const { error } = await supabase.from('sanzo_web_orders').insert({ id, payload, updated_at: ahora })
+      if (error) throw error
+      const { data, error: e2 } = await supabase.rpc('aplicar_pedido_web', { p_id: id, p_pago: { manual: true, medio: 'mercadolibre', monto: total, fecha: ahora } })
+      if (e2) throw e2
+      if (data !== 'ok') throw new Error(data)
+      // La base pone la fecha de hoy: si la venta fue otro día, se corrige.
+      const { data: filas } = await supabase.from('sanzo_sales').select('id,payload').eq('id', `${id}-1`)
+      for (const r of filas || []) {
+        if (r.payload.date !== f.fecha) await supabase.from('sanzo_sales').update({ payload: { ...r.payload, date: f.fecha }, updated_at: ahora }).eq('id', r.id)
+      }
+      notify('Venta de Mercado Libre cargada')
+      setF(VACIO)
+      setAbierto(false)
+    } catch (e) {
+      notify(`No se pudo cargar: ${e.message}`, 'error')
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <div className="card mb-16">
+      <div className="row between">
+        <h3 className="card-title" style={{ margin: 0 }}>Cargar una venta de ML a mano</h3>
+        <button className="btn btn-ghost btn-sm" onClick={() => setAbierto(!abierto)}>
+          {abierto ? 'Cerrar' : 'Abrir'}
+        </button>
+      </div>
+      {abierto && (
+        <div style={{ marginTop: 12 }}>
+          <p className="small muted" style={{ marginTop: 0 }}>
+            Para cuando la cuenta todavía no está conectada. Los datos están en el detalle de la venta en ML (el número sale arriba con #, y lo que se queda ML es el “Cargo por venta”).
+          </p>
+          <div className="grid grid-3" style={{ gap: 10 }}>
+            <label className="small">
+              N° de venta
+              <input className="input" value={f.numero} onChange={(e) => set('numero', e.target.value)} placeholder="2000016401665837" />
+            </label>
+            <label className="small">
+              Producto
+              <select className="select" value={f.productId} onChange={(e) => set('productId', e.target.value)}>
+                {productos.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="small">
+              Cantidad
+              <input className="input" type="number" min="1" value={f.qty} onChange={(e) => set('qty', e.target.value)} />
+            </label>
+            <label className="small">
+              Precio (por unidad)
+              <input className="input" type="number" value={f.precio} onChange={(e) => set('precio', e.target.value)} placeholder="21999" />
+            </label>
+            <label className="small">
+              Lo que se queda ML (total)
+              <input className="input" type="number" value={f.comision} onChange={(e) => set('comision', e.target.value)} placeholder="6449.84" />
+            </label>
+            <label className="small">
+              Fecha
+              <input className="input" type="date" value={f.fecha} onChange={(e) => set('fecha', e.target.value)} />
+            </label>
+            <label className="small">
+              Comprador
+              <input className="input" value={f.nombre} onChange={(e) => set('nombre', e.target.value)} />
+            </label>
+            <label className="small" style={{ alignSelf: 'end' }}>
+              <input type="checkbox" checked={f.personalizado} onChange={(e) => set('personalizado', e.target.checked)} /> Personalizado
+            </label>
+          </div>
+          <button className="btn btn-primary btn-sm" style={{ marginTop: 12 }} onClick={guardar} disabled={guardando}>
+            {guardando ? 'Cargando…' : 'Cargar venta'}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
