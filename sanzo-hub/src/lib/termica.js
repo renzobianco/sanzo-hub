@@ -7,7 +7,7 @@
 //  - los dos códigos de barras (TN de Fácil Uno y T&T del Correo) se vuelven a dibujar con el mismo contenido,
 //    girados (las barras a lo ancho del papel) y con cada barra de 3 puntos exactos de la impresora.
 // Si el PDF no es el modelo de rótulo conocido, la página se achica entera a 48 mm, tal cual.
-import { textoDePagina, textosDePagina, esResumen, RE_SEGUIMIENTO, RE_FACIL } from './pdfTexto.js'
+import { streamsDePagina, textoDePagina, textosDePagina, esResumen, RE_SEGUIMIENTO, RE_FACIL } from './pdfTexto.js'
 import { anchos } from './code128.js'
 
 const MM = 72 / 25.4
@@ -21,9 +21,9 @@ const ZONA_BLANCA = 10 // módulos en blanco antes y después de las barras (lo 
 // Modelo de rótulo de Fácil Uno (Correo Argentino, Paq.ar): 245.69 × 454.64 pt.
 // Cortes (desde arriba, en pt) sobre las líneas que separan las partes del rótulo.
 const MODELO = { ancho: 245.69, alto: 454.64 }
-// La parte de abajo arranca justo debajo de las barras del T&T (que terminan en 386.5): ahí Fácil Uno imprime
-// el número T&T y, encima del "Pedido", las líneas del SKU, que crecen hacia arriba según cuántos productos van.
-const CORTES = { remitente: [0, 210], destinatario: [264, 357.4], pedido: [387.5, 454.64] }
+// La parte de abajo es la línea "Pedido ##F-… Tel. …" que Fácil Uno agrega encima del rótulo; arriba de ella van
+// las líneas del SKU en letra muy chica (en la térmica salen ilegibles), así que se corta justo arriba del "Pedido".
+const CORTES = { remitente: [0, 210], destinatario: [264, 357.4], pedido: [405.6, 454.64] }
 const esModelo = (p) => Math.abs(p.getWidth() - MODELO.ancho) < 1 && Math.abs(p.getHeight() - MODELO.alto) < 1
 
 /** Recibe los PDF de Fácil Uno (Blob/ArrayBuffer/Uint8Array) y devuelve los bytes de un PDF de 48 mm de ancho, un rótulo por página. */
@@ -78,7 +78,7 @@ async function rotuloArmado(lib, salida, pagina, d, fuentes) {
   const { rgb } = lib
   const negro = rgb(0, 0, 0)
   const s = ANCHO / MODELO.ancho
-  const tramos = [CORTES.remitente, CORTES.destinatario, CORTES.pedido].map(([a, b]) => recorte(pagina, a, b))
+  const tramos = [CORTES.remitente, CORTES.destinatario, [lineaPedido(lib, pagina), CORTES.pedido[1]]].map(([a, b]) => recorte(pagina, a, b))
   const [rem, dest, ped] = await salida.embedPages(
     tramos.map(() => pagina),
     tramos.map((t) => t[0]),
@@ -128,6 +128,28 @@ async function rotuloArmado(lib, salida, pagina, d, fuentes) {
     }
     y -= b.alto
   })
+}
+
+/**
+ * Dónde arranca (desde arriba, en pt) la línea "Pedido": es el último texto del agregado de Fácil Uno, que va en el
+ * último stream de la página con su posición absoluta ("x y Tm" después del tamaño "Tf").
+ * Si no se encuentra, se usa el corte de siempre (debajo del bloque del T&T).
+ */
+function lineaPedido(lib, pagina) {
+  const doc = pagina.doc
+  const streams = streamsDePagina(lib, doc, pagina)
+  const agregado = streams.length > 1 ? streams[streams.length - 1] : ''
+  let abajo = null
+  for (const m of agregado.matchAll(/([\d.]+)\s+Tf[\s\S]*?1 0 0 1 [\d.-]+ ([\d.-]+) Tm/g)) {
+    const tam = Number(m[1])
+    const y = Number(m[2])
+    if (abajo === null || y < abajo.y) abajo = { y, tam }
+  }
+  if (!abajo) return CORTES.pedido[0]
+  const caja = pagina.getMediaBox()
+  // Las mayúsculas llegan a ~0.75 del tamaño sobre la base: se corta apenas arriba, sin agarrar la línea de SKU de arriba.
+  const desdeArriba = caja.y + caja.height - (abajo.y + 0.8 * abajo.tam)
+  return Math.min(Math.max(desdeArriba, CORTES.pedido[0]), CORTES.pedido[1] - 10)
 }
 
 function ajustarTamano(fuente, texto, tam, max) {

@@ -4,21 +4,24 @@
 const RESUMEN = 'RESUMEN DE SKU DESPACHADOS'
 const RESUMEN_HEX = [...RESUMEN].map((c) => c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')).join('')
 
-export function textoDePagina(lib, doc, pagina) {
+/** Texto crudo de cada stream de contenido de la página, en orden. */
+export function streamsDePagina(lib, doc, pagina) {
   const { PDFArray, PDFRawStream, decodePDFRawStream } = lib
   const c = pagina.node.Contents()
-  if (!c) return ''
+  if (!c) return []
   const streams = c instanceof PDFArray ? c.asArray().map((r) => doc.context.lookup(r)) : [c]
-  let txt = ''
-  for (const st of streams) {
-    if (!(st instanceof PDFRawStream)) continue
+  return streams.map((st) => {
+    if (!(st instanceof PDFRawStream)) return ''
     try {
-      txt += new TextDecoder('latin1').decode(decodePDFRawStream(st).decode())
+      return new TextDecoder('latin1').decode(decodePDFRawStream(st).decode())
     } catch {
-      // un stream que no se puede leer: se deja la página
+      return '' // un stream que no se puede leer: se deja la página
     }
-  }
-  return txt
+  })
+}
+
+export function textoDePagina(lib, doc, pagina) {
+  return streamsDePagina(lib, doc, pagina).join('')
 }
 
 export const esResumen = (txt) => txt.includes(RESUMEN) || txt.toUpperCase().includes(RESUMEN_HEX)
