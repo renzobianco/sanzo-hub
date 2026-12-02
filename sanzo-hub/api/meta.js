@@ -9,7 +9,7 @@
 // instagram_manage_insights.
 //
 // Esta función no reenvía consultas arbitrarias: solo arma las dos lecturas
-// de abajo (?tipo=ads, ?tipo=historial, ?tipo=instagram y ?tipo=competencia), así que aunque alguien la llame
+// de abajo (?tipo=ads, ?tipo=historial, ?tipo=presupuestos, ?tipo=instagram y ?tipo=competencia), así que aunque alguien la llame
 // no puede usar el token para otra cosa.
 //
 // En desarrollo la sirve el plugin de vite.config.js.
@@ -79,6 +79,55 @@ async function readHistorial(q) {
   return {
     range: time_range,
     rows: rows.filter((r) => Number(r.spend) > 0).map((r) => ({ d: r.date_start, id: r.ad_id, n: r.ad_name, as: r.adset_id, asn: r.adset_name, c: r.campaign_name, s: Number(r.spend) })),
+  }
+}
+
+// ---------- Presupuestos ----------
+// Presupuesto actual de cada conjunto y campaña, y los cambios de presupuesto de los últimos 45 días
+// (registro de actividad de la cuenta). Sirve para no juzgar un anuncio mientras Meta se acomoda a un cambio.
+async function readPresupuestos() {
+  const since = Math.floor((Date.now() - 45 * 864e5) / 1000)
+  const [adsets, campaigns, activities] = await Promise.all([
+    graphAll(`${AD_ACCOUNT}/adsets`, { fields: 'id,name,campaign_id,daily_budget,lifetime_budget,effective_status,created_time', limit: 200 }, 3),
+    graphAll(`${AD_ACCOUNT}/campaigns`, { fields: 'id,name,daily_budget,lifetime_budget,effective_status,created_time', limit: 100 }, 2),
+    // El registro de actividad puede no estar disponible con algunos permisos: si falla, sigue sin él.
+    graphAll(`${AD_ACCOUNT}/activities`, { fields: 'event_time,event_type,object_id,object_name,extra_data', since, limit: 200 }, 5).catch(() => null),
+  ])
+  const camp = new Map(campaigns.map((c) => [c.id, c]))
+  const money = (v) => (v === undefined || v === null || v === '' ? null : Number(v) / 100)
+  const cambios = (activities || [])
+    .filter((a) => /budget/i.test(a.event_type || ''))
+    .map((a) => {
+      let extra = {}
+      try {
+        extra = typeof a.extra_data === 'string' ? JSON.parse(a.extra_data) : a.extra_data || {}
+      } catch {
+        /* sin detalle */
+      }
+      const val = (x) => (x && typeof x === 'object' ? x.new_value ?? x.value ?? x.amount : x)
+      return {
+        t: a.event_time,
+        tipo: a.event_type,
+        id: a.object_id,
+        nombre: a.object_name,
+        antes: money(val(extra.old_value)),
+        despues: money(val(extra.new_value)),
+      }
+    })
+  return {
+    conjuntos: adsets.map((a) => ({
+      id: a.id,
+      nombre: a.name,
+      campana: camp.get(a.campaign_id)?.name || '',
+      // Si el presupuesto está en la campaña (no en el conjunto), se informa el de la campaña.
+      diario: money(a.daily_budget) ?? money(camp.get(a.campaign_id)?.daily_budget),
+      nivel: money(a.daily_budget) !== null ? 'conjunto' : 'campaña',
+      campanaId: a.campaign_id,
+      estado: a.effective_status,
+      creado: a.created_time,
+    })),
+    cambios,
+    conRegistro: activities !== null,
   }
 }
 
@@ -281,9 +330,10 @@ export default async function handler(req, res) {
     const tipo = q.get('tipo')
     if (tipo === 'ads') return send(200, await readAds(q))
     if (tipo === 'historial') return send(200, await readHistorial(q), 'public, s-maxage=1800, stale-while-revalidate=86400')
+    if (tipo === 'presupuestos') return send(200, await readPresupuestos(), 'public, s-maxage=600, stale-while-revalidate=3600')
     if (tipo === 'instagram') return send(200, await readInstagram(q))
     if (tipo === 'competencia') return send(200, await readCompetencia(q), 'public, s-maxage=21600, stale-while-revalidate=86400')
-    return send(400, { error: 'tipo tiene que ser ads, historial, instagram o competencia' })
+    return send(400, { error: 'tipo tiene que ser ads, historial, presupuestos, instagram o competencia' })
   } catch (e) {
     const status = e.code === 'sin_token' || e.code === 'token_invalido' ? 401 : 502
     const msg = /API access blocked/i.test(e.message || '')

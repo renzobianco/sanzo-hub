@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
-import { analyzeAds, MEDIOS_MP, COMISIONES_MP_DEFAULT } from '../lib/rinde.js'
+import { analyzeAds, MEDIOS_MP, COMISIONES_MP_DEFAULT, contextoLineas, cambiosDePresupuesto, anotarPresupuestos, presupuestosNuevos } from '../lib/rinde.js'
+import { fetchMeta } from '../lib/meta.js'
 import { fmtNum, fmtDecimal } from '../utils/format.js'
 
 // Plata redonda, sin centavos y con el menos adelante: "− $ 55.044".
@@ -11,6 +12,26 @@ export default function AdsRinde({ ads, range }) {
   const { state, updateSettings } = useApp()
   const r = useMemo(() => analyzeAds({ ads, range, state }), [ads, range, state])
   const [open, setOpen] = useState(false)
+  // Gasto día por día (para los últimos 3 días y el antes/después de un cambio) y presupuestos de Meta.
+  const [hist, setHist] = useState(null)
+  const [pres, setPres] = useState(null)
+  useEffect(() => {
+    let vivo = true
+    fetchMeta('historial').then((d) => vivo && setHist(d.rows || [])).catch(() => vivo && setHist([]))
+    fetchMeta('presupuestos').then((d) => vivo && setPres(d)).catch(() => vivo && setPres(null))
+    return () => {
+      vivo = false
+    }
+  }, [])
+  const anotados = state.settings?.adsPresupuestos
+  useEffect(() => {
+    const next = anotarPresupuestos(pres, anotados, range.until)
+    if (next) updateSettings({ adsPresupuestos: next })
+  }, [pres]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ctx = useMemo(
+    () => (hist ? contextoLineas({ r, rows: hist, range, state, cambios: cambiosDePresupuesto(pres, anotados) }) : {}),
+    [hist, pres, anotados, r, range, state],
+  )
   if (!r.lines.length) return null
   return (
     <div className="mt-24">
@@ -39,7 +60,7 @@ export default function AdsRinde({ ads, range }) {
       {open && <Reglas r={r} updateSettings={updateSettings} />}
       <div className="rinde-grid mt-12">
         {r.lines.map((l) => (
-          <LineCard key={l.key} l={l} />
+          <LineCard key={l.key} l={l} c={ctx[l.key]} pres={pres} />
         ))}
       </div>
       {r.sinEtiqueta.n > 0 && (
@@ -52,9 +73,14 @@ export default function AdsRinde({ ads, range }) {
   )
 }
 
-function LineCard({ l }) {
-  const v = l.verdict
+const fecha = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+const TENDENCIA = { mejorando: ['↑ mejorando', 'pos'], empeorando: ['↓ empeorando', 'neg'], parejo: ['→ parejo', ''] }
+
+function LineCard({ l, c, pres }) {
+  const v = c?.verdict || l.verdict
   const ganancia = l.sales ? l.margin - l.cpa : null
+  const pct = v.key === 'subir' ? 20 : v.key === 'bajar' ? -20 : null
+  const nuevos = pct !== null ? presupuestosNuevos(pres, l.key, pct) : []
   return (
     <div className={`card rinde-card rinde-${v.color}`}>
       <div className="rinde-head">
@@ -71,6 +97,75 @@ function LineCard({ l }) {
         </div>
       </div>
       <p className="rinde-why">{v.why}</p>
+
+      {pct !== null && (
+        <div className="rinde-budget">
+          <div className="kpi-label">{pct > 0 ? 'Poné en Meta' : 'Bajalo a'}</div>
+          {nuevos.length ? (
+            nuevos.map((n) => (
+              <div key={n.nombre} className="row between" style={{ gap: 8 }}>
+                <span>
+                  {n.nombre} <span className="muted small">({n.nivel === 'campaña' ? 'presupuesto de la campaña' : 'conjunto'}, hoy {fmtARS(n.hoy)})</span>
+                </span>
+                <strong>{fmtARS(n.nuevo)} por día</strong>
+              </div>
+            ))
+          ) : (
+            <div className="row between" style={{ gap: 8 }}>
+              <span className="muted small">Gasta hoy {fmtARS(l.spend / l.days)} por día en total</span>
+              <strong>{fmtARS(Math.round((l.spend / l.days) * (1 + pct / 100) / 100) * 100)} por día</strong>
+            </div>
+          )}
+        </div>
+      )}
+
+      {v.key === 'volver' && c?.cambio?.montoAntes ? (
+        <div className="rinde-budget">
+          <div className="kpi-label">Volvé a</div>
+          <div className="row between" style={{ gap: 8 }}>
+            <span>
+              {c.cambio.nombre} <span className="muted small">(hoy {fmtARS(c.cambio.montoDespues)})</span>
+            </span>
+            <strong>{fmtARS(c.cambio.montoAntes)} por día</strong>
+          </div>
+        </div>
+      ) : null}
+
+      {c && (
+        <div className="rinde-trend">
+          <div className="row between" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <div>
+              <div className="kpi-label">Últimos 3 días</div>
+              <div className="small">
+                {fmtARS(c.tres.spend)} gastado · {c.tres.sales} {c.tres.sales === 1 ? 'venta' : 'ventas'} ·{' '}
+                <strong className={c.tres.ganancia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.tres.ganancia)}</strong> de ganancia
+              </div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div className="kpi-label">Ganancia por día</div>
+              <div className="small">
+                3 días <strong className={c.tres.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.tres.porDia)}</strong> · {l.days} días{' '}
+                <strong className={c.periodo.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.periodo.porDia)}</strong>{' '}
+                <span className={TENDENCIA[c.tendencia][1]}>{TENDENCIA[c.tendencia][0]}</span>
+              </div>
+            </div>
+          </div>
+          {c.cambio && (
+            <div className="small mt-8">
+              <span className="muted">Último cambio de presupuesto: </span>
+              {fecha(c.cambio.d)} en “{c.cambio.nombre}”
+              {c.cambio.montoAntes !== null && c.cambio.montoDespues !== null && ` (${fmtARS(c.cambio.montoAntes)} → ${fmtARS(c.cambio.montoDespues)} por día)`}
+              {c.cambio.despues && (
+                <>
+                  {' '}· ganancia por día antes <strong className={c.cambio.antes.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.cambio.antes.porDia)}</strong>, después{' '}
+                  <strong className={c.cambio.despues.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.cambio.despues.porDia)}</strong>
+                </>
+              )}
+            </div>
+          )}
+          {c.edad !== null && c.edad < 7 && <div className="muted small mt-8">La campaña tiene {c.edad} {c.edad === 1 ? 'día' : 'días'}.</div>}
+        </div>
+      )}
 
       <div className="rinde-stats">
         <Stat
@@ -211,12 +306,19 @@ function Reglas({ r, updateSettings }) {
         </div>
       </div>
       <ul>
-        <li><span className="rinde-mini rinde-verde" /> <strong>Subir 20%:</strong> cada venta cuesta 70% o menos de lo que deja, con 2 ventas o más. Subí de a 20% y esperá 3 días antes de volver a subir.</li>
+        <li><span className="rinde-mini rinde-verde" /> <strong>Subir 20%:</strong> cada venta cuesta 70% o menos de lo que deja, con 2 ventas o más. Subí de a 20% y esperá 4 días antes de volver a tocar.</li>
         <li><span className="rinde-mini rinde-amarillo" /> <strong>Mantener:</strong> cada venta cuesta menos de lo que deja, pero con poco margen (o hay una sola venta).</li>
         <li><span className="rinde-mini rinde-naranja" /> <strong>Bajar 20%:</strong> cada venta cuesta entre 1 y 1,5 veces lo que deja, o gastó más de una venta sin vender nada.</li>
+        <li><span className="rinde-mini rinde-naranja" /> <strong>Volver al anterior:</strong> después de una subida deja menos plata por día que antes, aunque siga en positivo.</li>
         <li><span className="rinde-mini rinde-rojo" /> <strong>Pausar:</strong> cada venta cuesta más de 1,5 veces lo que deja, o gastó lo de 2 ventas sin vender nada.</li>
         <li><span className="rinde-mini rinde-gris" /> <strong>Esperar:</strong> todavía gastó menos de lo que deja una venta. Es pronto: Meta necesita unos días para aprender.</li>
       </ul>
+      <p>
+        <strong>Para no engañarse:</strong> nunca dice bajar si los últimos 3 días dejaron ganancia (el promedio de 7 días arrastra los días en que Meta todavía aprendía), si hay
+        menos de 5 ventas, o si la campaña tiene menos de una semana. Después de un cambio de presupuesto no recomienda nada por 4 días (“Esperando que Meta se acomode”).
+        Una subida se juzga por la <strong>ganancia total por día</strong> antes y después, no por el costo por venta: al subir, cada venta suele costar un poco más, pero si
+        entran más ventas, deja más plata. Cuando dice subir o bajar 20%, te muestra el presupuesto diario exacto para poner en Meta.
+      </p>
       <p className="muted small">Cambiá el período arriba (7, 14 o 30 días). Con 7 días se ve lo último; con 30, hay más ventas y el número es más confiable.</p>
     </div>
   )

@@ -111,6 +111,8 @@ function tipoPagoMP(o) {
 const pagaComision = (o) => !!o && !(o.medioPago === 'transferencia' || o.pago?.manual || o.estado === 'transferencia')
 // Comisión de un pedido en pesos, con IVA.
 const orderFee = (o, tabla) => (pagaComision(o) ? num(o.total) * (tabla[tipoPagoMP(o)] / 100) * (1 + IVA) : 0)
+// Lo mismo para usar desde afuera (Neto por línea del Inicio), con la tabla de comisiones de settings.
+export const comisionPedidoMP = (o, settings) => orderFee(o, comisionesMP(settings))
 
 // Ventas sin etiqueta de anuncio: 'anuncios' = se cuentan como de anuncios (mientras casi todo venga de ahí);
 // 'aparte' = no cuentan. Se cambia en "Cómo decide".
@@ -148,7 +150,7 @@ export function decide({ spend, sales, margin }) {
   if (!sales) return { key: 'bajar', label: 'Bajar', color: 'naranja', why: `Ya gastó lo que deja más de una venta y todavía no vendió. Bajale o cambiale el anuncio.` }
   const ratio = cpa / margin
   if (ratio <= 0.7 && sales >= 2)
-    return { key: 'subir', label: 'Subir 20%', color: 'verde', why: `Cada venta cuesta ${pct(ratio)} de lo que deja: sobra margen. Subí 20% y volvé a mirar en 3 días.` }
+    return { key: 'subir', label: 'Subir 20%', color: 'verde', why: `Cada venta cuesta ${pct(ratio)} de lo que deja: sobra margen. Subí 20% y no toques nada por 4 días, que Meta se acomoda.` }
   if (ratio <= 0.7)
     return { key: 'mantener', label: 'Mantener', color: 'verde', why: `Rinde bien, pero con una sola venta todavía puede ser suerte. Esperá a la segunda antes de subir.` }
   if (ratio <= 1)
@@ -304,4 +306,161 @@ export function analyzeAds({ ads, range, state }) {
     sinOrigen: all.filter((g) => !g.origen).length,
     sinEtiqueta: { n: others.length, ars: others.reduce((a, o) => a + o.ars, 0), conChapitas: others.filter((o) => o.chapitas).length },
   }
+}
+
+// ---------- Para no tergiversar el semáforo ----------
+// El promedio de 7 días mezcla días viejos (cuando Meta todavía aprendía a quién mostrar el anuncio) con los últimos.
+// Por eso se mira también los últimos 3 días, la edad de la campaña y los cambios de presupuesto.
+
+const addDaysISO = (iso, n) => new Date(Date.parse(iso) + n * 864e5).toISOString().slice(0, 10)
+const daysBetweenISO = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5)
+
+// Suma el gasto día por día de cada anuncio dentro del período, en el formato que espera analyzeAds.
+// rows: historial de Meta ({ d, id, n, as, asn, c, s }).
+export function adsEnRango(rows, range) {
+  const m = new Map()
+  for (const r of rows) {
+    if (r.d < range.since || r.d > range.until) continue
+    const a = m.get(r.id) || { id: r.id, name: r.n, adsetId: r.as, adset: r.asn, campaign: r.c, s: { spend: 0 } }
+    a.s.spend += r.s
+    m.set(r.id, a)
+  }
+  return [...m.values()]
+}
+
+// Ganancia total de una línea en un período: lo que dejaron las ventas menos lo gastado en anuncios.
+function gananciaLinea(rows, range, state, key) {
+  const r = analyzeAds({ ads: adsEnRango(rows, range), range, state })
+  const l = r.lines.find((x) => x.key === key)
+  const dias = daysBetweenISO(range.since, range.until) + 1
+  if (!l) return { spend: 0, sales: 0, ganancia: 0, porDia: 0, dias }
+  const ganancia = l.sales * l.margin - l.spend
+  return { spend: l.spend, sales: l.sales, ganancia, porDia: ganancia / dias, dias }
+}
+
+// Cambios de presupuesto de una línea. Con el registro de actividad de Meta si está; si no, con lo que el hub fue anotando
+// (settings.adsPresupuestos: { [conjuntoId]: [{ d, diario }] }).
+export function cambiosDePresupuesto(pres, anotados) {
+  if (!pres) return []
+  const porId = new Map((pres.conjuntos || []).map((c) => [c.id, c]))
+  const out = []
+  if (pres.conRegistro) {
+    for (const c of pres.cambios || []) {
+      const conj = porId.get(c.id)
+      out.push({ d: arDay(c.t), nombre: c.nombre || conj?.nombre || '', line: lineOfAdName(c.nombre, conj?.nombre, conj?.campana), antes: c.antes, despues: c.despues })
+    }
+  }
+  for (const [id, lista] of Object.entries(anotados || {})) {
+    const conj = porId.get(id)
+    for (let i = 1; i < lista.length; i++) {
+      if (lista[i].diario === lista[i - 1].diario) continue
+      const yaEsta = out.some((x) => x.d === lista[i].d && x.nombre === conj?.nombre)
+      if (!yaEsta) out.push({ d: lista[i].d, nombre: conj?.nombre || id, line: lineOfAdName(conj?.nombre, conj?.campana), antes: lista[i - 1].diario, despues: lista[i].diario })
+    }
+  }
+  return out.sort((a, b) => (a.d < b.d ? 1 : -1))
+}
+
+// Anota el presupuesto diario de cada conjunto cuando cambia (respaldo si Meta no da el registro de actividad).
+// Devuelve el objeto nuevo, o null si no hay nada que anotar.
+export function anotarPresupuestos(pres, anotados, hoy) {
+  if (!pres?.conjuntos?.length) return null
+  const next = { ...(anotados || {}) }
+  let cambio = false
+  for (const c of pres.conjuntos) {
+    if (c.diario === null || c.diario === undefined) continue
+    const lista = next[c.id] || []
+    const ultimo = lista[lista.length - 1]
+    if (ultimo && ultimo.diario === c.diario) continue
+    next[c.id] = [...lista, { d: hoy, diario: c.diario }].slice(-20)
+    cambio = true
+  }
+  return cambio ? next : null
+}
+
+// Para cada línea del semáforo: últimos 3 días vs. el período, edad de la campaña, último cambio de presupuesto
+// (ganancia por día antes y después) y el veredicto ajustado para no recomendar algo engañoso.
+export function contextoLineas({ r, rows, range, state, cambios }) {
+  const hoy = range.until
+  const out = {}
+  for (const l of r.lines) {
+    const tres = gananciaLinea(rows, { since: addDaysISO(hoy, -2), until: hoy }, state, l.key)
+    const periodo = { ganancia: l.sales * l.margin - l.spend, porDia: (l.sales * l.margin - l.spend) / l.days }
+    const umbral = Math.max(1000, Math.abs(periodo.porDia) * 0.15)
+    const tendencia = tres.porDia > periodo.porDia + umbral ? 'mejorando' : tres.porDia < periodo.porDia - umbral ? 'empeorando' : 'parejo'
+    const dias = rows.filter((x) => lineOfAdName(x.n, x.asn, x.c) === l.key).map((x) => x.d)
+    const primerDia = dias.length ? dias.reduce((a, b) => (a < b ? a : b)) : null
+    const edad = primerDia ? daysBetweenISO(primerDia, hoy) + 1 : null
+
+    let cambio = null
+    const c = cambios.find((x) => x.line === l.key && x.d <= hoy)
+    if (c) {
+      const desde = daysBetweenISO(c.d, hoy)
+      const largo = Math.min(7, Math.max(1, desde))
+      const antes = gananciaLinea(rows, { since: addDaysISO(c.d, -largo), until: addDaysISO(c.d, -1) }, state, l.key)
+      const despues = desde >= 1 ? gananciaLinea(rows, { since: c.d, until: hoy }, state, l.key) : null
+      cambio = { d: c.d, nombre: c.nombre, montoAntes: c.antes, montoDespues: c.despues, desde, antes, despues, subio: c.antes !== null && c.despues !== null ? c.despues > c.antes : null }
+    }
+
+    const v = l.verdict
+    let verdict = v
+    const fecha = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7)
+    if (cambio && cambio.desde < 4) {
+      const montos = cambio.montoAntes !== null && cambio.montoDespues !== null ? ` de ${fmtPlata(cambio.montoAntes)} a ${fmtPlata(cambio.montoDespues)} por día` : ''
+      verdict = {
+        key: 'acomodando',
+        label: 'Esperar',
+        color: 'gris',
+        why: `Esperando que Meta se acomode. El ${fecha(cambio.d)} cambió el presupuesto de "${cambio.nombre}"${montos}. Meta tarda 3 o 4 días en acomodarse: no decidas nada hasta el ${fecha(addDaysISO(cambio.d, 4))}. Para saber si la subida sirvió, mirá la ganancia total por día, no el costo por venta.`,
+      }
+    } else if (v.key === 'bajar' || v.key === 'pausar') {
+      if (tres.sales > 0 && tres.ganancia > 0) {
+        verdict = {
+          key: 'mantener',
+          label: 'Mantener',
+          color: 'amarillo',
+          why: `En los ${l.days} días da negativo, pero los últimos 3 días dejó ${fmtPlata(tres.ganancia)} de ganancia: viene mejorando (Meta ya aprendió a quién mostrárselo). No bajes; mirá de nuevo en 2 o 3 días.`,
+        }
+      } else if (l.sales > 0 && l.sales < 5) {
+        verdict = {
+          key: 'mantener',
+          label: 'Mantener',
+          color: 'amarillo',
+          why: `Con ${l.sales} ${l.sales === 1 ? 'venta' : 'ventas'} el número todavía salta mucho: una venta más lo da vuelta. No bajes hasta tener 5 ventas.`,
+        }
+      } else if (edad !== null && edad < 7) {
+        verdict = { key: 'esperar', label: 'Esperar', color: 'gris', why: `La campaña tiene ${edad} ${edad === 1 ? 'día' : 'días'}: Meta todavía está aprendiendo. Antes de una semana no se baja.` }
+      }
+    } else if ((v.key === 'subir' || v.key === 'mantener') && cambio && cambio.subio && cambio.desde < 11 && cambio.despues && cambio.despues.porDia < cambio.antes.porDia) {
+      // Sigue dando positivo, pero deja menos plata por día que antes de subir: la subida no sirvió.
+      const volver = cambio.montoAntes ? ` (${fmtPlata(cambio.montoAntes)} por día en "${cambio.nombre}")` : ''
+      verdict = {
+        key: 'volver',
+        label: 'Volver al anterior',
+        color: 'naranja',
+        why: `Desde la subida del ${fecha(cambio.d)} deja menos plata por día: ${fmtPlata(cambio.despues.porDia)} contra ${fmtPlata(cambio.antes.porDia)} antes. Aunque siga en positivo, la subida no sirvió: volvé al presupuesto anterior${volver}.`,
+      }
+    }
+    out[l.key] = { tres, periodo, tendencia, edad, cambio, verdict }
+  }
+  return out
+}
+
+const fmtPlata = (v) => `${v < 0 ? '− ' : ''}$ ${Math.round(Math.abs(v || 0)).toLocaleString('es-AR')}`
+
+// Presupuestos a poner en Meta si se sube o baja un %: uno por conjunto prendido de la línea,
+// o uno por campaña si el presupuesto está en la campaña.
+export function presupuestosNuevos(pres, line, pct) {
+  const vistos = new Set()
+  const out = []
+  for (const c of pres?.conjuntos || []) {
+    if (c.estado !== 'ACTIVE' || !c.diario) continue
+    if (lineOfAdName(c.nombre, c.campana) !== line) continue
+    const key = c.nivel === 'campaña' ? `c:${c.campanaId}` : c.id
+    if (vistos.has(key)) continue
+    vistos.add(key)
+    // Redondeado a $100, que es como se escribe cómodo en Meta.
+    out.push({ nombre: c.nivel === 'campaña' ? c.campana : c.nombre, nivel: c.nivel, hoy: c.diario, nuevo: Math.round((c.diario * (1 + pct / 100)) / 100) * 100 })
+  }
+  return out
 }
