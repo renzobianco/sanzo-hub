@@ -198,6 +198,9 @@ export function analyzeAds({ ads, range, state }) {
     const ventas = salesByOrder.get(o.id) || []
     const day = ventas[0]?.date || arDay(o.createdAt)
     if (!inRange(day)) continue
+    // Lo que se marcó a mano en Ventas ("Nos conoció por...") manda: si dice Instagram, TikTok, etc., no es del anuncio aunque traiga el link.
+    const marcado = ventas.map((v) => v.origen).find(Boolean)
+    if (marcado && marcado !== 'anuncio') continue
     const { ad, line } = matchOrder(o, withLine)
     const L = lines[line]
     if (isPaid(o)) {
