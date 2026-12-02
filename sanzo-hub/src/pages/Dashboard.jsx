@@ -12,6 +12,7 @@ import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
 import { fetchMeta, summarize } from '../lib/meta.js'
 import { MENU_COLORS } from '../lib/menu.js'
 import { ChartsGrid } from './Graficos.jsx'
+import { comisionPedidoMP } from '../lib/rinde.js'
 
 // Compras de stock: ya están dentro del costo de cada producto vendido, así que no se
 // vuelven a restar en la ganancia neta (si no, se descontarían dos veces).
@@ -31,6 +32,7 @@ export default function Dashboard({ navigate }) {
 
   const pack = useMemo(() => packagingPerLine(settings), [settings])
   const monthData = (mk) => computeMonth({ sales, expenses, products, rate: settings.exchangeRate, pack, mk })
+  const rangeData = (from, to) => computeRange({ sales, expenses, products, rate: settings.exchangeRate, pack, from, to, webOrders: state.webOrders, settings })
   const m = useMemo(() => monthData(today.slice(0, 7)), [sales, expenses, products, settings.exchangeRate, pack, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const ads = useAdSpend(today.slice(0, 8) + '01', today, show('kpi_ads') || show('kpi_netoads') || show('lineas'))
   const netoAds = ads.spend === null ? null : m.neto - ads.spend
@@ -104,7 +106,7 @@ export default function Dashboard({ navigate }) {
         </div>
       )}
 
-      {show('lineas') && <NetoPorLinea mActual={m} adsActual={ads} monthData={monthData} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} />}
+      {show('lineas') && <NetoPorLinea adsActual={ads} rangeData={rangeData} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} />}
 
       {show('misgraficos') && <MisGraficos tint={tint('misgraficos')} navigate={navigate} />}
 
@@ -506,10 +508,10 @@ function lineOfCampaign(name = '') {
 }
 
 
-// Números de un mes (mk = 'AAAA-MM'): totales y desglose por línea.
-function computeMonth({ sales, expenses, products, rate, pack, mk }) {
-  const from = `${mk}-01`
-  const to = `${mk}-31`
+// Números de un rango de fechas (from/to 'AAAA-MM-DD', inclusive): totales y desglose por línea.
+// Con webOrders, también la comisión de Mercado Pago de cada pedido web pagado, repartida entre sus líneas
+// según lo que se cobró de cada una. Las ventas a mano (efectivo, transferencia) no pagan comisión.
+function computeRange({ sales, expenses, products, rate, pack, from, to, webOrders, settings }) {
   const ms = sales.filter((s) => inRange(s.date, from, to))
   const me = expenses.filter((e) => inRange(e.date, from, to))
   const ventas = sumSales(ms)
@@ -517,7 +519,8 @@ function computeMonth({ sales, expenses, products, rate, pack, mk }) {
   const gastosOperativos = sumExpenses(me.filter((e) => !STOCK_CATEGORIES.includes(e.category)), rate)
   const gastosPackaging = sumExpenses(me.filter((e) => e.category === 'Packaging'), rate)
   const costUnit = new Map(products.map((p) => [p.id, (Number(p.costUSD) || 0) * (Number(rate) || 0)]))
-  const porLinea = Object.fromEntries(LINES.map((l) => [l.key, { ventas: 0, costo: 0, packaging: 0, unidades: 0 }]))
+  const porLinea = Object.fromEntries(LINES.map((l) => [l.key, { ventas: 0, costo: 0, packaging: 0, comision: 0, unidades: 0 }]))
+  const porPedido = new Map()
   for (const s of ms) {
     const key = lineOfProduct(s.productId)
     const l = porLinea[key]
@@ -526,11 +529,30 @@ function computeMonth({ sales, expenses, products, rate, pack, mk }) {
     l.costo += q * (costUnit.get(s.productId) || 0)
     l.packaging += q * (Number(pack[key]) || 0)
     l.unidades += q
+    if (s.webOrderId) {
+      const p = porPedido.get(s.webOrderId) || { total: 0, lineas: {} }
+      p.total += saleTotal(s)
+      p.lineas[key] = (p.lineas[key] || 0) + saleTotal(s)
+      porPedido.set(s.webOrderId, p)
+    }
+  }
+  if (webOrders?.length && porPedido.size) {
+    const byId = new Map(webOrders.map((o) => [o.id, o]))
+    for (const [id, p] of porPedido) {
+      const fee = comisionPedidoMP(byId.get(id), settings)
+      if (!fee) continue
+      for (const [key, v] of Object.entries(p.lineas)) porLinea[key].comision += p.total ? (fee * v) / p.total : fee / Object.keys(p.lineas).length
+    }
   }
   const costo = LINES.reduce((a, l) => a + porLinea[l.key].costo, 0)
   const packaging = LINES.reduce((a, l) => a + porLinea[l.key].packaging, 0)
+  const comision = LINES.reduce((a, l) => a + porLinea[l.key].comision, 0)
   const neto = ventas - costo - packaging - gastosOperativos
-  return { ventas, gastos, gastosOperativos, gastosPackaging, costo, packaging, neto, porLinea, unidades: sumUnits(ms), cant: countPurchases(ms) }
+  return { ventas, gastos, gastosOperativos, gastosPackaging, costo, packaging, comision, neto, porLinea, unidades: sumUnits(ms), cant: countPurchases(ms) }
+}
+// Números de un mes (mk = 'AAAA-MM').
+function computeMonth({ mk, ...rest }) {
+  return computeRange({ ...rest, from: `${mk}-01`, to: `${mk}-31` })
 }
 
 function prevMonthKey(today) {
@@ -539,16 +561,49 @@ function prevMonthKey(today) {
 }
 const MONTHS_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
-function NetoPorLinea({ mActual, adsActual, monthData, today, pack, tint, navigate }) {
+const ROMANOS = ['I', 'II', 'III', 'IV']
+const lastDayOf = (mk) => new Date(Number(mk.slice(0, 4)), Number(mk.slice(5, 7)), 0).getDate()
+const dd = (n) => String(n).padStart(2, '0')
+// Semanas del mes: I = 1 al 7, II = 8 al 14, III = 15 al 21, IV = 22 a fin de mes.
+function weekRange(mk, i) {
+  const from = 1 + i * 7
+  const to = i === 3 ? lastDayOf(mk) : from + 6
+  return { from: `${mk}-${dd(from)}`, to: `${mk}-${dd(to)}`, d1: from, d2: to }
+}
+
+function NetoPorLinea({ adsActual, rangeData, today, pack, tint, navigate }) {
   const { updateSettings } = useApp()
-  const [which, setWhich] = useState('actual')
+  // mes: 'actual' | 'anterior'. vista: 'hoy' | 'mes' | 0..3 (semana I a IV).
+  const [mes, setMes] = useState('actual')
+  const [vista, setVista] = useState('mes')
   const [editPack, setEditPack] = useState(false)
   const prevMk = prevMonthKey(today)
-  const prevTo = `${prevMk}-${String(new Date(Number(prevMk.slice(0, 4)), Number(prevMk.slice(5, 7)), 0).getDate()).padStart(2, '0')}`
-  const adsPrev = useAdSpend(`${prevMk}-01`, prevTo, which === 'anterior')
-  const m = which === 'actual' ? mActual : monthData(prevMk)
-  const ads = which === 'actual' ? adsActual : adsPrev
-  const mesNombre = (mk) => MONTHS_ES[Number(mk.slice(5, 7)) - 1]
+  const curMk = today.slice(0, 7)
+  const mk = vista === 'hoy' ? curMk : mes === 'actual' ? curMk : prevMk
+  const mesNombre = (k) => MONTHS_ES[Number(k.slice(5, 7)) - 1]
+  const mesCap = (k) => mesNombre(k).replace(/^./, (c) => c.toUpperCase())
+
+  let from, to, titulo
+  if (vista === 'hoy') {
+    from = to = today
+    titulo = 'Hoy'
+  } else if (vista === 'mes') {
+    from = `${mk}-01`
+    to = `${mk}-${dd(lastDayOf(mk))}`
+    titulo = mk === curMk ? 'Este mes' : `Mes anterior (${mesNombre(mk)})`
+  } else {
+    const w = weekRange(mk, vista)
+    from = w.from
+    to = w.to
+    titulo = `Semana ${ROMANOS[vista]} de ${mesNombre(mk)} (${w.d1} al ${w.d2})`
+  }
+  // Meta no puede traer días que todavía no pasaron.
+  const adsTo = to > today ? today : to
+  const usaActual = vista === 'mes' && mk === curMk
+  const adsOtro = useAdSpend(from, adsTo, !usaActual)
+  const ads = usaActual ? adsActual : adsOtro
+  const m = rangeData(from, to)
+  const semanaFutura = (i) => mes === 'actual' && weekRange(curMk, i).from > today
 
   const adsByLine = { chapitas: 0, kits: 0, resto: 0 }
   for (const c of ads.campaigns || []) adsByLine[lineOfCampaign(c.name)] += c.spend
@@ -556,28 +611,32 @@ function NetoPorLinea({ mActual, adsActual, monthData, today, pack, tint, naviga
   const rows = LINES.map((l) => {
     const d = m.porLinea[l.key]
     const pub = sinAds ? 0 : adsByLine[l.key]
-    return { ...l, ventas: d.ventas, costo: d.costo, packaging: d.packaging, pub, neto: d.ventas - d.costo - d.packaging - pub }
+    return { ...l, ventas: d.ventas, costo: d.costo, packaging: d.packaging, comision: d.comision, pub, neto: d.ventas - d.costo - d.packaging - d.comision - pub }
   }).filter((r) => r.ventas || r.costo || r.pub || r.key !== 'resto')
   const sumLines = rows.reduce((a, r) => a + r.neto, 0)
   const total = sumLines - m.gastosOperativos
   const money = (v, neg) => (v ? `${neg ? '− ' : ''}${fmtARS(v)}` : '—')
   const setPack = (key, v) => updateSettings({ packagingPorLinea: { ...pack, [key]: Math.max(0, Number(v) || 0) } })
+  const chip = (on, onClick, label, disabled) => (
+    <button type="button" className={`chip-toggle ${on ? 'on' : ''}`} onClick={onClick} disabled={disabled} style={disabled ? { opacity: 0.4, cursor: 'default' } : undefined}>
+      {label}
+    </button>
+  )
   return (
     <div className={`card mt-24 ${tint.className}`} style={tint.style}>
       <div className="card-head">
         <div>
           <div className="card-title">Neto por línea</div>
-          <div className="card-sub">
-            {which === 'actual' ? 'Este mes' : `Mes anterior (${mesNombre(prevMk)})`}: lo que se vendió, menos material, packaging y publicidad de cada línea
-          </div>
+          <div className="card-sub">{titulo}: lo que se vendió, menos material, packaging, comisión de Mercado Pago y publicidad de cada línea</div>
         </div>
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <button type="button" className={`chip-toggle ${which === 'actual' ? 'on' : ''}`} onClick={() => setWhich('actual')}>
-            Este mes
-          </button>
-          <button type="button" className={`chip-toggle ${which === 'anterior' ? 'on' : ''}`} onClick={() => setWhich('anterior')}>
-            {mesNombre(prevMk).replace(/^./, (c) => c.toUpperCase())}
-          </button>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {chip(vista === 'hoy', () => setVista('hoy'), 'Hoy')}
+          {chip(vista !== 'hoy' && mes === 'actual', () => { setMes('actual'); if (vista === 'hoy' || semanaFutura(vista)) setVista('mes') }, 'Este mes')}
+          {chip(vista !== 'hoy' && mes === 'anterior', () => { setMes('anterior'); if (vista === 'hoy') setVista('mes') }, mesCap(prevMk))}
+          <span style={{ width: 1, alignSelf: 'stretch', background: 'var(--border, #e5ddd3)', margin: '0 4px' }} />
+          {ROMANOS.map((r, i) =>
+            chip(vista === i, () => setVista(vista === i ? 'mes' : i), `Sem ${r}`, vista !== 'hoy' && semanaFutura(i)),
+          )}
           <button className="btn btn-ghost btn-sm" onClick={() => navigate('ads')}>
             Ver Ads <IconChevronRight />
           </button>
@@ -591,6 +650,7 @@ function NetoPorLinea({ mActual, adsActual, monthData, today, pack, tint, naviga
               <th className="num">Ventas</th>
               <th className="num">Material</th>
               <th className="num">Packaging</th>
+              <th className="num">Comisión MP</th>
               <th className="num">Publicidad</th>
               <th className="num">Neto</th>
             </tr>
@@ -602,13 +662,14 @@ function NetoPorLinea({ mActual, adsActual, monthData, today, pack, tint, naviga
                 <td className="num">{money(r.ventas)}</td>
                 <td className="num neg">{money(r.costo, true)}</td>
                 <td className="num neg">{money(r.packaging, true)}</td>
+                <td className="num neg">{money(r.comision, true)}</td>
                 <td className="num neg">{sinAds ? '?' : money(r.pub, true)}</td>
                 <td className={`num strong ${r.neto >= 0 ? 'pos' : 'neg'}`}>{fmtARS(r.neto)}</td>
               </tr>
             ))}
             <tr className="lineas-sub">
-              <td>Otros gastos del mes</td>
-              <td colSpan={4} className="small muted">Envíos, apps, comisiones, etc. (sin stock ni packaging, que ya van arriba)</td>
+              <td>{vista === 'hoy' ? 'Otros gastos de hoy' : vista === 'mes' ? 'Otros gastos del mes' : 'Otros gastos de la semana'}</td>
+              <td colSpan={5} className="small muted">Envíos, apps, comisiones, etc. (sin stock ni packaging, que ya van arriba)</td>
               <td className="num neg">{money(m.gastosOperativos, true)}</td>
             </tr>
             <tr className="lineas-total">
@@ -616,6 +677,7 @@ function NetoPorLinea({ mActual, adsActual, monthData, today, pack, tint, naviga
               <td className="num">{fmtARS(m.ventas)}</td>
               <td className="num neg">{money(m.costo, true)}</td>
               <td className="num neg">{money(m.packaging, true)}</td>
+              <td className="num neg">{money(m.comision, true)}</td>
               <td className="num neg">{sinAds ? '?' : money(ads.spend, true)}</td>
               <td className={`num ${total >= 0 ? 'pos' : 'neg'}`}>{fmtARS(total)}</td>
             </tr>

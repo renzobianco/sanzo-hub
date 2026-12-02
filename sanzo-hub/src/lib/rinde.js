@@ -111,6 +111,8 @@ function tipoPagoMP(o) {
 const pagaComision = (o) => !!o && !(o.medioPago === 'transferencia' || o.pago?.manual || o.estado === 'transferencia')
 // Comisión de un pedido en pesos, con IVA.
 const orderFee = (o, tabla) => (pagaComision(o) ? num(o.total) * (tabla[tipoPagoMP(o)] / 100) * (1 + IVA) : 0)
+// Lo mismo para usar desde afuera (Neto por línea del Inicio), con la tabla de comisiones de settings.
+export const comisionPedidoMP = (o, settings) => orderFee(o, comisionesMP(settings))
 
 // Ventas sin etiqueta de anuncio: 'anuncios' = se cuentan como de anuncios (mientras casi todo venga de ahí);
 // 'aparte' = no cuentan. Se cambia en "Cómo decide".
