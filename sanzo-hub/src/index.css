@@ -4685,3 +4685,4 @@ table.table {
 .hist-fila { cursor: pointer; }
 @media (max-width: 900px) { .hist-periodos, .hist-grid { grid-template-columns: 1fr; } }
 .hist-tabla th.hist-linea { text-align: center; }
+.hist-mes-sel { width: auto; min-width: 170px; }

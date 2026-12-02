@@ -58,8 +58,10 @@ export default function AdsHistorial() {
   const { state } = useApp()
   const [hist, setHist] = useState({ loading: true, data: null, error: null })
   const hoy = hoyAR()
-  const [a, setA] = useState(() => ({ since: addDays(hoy, -29), until: hoy }))
-  const [b, setB] = useState(null) // null = el período anterior del mismo largo
+  // Comparaciones simples, sin elegir días: mes contra mes anterior, 15 o 30 días contra los anteriores, o un mes contra otro.
+  const [modo, setModo] = useState('mes')
+  const [mesA, setMesA] = useState(() => hoy.slice(0, 7))
+  const [mesB, setMesB] = useState(() => mesAnterior(hoy).since.slice(0, 7))
 
   useEffect(() => {
     let vivo = true
@@ -72,9 +74,19 @@ export default function AdsHistorial() {
   }, [])
 
   const rows = useMemo(() => hist.data?.rows || [], [hist.data])
-  const bReal = b || periodoAnterior(a)
+  const { a, b } = useMemo(() => {
+    const nombre = (m) => `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}${m.until === hoy ? ' (hasta hoy)' : ''}`
+    if (modo === '15' || modo === '30') {
+      const n = Number(modo)
+      const A = { since: addDays(hoy, -(n - 1)), until: hoy }
+      return { a: { ...A, nombre: `Últimos ${n} días` }, b: { ...periodoAnterior(A), nombre: `Los ${n} días anteriores` } }
+    }
+    const A = modo === 'mes' ? mesDe(hoy) : mesDe(`${mesA}-01`)
+    const B = modo === 'mes' ? mesAnterior(hoy) : mesDe(`${mesB}-01`)
+    return { a: { ...A, nombre: nombre(A) }, b: { ...B, nombre: nombre(B) } }
+  }, [modo, mesA, mesB, hoy])
   const rA = useMemo(() => analyzeAds({ ads: adsEnRango(rows, a), range: a, state }), [rows, a, state])
-  const rB = useMemo(() => analyzeAds({ ads: adsEnRango(rows, bReal), range: bReal, state }), [rows, bReal.since, bReal.until, state]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rB = useMemo(() => analyzeAds({ ads: adsEnRango(rows, b), range: b, state }), [rows, b, state])
 
   // Mes a mes, desde el primer mes con gasto en anuncios.
   const meses = useMemo(() => {
@@ -90,12 +102,23 @@ export default function AdsHistorial() {
     return out.reverse()
   }, [rows, state, hoy])
 
+  // Meses para elegir: desde enero del año pasado hasta este mes.
+  const opcionesMes = useMemo(() => {
+    const out = []
+    let m = mesDe(`${Number(hoy.slice(0, 4)) - 1}-01-01`)
+    while (m.since <= hoy) {
+      out.push({ v: m.since.slice(0, 7), t: m.label.charAt(0).toUpperCase() + m.label.slice(1) })
+      m = mesSiguiente(m.since)
+    }
+    return out.reverse()
+  }, [hoy])
+
   return (
     <div className="card mt-24">
       <div className="card-head">
         <div>
           <div className="card-title">Cómo fueron las campañas</div>
-          <div className="card-sub">Elegí un período y comparalo con otro para ver si los anuncios mejoraron o empeoraron. Cuenta igual que el semáforo de arriba.</div>
+          <div className="card-sub">Elegí qué comparar y fijate si los anuncios mejoraron o empeoraron. Cuenta igual que el semáforo de arriba: usa cómo etiquetaste a cada cliente en Ventas (“Nos conoció por”), así entran también las ventas de anuncio que Meta no registra.</div>
         </div>
       </div>
 
@@ -104,23 +127,37 @@ export default function AdsHistorial() {
 
       {hist.data && (
         <>
-          <div className="hist-periodos">
-            <PeriodoPicker titulo="Período" value={a} onChange={setA} hoy={hoy} />
-            <PeriodoPicker
-              titulo="Comparado con"
-              value={bReal}
-              onChange={setB}
-              hoy={hoy}
-              extra={[
-                { label: 'Período anterior', on: !b, pick: () => setB(null) },
-                { label: 'Mes anterior', on: false, pick: () => setB(mesAnterior(a.since)) },
-              ]}
-            />
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            {[
+              { v: 'mes', t: 'Este mes vs. el anterior' },
+              { v: '15', t: '15 días vs. 15 anteriores' },
+              { v: '30', t: '30 días vs. 30 anteriores' },
+              { v: 'meses', t: 'Un mes contra otro' },
+            ].map((o) => (
+              <button key={o.v} type="button" className={`chip-toggle ${modo === o.v ? 'on' : ''}`} onClick={() => setModo(o.v)}>
+                {o.t}
+              </button>
+            ))}
           </div>
+          {modo === 'meses' && (
+            <div className="row mt-12" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <select className="select hist-mes-sel" value={mesA} onChange={(e) => setMesA(e.target.value)}>
+                {opcionesMes.map((m) => (
+                  <option key={m.v} value={m.v}>{m.t}</option>
+                ))}
+              </select>
+              <span className="muted">contra</span>
+              <select className="select hist-mes-sel" value={mesB} onChange={(e) => setMesB(e.target.value)}>
+                {opcionesMes.map((m) => (
+                  <option key={m.v} value={m.v}>{m.t}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="hist-grid mt-16">
             {RINDE_LINES.map((l) => (
-              <Comparacion key={l.key} label={l.label} A={resumen(rA, l.key)} B={resumen(rB, l.key)} a={a} b={bReal} />
+              <Comparacion key={l.key} label={l.label} A={resumen(rA, l.key)} B={resumen(rB, l.key)} a={a} b={b} />
             ))}
           </div>
 
@@ -148,7 +185,11 @@ export default function AdsHistorial() {
                   </thead>
                   <tbody>
                     {meses.map((m) => (
-                      <tr key={m.since} className="hist-fila" onClick={() => setA({ since: m.since, until: m.until })} title="Ver este mes arriba">
+                      <tr key={m.since} className="hist-fila" onClick={() => {
+                          setModo('meses')
+                          setMesA(m.since.slice(0, 7))
+                          setMesB(mesAnterior(m.since).since.slice(0, 7))
+                        }} title="Comparar este mes con el anterior">
                         <td className="hist-mes">{m.label}</td>
                         {m.lineas.map((x, i) =>
                           x
@@ -168,51 +209,12 @@ export default function AdsHistorial() {
                 </table>
               </div>
               <div className="muted small mt-8">
-                "C/venta" = lo que costó cada venta en publicidad. "Ganancia" = lo que dejaron las ventas (ya sin material, packaging ni Mercado Pago) menos lo gastado en publicidad. Tocá un mes para verlo arriba.
+                "C/venta" = lo que costó cada venta en publicidad. "Ganancia" = lo que dejaron las ventas (ya sin material, packaging ni Mercado Pago) menos lo gastado en publicidad. Tocá un mes para compararlo con el anterior.
               </div>
             </div>
           )}
         </>
       )}
-    </div>
-  )
-}
-
-function PeriodoPicker({ titulo, value, onChange, hoy, extra = [] }) {
-  const esteMes = mesDe(hoy)
-  const mesPasado = mesAnterior(hoy)
-  const igual = (r) => r.since === value.since && r.until === value.until
-  const set = (k, v) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return
-    const next = { ...value, [k]: v }
-    if (next.since > next.until) next[k === 'since' ? 'until' : 'since'] = v
-    onChange(next)
-  }
-  const chips = extra.length
-    ? extra
-    : [
-        { label: 'Este mes', on: igual(esteMes), pick: () => onChange(esteMes) },
-        { label: 'Mes anterior', on: igual(mesPasado), pick: () => onChange(mesPasado) },
-        { label: 'Últimos 30 días', on: igual({ since: addDays(hoy, -29), until: hoy }), pick: () => onChange({ since: addDays(hoy, -29), until: hoy }) },
-      ]
-  return (
-    <div className="hist-picker">
-      <div className="kpi-label">{titulo}</div>
-      <div className="row mt-8" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-        <label className="small muted row" style={{ gap: 6 }}>
-          Desde <input className="input" type="date" value={value.since} max={hoy} onChange={(e) => set('since', e.target.value)} />
-        </label>
-        <label className="small muted row" style={{ gap: 6 }}>
-          Hasta <input className="input" type="date" value={value.until} max={hoy} onChange={(e) => set('until', e.target.value)} />
-        </label>
-      </div>
-      <div className="row mt-8" style={{ gap: 6, flexWrap: 'wrap' }}>
-        {chips.map((c) => (
-          <button key={c.label} type="button" className={`chip-toggle ${c.on ? 'on' : ''}`} onClick={c.pick}>
-            {c.label}
-          </button>
-        ))}
-      </div>
     </div>
   )
 }
@@ -243,8 +245,8 @@ function Comparacion({ label, A, B, a, b }) {
         <thead>
           <tr>
             <th />
-            <th>{fmtDate(a.since).slice(0, 5)} al {fmtDate(a.until).slice(0, 5)}</th>
-            <th>{fmtDate(b.since).slice(0, 5)} al {fmtDate(b.until).slice(0, 5)}</th>
+            <th title={`${fmtDate(a.since)} al ${fmtDate(a.until)}`}>{a.nombre}</th>
+            <th title={`${fmtDate(b.since)} al ${fmtDate(b.until)}`}>{b.nombre}</th>
             <th />
           </tr>
         </thead>
