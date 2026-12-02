@@ -21,7 +21,9 @@ const ZONA_BLANCA = 10 // módulos en blanco antes y después de las barras (lo 
 // Modelo de rótulo de Fácil Uno (Correo Argentino, Paq.ar): 245.69 × 454.64 pt.
 // Cortes (desde arriba, en pt) sobre las líneas que separan las partes del rótulo.
 const MODELO = { ancho: 245.69, alto: 454.64 }
-const CORTES = { remitente: [0, 210], tn: [210, 264], destinatario: [264, 357.4], tt: [357.4, 405.6], pedido: [405.6, 454.64] }
+// La parte de abajo arranca justo debajo de las barras del T&T (que terminan en 386.5): ahí Fácil Uno imprime
+// el número T&T y, encima del "Pedido", las líneas del SKU, que crecen hacia arriba según cuántos productos van.
+const CORTES = { remitente: [0, 210], destinatario: [264, 357.4], pedido: [387.5, 454.64] }
 const esModelo = (p) => Math.abs(p.getWidth() - MODELO.ancho) < 1 && Math.abs(p.getHeight() - MODELO.alto) < 1
 
 /** Recibe los PDF de Fácil Uno (Blob/ArrayBuffer/Uint8Array) y devuelve los bytes de un PDF de 48 mm de ancho, un rótulo por página. */
