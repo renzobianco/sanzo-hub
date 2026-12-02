@@ -731,6 +731,8 @@ function DatosEnvio({ pedido, g }) {
     ['Celular', c.celular],
     ['Email', c.email],
     ['Entrega', sucursal ? 'Sucursal de Correo Argentino' : 'A domicilio'],
+    ['Sucursal', sucursal && c.sucursalNombre],
+    ['Dirección sucursal', sucursal && c.sucursalDireccion],
     ['Calle', !sucursal && c.calle],
     ['Altura', !sucursal && c.altura],
     ['Piso/Depto', !sucursal && c.pisoDepto],

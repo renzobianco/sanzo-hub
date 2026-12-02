@@ -15,7 +15,10 @@ function esc(s: string) {
 function textoEntrega(p: PedidoGuardado) {
   const c = p.cliente;
   if (c.entrega === "retiro") return `Lo retirás en ${puntoRetiro(c.puntoRetiro).direccion}. ${retiro.horarios} Escribinos por WhatsApp para coordinar el día.`;
-  if (c.entrega === "sucursal") return `Te lo mandamos a una sucursal de Correo Argentino en ${c.localidad}, ${c.provincia}. Te avisamos cuando lo despachemos.`;
+  if (c.entrega === "sucursal")
+    return c.sucursalNombre
+      ? `Te lo mandamos a la sucursal ${c.sucursalNombre} de Correo Argentino (${c.sucursalDireccion}). Te avisamos cuando lo despachemos.`
+      : `Te lo mandamos a una sucursal de Correo Argentino en ${c.localidad}, ${c.provincia}. Te avisamos cuando lo despachemos.`;
   const piso = c.pisoDepto ? `, ${c.pisoDepto}` : "";
   return `Te lo mandamos a ${c.calle} ${c.altura}${piso}, ${c.localidad}, ${c.provincia}. Te avisamos cuando lo despachemos.`;
 }

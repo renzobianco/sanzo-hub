@@ -425,7 +425,9 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
     c.entrega === 'retiro'
       ? `Retira en persona en ${PUNTOS_RETIRO[c.puntoRetiro] || 'uno de los puntos'} (coordinar por WhatsApp)`
       : c.entrega === 'sucursal'
-      ? 'Retira en sucursal de Correo Argentino'
+      ? c.sucursalNombre
+        ? `Retira en sucursal ${c.sucursalNombre} · ${c.sucursalDireccion || ''}`
+        : 'Retira en sucursal de Correo Argentino'
       : [`${c.calle || ''} ${c.altura || ''}`.trim(), c.pisoDepto].filter(Boolean).join(', ')
   const lugar = [c.localidad, c.provincia, c.codigoPostal && `CP ${String(c.codigoPostal).toUpperCase()}`].filter(Boolean).join(' · ')
 

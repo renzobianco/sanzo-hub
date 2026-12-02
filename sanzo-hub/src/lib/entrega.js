@@ -12,7 +12,10 @@ export function destinoPedido(o) {
   if (c.entrega === 'sucursal') {
     const casa = `${c.calle || ''} ${c.altura || ''}`.trim()
     return {
-      linea: `Sucursal de Correo Argentino${c.referencia ? ` · prefiere: ${c.referencia}` : ''}`,
+      // Desde dic 2026 el cliente la elige en un mapa (sucursalNombre/sucursalDireccion); antes la escribía a mano (referencia).
+      linea: c.sucursalNombre
+        ? `Sucursal ${c.sucursalNombre} · ${c.sucursalDireccion || ''}`.trim()
+        : `Sucursal de Correo Argentino${c.referencia ? ` · prefiere: ${c.referencia}` : ''}`,
       lugar: [casa && `Su casa: ${casa}`, lugar].filter(Boolean).join(' · '),
       retira: false,
     }

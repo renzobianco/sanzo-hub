@@ -299,3 +299,36 @@
   }
 }
 
+
+/* Mapa de sucursales del checkout (Leaflet) */
+.mapa-sucursales .leaflet-container,
+.mapa-sucursales.leaflet-container {
+  font-family: var(--font-jost), ui-sans-serif, system-ui, sans-serif;
+  background: rgb(var(--lino));
+}
+.pin-sucursal {
+  display: flex;
+  height: 30px;
+  width: 30px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 2px solid rgb(var(--crema));
+  background: rgb(var(--marron));
+  color: rgb(var(--crema));
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 1px 4px rgb(var(--tinta) / 0.35);
+}
+.pin-elegida {
+  background: rgb(var(--tinta));
+  transform: scale(1.2);
+}
+.pin-casa {
+  height: 18px;
+  width: 18px;
+  border-radius: 9999px;
+  border: 4px solid rgb(var(--tinta));
+  background: rgb(var(--crema));
+  box-shadow: 0 0 0 6px rgb(var(--tinta) / 0.18);
+}

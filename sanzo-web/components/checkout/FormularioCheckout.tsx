@@ -12,6 +12,7 @@ import { CLAVE_DATOS_CHECKOUT, CLAVE_ULTIMO_PEDIDO, DIAS_PEDIDO_PENDIENTE, type 
 import { esPersonalizable, sinImagen, textoPersonalizacion } from "@/lib/personalizacion";
 import { Personalizar } from "../personalizar/Personalizar";
 import { PagoTarjeta } from "./PagoTarjeta";
+import { ElegirSucursal } from "./ElegirSucursal";
 import { datosVacios, validarCheckout, type DatosCheckout } from "@/lib/validacion";
 import { chapitaConFoto, esChapita } from "@/lib/chapita";
 import { useCarrito } from "../carrito/CarritoProvider";
@@ -65,6 +66,7 @@ const ORDEN: Campo[] = [
   "provincia",
   "localidad",
   "codigoPostal",
+  "sucursalNombre",
 ];
 
 /** Pedido ya creado que se está pagando con la tarjeta dentro de la web. */
@@ -134,6 +136,11 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
 
   function set<C extends Campo>(c: C, v: DatosCheckout[C]) {
     const next = { ...d, [c]: v };
+    // Otra provincia: la sucursal elegida ya no corresponde.
+    if (c === "provincia" && v !== d.provincia) {
+      next.sucursalNombre = "";
+      next.sucursalDireccion = "";
+    }
     setD(next);
     // Retira en persona: arranca con el primer punto elegido (se puede cambiar).
     if (c === "entrega" && v === "retiro" && !next.puntoRetiro) next.puntoRetiro = retiro.puntos[0].id;
@@ -472,7 +479,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         <Grupo titulo={d.entrega === "domicilio" ? "Dirección de entrega" : d.entrega === "retiro" ? "Algo más" : "¿Dónde retirás?"}>
           {d.entrega === "sucursal" && (
             <p className="text-[14px] leading-relaxed text-tinta/75">
-              Poné la dirección de tu casa (no la de la sucursal): el Correo la pide para hacer el envío. Te lo mandamos a la sucursal más cercana a tu código postal.
+              Poné la dirección de tu casa (no la de la sucursal): el Correo la pide para hacer el envío. Abajo elegís en el mapa la sucursal donde lo retirás.
             </p>
           )}
           {d.entrega !== "retiro" && (
@@ -501,17 +508,6 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                   aria-describedby={mostrar("altura") ? "e-altura" : undefined}
                 />
               </Campo>
-              {d.entrega === "sucursal" && (
-                <Campo id="referencia" label="¿Qué sucursal te queda cómoda?" opcional>
-                  <input
-                    id="f-referencia"
-                    className="campo"
-                    placeholder="Ej. la de Av. Colón"
-                    value={d.referencia}
-                    onChange={(e) => set("referencia", e.target.value)}
-                  />
-                </Campo>
-              )}
             </>
           )}
           {d.entrega === "domicilio" && (
@@ -585,6 +581,23 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
               aria-describedby={mostrar("codigoPostal") ? "e-codigoPostal" : undefined}
             />
           </Campo>
+          {d.entrega === "sucursal" && (
+            <div className="sm:col-span-2">
+              <p className="etiqueta">Elegí la sucursal</p>
+              <ElegirSucursal
+                provincia={d.provincia}
+                localidad={d.localidad}
+                codigoPostal={d.codigoPostal}
+                calle={d.calle}
+                altura={d.altura}
+                elegida={d.sucursalNombre}
+                onElegir={(s) =>
+                  setD((x) => ({ ...x, sucursalNombre: s.nombre, sucursalDireccion: `${s.direccion}, ${s.localidad}` }))
+                }
+                error={mostrar("sucursalNombre")}
+              />
+            </div>
+          )}
             </>
           )}
           <fieldset className="sm:col-span-2">

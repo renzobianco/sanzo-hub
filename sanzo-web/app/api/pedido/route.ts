@@ -86,6 +86,8 @@ function limpiarCliente(c: Partial<DatosCheckout> | undefined): DatosCheckout {
     altura: str(c?.altura, 20),
     pisoDepto: str(c?.pisoDepto, 60),
     referencia: str(c?.referencia),
+    sucursalNombre: c?.entrega === "sucursal" ? str(c?.sucursalNombre, 120) : "",
+    sucursalDireccion: c?.entrega === "sucursal" ? str(c?.sucursalDireccion, 200) : "",
     provincia: str(c?.provincia, 80),
     localidad: str(c?.localidad, 120),
     codigoPostal: str(c?.codigoPostal, 12),
@@ -100,7 +102,7 @@ function armarMail(numero: string, c: DatosCheckout, t: Totales, pago: string, t
       ? `RETIRA EN PERSONA en ${puntoRetiro(c.puntoRetiro).direccion} (coordinar el día por WhatsApp)`
       : c.entrega === "domicilio"
         ? "Envío a domicilio"
-        : "Retiro en sucursal de Correo Argentino";
+        : `Retiro en sucursal de Correo Argentino${c.sucursalNombre ? `: ${c.sucursalNombre} (${c.sucursalDireccion})` : ""}`;
   const direccion =
     c.entrega === "domicilio"
       ? [`${c.calle} ${c.altura}`, c.pisoDepto && `Piso/depto: ${c.pisoDepto}`, c.referencia && `Referencia: ${c.referencia}`]
