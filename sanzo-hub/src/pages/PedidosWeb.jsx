@@ -508,7 +508,9 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
     c.entrega === 'retiro'
       ? PUNTOS_RETIRO[c.puntoRetiro] || 'Falta elegir el punto'
       : c.entrega === 'sucursal'
-      ? ''
+      ? c.sucursalNombre
+        ? `Sucursal ${c.sucursalNombre} · ${c.sucursalDireccion || ''}`
+        : ''
       : [`${c.calle || ''} ${c.altura || ''}`.trim(), c.pisoDepto].filter(Boolean).join(', ')
   const lugar = [c.localidad, c.provincia, c.codigoPostal && `CP ${String(c.codigoPostal).toUpperCase()}`].filter(Boolean).join(' · ')
 
