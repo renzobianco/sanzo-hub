@@ -9,7 +9,7 @@
 // instagram_manage_insights.
 //
 // Esta función no reenvía consultas arbitrarias: solo arma las dos lecturas
-// de abajo (?tipo=ads, ?tipo=instagram y ?tipo=competencia), así que aunque alguien la llame
+// de abajo (?tipo=ads, ?tipo=historial, ?tipo=instagram y ?tipo=competencia), así que aunque alguien la llame
 // no puede usar el token para otra cosa.
 //
 // En desarrollo la sirve el plugin de vite.config.js.
@@ -63,6 +63,23 @@ function rangeFromQuery(q) {
   const until = ok(q.get('hasta')) ? q.get('hasta') : isoDate(new Date())
   const since = ok(q.get('desde')) ? q.get('desde') : isoDate(new Date(Date.now() - 29 * 864e5))
   return { since, until }
+}
+
+// ---------- Historial de anuncios ----------
+// Gasto de cada anuncio día por día desde el principio, en UNA sola consulta (para no gastar llamadas):
+// con eso el hub arma cualquier período (el calendario de "Cómo fueron las campañas") y el mes a mes.
+async function readHistorial(q) {
+  const ok = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '')
+  const time_range = { since: ok(q.get('desde')) ? q.get('desde') : '2026-01-01', until: isoDate(new Date()) }
+  const rows = await graphAll(
+    `${AD_ACCOUNT}/insights`,
+    { level: 'ad', fields: 'ad_id,ad_name,adset_id,adset_name,campaign_name,spend', time_range, time_increment: 1, limit: 500 },
+    20,
+  )
+  return {
+    range: time_range,
+    rows: rows.filter((r) => Number(r.spend) > 0).map((r) => ({ d: r.date_start, id: r.ad_id, n: r.ad_name, as: r.adset_id, asn: r.adset_name, c: r.campaign_name, s: Number(r.spend) })),
+  }
 }
 
 // ---------- Anuncios ----------
@@ -263,9 +280,10 @@ export default async function handler(req, res) {
   try {
     const tipo = q.get('tipo')
     if (tipo === 'ads') return send(200, await readAds(q))
+    if (tipo === 'historial') return send(200, await readHistorial(q), 'public, s-maxage=1800, stale-while-revalidate=86400')
     if (tipo === 'instagram') return send(200, await readInstagram(q))
     if (tipo === 'competencia') return send(200, await readCompetencia(q), 'public, s-maxage=21600, stale-while-revalidate=86400')
-    return send(400, { error: 'tipo tiene que ser ads, instagram o competencia' })
+    return send(400, { error: 'tipo tiene que ser ads, historial, instagram o competencia' })
   } catch (e) {
     const status = e.code === 'sin_token' || e.code === 'token_invalido' ? 401 : 502
     const msg = /API access blocked/i.test(e.message || '')

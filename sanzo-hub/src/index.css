@@ -4664,3 +4664,24 @@ table.table {
   white-space: nowrap;
   min-width: 0;
 }
+.rinde-total { background: var(--beige-soft); border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.5; }
+/* Cómo fueron las campañas (historial de ads) */
+.hist-periodos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.hist-picker { background: var(--beige-soft); border-radius: 12px; padding: 12px 14px; }
+.hist-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.hist-card { padding: 16px 18px; }
+.hist-verdict { font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.hist-comp { width: 100%; border-collapse: collapse; font-size: 14px; }
+.hist-comp th { text-align: right; font-weight: 500; font-size: 12px; color: #8a7a6d; padding: 4px 6px; }
+.hist-comp td { padding: 6px; text-align: right; border-top: 1px solid #efe6db; white-space: nowrap; }
+.hist-comp td:first-child { text-align: left; white-space: normal; }
+.hist-comp tr.fuerte td { font-weight: 700; }
+.hist-comp td.pos, .hist-tabla td.pos { color: #6b8f5e; }
+.hist-comp td.neg, .hist-tabla td.neg { color: #b5533c; }
+.hist-tabla th, .hist-tabla td { text-align: right; white-space: nowrap; }
+.hist-tabla th:first-child, .hist-tabla td:first-child { text-align: left; }
+.hist-tabla .hist-sub th { font-size: 11px; font-weight: 500; }
+.hist-tabla .hist-mes { text-transform: capitalize; font-weight: 600; }
+.hist-fila { cursor: pointer; }
+@media (max-width: 900px) { .hist-periodos, .hist-grid { grid-template-columns: 1fr; } }
+.hist-tabla th.hist-linea { text-align: center; }

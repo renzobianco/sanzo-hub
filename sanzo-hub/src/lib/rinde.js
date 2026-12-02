@@ -288,7 +288,10 @@ export function analyzeAds({ ads, range, state }) {
 
   const others = [...otherKeys.values()].filter((g) => !cuentaComoAnuncio(g))
   const all = [...otherKeys.values()]
+  const contadas = out.reduce((a, l) => a + l.sales, 0)
+  const contadasARS = out.reduce((a, l) => a + l.ars, 0)
   return {
+    total: { ventas: contadas + others.length, contadas, ars: contadasARS + others.reduce((a, o) => a + o.ars, 0), contadasARS },
     lines: out,
     days,
     pctMP,
