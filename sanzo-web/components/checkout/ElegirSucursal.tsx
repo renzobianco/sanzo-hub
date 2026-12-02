@@ -188,14 +188,12 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
 
 function horarioLindo(h: string) {
   return h
-    .replace(/\bLUN\b/g, "Lun")
-    .replace(/\bVIE\b/g, "vie")
-    .replace(/\bSAB\b/g, "· Sáb")
-    .replace(/\bDOM\b/g, "· Dom")
-    .replace(/\bA\b/g, "a")
-    .replace(/(\d{2})\.(\d{2})/g, "$1:$2")
-    .replace(/^· /, "")
     .toLowerCase()
+    .replace(/(\d{2})\.(\d{2})/g, "$1:$2")
+    .replace(/\s*\/\s*/g, " · ")
+    .replace(/(\d{2}:\d{2})\s+(?=(lun|mar|mie|jue|vie|sab|dom))/g, "$1 · ")
+    .replace(/\bsab\b/g, "sáb")
+    .replace(/\bmie\b/g, "mié")
     .replace(/^./, (c) => c.toUpperCase());
 }
 
@@ -223,6 +221,7 @@ function Mapa({ desde, sucursales, elegida, onElegir }: { desde: Punto | null; s
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
         })
         .addTo(m);
+      m.attributionControl.setPrefix(false);
       lib.control.zoom({ position: "bottomright" }).addTo(m);
       capa.current = lib.layerGroup().addTo(m);
       mapa.current = m;
