@@ -24,13 +24,18 @@ export default function AdsRinde({ ads, range }) {
     }
   }, [])
   const anotados = state.settings?.adsPresupuestos
+  // Cambios de presupuesto marcados a mano ("Ya lo cambié en Meta"): la comparación antes/después arranca desde ese día.
+  const manuales = useMemo(() => state.settings?.adsCambiosManual || [], [state.settings?.adsCambiosManual])
+  const marcarCambio = (line, lista) =>
+    updateSettings({ adsCambiosManual: [...manuales.filter((m) => !(m.line === line && m.d === range.until)), ...lista.map((x) => ({ ...x, line, d: range.until }))].slice(-40) })
+  const deshacerCambio = (line) => updateSettings({ adsCambiosManual: manuales.filter((m) => !(m.line === line && m.d === range.until)) })
   useEffect(() => {
     const next = anotarPresupuestos(pres, anotados, range.until)
     if (next) updateSettings({ adsPresupuestos: next })
   }, [pres]) // eslint-disable-line react-hooks/exhaustive-deps
   const ctx = useMemo(
-    () => (hist ? contextoLineas({ r, rows: hist, range, state, cambios: cambiosDePresupuesto(pres, anotados) }) : {}),
-    [hist, pres, anotados, r, range, state],
+    () => (hist ? contextoLineas({ r, rows: hist, range, state, cambios: cambiosDePresupuesto(pres, anotados, manuales) }) : {}),
+    [hist, pres, anotados, manuales, r, range, state],
   )
   if (!r.lines.length) return null
   return (
@@ -60,7 +65,16 @@ export default function AdsRinde({ ads, range }) {
       {open && <Reglas r={r} updateSettings={updateSettings} />}
       <div className="rinde-grid mt-12">
         {r.lines.map((l) => (
-          <LineCard key={l.key} l={l} c={ctx[l.key]} pres={pres} />
+          <LineCard
+            key={l.key}
+            l={l}
+            c={ctx[l.key]}
+            pres={pres}
+            hoy={range.until}
+            marcadoHoy={manuales.some((m) => m.line === l.key && m.d === range.until)}
+            onMarcar={(lista) => marcarCambio(l.key, lista)}
+            onDeshacer={() => deshacerCambio(l.key)}
+          />
         ))}
       </div>
       {r.sinEtiqueta.n > 0 && (
@@ -76,7 +90,7 @@ export default function AdsRinde({ ads, range }) {
 const fecha = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const TENDENCIA = { mejorando: ['↑ mejorando', 'pos'], empeorando: ['↓ empeorando', 'neg'], parejo: ['→ parejo', ''] }
 
-function LineCard({ l, c, pres }) {
+function LineCard({ l, c, pres, hoy, marcadoHoy, onMarcar, onDeshacer }) {
   const v = c?.verdict || l.verdict
   const ganancia = l.sales ? l.margin - l.cpa : null
   const pct = v.key === 'subir' ? 20 : v.key === 'bajar' ? -20 : null
@@ -116,6 +130,30 @@ function LineCard({ l, c, pres }) {
               <strong>{fmtARS(Math.round((l.spend / l.days) * (1 + pct / 100) / 100) * 100)} por día</strong>
             </div>
           )}
+          <div className="row" style={{ gap: 8, marginTop: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+            {marcadoHoy ? (
+              <>
+                <span className="small pos">✓ Anotado: la comparación antes/después arranca mañana</span>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={onDeshacer}>
+                  Deshacer
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-soft btn-sm"
+                onClick={() =>
+                  onMarcar(
+                    nuevos.length
+                      ? nuevos.map((n) => ({ nombre: n.nombre, antes: n.hoy, despues: n.nuevo }))
+                      : [{ nombre: l.label, antes: Math.round(l.spend / l.days), despues: Math.round(((l.spend / l.days) * (1 + pct / 100)) / 100) * 100 }],
+                  )
+                }
+              >
+                Ya lo cambié en Meta
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -133,36 +171,38 @@ function LineCard({ l, c, pres }) {
 
       {c && (
         <div className="rinde-trend">
-          <div className="row between" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <div>
-              <div className="kpi-label">Últimos 3 días</div>
-              <div className="small">
-                {fmtARS(c.tres.spend)} gastado · {c.tres.sales} {c.tres.sales === 1 ? 'venta' : 'ventas'} ·{' '}
-                <strong className={c.tres.ganancia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.tres.ganancia)}</strong> de ganancia
-              </div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div className="kpi-label">Ganancia por día</div>
-              <div className="small">
-                3 días <strong className={c.tres.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.tres.porDia)}</strong> · {l.days} días{' '}
-                <strong className={c.periodo.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.periodo.porDia)}</strong>{' '}
-                <span className={TENDENCIA[c.tendencia][1]}>{TENDENCIA[c.tendencia][0]}</span>
-              </div>
-            </div>
+          <table className="rinde-trend-table">
+            <thead>
+              <tr>
+                <th />
+                <th>Gastado</th>
+                <th>Ventas</th>
+                <th>Ganancia total</th>
+                <th>Promedio por día</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Últimos 3 días</td>
+                <td>{fmtARS(c.tres.spend)}</td>
+                <td>{c.tres.sales}</td>
+                <td className={c.tres.ganancia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.tres.ganancia)}</td>
+                <td className={c.tres.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.tres.porDia)}</td>
+              </tr>
+              <tr>
+                <td>Los {l.days} días</td>
+                <td>{fmtARS(l.spend)}</td>
+                <td>{l.sales}</td>
+                <td className={c.periodo.ganancia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.periodo.ganancia)}</td>
+                <td className={c.periodo.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.periodo.porDia)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div className="small mt-8">
+            <span className={TENDENCIA[c.tendencia][1]}>{TENDENCIA[c.tendencia][0]}</span>
+            <span className="muted"> · el promedio por día es la ganancia total dividida por la cantidad de días</span>
           </div>
-          {c.cambio && (
-            <div className="small mt-8">
-              <span className="muted">Último cambio de presupuesto: </span>
-              {fecha(c.cambio.d)} en “{c.cambio.nombre}”
-              {c.cambio.montoAntes !== null && c.cambio.montoDespues !== null && ` (${fmtARS(c.cambio.montoAntes)} → ${fmtARS(c.cambio.montoDespues)} por día)`}
-              {c.cambio.despues && (
-                <>
-                  {' '}· ganancia por día antes <strong className={c.cambio.antes.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.cambio.antes.porDia)}</strong>, después{' '}
-                  <strong className={c.cambio.despues.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.cambio.despues.porDia)}</strong>
-                </>
-              )}
-            </div>
-          )}
+          {c.cambio && <Comparacion k={c.cambio} hoy={hoy} onDeshacer={onDeshacer} />}
           {c.edad !== null && c.edad < 7 && <div className="muted small mt-8">La campaña tiene {c.edad} {c.edad === 1 ? 'día' : 'días'}.</div>}
         </div>
       )}
@@ -236,6 +276,72 @@ function LineCard({ l, c, pres }) {
             </div>
           ))}
         </div>
+      )}
+    </div>
+  )
+}
+
+// Antes vs. después de un cambio de presupuesto, con la misma cantidad de días de cada lado.
+function Comparacion({ k, hoy, onDeshacer }) {
+  const r = k.resultado
+  const etiqueta = { mejoro: `✓ Mejoró con`, empeoro: `✗ Empeoró con`, igual: `= Igual que antes de` }
+  const verbo = k.subio === false ? 'la bajada' : 'la subida'
+  return (
+    <div className={`rinde-compara ${r || ''}`}>
+      <div className="row between" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'baseline' }}>
+        <div className="kpi-label">
+          {k.subio === false ? 'Bajaste' : k.subio ? 'Subiste' : 'Cambiaste'} el presupuesto el {fecha(k.d)}
+          {k.montoAntes !== null && k.montoDespues !== null && ` (${fmtARS(k.montoAntes)} → ${fmtARS(k.montoDespues)} por día)`}
+        </div>
+        {k.n > 0 && <strong className={r === 'mejoro' ? 'pos' : r === 'empeoro' ? 'neg' : ''}>{`${etiqueta[r]} ${verbo}`}</strong>}
+      </div>
+      {k.n === 0 ? (
+        <div className="small mt-8 muted">
+          La comparación arranca mañana: se compara cada día completo después del cambio contra la misma cantidad de días de antes, con lo que Meta gastó de verdad
+          cada día.
+          {k.manual && k.d === hoy && (
+            <>
+              {' '}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onDeshacer}>
+                Deshacer
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
+        <>
+          <table className="rinde-trend-table mt-8">
+            <thead>
+              <tr>
+                <th />
+                <th>Gastado</th>
+                <th>Ventas</th>
+                <th>Ganancia total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>{k.n} {k.n === 1 ? 'día' : 'días'} antes</td>
+                <td>{fmtARS(k.antes.spend)}</td>
+                <td>{k.antes.sales}</td>
+                <td className={k.antes.ganancia >= 0 ? 'pos' : 'neg'}>{fmtARS(k.antes.ganancia)}</td>
+              </tr>
+              <tr>
+                <td>{k.n} {k.n === 1 ? 'día' : 'días'} después</td>
+                <td>{fmtARS(k.despues.spend)}</td>
+                <td>{k.despues.sales}</td>
+                <td className={k.despues.ganancia >= 0 ? 'pos' : 'neg'}>{fmtARS(k.despues.ganancia)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div className="small mt-8 muted">
+            {r === 'igual'
+              ? 'Deja lo mismo que antes en la misma cantidad de días.'
+              : `Deja ${fmtARS(Math.abs(k.despues.ganancia - k.antes.ganancia))} ${r === 'mejoro' ? 'más' : 'menos'} que antes en la misma cantidad de días.`}{' '}
+            Se usa lo que Meta gastó de verdad cada día (no siempre gasta lo mismo). El día del cambio no cuenta (es mitad y mitad){k.incluyeHoy ? '; hoy todavía no terminó, así que puede cambiar' : ''}.
+            {k.n < 3 && ' Con menos de 3 días es una primera señal: Meta tarda 3 o 4 días en acomodarse.'}
+          </div>
+        </>
       )}
     </div>
   )
