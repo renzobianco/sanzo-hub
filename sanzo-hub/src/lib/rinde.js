@@ -237,7 +237,9 @@ export function analyzeAds({ ads, range, state }) {
     if (s.webOrderId && attributedOrders.has(s.webOrderId)) continue
     const k = s.webOrderId ? `o:${s.webOrderId}` : `${s.date}|${(s.clientHandle || s.clientName || s.id || '').toLowerCase()}`
     const prev = otherKeys.get(k) || { ars: 0, chapitas: false, otros: false, ventas: [], order: s.webOrderId ? ordersById.get(s.webOrderId) : null, origen: '' }
-    prev.origen = prev.origen || s.origen || prev.order?.cliente?.comoNosConociste || ''
+    // Mercado Libre nunca cuenta como venta de anuncio, aunque no tenga cargado "cómo nos conoció".
+    const esML = s.channel === 'Mercado Libre' || s.payment === 'Mercado Libre' || s.origen === 'mercadolibre' || prev.order?.canal === 'mercadolibre'
+    prev.origen = esML ? 'mercadolibre' : prev.origen || s.origen || prev.order?.cliente?.comoNosConociste || ''
     prev.ars += saleTotal(s)
     prev.ventas.push(s)
     if (s.productId === 'chapita') prev.chapitas = true
@@ -307,6 +309,7 @@ export function analyzeAds({ ads, range, state }) {
     modo,
     conOrigen: all.filter((g) => g.origen).length,
     sinOrigen: all.filter((g) => !g.origen).length,
+    deML: { n: others.filter((o) => o.origen === 'mercadolibre').length, ars: others.filter((o) => o.origen === 'mercadolibre').reduce((a, o) => a + o.ars, 0) },
     sinEtiqueta: { n: others.length, ars: others.reduce((a, o) => a + o.ars, 0), conChapitas: others.filter((o) => o.chapitas).length },
   }
 }

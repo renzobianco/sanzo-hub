@@ -79,8 +79,14 @@ export default function AdsRinde({ ads, range }) {
       </div>
       {r.sinEtiqueta.n > 0 && (
         <div className="muted small mt-8">
-          No se cuentan {fmtNum(r.sinEtiqueta.n)} {r.sinEtiqueta.n === 1 ? 'venta' : 'ventas'} ({fmtARS(r.sinEtiqueta.ars)}) que nos conocieron por otro lado
-          (Instagram sin anuncio, TikTok, recomendación) o que no entraron por el link del anuncio.
+          {r.sinEtiqueta.n === 1 ? 'No se cuenta 1 venta' : `No se cuentan ${fmtNum(r.sinEtiqueta.n)} ventas`} ({fmtARS(r.sinEtiqueta.ars)}) que no {r.sinEtiqueta.n === 1 ? 'vino' : 'vinieron'} de un anuncio
+          {r.deML.n === r.sinEtiqueta.n
+            ? ' (de Mercado Libre)'
+            : r.deML.n > 0
+              ? ` (${fmtNum(r.deML.n)} de Mercado Libre; ${r.sinEtiqueta.n - r.deML.n === 1 ? 'la otra' : 'las demás'} nos conocieron por Instagram, TikTok, recomendación u otro lado)`
+              : ' (nos conocieron por Instagram, TikTok, recomendación u otro lado)'}
+          .
+          Tampoco entran en "Cada venta costó", "Cada venta te deja" ni en la comparación antes/después.
         </div>
       )}
     </div>
