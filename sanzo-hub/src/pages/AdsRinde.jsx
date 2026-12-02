@@ -27,6 +27,15 @@ export default function AdsRinde({ ads, range }) {
           {open ? 'Ocultar cómo decide' : 'Cómo decide'}
         </button>
       </div>
+      <div className="rinde-total mt-12">
+        En estos {r.days} días hubo <strong>{fmtNum(r.total.ventas)} {r.total.ventas === 1 ? 'venta pagada' : 'ventas pagadas'}</strong> ({fmtARS(r.total.ars)})
+        {r.total.contadas === r.total.ventas
+          ? r.total.ventas === 1
+            ? ' y entra en la cuenta.'
+            : ` y ${r.total.ventas === 2 ? 'las dos entran' : `las ${fmtNum(r.total.ventas)} entran`} en la cuenta.`
+          : `; ${fmtNum(r.total.contadas)} se cuentan como de anuncios.`}{' '}
+        Cada pedido es 1 venta aunque lleve varias cosas (un 3x2 de chapitas es 1 venta). Un pedido con kit y chapitas va a "Kit y otros productos".
+      </div>
       {open && <Reglas r={r} updateSettings={updateSettings} />}
       <div className="rinde-grid mt-12">
         {r.lines.map((l) => (
@@ -70,7 +79,7 @@ function LineCard({ l }) {
           foot={
             l.sales
               ? l.salesUntagged
-                ? `${l.salesTagged} por el link del anuncio · ${l.salesUntagged} por Instagram u otro lado`
+                ? `${l.salesTagged} con el link del anuncio y ${l.salesUntagged} sin el link (se cuentan igual)`
                 : `${fmtARS(l.ars)} cobrados`
               : l.unpaid
                 ? `${l.unpaid} sin pagar`

@@ -8,6 +8,7 @@ import { fetchMeta, summarize, suggestionsFor, biggestDrop, pctChange, igPost, c
 import { saleTotal } from '../utils/calc.js'
 import CompetitorsTab from './Competencia.jsx'
 import AdsRinde from './AdsRinde.jsx'
+import AdsHistorial from './AdsHistorial.jsx'
 
 const axisTick = { fontSize: 11, fill: '#8a7a6d' }
 const gridProps = { stroke: '#EFE6DB', vertical: false }
@@ -398,6 +399,8 @@ function AdsTab() {
               <RegionsCard regions={regions} />
             </div>
           )}
+
+          <AdsHistorial />
         </>
       )}
     </div>
