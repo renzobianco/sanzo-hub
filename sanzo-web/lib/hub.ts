@@ -319,6 +319,9 @@ export interface PedidoGuardado {
   total: number;
   /** Lo va cambiando el Hub y el webhook (pendiente_pago, pagado…). */
   estado?: EstadoPedidoWeb;
+  /** Lo pone el Hub (rpc aplicar_pedido_web) cuando el pedido pasa a ventas. */
+  aplicado?: boolean;
+  aplicadoAt?: string;
   /** Datos para Meta (pedidos hechos desde que está el Pixel; los anteriores no lo tienen). */
   meta?: MetaPedido;
 }

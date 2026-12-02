@@ -5,6 +5,7 @@ import { mergeStockOps, stockTargets, withKitFromPieces } from '../utils/calc.js
 import { supabase, supabaseReady, TABLES, COLLECTION_TABLES, PRODUCTS_TABLE, STATE_TABLE } from '../lib/supabase.js'
 import { BrandMark } from '../components/ui/Icons.jsx'
 import { fetchDolarQuotes, loadLastKnownDolar, DOLAR_CACHE_MS } from '../services/dolar.js'
+import { avisarCompraAMeta } from '../lib/metaCompras.js'
 
 const AppContext = createContext(null)
 
@@ -553,6 +554,8 @@ export function AppProvider({ children }) {
       if (error) return notify('No se pudo confirmar el pedido: ' + error.message, 'error')
       if (data === 'ya_aplicado') return notify('Ese pedido ya estaba pasado a ventas.')
       notify('Pedido confirmado. Ventas cargadas y stock descontado.')
+      // La compra también le llega a Meta (API de Conversiones), como las de Mercado Pago. Si falla, no frena nada.
+      if (data === 'ok') avisarCompraAMeta(id)
     },
     [currentUser, notify],
   )
