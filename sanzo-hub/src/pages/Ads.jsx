@@ -215,6 +215,7 @@ function AdsTab() {
           )}
 
           <AdsRinde ads={ads} range={data.range} />
+          <AdsHistorial />
 
           {hubSales && (
             <div className="card beige mt-24">
@@ -399,8 +400,6 @@ function AdsTab() {
               <RegionsCard regions={regions} />
             </div>
           )}
-
-          <AdsHistorial />
         </>
       )}
     </div>
