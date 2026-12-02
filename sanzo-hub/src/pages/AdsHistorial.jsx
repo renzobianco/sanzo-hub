@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
-import { analyzeAds, RINDE_LINES } from '../lib/rinde.js'
+import { analyzeAds, RINDE_LINES, adsEnRango } from '../lib/rinde.js'
 import { fetchMeta } from '../lib/meta.js'
 import { fmtNum, fmtDate } from '../utils/format.js'
 
@@ -32,18 +32,6 @@ const mesAnterior = (iso) => mesDe(addDays(mesDe(iso).since, -1))
 const periodoAnterior = (r) => {
   const n = diasEntre(r.since, r.until)
   return { since: addDays(r.since, -n), until: addDays(r.since, -1) }
-}
-
-// Suma el gasto día por día de cada anuncio dentro del período, en el formato que espera analyzeAds.
-function adsEnRango(rows, range) {
-  const m = new Map()
-  for (const r of rows) {
-    if (r.d < range.since || r.d > range.until) continue
-    const a = m.get(r.id) || { id: r.id, name: r.n, adsetId: r.as, adset: r.asn, campaign: r.c, s: { spend: 0 } }
-    a.s.spend += r.s
-    m.set(r.id, a)
-  }
-  return [...m.values()]
 }
 
 // Números de una línea en un período (aunque no haya gastado nada).

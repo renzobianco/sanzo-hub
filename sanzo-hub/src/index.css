@@ -4504,6 +4504,24 @@ table.table {
   align-items: baseline;
 }
 .rinde-limits strong { white-space: nowrap; font-size: 14px; }
+.rinde-budget {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  border: 1.5px dashed currentColor;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.rinde-budget strong { font-size: 15px; white-space: nowrap; }
+.rinde-trend {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  background: var(--cream);
+  font-size: 13px;
+}
 .rinde-ads {
   margin-top: 14px;
   border-top: 1px solid var(--line);
