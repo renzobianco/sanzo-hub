@@ -23,8 +23,8 @@ export const PRODUCT_DEFS = [
 // su stock es el de la pieza que menos queda y su costo es la suma de los costos de las piezas.
 export const KIT_PIECES = ['arnes', 'correa', 'collar', 'mono', 'bandana', 'portabolsa']
 
-export const CHANNELS =['Instagram', 'X', 'Facebook', 'WhatsApp', 'Tienda online', 'En persona']
-export const PAYMENT_METHODS = ['Efectivo', 'Transferencia', 'Mercado Pago', 'Otro']
+export const CHANNELS =['Instagram', 'X', 'Facebook', 'WhatsApp', 'Tienda online', 'Mercado Libre', 'En persona']
+export const PAYMENT_METHODS = ['Efectivo', 'Transferencia', 'Mercado Pago', 'Mercado Libre', 'Otro']
 export const SALE_STATUSES = ['Señado', 'Pagado', 'Enviado', 'Entregado']
 
 export const EXPENSE_CATEGORIES = [

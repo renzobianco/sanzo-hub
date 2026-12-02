@@ -35,6 +35,7 @@ export default function Rotulos({ compras, onCambio }) {
     (g) =>
       g.despachada &&
       !g.destino?.retira &&
+      !g.destino?.ml &&
       !g.rotuloOculto &&
       ((g.despachadaEl || '') >= haceDias(DIAS_PARA_ATRAS) || (g.rotulo && !g.rotuloImpreso)),
   )

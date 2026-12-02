@@ -6,6 +6,7 @@ export const PUNTOS_RETIRO = { scalabrini: 'Av. Scalabrini Ortiz 2083', moldes: 
 /** Dirección del pedido web en dos renglones: { linea, lugar, retira }. */
 export function destinoPedido(o) {
   const c = o?.cliente || {}
+  if (c.entrega === 'mercadolibre' || o?.canal === 'mercadolibre') return { linea: 'Envío por Mercado Libre (la etiqueta se imprime en ML)', lugar: '', retira: false, ml: true }
   const lugar = [c.localidad, c.provincia, c.codigoPostal && `CP ${String(c.codigoPostal).toUpperCase()}`].filter(Boolean).join(' · ')
   if (c.entrega === 'retiro') return { linea: `Retira en persona · ${PUNTOS_RETIRO[c.puntoRetiro] || 'a coordinar'}`, lugar: '', retira: true }
   if (c.entrega === 'sucursal') {

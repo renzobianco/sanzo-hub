@@ -1,0 +1,264 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useApp } from '../context/AppContext.jsx'
+import { PageHeader, EmptyState } from '../components/ui/Primitives.jsx'
+import { IconRefresh, IconSend, IconCheck } from '../components/ui/Icons.jsx'
+import { supabase, STATE_TABLE } from '../lib/supabase.js'
+import { fmtARS, fmtNum } from '../utils/format.js'
+
+// Mercado Libre: las ventas entran solas (sanzo-web /api/ml/aviso → Pedidos web con canal "mercadolibre"
+// → ventas con canal "Mercado Libre"). Acá se ve si la cuenta está conectada, se pueden traer a mano las
+// ventas que falten y se responden las preguntas de las publicaciones.
+const WEB = (import.meta.env.VITE_WEB_URL || 'https://sanzo-web.vercel.app').replace(/\/+$/, '')
+
+const fechaCorta = (iso) =>
+  iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : ''
+
+async function pedir(ruta, opciones) {
+  const res = await fetch(`${WEB}${ruta}`, opciones)
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || data.ok === false) throw new Error(data.error || `Error ${res.status}`)
+  return data
+}
+
+export default function MercadoLibre() {
+  const { state, notify } = useApp()
+  const [cuenta, setCuenta] = useState(null) // null cargando | { conectado, usuario, ultimaSincronizacion, error }
+  const [trayendo, setTrayendo] = useState(false)
+  const [preguntas, setPreguntas] = useState(null)
+  const [errorPreg, setErrorPreg] = useState('')
+
+  const cargarCuenta = useCallback(() => {
+    pedir('/api/ml/sincronizar?estado=1')
+      .then(setCuenta)
+      .catch((e) => setCuenta({ conectado: false, error: e.message }))
+  }, [])
+  const cargarPreguntas = useCallback(() => {
+    setErrorPreg('')
+    pedir('/api/ml/preguntas')
+      .then((d) => setPreguntas(d.preguntas || []))
+      .catch((e) => {
+        setPreguntas([])
+        setErrorPreg(e.message)
+      })
+  }, [])
+  useEffect(() => {
+    cargarCuenta()
+    cargarPreguntas()
+  }, [cargarCuenta, cargarPreguntas])
+
+  const traer = async () => {
+    setTrayendo(true)
+    try {
+      const r = await pedir('/api/ml/sincronizar')
+      notify(r.nuevas ? `Listo: entraron ${r.nuevas} ${r.nuevas === 1 ? 'venta nueva' : 'ventas nuevas'} de Mercado Libre` : 'Ya estaban todas las ventas de Mercado Libre')
+      cargarCuenta()
+    } catch (e) {
+      notify(`No se pudo: ${e.message}`, 'error')
+    } finally {
+      setTrayendo(false)
+    }
+  }
+
+  const pedidos = useMemo(
+    () => (state.webOrders || []).filter((o) => o.canal === 'mercadolibre').sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
+    [state.webOrders],
+  )
+  const mes = new Date().toISOString().slice(0, 7)
+  const delMes = pedidos.filter((o) => o.aplicado && (o.createdAt || '').startsWith(mes))
+  const vendido = delMes.reduce((a, o) => a + (Number(o.total) || 0), 0)
+  const cobraML = delMes.reduce((a, o) => a + (Number(o.comisionML) || 0), 0)
+  const sinResponder = (preguntas || []).filter((p) => p.estado === 'UNANSWERED')
+  const respondidas = (preguntas || []).filter((p) => p.estado !== 'UNANSWERED')
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Mercado Libre"
+        title="Mercado Libre"
+        subtitle="Cada venta de ML entra sola a Ventas (canal Mercado Libre), descuenta el stock y resta lo que se queda ML. Las preguntas se responden desde acá."
+      >
+        <button className="btn btn-primary" onClick={traer} disabled={trayendo || !cuenta?.conectado}>
+          <IconRefresh /> {trayendo ? 'Trayendo…' : 'Traer ventas de ML'}
+        </button>
+      </PageHeader>
+
+      <div className="card mb-16" style={{ padding: '14px 18px' }}>
+        {cuenta === null ? (
+          <span className="muted">Mirando la conexión…</span>
+        ) : cuenta.conectado ? (
+          <span>
+            <IconCheck /> Conectado a la cuenta <b>{cuenta.usuario}</b>
+            {cuenta.ultimaSincronizacion && <span className="muted"> · última revisión {fechaCorta(cuenta.ultimaSincronizacion)}</span>}
+          </span>
+        ) : (
+          <div className="row between" style={{ gap: 12, flexWrap: 'wrap' }}>
+            <span>
+              Mercado Libre no está conectado{cuenta.error ? ` (${cuenta.error})` : ''}.
+            </span>
+            <a className="btn btn-primary btn-sm" href={`${WEB}/api/ml/conectar`} target="_blank" rel="noreferrer">
+              Conectar la cuenta de ML
+            </a>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-3 mb-16">
+        <Stat label="Ventas de ML este mes" value={fmtNum(delMes.length)} sub={fmtARS(vendido)} />
+        <Stat label="Se queda ML" value={fmtARS(cobraML)} sub="Cargo por vender + envíos que pagamos" />
+        <Stat label="Nos queda" value={fmtARS(vendido - cobraML)} sub="Antes de costo y packaging" />
+      </div>
+
+      <div className="card mb-16">
+        <div className="row between" style={{ marginBottom: 10 }}>
+          <h3 className="card-title" style={{ margin: 0 }}>
+            Preguntas {sinResponder.length > 0 && `(${sinResponder.length} sin responder)`}
+          </h3>
+          <button className="btn btn-ghost btn-sm" onClick={cargarPreguntas}>
+            <IconRefresh /> Actualizar
+          </button>
+        </div>
+        {preguntas === null ? (
+          <span className="muted">Cargando…</span>
+        ) : errorPreg ? (
+          <span className="muted">No se pudieron traer: {errorPreg}</span>
+        ) : sinResponder.length === 0 ? (
+          <EmptyState compact title="Nada para responder" text="Cuando alguien pregunte, te llega un aviso al celu y aparece acá." />
+        ) : (
+          <div style={{ display: 'grid', gap: 12 }}>
+            {sinResponder.map((p) => (
+              <Pregunta key={p.id} p={p} onRespondida={cargarPreguntas} />
+            ))}
+          </div>
+        )}
+        {respondidas.length > 0 && (
+          <details style={{ marginTop: 14 }}>
+            <summary className="small" style={{ cursor: 'pointer' }}>
+              Últimas respondidas
+            </summary>
+            <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+              {respondidas.map((p) => (
+                <div key={p.id} className="small">
+                  <div className="muted">
+                    {p.publicacion} · {fechaCorta(p.fecha)}
+                  </div>
+                  <div>“{p.texto}”</div>
+                  <div style={{ color: 'var(--caramel-dark)' }}>→ {p.respuesta}</div>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+      </div>
+
+      <div className="card">
+        <h3 className="card-title">Ventas de Mercado Libre</h3>
+        {pedidos.length === 0 ? (
+          <EmptyState compact title="Todavía no hay" text="Apenas se conecte la cuenta, aparecen las ventas de los últimos 30 días." />
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Qué compró</th>
+                  <th>Quién</th>
+                  <th className="num">Cobrado</th>
+                  <th className="num">Se queda ML</th>
+                  <th className="num">Queda</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {pedidos.map((o) => (
+                  <tr key={o.id}>
+                    <td>{fechaCorta(o.createdAt)}</td>
+                    <td>
+                      {(o.items || []).map((it, i) => (
+                        <div key={i}>
+                          {it.cantidad > 1 ? `${it.cantidad}x ` : ''}
+                          {it.nombre}
+                          {it.opcion ? <span className="muted"> · {it.opcion}</span> : null}
+                          {it.personalizacion ? <span className="muted"> · personalizado</span> : null}
+                        </div>
+                      ))}
+                      {!o.aplicado && <div style={{ color: '#B5533C' }}>No reconocí el producto: cargala a mano en Ventas.</div>}
+                    </td>
+                    <td>
+                      {o.cliente?.nombre}
+                      {o.ml?.comprador ? <div className="muted small">{o.ml.comprador}</div> : null}
+                    </td>
+                    <td className="num">{fmtARS(o.total)}</td>
+                    <td className="num">{fmtARS(o.comisionML)}</td>
+                    <td className="num">{fmtARS((Number(o.total) || 0) - (Number(o.comisionML) || 0))}</td>
+                    <td>
+                      {o.ml?.link && (
+                        <a className="small" href={o.ml.link} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>
+                          Ver en ML
+                        </a>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Pregunta({ p, onRespondida }) {
+  const { notify } = useApp()
+  const [texto, setTexto] = useState('')
+  const [mandando, setMandando] = useState(false)
+
+  const responder = async () => {
+    const t = texto.trim()
+    if (!t) return
+    setMandando(true)
+    try {
+      // La respuesta se guarda en la base y la web la manda a ML desde ahí (no viaja en el pedido).
+      const { data, error } = await supabase.from(STATE_TABLE).select('payload').eq('id', 'ml_respuestas').maybeSingle()
+      if (error) throw error
+      const payload = { ...(data?.payload || {}), [String(p.id)]: { texto: t, at: new Date().toISOString() } }
+      const { error: e2 } = await supabase.from(STATE_TABLE).upsert({ id: 'ml_respuestas', payload, updated_at: new Date().toISOString() })
+      if (e2) throw e2
+      await pedir('/api/ml/responder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id }) })
+      notify('Respuesta enviada a Mercado Libre')
+      setTexto('')
+      onRespondida()
+    } catch (e) {
+      notify(`No se pudo responder: ${e.message}`, 'error')
+    } finally {
+      setMandando(false)
+    }
+  }
+
+  return (
+    <div style={{ border: '1px solid var(--line, rgba(0,0,0,.08))', borderRadius: 10, padding: 12 }}>
+      <div className="muted small">
+        {p.publicacion} · {fechaCorta(p.fecha)}
+      </div>
+      <div style={{ margin: '4px 0 8px', fontWeight: 500 }}>“{p.texto}”</div>
+      <textarea className="input" rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribí la respuesta…" maxLength={2000} />
+      <div style={{ marginTop: 8 }}>
+        <button className="btn btn-primary btn-sm" onClick={responder} disabled={mandando || !texto.trim()}>
+          <IconSend /> {mandando ? 'Mandando…' : 'Responder'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function Stat({ label, value, sub }) {
+  return (
+    <div className="card" style={{ padding: '16px 18px' }}>
+      <div className="kpi-label">{label}</div>
+      <div className="kpi-value sm" style={{ marginTop: 6 }}>
+        {value}
+      </div>
+      {sub && <div className="kpi-foot">{sub}</div>}
+    </div>
+  )
+}

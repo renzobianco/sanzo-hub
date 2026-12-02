@@ -20,6 +20,7 @@ export const ORIGENES = [
   { valor: 'instagram', texto: 'Instagram' },
   { valor: 'tiktok', texto: 'TikTok' },
   { valor: 'recomendacion', texto: 'Recomendación' },
+  { valor: 'mercadolibre', texto: 'Mercado Libre' },
   { valor: 'otro', texto: 'Otro' },
 ]
 
@@ -109,8 +110,10 @@ function tipoPagoMP(o) {
   return 'credito'
 }
 const pagaComision = (o) => !!o && !(o.medioPago === 'transferencia' || o.pago?.manual || o.estado === 'transferencia')
-// Comisión de un pedido en pesos, con IVA.
-const orderFee = (o, tabla) => (pagaComision(o) ? num(o.total) * (tabla[tipoPagoMP(o)] / 100) * (1 + IVA) : 0)
+// Comisión de un pedido en pesos, con IVA. Las ventas de Mercado Libre traen lo que se quedó ML
+// (cargo por vender + envío a nuestro cargo) en comisionML, sacado de la orden de ML.
+const orderFee = (o, tabla) =>
+  o?.canal === 'mercadolibre' ? num(o.comisionML) : pagaComision(o) ? num(o.total) * (tabla[tipoPagoMP(o)] / 100) * (1 + IVA) : 0
 // Lo mismo para usar desde afuera (Neto por línea del Inicio), con la tabla de comisiones de settings.
 export const comisionPedidoMP = (o, settings) => orderFee(o, comisionesMP(settings))
 

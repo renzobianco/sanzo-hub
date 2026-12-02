@@ -128,7 +128,8 @@ function VistaParche({ url }) {
 
 export default function PedidosWeb() {
   const { state, confirmWebOrder, setWebOrderStatus, removeItem, removeSale, notify } = useApp()
-  const orders = state.webOrders
+  // Las ventas de Mercado Libre se ven en su pestaña; acá solo si quedaron para revisar.
+  const orders = useMemo(() => state.webOrders.filter((o) => o.canal !== 'mercadolibre' || !o.aplicado), [state.webOrders])
   const [seg, setSeg] = useState('open')
   const [confirming, setConfirming] = useState(null)
   const [canceling, setCanceling] = useState(null)

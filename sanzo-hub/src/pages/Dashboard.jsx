@@ -650,7 +650,7 @@ function NetoPorLinea({ adsActual, rangeData, today, pack, tint, navigate }) {
               <th className="num">Ventas</th>
               <th className="num">Material</th>
               <th className="num">Packaging</th>
-              <th className="num">Comisión MP</th>
+              <th className="num" title="Mercado Pago en la web; en Mercado Libre, lo que se queda ML">Comisión MP / ML</th>
               <th className="num">Publicidad</th>
               <th className="num">Neto</th>
             </tr>
