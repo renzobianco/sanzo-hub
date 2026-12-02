@@ -4,6 +4,16 @@ import { IconCheck, IconUpload, IconX, IconEye } from './ui/Icons.jsx'
 import { fmtDate, todayISO } from '../utils/format.js'
 import { listarRotulos, subirRotulo, bajarRotulo, borrarRotulos, unirPdfs, leerSeguimiento, PENDIENTES } from '../lib/rotulos.js'
 
+// Formato del PDF para imprimir: la impresora térmica de bolsillo (48 mm) o el rótulo tal cual viene de Fácil Uno.
+const CLAVE_FORMATO = 'sanzo-rotulos-formato'
+const leerFormato = () => {
+  try {
+    return localStorage.getItem(CLAVE_FORMATO) || 'termica'
+  } catch {
+    return 'termica'
+  }
+}
+
 const DIAS_PARA_ATRAS = 14 // despachados más viejos que esto no aparecen (salvo que tengan un PDF sin imprimir)
 
 const haceDias = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
@@ -22,7 +32,17 @@ export default function Rotulos({ compras, onCambio }) {
   const [estado, setEstado] = useState('cargando') // cargando | listo | sin-bucket
   const [ocupado, setOcupado] = useState('') // '' | 'imprimiendo' | key del pedido que se está subiendo
   const [elegidos, setElegidos] = useState(null) // null → los que tienen PDF y todavía no se imprimieron
+  const [formato, setFormato] = useState(leerFormato)
   const inputs = useRef({})
+
+  const cambiarFormato = (f) => {
+    setFormato(f)
+    try {
+      localStorage.setItem(CLAVE_FORMATO, f)
+    } catch {
+      // sin almacenamiento: queda elegido hasta recargar
+    }
+  }
 
   // Solo para saber si el almacenamiento responde.
   useEffect(() => {
@@ -78,7 +98,11 @@ export default function Rotulos({ compras, onCambio }) {
     if (marcar) setOcupado('imprimiendo')
     try {
       const blobs = await Promise.all(cuales.map((g) => bajarRotulo(g.rotulo)))
-      const pdf = await unirPdfs(blobs) // también con uno solo: le saca la hoja de resumen de Fácil Uno
+      // Los dos formatos le sacan la hoja de resumen de Fácil Uno (también con uno solo).
+      const pdf =
+        formato === 'termica'
+          ? new Blob([await (await import('../lib/termica.js')).pdfTermica(blobs)], { type: 'application/pdf' })
+          : await unirPdfs(blobs)
       const url = URL.createObjectURL(pdf)
       if (ventana) ventana.location.href = url
       else window.location.href = url
@@ -126,6 +150,10 @@ export default function Rotulos({ compras, onCambio }) {
             Elegí cuáles imprimir; la X saca un pedido de la lista.
           </span>
         </div>
+        <select className="select rotulos-formato" value={formato} onChange={(e) => cambiarFormato(e.target.value)} title="Tamaño del PDF para imprimir">
+          <option value="termica">Térmica 48 mm</option>
+          <option value="original">Tamaño original</option>
+        </select>
         <button className="btn btn-primary btn-sm" disabled={!!ocupado || !aImprimir.length} onClick={() => abrir(aImprimir, { marcar: true })}>
           {ocupado === 'imprimiendo' ? 'Armando PDF…' : aImprimir.length ? `Imprimir ${aImprimir.length === 1 ? '1 rótulo' : `${aImprimir.length} rótulos`}` : 'Elegí cuáles imprimir'}
         </button>
