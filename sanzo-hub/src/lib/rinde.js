@@ -340,13 +340,16 @@ function gananciaLinea(rows, range, state, key) {
 
 // Cambios de presupuesto de una línea. Con el registro de actividad de Meta si está; si no, con lo que el hub fue anotando
 // (settings.adsPresupuestos: { [conjuntoId]: [{ d, diario }] }).
-export function cambiosDePresupuesto(pres, anotados) {
-  if (!pres) return []
+export function cambiosDePresupuesto(pres, anotados, manuales = []) {
+  // Los que se marcan a mano con "Ya lo cambié en Meta" mandan: son la fecha exacta en que se tocó.
+  const out = (manuales || []).map((m) => ({ ...m, manual: true }))
+  if (!pres) return out.sort((a, b) => (a.d < b.d ? 1 : -1))
   const porId = new Map((pres.conjuntos || []).map((c) => [c.id, c]))
-  const out = []
   if (pres.conRegistro) {
     for (const c of pres.cambios || []) {
       const conj = porId.get(c.id)
+      const line = lineOfAdName(c.nombre, conj?.nombre, conj?.campana)
+      if (out.some((x) => x.manual && x.line === line && Math.abs(daysBetweenISO(x.d, arDay(c.t))) <= 1)) continue
       out.push({ d: arDay(c.t), nombre: c.nombre || conj?.nombre || '', line: lineOfAdName(c.nombre, conj?.nombre, conj?.campana), antes: c.antes, despues: c.despues })
     }
   }
@@ -354,7 +357,8 @@ export function cambiosDePresupuesto(pres, anotados) {
     const conj = porId.get(id)
     for (let i = 1; i < lista.length; i++) {
       if (lista[i].diario === lista[i - 1].diario) continue
-      const yaEsta = out.some((x) => x.d === lista[i].d && x.nombre === conj?.nombre)
+      const ln = lineOfAdName(conj?.nombre, conj?.campana)
+      const yaEsta = out.some((x) => (x.d === lista[i].d && x.nombre === conj?.nombre) || (x.manual && x.line === ln && Math.abs(daysBetweenISO(x.d, lista[i].d)) <= 1))
       if (!yaEsta) out.push({ d: lista[i].d, nombre: conj?.nombre || id, line: lineOfAdName(conj?.nombre, conj?.campana), antes: lista[i - 1].diario, despues: lista[i].diario })
     }
   }
@@ -396,10 +400,26 @@ export function contextoLineas({ r, rows, range, state, cambios }) {
     const c = cambios.find((x) => x.line === l.key && x.d <= hoy)
     if (c) {
       const desde = daysBetweenISO(c.d, hoy)
-      const largo = Math.min(7, Math.max(1, desde))
-      const antes = gananciaLinea(rows, { since: addDaysISO(c.d, -largo), until: addDaysISO(c.d, -1) }, state, l.key)
-      const despues = desde >= 1 ? gananciaLinea(rows, { since: c.d, until: hoy }, state, l.key) : null
-      cambio = { d: c.d, nombre: c.nombre, montoAntes: c.antes, montoDespues: c.despues, desde, antes, despues, subio: c.antes !== null && c.despues !== null ? c.despues > c.antes : null }
+      // Comparación justa: los días completos DESPUÉS del cambio (el día del cambio queda afuera, es mitad y mitad)
+      // contra la misma cantidad de días justo ANTES. Hasta 7 y 7. Arranca al día siguiente del cambio.
+      const n = Math.min(7, desde)
+      const antes = n ? gananciaLinea(rows, { since: addDaysISO(c.d, -n), until: addDaysISO(c.d, -1) }, state, l.key) : null
+      const despues = n ? gananciaLinea(rows, { since: addDaysISO(c.d, 1), until: addDaysISO(c.d, n) }, state, l.key) : null
+      cambio = {
+        d: c.d,
+        nombre: c.nombre,
+        montoAntes: c.antes,
+        montoDespues: c.despues,
+        manual: !!c.manual,
+        desde,
+        n,
+        incluyeHoy: n > 0 && addDaysISO(c.d, n) === hoy,
+        antes,
+        despues,
+        // 'mejoro' | 'empeoro' | 'igual' (diferencia de menos de $1.000 en total)
+        resultado: !n ? null : Math.abs(despues.ganancia - antes.ganancia) < 1000 ? 'igual' : despues.ganancia > antes.ganancia ? 'mejoro' : 'empeoro',
+        subio: c.antes !== null && c.despues !== null ? c.despues > c.antes : null,
+      }
     }
 
     const v = l.verdict
