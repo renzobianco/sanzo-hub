@@ -128,6 +128,8 @@ function armarCompras(sales, webOrders, productName) {
         avisadoWa: lineas.map((s) => s.avisadoWa).find(Boolean) || '',
         email: c.email || '',
         total: sumSales(lineas),
+        envio: envioDe(pedido, lineas),
+        entrega: tipoEntrega(pedido, destino),
         despachada,
         despachadaEl: despachada ? lineas.map((s) => s.despachadoAt).filter(Boolean).sort().pop() : '',
       }
@@ -461,6 +463,34 @@ export default function Ventas() {
 }
 
 /** Una compra: quién, qué pidió, a dónde va, cuánto y si ya salió. Abajo, las líneas cargadas para editar o borrar. */
+// Lo que pagó por el envío: del pedido web ("$ 4.500 (Zona · a sucursal)" → "$ 4.500"); si no, lo cargado en la venta.
+function envioDe(pedido, lineas) {
+  if (pedido) {
+    if (pedido.canal === 'mercadolibre' || pedido.cliente?.entrega === 'mercadolibre') return 'Envío por ML'
+    if (pedido.cliente?.entrega === 'retiro') return ''
+    if (pedido.envioACotizar) return 'Envío a cotizar'
+    const t = String(pedido.envio || '').split(' (')[0].trim()
+    if (!t) return ''
+    return /gratis/i.test(t) ? 'Envío gratis' : `Envío ${t}`
+  }
+  const envio = lineas.reduce((a, s) => a + (Number(s.shipping) || 0), 0)
+  return envio > 0 ? `Envío ${fmtARS(envio)}` : ''
+}
+
+// A domicilio / a sucursal / retira / Mercado Libre, para pintarlo de un color distinto.
+const ENTREGAS = {
+  domicilio: '🏠 Domicilio',
+  sucursal: '📮 Sucursal',
+  retiro: '🤝 Retira',
+  ml: '🟡 Mercado Libre',
+}
+function tipoEntrega(pedido, destino) {
+  if (destino?.ml) return 'ml'
+  if (destino?.retira) return 'retiro'
+  if (!pedido) return ''
+  return pedido.cliente?.entrega === 'sucursal' ? 'sucursal' : 'domicilio'
+}
+
 function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, productName, verEnvio }) {
   const [editandoNota, setEditandoNota] = useState(false)
   const [textoNota, setTextoNota] = useState('')
@@ -516,6 +546,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
           <>
             <IconPin className="venta-pin" />
             <div>
+              {g.entrega && <span className={`entrega-tag ${g.entrega}`}>{ENTREGAS[g.entrega]}</span>}
               <div>{g.destino.linea || '—'}</div>
               {g.destino.lugar && <div className="cell-sub">{g.destino.lugar}</div>}
             </div>
@@ -528,6 +559,11 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
       <div className="venta-total">
         <div className="strong">{fmtARS(g.total)}</div>
         <div className="cell-sub">{g.pago}</div>
+        {g.envio && (
+          <div className={`venta-envio ${g.envio === 'Envío gratis' ? 'gratis' : ''}`} title="Lo que pagó por el envío">
+            🚚 {g.envio}
+          </div>
+        )}
       </div>
 
       <div className="venta-acciones">
