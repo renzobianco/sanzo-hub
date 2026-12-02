@@ -14,6 +14,10 @@ export interface DatosCheckout {
   altura: string;
   pisoDepto: string;
   referencia: string;
+  /** Envío a sucursal: la que eligió en el mapa (nombre como figura en el Correo / Fácil Uno, ej. "RECOLETA SOBRERUEDAS"). */
+  sucursalNombre: string;
+  /** Dirección legible de esa sucursal ("Billinghurst 2277, Ciudad Autonoma Buenos Aires"). */
+  sucursalDireccion: string;
   provincia: string;
   localidad: string;
   codigoPostal: string;
@@ -33,6 +37,8 @@ export const datosVacios: DatosCheckout = {
   altura: "",
   pisoDepto: "",
   referencia: "",
+  sucursalNombre: "",
+  sucursalDireccion: "",
   provincia: "",
   localidad: "",
   codigoPostal: "",
@@ -80,6 +86,8 @@ export function validarCheckout(d: DatosCheckout): ErroresCheckout {
   else if (!(PROVINCIAS as readonly string[]).includes(d.provincia)) e.provincia = "Elegí una provincia de la lista.";
 
   if (!d.localidad.trim()) e.localidad = "Ingresá tu localidad.";
+
+  if (d.entrega === "sucursal" && !d.sucursalNombre.trim()) e.sucursalNombre = "Elegí en el mapa la sucursal donde lo retirás.";
 
   const cp = d.codigoPostal.trim();
   if (!cp) e.codigoPostal = "Ingresá el código postal.";
