@@ -91,6 +91,12 @@ const fecha = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const TENDENCIA = { mejorando: ['↑ mejorando', 'pos'], empeorando: ['↓ empeorando', 'neg'], parejo: ['→ parejo', ''] }
 
 function LineCard({ l, c, pres, hoy, marcadoHoy, onMarcar, onDeshacer }) {
+  // Si la campaña arrancó hace menos días que el período, los "por día" y "por semana" usan los días que estuvo prendida.
+  if (c?.dias && c.dias < l.days) {
+    const d = c.dias
+    const spendPerWeek = (l.spend / d) * 7
+    l = { ...l, days: d, spendPerWeek, salesPerWeekNeeded: l.margin > 0 ? spendPerWeek / l.margin : null, salesPerWeekNow: (l.sales / d) * 7 }
+  }
   const v = c?.verdict || l.verdict
   const ganancia = l.sales ? l.margin - l.cpa : null
   const pct = v.key === 'subir' ? 20 : v.key === 'bajar' ? -20 : null
@@ -190,7 +196,7 @@ function LineCard({ l, c, pres, hoy, marcadoHoy, onMarcar, onDeshacer }) {
                 <td className={c.tres.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.tres.porDia)}</td>
               </tr>
               <tr>
-                <td>Los {l.days} días</td>
+                <td>{c.dias < c.periodoDias ? `Desde que arrancó (${l.days} días)` : `Los ${l.days} días`}</td>
                 <td>{fmtARS(l.spend)}</td>
                 <td>{l.sales}</td>
                 <td className={c.periodo.ganancia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.periodo.ganancia)}</td>
