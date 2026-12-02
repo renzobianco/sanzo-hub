@@ -67,11 +67,14 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
         className="vista-chapita-texto"
         style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: cqw(z.ancho), gap: cqw(zAlto * 0.04) }}
       >
-        {foto && (
+        {foto && (typeof foto === 'string' ? (
+          // La imagen que mandó el cliente, en el círculo donde va grabada.
+          <img className="vista-chapita-foto vista-chapita-foto-real" src={foto} alt="Imagen del cliente" style={{ width: cqw(anchoFoto) }} />
+        ) : (
           <span className="vista-chapita-foto" style={{ width: cqw(anchoFoto), fontSize: cqw(anchoFoto * 0.16) }}>
             Su foto
           </span>
-        )}
+        ))}
         {n && (
           <span style={{ fontSize: cqw(tamNombre), fontFamily: f.familia, fontWeight: f.peso, letterSpacing: f.mayus ? '0.04em' : undefined }}>{n}</span>
         )}
@@ -115,7 +118,7 @@ function Etiqueta({ texto }) {
 }
 
 /** Una cosa del pedido: { cant, nombre, opcion, personalizacion }. */
-export default function ItemPedido({ cant, nombre, opcion, personalizacion, vista, ubicacion }) {
+export default function ItemPedido({ cant, nombre, opcion, personalizacion, vista, ubicacion, imagenes = [] }) {
   const partes = String(opcion || '').split(' · ').map((x) => x.trim()).filter(Boolean)
   const esChapita = /chapita/i.test(nombre) || partes.some((x) => FORMAS.includes(x))
   const veces = Number(cant) > 1 ? <span className="item-cant">{cant}×</span> : null
@@ -123,9 +126,13 @@ export default function ItemPedido({ cant, nombre, opcion, personalizacion, vist
   if (esChapita && partes.some((x) => FORMAS.includes(x))) {
     const c = leerChapita(partes)
     const esSolo = /chapita/i.test(nombre)
+    // Igual que en Pedidos web: la imagen que subió para grabar (en combos, la de la chapita si viene por pieza).
+    const imgs = c.foto ? imagenes.filter((m) => m && m.url) : []
+    const imgChapita = (imgs.find((m) => /chapita/i.test(m.pieza || '')) || imgs[0])?.url || ''
+    const etiquetas = imgChapita ? c.etiquetas.filter((t) => !/^(📷|🖼️) Nos manda/.test(t)) : c.etiquetas
     return (
       <div className="item-pedido item-chapita">
-        <VistaChapita forma={c.forma} nombre={c.nombre} tel={c.tel} letra={c.letra} tam={c.tam} foto={c.foto} />
+        <VistaChapita forma={c.forma} nombre={c.nombre} tel={c.tel} letra={c.letra} tam={c.tam} foto={imgChapita || c.foto} />
         <div style={{ minWidth: 0 }}>
           <div className="item-titulo">
             {veces}
@@ -139,14 +146,20 @@ export default function ItemPedido({ cant, nombre, opcion, personalizacion, vist
               <IconPhone /> {c.tel}
             </div>
           )}
-          {(c.etiquetas.length > 0 || personalizacion) && (
+          {(etiquetas.length > 0 || personalizacion) && (
             <div className="item-etiquetas">
-              {c.etiquetas.map((t) => (
+              {etiquetas.map((t) => (
                 <Etiqueta key={t} texto={t} />
               ))}
               {personalizacion && <Etiqueta texto={`Parche: ${personalizacion}`} />}
             </div>
           )}
+          {imgs.map((m, j) => (
+            <a key={j} href={m.url} target="_blank" rel="noreferrer" className="small item-imagen-cliente">
+              <img src={m.url} alt="Imagen para grabar" />
+              <span>Ver / descargar imagen para grabar{m.pieza ? ` (${m.pieza})` : ''}</span>
+            </a>
+          ))}
         </div>
       </div>
     )
