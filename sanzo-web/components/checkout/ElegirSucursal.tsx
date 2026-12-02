@@ -99,6 +99,8 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
     return sel && !base.includes(sel) ? [...base, sel] : base;
   }, [cercanas, verMas, elegida]);
 
+  const elegidaInfo = useMemo(() => (elegida && lista ? lista.find((s) => s.nombre === elegida) : undefined), [elegida, lista]);
+
   function usarUbicacion() {
     if (!navigator.geolocation) return;
     setBuscandoGps(true);
@@ -134,6 +136,18 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
         </button>
       </div>
 
+      {error && !elegida && (
+        <p role="alert" className="rounded-lg border border-marron px-3.5 py-2.5 text-[14px] text-marron">
+          {error}
+        </p>
+      )}
+      {elegidaInfo && (
+        <p className="rounded-lg bg-lino/70 px-3.5 py-2.5 text-[14px] leading-snug">
+          <span className="text-tinta/70">Lo retirás en </span>
+          {nombreLindo(elegidaInfo.nombre)} · {direccionLinda(elegidaInfo.direccion)}, {nombreLindo(elegidaInfo.localidad)}
+        </p>
+      )}
+
       <Mapa desde={desde} sucursales={cercanas} elegida={elegida} onElegir={elegir} />
 
       {lista && desde && cercanas.length === 0 && (
@@ -164,7 +178,10 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
                   {n}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] leading-snug">{nombreLindo(s.nombre)}</span>
+                  <span className="block text-[15px] leading-snug">
+                    {nombreLindo(s.nombre)}
+                    {s.oficial && <span className="ml-2 rounded-full border border-tinta/30 px-2 py-px align-middle text-[11px] tracking-wide text-tinta/70">Correo</span>}
+                  </span>
                   <span className="block text-[13.5px] leading-snug text-tinta/75">
                     {direccionLinda(s.direccion)}, {nombreLindo(s.localidad)}
                   </span>
@@ -181,7 +198,6 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
           Ver más sucursales
         </button>
       )}
-      {error && <p className="text-sm text-marron">{error}</p>}
     </div>
   );
 }
