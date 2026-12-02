@@ -389,12 +389,14 @@ export function contextoLineas({ r, rows, range, state, cambios }) {
   const out = {}
   for (const l of r.lines) {
     const tres = gananciaLinea(rows, { since: addDaysISO(hoy, -2), until: hoy }, state, l.key)
-    const periodo = { ganancia: l.sales * l.margin - l.spend, porDia: (l.sales * l.margin - l.spend) / l.days }
+    const diasConGasto = rows.filter((x) => lineOfAdName(x.n, x.asn, x.c) === l.key).map((x) => x.d)
+    const primerDia = diasConGasto.length ? diasConGasto.reduce((a, b) => (a < b ? a : b)) : null
+    const edad = primerDia ? daysBetweenISO(primerDia, hoy) + 1 : null
+    // Si la campaña arrancó dentro del período, los promedios se calculan con los días que estuvo prendida, no con los 7.
+    const dias = edad ? Math.min(l.days, edad) : l.days
+    const periodo = { ganancia: l.sales * l.margin - l.spend, porDia: (l.sales * l.margin - l.spend) / dias }
     const umbral = Math.max(1000, Math.abs(periodo.porDia) * 0.15)
     const tendencia = tres.porDia > periodo.porDia + umbral ? 'mejorando' : tres.porDia < periodo.porDia - umbral ? 'empeorando' : 'parejo'
-    const dias = rows.filter((x) => lineOfAdName(x.n, x.asn, x.c) === l.key).map((x) => x.d)
-    const primerDia = dias.length ? dias.reduce((a, b) => (a < b ? a : b)) : null
-    const edad = primerDia ? daysBetweenISO(primerDia, hoy) + 1 : null
 
     let cambio = null
     const c = cambios.find((x) => x.line === l.key && x.d <= hoy)
@@ -461,7 +463,7 @@ export function contextoLineas({ r, rows, range, state, cambios }) {
         why: `Desde la subida del ${fecha(cambio.d)} deja menos plata por día: ${fmtPlata(cambio.despues.porDia)} contra ${fmtPlata(cambio.antes.porDia)} antes. Aunque siga en positivo, la subida no sirvió: volvé al presupuesto anterior${volver}.`,
       }
     }
-    out[l.key] = { tres, periodo, tendencia, edad, cambio, verdict }
+    out[l.key] = { tres, periodo, tendencia, edad, dias, periodoDias: l.days, cambio, verdict }
   }
   return out
 }
