@@ -1,6 +1,7 @@
 // Cómo se ve cada cosa que pidió un cliente, para entenderla de un vistazo:
 // la chapita como en la vista de la web (foto con el grabado encima); el resto con su color y talle en etiquetas.
 import { IconPhone } from './ui/Icons.jsx'
+import ParchePedido from './ParchePedido.jsx'
 
 const FORMAS = ['Circular', 'Huesito', 'Corazón', 'Placa']
 
@@ -114,7 +115,7 @@ function Etiqueta({ texto }) {
 }
 
 /** Una cosa del pedido: { cant, nombre, opcion, personalizacion }. */
-export default function ItemPedido({ cant, nombre, opcion, personalizacion }) {
+export default function ItemPedido({ cant, nombre, opcion, personalizacion, vista, ubicacion }) {
   const partes = String(opcion || '').split(' · ').map((x) => x.trim()).filter(Boolean)
   const esChapita = /chapita/i.test(nombre) || partes.some((x) => FORMAS.includes(x))
   const veces = Number(cant) > 1 ? <span className="item-cant">{cant}×</span> : null
@@ -153,19 +154,19 @@ export default function ItemPedido({ cant, nombre, opcion, personalizacion }) {
 
   return (
     <div className="item-pedido">
-      <div style={{ minWidth: 0 }}>
+      <div style={{ minWidth: 0, flex: 1 }}>
         <div className="item-titulo">
           {veces}
           <span className="strong">{nombre}</span>
         </div>
-        {(partes.length > 0 || personalizacion) && (
+        {partes.length > 0 && (
           <div className="item-etiquetas">
             {partes.map((t) => (
               <Etiqueta key={t} texto={t} />
             ))}
-            {personalizacion && <Etiqueta texto={`Personalizado: ${personalizacion}`} />}
           </div>
         )}
+        {personalizacion && <ParchePedido texto={personalizacion} vista={vista} ubicacion={ubicacion} />}
       </div>
     </div>
   )
