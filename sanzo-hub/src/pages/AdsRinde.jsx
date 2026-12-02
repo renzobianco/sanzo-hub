@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
-import { analyzeAds, COMISION_MP_DEFAULT } from '../lib/rinde.js'
+import { analyzeAds, MEDIOS_MP, COMISIONES_MP_DEFAULT } from '../lib/rinde.js'
 import { fmtNum, fmtDecimal } from '../utils/format.js'
 
 // Plata redonda, sin centavos y con el menos adelante: "− $ 55.044".
@@ -148,11 +148,11 @@ function Stat({ label, value, foot, tone = '' }) {
 }
 
 function Reglas({ r, updateSettings }) {
-  const [pct, setPct] = useState(String(r.pctMP).replace('.', ','))
-  const savePct = () => {
-    const v = Number(String(pct).replace(',', '.'))
-    if (Number.isFinite(v) && v >= 0 && v < 50) updateSettings({ comisionMP: v })
-    else setPct(String(r.pctMP).replace('.', ','))
+  const [tabla, setTabla] = useState(() => Object.fromEntries(MEDIOS_MP.map((m) => [m.key, String(r.tablaMP[m.key]).replace('.', ',')])))
+  const guardar = (key) => {
+    const v = Number(String(tabla[key]).replace(',', '.'))
+    if (Number.isFinite(v) && v >= 0 && v < 50) updateSettings({ comisionesMP: { ...r.tablaMP, [key]: v } })
+    else setTabla((t) => ({ ...t, [key]: String(r.tablaMP[key]).replace('.', ',') }))
   }
   return (
     <div className="card beige mt-12 rinde-reglas">
@@ -161,21 +161,29 @@ function Reglas({ r, updateSettings }) {
         pagan comisión). Ese es el máximo que podés pagar de publicidad por venta sin perder.
       </p>
       <div className="rinde-ajustes">
-        <label>
-          Comisión de Mercado Pago
-          <span className="rinde-pct">
-            <input
-              type="text"
-              inputMode="decimal"
-              value={pct}
-              onChange={(e) => setPct(e.target.value)}
-              onBlur={savePct}
-              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-              placeholder={String(COMISION_MP_DEFAULT)}
-            />
-            %
-          </span>
-        </label>
+        <div>
+          <div>Comisión de Mercado Pago por cobro (sin IVA; el hub le suma el 21%)</div>
+          <div className="rinde-comisiones mt-8">
+            {MEDIOS_MP.map((m) => (
+              <label key={m.key}>
+                <span>{m.label}</span>
+                <span className="rinde-pct">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={tabla[m.key]}
+                    onChange={(e) => setTabla((t) => ({ ...t, [m.key]: e.target.value }))}
+                    onBlur={() => guardar(m.key)}
+                    onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                    placeholder={String(COMISIONES_MP_DEFAULT[m.key])}
+                  />
+                  %
+                </span>
+              </label>
+            ))}
+          </div>
+          <div className="muted small mt-8">Cada pedido usa la de cómo pagó. Si no se sabe, la de crédito. Las transferencias no pagan comisión.</div>
+        </div>
         <div>
           <div>Ventas que no entraron por el link del anuncio y no sabemos cómo nos conocieron</div>
           <div className="row mt-8" style={{ gap: 6, flexWrap: 'wrap' }}>

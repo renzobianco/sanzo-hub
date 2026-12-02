@@ -4571,3 +4571,5 @@ table.table {
   background: var(--caramel-soft);
   border: 1px solid transparent;
 }
+.rinde-comisiones { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 20px; }
+.rinde-comisiones label { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 400; }

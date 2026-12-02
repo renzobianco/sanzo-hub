@@ -81,14 +81,36 @@ function orderMargin(sales, costUnit, pack) {
   return m
 }
 
-// Comisión de Mercado Pago (%), editable en "Cómo decide". Las transferencias no pagan comisión.
-export const COMISION_MP_DEFAULT = 6
-export const comisionMP = (settings) => {
-  const v = Number(settings?.comisionMP)
-  return Number.isFinite(v) && v >= 0 ? v : COMISION_MP_DEFAULT
+// Comisiones de Mercado Pago (% sin IVA), según cómo pagó. Se editan en "Cómo decide" (settings.comisionesMP).
+// Valores que pasó Santino del panel de MP (1 dic 2026). MP les suma el IVA (21%). Transferencias: sin comisión.
+export const IVA = 0.21
+export const COMISIONES_MP_DEFAULT = { debito: 2.75, credito: 4.19, prepaga: 3.5, dinero: 2.75 }
+export const MEDIOS_MP = [
+  { key: 'credito', label: 'Tarjeta de crédito' },
+  { key: 'debito', label: 'Tarjeta de débito' },
+  { key: 'prepaga', label: 'Tarjeta prepaga' },
+  { key: 'dinero', label: 'Dinero en cuenta de MP' },
+]
+export function comisionesMP(settings) {
+  const g = settings?.comisionesMP || {}
+  const out = {}
+  for (const { key } of MEDIOS_MP) {
+    const v = Number(g[key])
+    out[key] = Number.isFinite(v) && v >= 0 ? v : COMISIONES_MP_DEFAULT[key]
+  }
+  return out
+}
+// Qué tipo de pago fue, por el medio que guarda Mercado Pago (pago.medio). Si no se sabe, crédito (lo más caro).
+function tipoPagoMP(o) {
+  const m = String(o?.pago?.medio || '').toLowerCase()
+  if (m === 'account_money') return 'dinero'
+  if (/^deb|maestro|cabal_?deb/.test(m)) return 'debito'
+  if (/prepa/.test(m)) return 'prepaga'
+  return 'credito'
 }
 const pagaComision = (o) => !!o && !(o.medioPago === 'transferencia' || o.pago?.manual || o.estado === 'transferencia')
-const orderFee = (o, pctMP) => (pagaComision(o) ? num(o.total) * (pctMP / 100) : 0)
+// Comisión de un pedido en pesos, con IVA.
+const orderFee = (o, tabla) => (pagaComision(o) ? num(o.total) * (tabla[tipoPagoMP(o)] / 100) * (1 + IVA) : 0)
 
 // Ventas sin etiqueta de anuncio: 'anuncios' = se cuentan como de anuncios (mientras casi todo venga de ahí);
 // 'aparte' = no cuentan. Se cambia en "Cómo decide".
@@ -96,6 +118,7 @@ export const sinEtiquetaModo = (settings) => (settings?.adsSinEtiqueta === 'apar
 
 // Margen "típico" de una venta de cada línea, cuando todavía no hay ventas reales para promediar.
 function typicalMargin(line, products, costUnit, pack, pctMP = 0) {
+  // pctMP: % de comisión con IVA (se estima con crédito, lo más caro)
   const p = (id) => products.find((x) => x.id === id)
   if (line === 'chapitas') {
     // El 3x2: 3 chapitas por el precio de 2.
@@ -149,7 +172,8 @@ export function analyzeAds({ ads, range, state }) {
   const pack = packagingPerLine(state.settings)
   const days = Math.max(1, Math.round((Date.parse(range.until) - Date.parse(range.since)) / 864e5) + 1)
   const inRange = (d) => d && d >= range.since && d <= range.until
-  const pctMP = comisionMP(state.settings)
+  const tablaMP = comisionesMP(state.settings)
+  const pctMP = tablaMP.credito * (1 + IVA)
   const modo = sinEtiquetaModo(state.settings)
   const ordersById = new Map((state.webOrders || []).map((o) => [o.id, o]))
 
@@ -178,7 +202,7 @@ export function analyzeAds({ ads, range, state }) {
     const L = lines[line]
     if (isPaid(o)) {
       attributedOrders.add(o.id)
-      const fee = orderFee(o, pctMP)
+      const fee = orderFee(o, tablaMP)
       const m = ventas.length ? orderMargin(ventas, costUnit, pack) - fee : null
       L.sales += 1
       L.salesTagged += 1
@@ -218,7 +242,7 @@ export function analyzeAds({ ads, range, state }) {
   {
     for (const g of [...otherKeys.values()].filter(cuentaComoAnuncio)) {
       const L = lines[g.chapitas && !g.otros ? 'chapitas' : 'kits']
-      const fee = g.order ? orderFee(g.order, pctMP) : 0
+      const fee = g.order ? orderFee(g.order, tablaMP) : 0
       L.sales += 1
       L.salesUntagged += 1
       L.ars += g.order ? num(g.order.total) : g.ars
@@ -268,6 +292,7 @@ export function analyzeAds({ ads, range, state }) {
     lines: out,
     days,
     pctMP,
+    tablaMP,
     modo,
     conOrigen: all.filter((g) => g.origen).length,
     sinOrigen: all.filter((g) => !g.origen).length,
