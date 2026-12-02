@@ -11,7 +11,7 @@ import { textoOpcion } from "@/lib/combos";
 import { validarCheckout, type DatosCheckout } from "@/lib/validacion";
 import { metaDelPedido } from "@/lib/meta/capi";
 import { descuentoTransferencia, totalTransferencia, transferenciaLista } from "@/lib/transferencia";
-import { transferencia as datosTransferencia } from "@/data/products";
+import { comoNosConociste, transferencia as datosTransferencia } from "@/data/products";
 import type { Transferencia } from "@/lib/hub";
 
 export const runtime = "nodejs";
@@ -90,6 +90,7 @@ function limpiarCliente(c: Partial<DatosCheckout> | undefined): DatosCheckout {
     localidad: str(c?.localidad, 120),
     codigoPostal: str(c?.codigoPostal, 12),
     notas: str(c?.notas, 1000),
+    comoNosConociste: comoNosConociste.opciones.some((o) => o.valor === c?.comoNosConociste) ? str(c?.comoNosConociste, 20) : "",
   };
 }
 

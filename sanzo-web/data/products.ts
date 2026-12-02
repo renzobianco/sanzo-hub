@@ -1054,3 +1054,19 @@ export const todosLosProductos: Producto[] = [kit, ...combos, ...individuales, c
 export function getProducto(id: string): Producto | undefined {
   return todosLosProductos.find((p) => p.id === id);
 }
+
+/**
+ * "¿Cómo nos conociste?" del checkout (opcional). Se guarda con el pedido (cliente.comoNosConociste) y el Hub
+ * lo usa para saber qué ventas trajeron los anuncios. Si se cambian los valores, cambiarlos también en
+ * sanzo-hub/src/lib/rinde.js (ORIGENES).
+ */
+export const comoNosConociste = {
+  titulo: "¿Cómo nos conociste?",
+  opciones: [
+    { valor: "anuncio", texto: "Un anuncio en Instagram o Facebook" },
+    { valor: "instagram", texto: "Instagram (sin anuncio)" },
+    { valor: "tiktok", texto: "TikTok" },
+    { valor: "recomendacion", texto: "Me lo recomendaron" },
+    { valor: "otro", texto: "Otro" },
+  ],
+} as const;

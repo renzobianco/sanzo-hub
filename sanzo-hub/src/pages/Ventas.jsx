@@ -9,6 +9,7 @@ import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido from '../components/ItemPedido.jsx'
 import Rotulos from '../components/Rotulos.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
+import { ORIGENES } from '../lib/rinde.js'
 import AvisarEnvios, { paraSeguimiento } from '../components/AvisarEnvios.jsx'
 
 const emptyForm = (products) => ({
@@ -113,6 +114,8 @@ function armarCompras(sales, webOrders, productName) {
         destino,
         notas,
         nota: lineas.map((s) => s.nota).find(Boolean) || '',
+        // Cómo nos conoció: lo cargado a mano en la venta manda; si no, lo que respondió en el checkout de la web.
+        origen: lineas.map((s) => s.origen).find(Boolean) || pedido?.cliente?.comoNosConociste || '',
         rotulo: lineas.map((s) => s.rotulo).find(Boolean) || '',
         rotuloImpreso: lineas.map((s) => s.rotuloImpreso).find(Boolean) || '',
         rotuloOculto: lineas.some((s) => s.rotuloOculto),
@@ -400,6 +403,10 @@ export default function Ventas() {
                     onToggle={() => toggleAbierta(g.key)}
                     onDespachar={(si) => setDespachada(g, si)}
                     onSeguimiento={(patch) => updateSale(g.lineas[0].id, patch)}
+                    onOrigen={(v) => {
+                      g.lineas.forEach((s) => updateSale(s.id, { origen: v }))
+                      notify('Guardado cómo nos conoció')
+                    }}
                     onNota={(texto) => {
                       g.lineas.forEach((s, i) => updateSale(s.id, { nota: i === 0 ? texto : '' }))
                       notify(texto ? 'Nota guardada' : 'Nota borrada')
@@ -454,7 +461,7 @@ export default function Ventas() {
 }
 
 /** Una compra: quién, qué pidió, a dónde va, cuánto y si ya salió. Abajo, las líneas cargadas para editar o borrar. */
-function Compra({ g, abierta, onToggle, onDespachar, onNota, onSeguimiento, onEdit, onDelete, productName, verEnvio }) {
+function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, productName, verEnvio }) {
   const [editandoNota, setEditandoNota] = useState(false)
   const [textoNota, setTextoNota] = useState('')
   const abrirNota = () => {
@@ -478,6 +485,19 @@ function Compra({ g, abierta, onToggle, onDespachar, onNota, onSeguimiento, onEd
           {g.pedido?.numero ? ` · ${g.pedido.numero}` : ''}
           {g.pedido && g.createdAt ? ` · ${horaDe(g.createdAt)}` : ''}
         </div>
+        <select
+          className={`origen-select ${g.origen ? 'on' : ''}`}
+          value={g.origen}
+          onChange={(e) => onOrigen(e.target.value)}
+          title="Cómo nos conoció. Lo usa el semáforo de Ads para saber qué ventas trajeron los anuncios."
+        >
+          <option value="">Nos conoció por…</option>
+          {ORIGENES.map((o) => (
+            <option key={o.valor} value={o.valor}>
+              {o.texto}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="venta-que">
@@ -762,6 +782,7 @@ function SaleForm({ sale, products, onClose, onSave }) {
       shipping: Number(f.shipping) || 0,
       status: f.status,
       destino: String(f.destino || '').trim(),
+      origen: f.origen || '',
       notes: f.notes.trim(),
     }
     onSave(data, sale?.id)
@@ -819,6 +840,16 @@ function SaleForm({ sale, products, onClose, onSave }) {
             <select className="select" value={f.status} onChange={(e) => set('status', e.target.value)}>
               {SALE_STATUSES.map((c) => (
                 <option key={c}>{c}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="¿Cómo nos conoció?" hint="Para saber qué ventas trajeron los anuncios">
+            <select className="select" value={f.origen || ''} onChange={(e) => set('origen', e.target.value)}>
+              <option value="">No sé</option>
+              {ORIGENES.map((o) => (
+                <option key={o.valor} value={o.valor}>
+                  {o.texto}
+                </option>
               ))}
             </select>
           </Field>

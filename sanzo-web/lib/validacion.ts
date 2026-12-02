@@ -18,6 +18,8 @@ export interface DatosCheckout {
   localidad: string;
   codigoPostal: string;
   notas: string;
+  /** "¿Cómo nos conociste?" (valor de `comoNosConociste.opciones`, o vacío). */
+  comoNosConociste: string;
 }
 
 export const datosVacios: DatosCheckout = {
@@ -35,6 +37,7 @@ export const datosVacios: DatosCheckout = {
   localidad: "",
   codigoPostal: "",
   notas: "",
+  comoNosConociste: "",
 };
 
 export type ErroresCheckout = Partial<Record<keyof DatosCheckout, string>>;
