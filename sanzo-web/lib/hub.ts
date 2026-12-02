@@ -52,7 +52,7 @@ export function hubActivo() {
 const centavos = (n: number) => Math.round(n * 100) / 100;
 
 /** Productos del Hub que salen de un producto de la web, con su peso para repartir el precio. */
-function piezasHub(p: Producto): { id: string; peso: number }[] {
+export function piezasHub(p: Producto): { id: string; peso: number }[] {
   if (p.tipo !== "combo") return [{ id: ID_HUB[p.id] ?? p.id, peso: 1 }];
   // Combo: cada pieza por separado, el precio repartido según lo que vale suelta.
   return p.incluye
@@ -98,11 +98,11 @@ function ventasDelPedido(numero: string, c: DatosCheckout, t: Totales, pagoOnlin
 }
 
 /** Acepta la URL del proyecto como venga pegada: con o sin "/" final o "/rest/v1". */
-function baseSupabase() {
+export function baseSupabase() {
   return process.env.SUPABASE_URL!.trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
 }
 
-async function supabase(path: string, body: unknown) {
+export async function supabase(path: string, body: unknown) {
   const key = process.env.SUPABASE_ANON_KEY!.trim();
   const res = await fetch(`${baseSupabase()}/rest/v1/${path}`, {
     method: "POST",

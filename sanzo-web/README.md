@@ -70,7 +70,11 @@ Settings → Environment Variables:
 | `NEXT_PUBLIC_META_PIXEL_ID` | Pixel de Meta: `27096330653398044`. Sin esto no se carga el Pixel ni se manda nada a Meta. Después de cargarlo, Redeploy (es pública: se mete en el código al compilar) |
 | `META_CAPI_TOKEN` | Token de la API de Conversiones (Administrador de eventos → el conjunto de datos → Configuración → Generar token de acceso). Secreto |
 | `META_TEST_EVENT_CODE` | Opcional, solo para probar: el código de "Probar eventos". Con esto, los eventos del servidor salen como prueba. Sacarlo al terminar |
+| `ML_CLIENT_ID` | App ID de la app de Mercado Libre (developers.mercadolibre.com.ar → Mis aplicaciones). Con esto y la siguiente, las ventas de ML entran solas al Hub |
+| `ML_CLIENT_SECRET` | Clave secreta de esa misma app. Secreta. Después de cargar las dos: Redeploy y abrir `/api/ml/conectar` una vez para conectar la cuenta |
 
 **Meta (Pixel + API de Conversiones):** `lib/meta/`. Cada evento del embudo (PageView, ViewContent, AddToCart, InitiateCheckout, AddPaymentInfo, Contact) sale por el Pixel y por el servidor (`/api/meta`) con el mismo `event_id`, y Meta los junta. La compra (Purchase) la manda el servidor cuando Mercado Pago aprueba el pago (`/api/mp-webhook`), con el valor real y los datos del checkout hasheados; en `/gracias` el Pixel manda la misma con el mismo `event_id`. `middleware.ts` pone las cookies `sz_uid`, `_fbp`, `_fbc` (si llega con `fbclid`) y `sz_utm`. Catálogo para anuncios dinámicos: `/catalogo-meta` (CSV).
+
+**Mercado Libre:** `lib/mercadolibre.ts`. La app de ML tiene como URL de redirección `https://sanzo-web.vercel.app/api/ml/conectar` y como URL de notificaciones `https://sanzo-web.vercel.app/api/ml/aviso`, con los temas Orders (orders_v2) y Questions. Cada venta pagada se carga en "Pedidos web" con id `ML-…` y canal `mercadolibre`, y pasa sola a Ventas (canal Mercado Libre) con lo que se queda ML en `comisionML`. `/api/ml/sincronizar` trae lo de los últimos 30 días (Vercel lo corre todos los días, `vercel.json`). Las preguntas avisan al celu (ntfy) y se responden desde la pestaña Mercado Libre del Hub.
 
 Si el mail falla, el pedido igual queda en los logs de Vercel (Runtime Logs).

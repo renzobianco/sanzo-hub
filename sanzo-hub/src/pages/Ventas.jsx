@@ -216,7 +216,7 @@ export default function Ventas() {
   const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? !g.despachada : despacho === 'listo' ? g.despachada : true))
   const pendientes = comprasPeriodo.filter((g) => !g.despachada)
   // Los que se mandan por correo (pedidos web, sin los que retiran en persona).
-  const paraFacil = compras.filter((g) => !g.despachada && g.pedido && !g.destino?.retira)
+  const paraFacil = compras.filter((g) => !g.despachada && g.pedido && !g.destino?.retira && !g.destino?.ml)
   const [copiadoFacil, setCopiadoFacil] = useState(false)
   const copiarFacil = async () => {
     const texto = tablaFacil(paraFacil)
@@ -595,7 +595,12 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
         )
       )}
 
-      {g.pedido && !g.destino?.retira && (verEnvio || abierta) && !g.despachada && <DatosEnvio pedido={g.pedido} g={g} />}
+      {g.destino?.ml && (verEnvio || abierta) && !g.despachada && g.pedido?.ml?.link && (
+        <a className="small" href={g.pedido.ml.link} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>
+          Ver la venta e imprimir la etiqueta en Mercado Libre
+        </a>
+      )}
+      {g.pedido && !g.destino?.retira && !g.destino?.ml && (verEnvio || abierta) && !g.despachada && <DatosEnvio pedido={g.pedido} g={g} />}
 
       {g.despachada && !g.destino?.retira && <Seguimiento g={g} onCambio={onSeguimiento} />}
 
