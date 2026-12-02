@@ -133,22 +133,36 @@ function LineCard({ l, c, pres }) {
 
       {c && (
         <div className="rinde-trend">
-          <div className="row between" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <div>
-              <div className="kpi-label">Últimos 3 días</div>
-              <div className="small">
-                {fmtARS(c.tres.spend)} gastado · {c.tres.sales} {c.tres.sales === 1 ? 'venta' : 'ventas'} ·{' '}
-                <strong className={c.tres.ganancia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.tres.ganancia)}</strong> de ganancia
-              </div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div className="kpi-label">Ganancia por día</div>
-              <div className="small">
-                3 días <strong className={c.tres.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.tres.porDia)}</strong> · {l.days} días{' '}
-                <strong className={c.periodo.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.periodo.porDia)}</strong>{' '}
-                <span className={TENDENCIA[c.tendencia][1]}>{TENDENCIA[c.tendencia][0]}</span>
-              </div>
-            </div>
+          <table className="rinde-trend-table">
+            <thead>
+              <tr>
+                <th />
+                <th>Gastado</th>
+                <th>Ventas</th>
+                <th>Ganancia total</th>
+                <th>Promedio por día</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Últimos 3 días</td>
+                <td>{fmtARS(c.tres.spend)}</td>
+                <td>{c.tres.sales}</td>
+                <td className={c.tres.ganancia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.tres.ganancia)}</td>
+                <td className={c.tres.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.tres.porDia)}</td>
+              </tr>
+              <tr>
+                <td>Los {l.days} días</td>
+                <td>{fmtARS(l.spend)}</td>
+                <td>{l.sales}</td>
+                <td className={c.periodo.ganancia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.periodo.ganancia)}</td>
+                <td className={c.periodo.porDia >= 0 ? 'pos' : 'neg'}>{fmtARS(c.periodo.porDia)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div className="small mt-8">
+            <span className={TENDENCIA[c.tendencia][1]}>{TENDENCIA[c.tendencia][0]}</span>
+            <span className="muted"> · el promedio por día es la ganancia total dividida por la cantidad de días</span>
           </div>
           {c.cambio && (
             <div className="small mt-8">

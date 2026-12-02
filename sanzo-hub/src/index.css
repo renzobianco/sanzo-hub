@@ -4515,6 +4515,11 @@ table.table {
   font-size: 13px;
 }
 .rinde-budget strong { font-size: 15px; white-space: nowrap; }
+.rinde-trend-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rinde-trend-table th { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted, #8a7a6d); text-align: right; padding: 0 0 6px 8px; }
+.rinde-trend-table td { text-align: right; padding: 4px 0 4px 8px; white-space: nowrap; }
+.rinde-trend-table td:first-child, .rinde-trend-table th:first-child { text-align: left; padding-left: 0; }
+.rinde-trend-table td.pos, .rinde-trend-table td.neg { font-weight: 600; }
 .rinde-trend {
   margin-top: 12px;
   padding: 12px 14px;
