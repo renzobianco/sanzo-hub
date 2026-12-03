@@ -220,6 +220,27 @@ export default function Ventas() {
   const comprasPeriodo = useMemo(() => armarCompras(delPeriodo, webOrders || [], productName), [delPeriodo, webOrders, products])
   // Para los rótulos: todos los despachados, sin importar el período elegido.
   const todasCompras = useMemo(() => armarCompras(sales, webOrders || [], productName), [sales, webOrders, products])
+  // Qué número de compra es para ese cliente (por celular, mail, @ o nombre): la 2ª en adelante se marca 🔁.
+  const nroCompra = useMemo(() => {
+    const quien = (g) => {
+      const tel = String(g.celular || '').replace(/\D/g, '').slice(-8)
+      if (tel.length === 8) return `t:${tel}`
+      if (g.email) return `e:${g.email.toLowerCase()}`
+      if (g.handle) return `h:${g.handle}`
+      return g.nombre ? `n:${g.nombre.trim().toLowerCase()}` : ''
+    }
+    const vistas = new Map()
+    const out = new Map()
+    const orden = [...todasCompras].sort((a, b) => (a.date + (a.createdAt || '')).localeCompare(b.date + (b.createdAt || '')))
+    for (const g of orden) {
+      const k = quien(g)
+      if (!k) continue
+      const n = (vistas.get(k) || 0) + 1
+      vistas.set(k, n)
+      out.set(g.key, n)
+    }
+    return out
+  }, [todasCompras])
   const sinAvisar = cuantosSinAvisar(todasCompras)
   // Los que retiran en persona no pasan por Despachadas: de Por despachar van directo a Seguimiento → Retiros.
   const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? !g.despachada : despacho === 'listo' ? g.despachada && !g.destino?.retira : true))
@@ -418,7 +439,7 @@ export default function Ventas() {
                 {d.compras.map((g) => (
                   <Compra
                     key={g.key}
-                    g={g}
+                    g={nroCompra.get(g.key) > 1 ? { ...g, compraN: nroCompra.get(g.key) } : g}
                     abierta={abiertas.has(g.key)}
                     onToggle={() => toggleAbierta(g.key)}
                     onDespachar={(si) => setDespachada(g, si)}
@@ -526,7 +547,14 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
   return (
     <div className={`venta ${g.despachada ? 'listo' : ''}`}>
       <div className="venta-quien">
-        <div className="cell-title">{g.nombre || (g.handle ? `@${g.handle}` : <span className="muted">Sin nombre</span>)}</div>
+        <div className="cell-title">
+          {g.nombre || (g.handle ? `@${g.handle}` : <span className="muted">Sin nombre</span>)}
+          {g.compraN > 1 && (
+            <span className="recompra" title={`Ya nos había comprado antes (${g.compraN - 1} ${g.compraN === 2 ? 'vez' : 'veces'})`}>
+              🔁 {g.compraN}ª compra
+            </span>
+          )}
+        </div>
         {g.nombre && contacto && <div className="cell-sub">{contacto}</div>}
         <div className="cell-sub">
           {g.canal}

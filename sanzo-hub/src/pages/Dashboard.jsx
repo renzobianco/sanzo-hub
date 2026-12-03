@@ -54,6 +54,21 @@ export default function Dashboard({ navigate }) {
   const adsPer = usaActual ? ads : adsOtro
   const mPer = useMemo(() => rangeData(per.from, per.to), [sales, expenses, products, settings, pack, state.webOrders, per.from, per.to]) // eslint-disable-line react-hooks/exhaustive-deps
   const porHora = vista === 'hoy'
+  // Alerta: combos que en los últimos 7 días perdieron plata (lo que dejó no alcanzó para su publicidad).
+  const desde7 = addDays(today, -6)
+  const ads7 = useAdSpend(desde7, today, show('lineas'))
+  const m7 = useMemo(() => rangeData(desde7, today), [sales, expenses, products, settings, pack, state.webOrders, desde7, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pierden = useMemo(() => {
+    if (ads7.spend === null) return []
+    const pub = adsPorLinea(ads7.campaigns, m7.porLinea)
+    return Object.keys(pub)
+      .map((k) => {
+        const d = m7.porLinea[k] || { ventas: 0, costo: 0, packaging: 0, comision: 0 }
+        return { k, pub: pub[k], neto: d.ventas - d.costo - d.packaging - d.comision - pub[k] }
+      })
+      .filter((x) => x.pub > 0 && x.neto < 0)
+      .sort((a, b) => a.neto - b.neto)
+  }, [ads7, m7])
   // Combo elegido en «Solo …» de Neto por combo: el gráfico y los totales de abajo muestran solo ese.
   const [solo, setSolo] = useState('')
   // Combo de cada venta (las chapitas del 3x2 se cuentan por compra).
@@ -161,6 +176,25 @@ export default function Dashboard({ navigate }) {
           {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos" />}
           {show('kpi_stock') && <Kpi key="kpi_stock" tint={tint('kpi_stock')} icon={IconCoins} label="Stock de kits" value={fmtNum(kit?.stock || 0)} foot={kit?.initialStock ? `de ${fmtNum(kit.initialStock)} del lote` : 'Cargá el lote en Productos'} tone={kit && kit.stock > 0 && kit.stock < settings.stockThreshold ? 'neg' : ''} />}
           {show('kpi_recupero') && <Kpi key="kpi_recupero" tint={tint('kpi_recupero')} icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct} />}
+        </div>
+      )}
+
+      {show('lineas') && pierden.length > 0 && (
+        <div className="banner warn mt-24 alerta-combos">
+          <IconAlert />
+          <span>
+            <b>Ojo, en los últimos 7 días:</b>{' '}
+            {pierden.map((x, i) => (
+              <span key={x.k}>
+                {i > 0 ? ' · ' : ''}
+                <b>{nombreLinea(x.k)}</b> perdió {fmtARS(-x.neto)} (gastaste {fmtARS(x.pub)} en sus anuncios)
+              </span>
+            ))}
+            . Revisá esos anuncios en Ads.
+          </span>
+          <button className="btn btn-ghost btn-sm" onClick={() => navigate('ads')}>
+            Ver Ads <IconChevronRight />
+          </button>
         </div>
       )}
 
