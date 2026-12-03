@@ -5326,3 +5326,6 @@ h2 { letter-spacing: -0.015em; }
 .grabado-listo-item { display: inline-flex; align-items: center; gap: 4px; }
 .grabado-listo-item a { display: inline-flex; align-items: center; gap: 8px; color: inherit; font-size: 13px; text-decoration: underline; }
 .grabado-listo-item img { width: 40px; height: 40px; object-fit: contain; border-radius: 6px; background: #fff; border: 1px solid rgba(0,0,0,.08); }
+.grabado-listo { background: transparent; padding: 0; gap: 6px 10px; }
+.grabado-listo svg { width: 14px; height: 14px; }
+.grabado-listo-item a { font-size: inherit; }

@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { uploadContentMedia } from '../lib/supabase.js'
-import { IconDownload, IconUpload, IconX } from './ui/Icons.jsx'
+import { IconUpload, IconX } from './ui/Icons.jsx'
 
 const limpio = (s) =>
   String(s || '')
@@ -61,10 +61,10 @@ export default function GrabadoListo({ grabados = [], quien, pedido, onCambio })
       <span className="grabado-listo-titulo">Para grabar</span>
       {grabados.map((g, i) => (
         <span key={g.url} className="grabado-listo-item">
-          <a href={g.url} download={nombreDescarga(g, i)} target="_blank" rel="noreferrer" title="Descargar la imagen lista para el láser" onClick={(e) => descargar(e, g.url, nombreDescarga(g, i))}>
+          <a className="small item-imagen-cliente" href={g.url} download={nombreDescarga(g, i)} target="_blank" rel="noreferrer" title="Descargar la imagen lista para el láser" onClick={(e) => descargar(e, g.url, nombreDescarga(g, i))}>
             <img src={g.url} alt="Imagen lista para grabar" />
             <span>
-              <IconDownload /> Descargar lista para grabar{grabados.length > 1 ? ` ${i + 1}` : ''}
+              Descargar lista para grabar{grabados.length > 1 ? ` ${i + 1}` : ''}
             </span>
           </a>
           <button
