@@ -813,7 +813,7 @@ function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate }) {
   const money = (v, neg) => (v ? `${neg ? '− ' : ''}${fmtARS(v)}` : '—')
   const setPack = (key, v) => updateSettings({ packagingPorLinea: { ...pack, [key]: Math.max(0, Number(v) || 0) } })
   const chip = (on, onClick, label, disabled) => (
-    <button type="button" className={`chip-toggle ${on ? 'on' : ''}`} onClick={onClick} disabled={disabled} style={disabled ? { opacity: 0.4, cursor: 'default' } : undefined}>
+    <button key={label} type="button" className={`chip-toggle ${on ? 'on' : ''}`} onClick={onClick} disabled={disabled} style={disabled ? { opacity: 0.4, cursor: 'default' } : undefined}>
       {label}
     </button>
   )
