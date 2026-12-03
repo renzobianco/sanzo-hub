@@ -6,8 +6,8 @@ import { ImageUpload } from '../components/ui/ImageUpload.jsx'
 import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } from '../components/ui/Primitives.jsx'
 import { ExchangeRate, DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
 import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff, IconX } from '../components/ui/Icons.jsx'
-import { fmtARS, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween } from '../utils/format.js'
-import { sumSales, sumExpenses, sumUnits, inRange, dailySeries, recovery, countPurchases, currentPhase, saleTotal, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, lineOfProduct, packagingPerLine } from '../utils/calc.js'
+import { fmtARS, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween, addDays } from '../utils/format.js'
+import { sumSales, sumExpenses, sumUnits, inRange, dailySeries, recovery, countPurchases, currentPhase, saleTotal, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey } from '../utils/calc.js'
 import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
 import { fetchMeta, summarize } from '../lib/meta.js'
 import { MENU_COLORS } from '../lib/menu.js'
@@ -42,6 +42,12 @@ export default function Dashboard({ navigate }) {
   const phase = useMemo(() => currentPhase(phases, today), [phases, today])
   const trend = useMemo(() => dailySeries(sales, 30, today), [sales, today])
   const trendTotal = trend.reduce((a, d) => a + d.ventas, 0)
+  // Neto final de los mismos 30 días del gráfico: ventas − material y packaging − comisiones − publicidad − otros gastos.
+  const desde30 = addDays(today, -29)
+  const r30 = useMemo(() => rangeData(desde30, today), [sales, expenses, products, settings, pack, state.webOrders, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ads30 = useAdSpend(desde30, today, show('grafico'))
+  const costos30 = r30.costo + r30.packaging + r30.comision
+  const neto30 = r30.ventas - costos30 - (ads30.spend || 0) - r30.gastosOperativos
 
   const movements = useMemo(() => {
     const productName = (id) => products.find((p) => p.id === id)?.name || 'Producto'
@@ -142,6 +148,30 @@ export default function Dashboard({ navigate }) {
             </div>
           ) : (
             <EmptyState compact title="Todavía no hay ventas" text="Cuando registres la primera, acá vas a ver cómo evoluciona día a día." action={() => navigate('ventas')} actionLabel="Cargar una venta" />
+          )}
+          {trendTotal > 0 && (
+            <div className="neto30">
+              <div>
+                <span className="kpi-label">Ventas</span>
+                <b className="pos">{fmtARS(r30.ventas)}</b>
+              </div>
+              <div title="Material, packaging y comisión de Mercado Pago / Mercado Libre">
+                <span className="kpi-label">Costos</span>
+                <b className="neg">− {fmtARS(costos30)}</b>
+              </div>
+              <div>
+                <span className="kpi-label">Publicidad</span>
+                <b className="neg">{ads30.spend === null ? (ads30.loading ? '…' : '?') : `− ${fmtARS(ads30.spend)}`}</b>
+              </div>
+              <div title="Envíos, apps y otros gastos (sin stock ni packaging)">
+                <span className="kpi-label">Otros gastos</span>
+                <b className="neg">− {fmtARS(r30.gastosOperativos)}</b>
+              </div>
+              <div className="neto30-final">
+                <span className="kpi-label">Neto final</span>
+                <b className={neto30 >= 0 ? 'pos' : 'neg'}>{fmtARS(neto30)}</b>
+              </div>
+            </div>
           )}
         </div>
         )}
@@ -354,7 +384,7 @@ function PhaseChip({ phase, onClick }) {
 
 // Lo gastado en Meta Ads en el mes (mismo endpoint que la pestaña Ads). Se guarda un rato
 // en la sesión para no pedirlo de nuevo cada vez que se vuelve al Inicio.
-const ADS_CACHE_KEY = 'sanzo_ads_'
+const ADS_CACHE_KEY = 'sanzo_ads2_'
 function readAdsCache(desde, hasta) {
   try {
     const c = JSON.parse(sessionStorage.getItem(ADS_CACHE_KEY + desde + '_' + hasta) || 'null')
@@ -376,9 +406,10 @@ function useAdSpend(desde, hasta, enabled = true) {
     fetchMeta('ads', { desde, hasta: today })
       .then((data) => {
         const spend = summarize(data.total)?.spend || 0
+        // Por anuncio con su campaña y conjunto: los de chapitas pueden estar adentro de una campaña de kits.
         const byName = {}
         for (const r of data.byAd || []) {
-          const name = r.campaign_name || 'Sin nombre'
+          const name = [r.campaign_name, r.adset_name, r.ad_name].filter(Boolean).join(' | ') || 'Sin nombre'
           byName[name] = (byName[name] || 0) + (Number(r.spend) || 0)
         }
         const campaigns = Object.entries(byName).map(([name, sp]) => ({ name, spend: sp }))
@@ -493,18 +524,57 @@ function HomeEditor({ open, onClose, hidden, colors }) {
   )
 }
 
-// ---------- Neto por línea ----------
-// Cada línea: lo que se vendió, menos lo que costó el material, menos la publicidad de sus campañas.
-// La campaña se asigna por su nombre en Meta: si dice "chapita" va a Chapitas; "kit" o "combo", a Kits.
+// ---------- Neto por línea (por combo) ----------
+// Cada línea es lo que la gente compró: Kit completo, cada Combo, Chapitas 3x2, chapitas sueltas y el resto.
+// Lo que se vendió, menos material, packaging, comisión y la publicidad de sus anuncios.
+// Packaging editable (por unidad): chapitas para las dos líneas de chapitas, kit para el kit, resto para lo demás.
 const LINES = [
   { key: 'chapitas', label: 'Chapitas' },
   { key: 'kits', label: 'Kits' },
   { key: 'resto', label: 'Resto de productos' },
 ]
-function lineOfCampaign(name = '') {
-  if (/chapit/i.test(name)) return 'chapitas'
-  if (/kit|combo/i.test(name)) return 'kits'
+const PACK_DE = (linea) => (linea.startsWith('chapitas') ? 'chapitas' : linea === 'kit' ? 'kits' : 'resto')
+const ORDEN_LINEAS = (k) => (k === 'kit' ? 0 : k.startsWith('combo:') ? 1 : k === 'chapitas3x2' ? 2 : k === 'chapitas' ? 3 : 4)
+function nombreLinea(k) {
+  if (k === 'kit') return 'Kit completo'
+  if (k === 'chapitas3x2') return 'Chapitas 3x2'
+  if (k === 'chapitas') return 'Chapitas sueltas'
+  if (k.startsWith('combo:')) return k.slice(6)
+  return 'Otros productos'
+}
+// Lo que eligió en la web viene en la nota de la venta: "Pedido web SZ-X · Combo Sol · …".
+const itemDeVenta = (s) => (s.notes || '').match(/^Pedido web \S+ · ([^·]+)/)?.[1]?.trim() || ''
+function lineaDeVenta(s, chapitasDe) {
+  const item = itemDeVenta(s)
+  if (s.productId === 'kit' || /^kit/i.test(item)) return 'kit'
+  if (/^combo/i.test(item)) return `combo:${item.replace(/^combo/i, 'Combo')}`
+  if (s.productId === 'chapita') return (chapitasDe.get(compraDe(s)) || 0) >= 3 ? 'chapitas3x2' : 'chapitas'
   return 'resto'
+}
+const compraDe = (s) => (s.webOrderId ? `o:${s.webOrderId}` : purchaseKey(s))
+
+// Publicidad de cada línea, por el nombre de campaña + conjunto + anuncio en Meta. Lo de chapitas se reparte
+// entre 3x2 y sueltas según lo vendido de cada una; "combo sol" va a ese combo; "kit" o "combo", al kit.
+function adsPorLinea(campaigns, porLinea) {
+  const out = {}
+  const sumar = (k, v) => (out[k] = (out[k] || 0) + v)
+  for (const c of campaigns || []) {
+    const n = c.name || ''
+    if (/chapit/i.test(n)) {
+      const v3 = porLinea.chapitas3x2?.ventas || 0
+      const vs = porLinea.chapitas?.ventas || 0
+      if (v3 + vs > 0) {
+        sumar('chapitas3x2', (c.spend * v3) / (v3 + vs))
+        sumar('chapitas', (c.spend * vs) / (v3 + vs))
+      } else sumar(/3x2/i.test(n) ? 'chapitas3x2' : 'chapitas', c.spend)
+      continue
+    }
+    const combo = Object.keys(porLinea).find((k) => k.startsWith('combo:') && n.toLowerCase().includes(k.slice(6).toLowerCase()))
+    if (combo) sumar(combo, c.spend)
+    else if (/kit|combo/i.test(n)) sumar('kit', c.spend)
+    else sumar('resto', c.spend)
+  }
+  return out
 }
 
 
@@ -519,15 +589,18 @@ function computeRange({ sales, expenses, products, rate, pack, from, to, webOrde
   const gastosOperativos = sumExpenses(me.filter((e) => !STOCK_CATEGORIES.includes(e.category)), rate)
   const gastosPackaging = sumExpenses(me.filter((e) => e.category === 'Packaging'), rate)
   const costUnit = new Map(products.map((p) => [p.id, (Number(p.costUSD) || 0) * (Number(rate) || 0)]))
-  const porLinea = Object.fromEntries(LINES.map((l) => [l.key, { ventas: 0, costo: 0, packaging: 0, comision: 0, unidades: 0 }]))
+  const porLinea = {}
+  // Chapitas por compra, para saber cuáles entraron en el 3x2.
+  const chapitasDe = new Map()
+  for (const s of ms) if (s.productId === 'chapita') chapitasDe.set(compraDe(s), (chapitasDe.get(compraDe(s)) || 0) + (Number(s.qty) || 0))
   const porPedido = new Map()
   for (const s of ms) {
-    const key = lineOfProduct(s.productId)
-    const l = porLinea[key]
+    const key = lineaDeVenta(s, chapitasDe)
+    const l = (porLinea[key] ||= { ventas: 0, costo: 0, packaging: 0, comision: 0, unidades: 0 })
     const q = Number(s.qty) || 0
     l.ventas += saleTotal(s)
     l.costo += q * (costUnit.get(s.productId) || 0)
-    l.packaging += q * (Number(pack[key]) || 0)
+    l.packaging += q * (Number(pack[PACK_DE(key)]) || 0)
     l.unidades += q
     if (s.webOrderId) {
       const p = porPedido.get(s.webOrderId) || { total: 0, lineas: {} }
@@ -544,9 +617,10 @@ function computeRange({ sales, expenses, products, rate, pack, from, to, webOrde
       for (const [key, v] of Object.entries(p.lineas)) porLinea[key].comision += p.total ? (fee * v) / p.total : fee / Object.keys(p.lineas).length
     }
   }
-  const costo = LINES.reduce((a, l) => a + porLinea[l.key].costo, 0)
-  const packaging = LINES.reduce((a, l) => a + porLinea[l.key].packaging, 0)
-  const comision = LINES.reduce((a, l) => a + porLinea[l.key].comision, 0)
+  const lineas = Object.values(porLinea)
+  const costo = lineas.reduce((a, l) => a + l.costo, 0)
+  const packaging = lineas.reduce((a, l) => a + l.packaging, 0)
+  const comision = lineas.reduce((a, l) => a + l.comision, 0)
   const neto = ventas - costo - packaging - gastosOperativos
   return { ventas, gastos, gastosOperativos, gastosPackaging, costo, packaging, comision, neto, porLinea, unidades: sumUnits(ms), cant: countPurchases(ms) }
 }
@@ -577,6 +651,7 @@ function NetoPorLinea({ adsActual, rangeData, today, pack, tint, navigate }) {
   const [mes, setMes] = useState('actual')
   const [vista, setVista] = useState('mes')
   const [editPack, setEditPack] = useState(false)
+  const [solo, setSolo] = useState('') // '' = todas las líneas; si no, la key de una sola
   const prevMk = prevMonthKey(today)
   const curMk = today.slice(0, 7)
   const mk = vista === 'hoy' ? curMk : mes === 'actual' ? curMk : prevMk
@@ -605,15 +680,20 @@ function NetoPorLinea({ adsActual, rangeData, today, pack, tint, navigate }) {
   const m = rangeData(from, to)
   const semanaFutura = (i) => mes === 'actual' && weekRange(curMk, i).from > today
 
-  const adsByLine = { chapitas: 0, kits: 0, resto: 0 }
-  for (const c of ads.campaigns || []) adsByLine[lineOfCampaign(c.name)] += c.spend
   const sinAds = ads.spend === null
-  const rows = LINES.map((l) => {
-    const d = m.porLinea[l.key]
-    const pub = sinAds ? 0 : adsByLine[l.key]
-    return { ...l, ventas: d.ventas, costo: d.costo, packaging: d.packaging, comision: d.comision, pub, neto: d.ventas - d.costo - d.packaging - d.comision - pub }
-  }).filter((r) => r.ventas || r.costo || r.pub || r.key !== 'resto')
-  const sumLines = rows.reduce((a, r) => a + r.neto, 0)
+  const adsByLine = sinAds ? {} : adsPorLinea(ads.campaigns, m.porLinea)
+  const vacia = { ventas: 0, costo: 0, packaging: 0, comision: 0 }
+  const todas = [...new Set([...Object.keys(m.porLinea), ...Object.keys(adsByLine)])].sort((a, b) => ORDEN_LINEAS(a) - ORDEN_LINEAS(b) || a.localeCompare(b))
+  // Las que se pueden elegir: las del período más las de siempre, así no desaparece la que estás mirando.
+  const opciones = [...new Set(['kit', 'chapitas3x2', 'chapitas', ...todas])].sort((a, b) => ORDEN_LINEAS(a) - ORDEN_LINEAS(b) || a.localeCompare(b))
+  const allRows = todas.map((key) => {
+    const d = m.porLinea[key] || vacia
+    const pub = adsByLine[key] || 0
+    return { key, label: nombreLinea(key), ventas: d.ventas, costo: d.costo, packaging: d.packaging, comision: d.comision, pub, neto: d.ventas - d.costo - d.packaging - d.comision - pub }
+  })
+  const rows = solo ? allRows.filter((r) => r.key === solo) : allRows
+  const unaSola = solo ? rows[0] || { key: solo, label: nombreLinea(solo), ...vacia, pub: 0, neto: 0 } : null
+  const sumLines = allRows.reduce((a, r) => a + r.neto, 0)
   const total = sumLines - m.gastosOperativos
   const money = (v, neg) => (v ? `${neg ? '− ' : ''}${fmtARS(v)}` : '—')
   const setPack = (key, v) => updateSettings({ packagingPorLinea: { ...pack, [key]: Math.max(0, Number(v) || 0) } })
@@ -626,10 +706,18 @@ function NetoPorLinea({ adsActual, rangeData, today, pack, tint, navigate }) {
     <div className={`card mt-24 ${tint.className}`} style={tint.style}>
       <div className="card-head">
         <div>
-          <div className="card-title">Neto por línea</div>
-          <div className="card-sub">{titulo}: lo que se vendió, menos material, packaging, comisión de Mercado Pago y publicidad de cada línea</div>
+          <div className="card-title">Neto por combo</div>
+          <div className="card-sub">{titulo}: lo que se vendió, menos material, packaging, comisión de Mercado Pago y publicidad de cada combo</div>
         </div>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <select className={`select lineas-solo ${solo ? 'on' : ''}`} value={solo} onChange={(e) => setSolo(e.target.value)} title="Ver un solo combo y compararlo entre semanas">
+            <option value="">Todos los combos</option>
+            {opciones.map((k) => (
+              <option key={k} value={k}>
+                Solo {nombreLinea(k)}
+              </option>
+            ))}
+          </select>
           {chip(vista === 'hoy', () => setVista('hoy'), 'Hoy')}
           {chip(vista !== 'hoy' && mes === 'actual', () => { setMes('actual'); if (vista === 'hoy' || semanaFutura(vista)) setVista('mes') }, 'Este mes')}
           {chip(vista !== 'hoy' && mes === 'anterior', () => { setMes('anterior'); if (vista === 'hoy') setVista('mes') }, mesCap(prevMk))}
@@ -667,11 +755,20 @@ function NetoPorLinea({ adsActual, rangeData, today, pack, tint, navigate }) {
                 <td className={`num strong ${r.neto >= 0 ? 'pos' : 'neg'}`}>{fmtARS(r.neto)}</td>
               </tr>
             ))}
+            {unaSola && !rows.length && (
+              <tr>
+                <td className="strong">{unaSola.label}</td>
+                <td colSpan={6} className="small muted">Sin ventas ni publicidad en este período</td>
+              </tr>
+            )}
+            {!solo && (
             <tr className="lineas-sub">
               <td>{vista === 'hoy' ? 'Otros gastos de hoy' : vista === 'mes' ? 'Otros gastos del mes' : 'Otros gastos de la semana'}</td>
               <td colSpan={5} className="small muted">Envíos, apps, comisiones, etc. (sin stock ni packaging, que ya van arriba)</td>
               <td className="num neg">{money(m.gastosOperativos, true)}</td>
             </tr>
+            )}
+            {!solo && (
             <tr className="lineas-total">
               <td>Total</td>
               <td className="num">{fmtARS(m.ventas)}</td>
@@ -681,6 +778,7 @@ function NetoPorLinea({ adsActual, rangeData, today, pack, tint, navigate }) {
               <td className="num neg">{sinAds ? '?' : money(ads.spend, true)}</td>
               <td className={`num ${total >= 0 ? 'pos' : 'neg'}`}>{fmtARS(total)}</td>
             </tr>
+            )}
           </tbody>
         </table>
       </div>
