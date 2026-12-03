@@ -129,6 +129,8 @@ function armarCompras(sales, webOrders, productName) {
         avisadoRetiro: lineas.map((s) => s.avisadoRetiro).find(Boolean) || '',
         retiradoEl: lineas.map((s) => s.retiradoEl).find(Boolean) || '',
         recordadoRetiro: lineas.map((s) => s.recordadoRetiro).find(Boolean) || '',
+        pedidoFotoAt: lineas.map((s) => s.pedidoFotoAt).find(Boolean) || '',
+        fotoRecibidaAt: lineas.map((s) => s.fotoRecibidaAt).find(Boolean) || '',
         entregada: lineas.every((s) => s.status === 'Entregado'),
         email: c.email || '',
         total: sumSales(lineas),

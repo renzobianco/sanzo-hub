@@ -16,6 +16,7 @@ import { datosVacios, validarCheckout, type DatosCheckout } from "@/lib/validaci
 import { chapitaConFoto, esChapita } from "@/lib/chapita";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { FaltaTercera, faltaTerceraChapita } from "../carrito/FaltaTercera";
+import { aplicarCupon, normalizarCupon } from "@/lib/cupon";
 import { textoOpcion } from "@/lib/combos";
 import { ahorroChapitas, ahorroTotal, precioDeLinea, zonaDeUbicacion } from "@/lib/carrito";
 import { trackMeta } from "@/lib/meta/cliente";
@@ -93,6 +94,25 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
   const [metodo, setMetodo] = useState<"mp" | "tarjeta">("mp");
   // Medio de pago elegido en "Elegí tu medio de pago" (transferencia con descuento o Mercado Pago).
   const [medio, setMedio] = useState<MedioPago>("mp");
+  // Código de descuento por foto/reseña (GRACIAS-…): se revisa con /api/cupon y el servidor lo vuelve a validar.
+  const [cupon, setCupon] = useState<string | null>(null);
+  const [textoCupon, setTextoCupon] = useState("");
+  const [estadoCupon, setEstadoCupon] = useState<{ cargando?: boolean; error?: string }>({});
+  async function probarCupon() {
+    const c = normalizarCupon(textoCupon);
+    if (!c) return setEstadoCupon({ error: "Revisá el código: es GRACIAS- y unas letras." });
+    setEstadoCupon({ cargando: true });
+    try {
+      const r = await fetch(`/api/cupon?codigo=${encodeURIComponent(c)}`);
+      const x: { ok: boolean; codigo?: string; error?: string } = await r.json();
+      if (x.ok && x.codigo) {
+        setCupon(x.codigo);
+        setEstadoCupon({});
+      } else setEstadoCupon({ error: x.error || "Ese código no sirve." });
+    } catch {
+      setEstadoCupon({ error: "No pudimos revisar el código. Probá de nuevo." });
+    }
+  }
   const inicializado = useRef(false);
 
   // Completar con lo que ya cargó antes (queda guardado en su navegador) y con lo que eligió en el
@@ -176,6 +196,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         cantidad: l.cantidad,
       })),
       medioPago: conTransferencia ? "transferencia" : "mp",
+      cupon: cupon ?? undefined,
       empresa,
     };
     try {
@@ -284,7 +305,10 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
     );
   }
 
-  const { lineas, subtotal, envio, total } = totales;
+  // Con el código aplicado: un descuento más sobre los productos (el total y la transferencia salen de acá).
+  const totalesC = aplicarCupon(totales, cupon);
+  const montoCupon = totalesC.ahorro - totales.ahorro;
+  const { lineas, subtotal, envio, total } = totalesC;
   const chapitas = ahorroChapitas(lineas);
   const primeraChapita = lineas.find((l) => esChapita(l.productoId))?.key;
   const ahorra = ahorroTotal(totales);
@@ -296,7 +320,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
   const envioCobrable = envio.tipo === "gratis" || envio.tipo === "precio" || envio.tipo === "retiro";
   const ofreceTransferencia = transferenciaLista() && envioCobrable;
   const porTransferencia = ofreceTransferencia && medio === "transferencia";
-  const descuentoTransf = descuentoTransferencia(totales);
+  const descuentoTransf = descuentoTransferencia(totalesC);
   const dosBotones = pagaAhora && !!clavePublica && !porTransferencia;
 
   return (
@@ -672,6 +696,36 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
             );
           })}
         </ul>
+        {!cupon && (
+          <div className="mt-4 border-t border-tinta/15 pt-4">
+            <label htmlFor="f-cupon" className="text-sm text-tinta/80">
+              ¿Tenés un código de descuento?
+            </label>
+            <div className="mt-2 flex gap-2">
+              <input
+                id="f-cupon"
+                value={textoCupon}
+                onChange={(e) => {
+                  setTextoCupon(e.target.value);
+                  setEstadoCupon({});
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    probarCupon();
+                  }
+                }}
+                placeholder="GRACIAS-…"
+                autoComplete="off"
+                className="min-w-0 flex-1 border border-tinta/25 bg-transparent px-3 py-2 text-sm uppercase tracking-wide"
+              />
+              <button type="button" onClick={probarCupon} disabled={!textoCupon.trim() || estadoCupon.cargando} className="btn-borde px-4 py-2 text-xs">
+                {estadoCupon.cargando ? "Revisando…" : "Aplicar"}
+              </button>
+            </div>
+            {estadoCupon.error && <p className="mt-1.5 text-sm text-marron">{estadoCupon.error}</p>}
+          </div>
+        )}
         <dl className="mt-4 space-y-2 border-t border-tinta/15 pt-4 text-[15px]">
           {/* Las líneas ya muestran lo que se paga: el subtotal es eso, y abajo cuánto ahorra en total. */}
           <div className="flex justify-between">
@@ -692,6 +746,17 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
             </dt>
             <dd className={envio.tipo === "gratis" || envio.tipo === "retiro" ? "text-marron" : ""}>{textoEnvio(envio)}</dd>
           </div>
+          {montoCupon > 0 && (
+            <div className="flex justify-between text-marron">
+              <dt>
+                Código {cupon} (10% OFF)
+                <button type="button" onClick={() => setCupon(null)} className="ml-2 text-xs underline text-tinta/60">
+                  quitar
+                </button>
+              </dt>
+              <dd>− {formatearPrecio(montoCupon)}</dd>
+            </div>
+          )}
           {porTransferencia && descuentoTransf > 0 && (
             <div className="flex justify-between text-marron">
               <dt>Descuento por transferencia</dt>

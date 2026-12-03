@@ -47,6 +47,28 @@ export function mensajeRecordatorioRetiro(g) {
   ].join('\n\n')
 }
 
+/** Código de 10% por foto o reseña: GRACIAS- + el número del pedido (lo valida la web, sanzo-web/lib/cupon.ts). */
+export const cuponDe = (g) => (g.pedido?.numero ? `GRACIAS-${g.pedido.numero.replace(/^SZ-/, '')}` : '')
+
+/** Ya le llegó: le pedimos una foto o reseña a cambio de 10% en la próxima compra. */
+export function mensajePedirFoto(g) {
+  const nombre = (g.nombre || '').trim().split(/\s+/)[0]
+  return [
+    `¡Hola${nombre ? ` ${nombre}` : ''}! Te escribimos de Sanzo 🐾 ¿Cómo le quedó todo a tu perro?`,
+    'Nos encantaría verlo: si nos mandás una foto con lo que compraste (o nos dejás una reseña), te regalamos un 10% OFF para tu próxima compra 🤎',
+  ].join('\n\n')
+}
+
+/** Mandó la foto o la reseña: le pasamos su código. */
+export function mensajeCupon(g) {
+  const nombre = (g.nombre || '').trim().split(/\s+/)[0]
+  return [
+    `¡Gracias${nombre ? ` ${nombre}` : ''}! 🐾 Nos encantó.`,
+    `Acá tenés tu 10% OFF para la próxima compra: código ${cuponDe(g)}`,
+    `Lo ponés al finalizar la compra en ${WEB} (sirve una vez). ¡Te esperamos! 🤎`,
+  ].join('\n\n')
+}
+
 /** Le pide a la web que mande el mail con el seguimiento. Tira error con el motivo si no salió. */
 export async function mandarMailSeguimiento(g) {
   const res = await fetch(`${WEB}/api/aviso-envio`, {

@@ -5,7 +5,8 @@ import { detalleEnvio, formatearPrecio, textoEnvio } from "@/lib/formato";
 import { crearPreferencia, pagoOnlineActivo, sePuedeCobrar } from "@/lib/mercadopago";
 import type { PedidoEntrada, PedidoRespuesta } from "@/lib/pedido";
 import { avisarAlCelular } from "@/lib/aviso";
-import { esImagenNuestra, guardarPedidoEnHub } from "@/lib/hub";
+import { esImagenNuestra, guardarPedidoEnHub, marcarCuponUsado, validarCupon } from "@/lib/hub";
+import { aplicarCupon } from "@/lib/cupon";
 import { imagenesPersonalizacion, textoPersonalizacion, type DisenoPieza, type Personalizacion } from "@/lib/personalizacion";
 import { textoOpcion } from "@/lib/combos";
 import { validarCheckout, type DatosCheckout } from "@/lib/validacion";
@@ -210,7 +211,7 @@ export async function POST(req: Request) {
     cantidad: Number(l?.cantidad) || 1,
   }));
 
-  const totales = calcularTotales(lineas, {
+  let totales = calcularTotales(lineas, {
     provincia: cliente.provincia,
     cp: cliente.codigoPostal,
     entrega: cliente.entrega,
@@ -218,6 +219,20 @@ export async function POST(req: Request) {
   });
   if (totales.lineas.length === 0) {
     return NextResponse.json<PedidoRespuesta>({ ok: false, error: "El carrito está vacío." }, { status: 400 });
+  }
+
+  // Código de descuento por foto/reseña: se valida acá (no se confía en lo que manda el navegador).
+  let cupon: { codigo: string; origen: string } | null = null;
+  if (body.cupon) {
+    try {
+      const v = await validarCupon(str(body.cupon, 30));
+      if (v.ok) {
+        cupon = { codigo: v.codigo, origen: v.origen };
+        totales = aplicarCupon(totales, v.codigo);
+      }
+    } catch (err) {
+      console.error("[pedido] No se pudo validar el código", err);
+    }
   }
 
   const numero = numeroPedido();
@@ -278,6 +293,7 @@ export async function POST(req: Request) {
   // Con el bloque meta (cookies de Meta, IP, UTM, event_id) para mandar la compra cuando se apruebe el pago.
   const meta = metaDelPedido(req, numero, totales);
   await guardarPedidoEnHub(numero, cliente, totales, linkPago, meta, transf);
+  if (cupon) await marcarCuponUsado(cupon.origen, numero).catch((err) => console.error("[pedido] No se pudo marcar el código como usado", err));
 
   // Notificación al celular (app ntfy).
   await avisarAlCelular(

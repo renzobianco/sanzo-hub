@@ -9,6 +9,8 @@ export interface PedidoEntrada {
   lineas: { productoId: string; opcion?: string; personalizacion?: Personalizacion; imagen?: string; cantidad: number }[];
   /** Cómo eligió pagar. Sin dato = Mercado Pago (como antes). */
   medioPago?: MedioPago;
+  /** Código de descuento (GRACIAS-…): el servidor lo vuelve a validar. */
+  cupon?: string;
   /** Honeypot anti-spam: tiene que llegar vacío. */
   empresa?: string;
 }

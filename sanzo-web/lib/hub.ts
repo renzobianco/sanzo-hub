@@ -284,6 +284,38 @@ export async function estadoPedidoEnHub(numero: string, estado: EstadoPedidoWeb,
   return supabase("rpc/estado_pedido_web", { p_id: numero, p_estado: estado, p_pago: pago });
 }
 
+/**
+ * Código GRACIAS-… (foto o reseña): vale si el Hub lo activó en el pedido de origen (cuponActivo) y no se usó.
+ * Si quedó reservado por un pedido que nunca se pagó y tiene más de un día, se puede volver a usar.
+ */
+export async function validarCupon(codigo: string): Promise<{ ok: true; codigo: string; origen: string } | { ok: false; error: string }> {
+  const { normalizarCupon, pedidoDelCupon } = await import("./cupon");
+  const c = normalizarCupon(codigo);
+  if (!c || !hubActivo()) return { ok: false, error: "Ese código no existe." };
+  const origen = pedidoDelCupon(c);
+  const p = await leerPayload(origen);
+  if (!p || p.cuponActivo !== true) return { ok: false, error: "Ese código no existe o todavía no está activo." };
+  if (typeof p.cuponUsadoEn === "string" && p.cuponUsadoEn) {
+    const otro = await leerPayload(p.cuponUsadoEn);
+    const viejo = otro && typeof otro.createdAt === "string" && Date.now() - Date.parse(otro.createdAt) > 864e5;
+    if (otro && (otro.aplicado || !viejo)) return { ok: false, error: "Ese código ya se usó." };
+  }
+  return { ok: true, codigo: c, origen };
+}
+
+/** Marca el código como usado por el pedido nuevo (se vuelve a leer antes, así no pisa lo que cambió el Hub). */
+export async function marcarCuponUsado(origen: string, numeroNuevo: string) {
+  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const p = await leerPayload(origen);
+  if (!p) return;
+  const res = await fetch(`${baseSupabase()}/rest/v1/sanzo_web_orders?id=eq.${encodeURIComponent(origen)}`, {
+    method: "PATCH",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ payload: { ...p, cuponUsadoEn: numeroNuevo }, updated_at: new Date().toISOString() }),
+  });
+  if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
+}
+
 /** Pedido tal cual quedó guardado en "Pedidos web" (lo que arma guardarPedidoEnHub). null si no está. */
 export async function leerPedidoEnHub(numero: string): Promise<PedidoGuardado | null> {
   if (!hubActivo()) return null;

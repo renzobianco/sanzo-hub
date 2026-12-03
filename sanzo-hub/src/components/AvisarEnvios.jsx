@@ -4,7 +4,7 @@ import { Segmented } from './ui/Primitives.jsx'
 import { IconCheck } from './ui/Icons.jsx'
 import { fmtDate, todayISO, addDays, parseISO } from '../utils/format.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
-import { mensajeSeguimiento, mensajeRetiroListo, mensajeRecordatorioRetiro, mandarMailSeguimiento, linkFacil, SEGUIMIENTO_CORREO } from '../lib/seguimiento.js'
+import { mensajeSeguimiento, mensajeRetiroListo, mensajeRecordatorioRetiro, mandarMailSeguimiento, linkFacil, SEGUIMIENTO_CORREO, mensajePedirFoto, mensajeCupon, cuponDe } from '../lib/seguimiento.js'
 import { bajarRotulo, leerSeguimiento, esCodigoCorreo } from '../lib/rotulos.js'
 
 const DIAS = 30 // los ya avisados (o ya retirados) de hace más de un mes no se muestran
@@ -268,6 +268,7 @@ function Envios({ compras, lista, onCambio, onEntregado }) {
                     </div>
                     {g.rotuloDeOtro && <div className="rotulo-de-otro">El rótulo que subiste parece de otra persona: cambialo en Despachadas</div>}
                     <EstadoEnvio g={g} info={estados[g.seguimientoFacil]} />
+                    {g.entregada && <FotoResena g={g} onCambio={onCambio} />}
                     <div className="muted small">
                       {g.seguimiento || (g.rotulo && !g.rotuloDeOtro ? 'Leyendo el código del rótulo…' : 'Sin código')}
                       {g.date ? ` · compró ${hace(g.date)}` : ''}
@@ -380,6 +381,7 @@ function Retiros({ lista, onCambio }) {
                       {g.destino?.linea || 'Retira en persona'}
                       {g.date ? ` · compró ${hace(g.date)}` : ''}
                     </div>
+                    {g.retiradoEl && <FotoResena g={g} onCambio={onCambio} />}
                   </div>
                   {!g.retiradoEl && (
                     <>
@@ -442,5 +444,50 @@ function EstadoEnvio({ g, info }) {
       {info.evento && <span className="estado-envio-evento"> · {info.evento.toLowerCase()}{info.fecha ? ` (${info.fecha.split(' · ').slice(0, 2).join(' ')})` : ''}</span>}
     </>,
     info.evento ? `Último movimiento: ${info.evento}${info.fecha ? ` · ${info.fecha}` : ''} · tocá para ver el seguimiento` : undefined,
+  )
+}
+
+/**
+ * Ya le llegó (o lo retiró): pedirle una foto o reseña a cambio de 10% en la próxima compra.
+ * 1) «Pedile foto» abre WhatsApp con el pedido. 2) Cuando la manda, «Mandó foto → dar 10%» activa su código
+ * en la web (GRACIAS-…, sirve una vez) y abre WhatsApp con el código. Solo para pedidos de la web (el código sale de ahí).
+ */
+function FotoResena({ g, onCambio }) {
+  const { updateItem, notify } = useApp()
+  if (!g.pedido?.id) return null
+  const pedir = linkWhatsapp(g.celular, mensajePedirFoto(g))
+  const darCodigo = linkWhatsapp(g.celular, mensajeCupon(g))
+  const activar = () => {
+    updateItem('webOrders', g.pedido.id, { cuponActivo: true })
+    onCambio(g, { fotoRecibidaAt: todayISO() })
+    notify(`Código ${cuponDe(g)} activado: 10% en su próxima compra`)
+  }
+  return (
+    <div className="foto-resena">
+      {g.fotoRecibidaAt ? (
+        <span className="aviso-pill si" title="Ya tiene su código de 10%">
+          📸 Mandó foto {dia(g.fotoRecibidaAt)} · código {cuponDe(g)}
+          {g.pedido?.cuponUsadoEn ? ` · usado en ${g.pedido.cuponUsadoEn}` : ''}
+        </span>
+      ) : (
+        <>
+          {pedir && (
+            <a className={`btn btn-sm ${g.pedidoFotoAt ? 'btn-ghost' : 'wa-aviso'}`} href={pedir} target="_blank" rel="noreferrer" onClick={() => onCambio(g, { pedidoFotoAt: g.pedidoFotoAt || todayISO() })}>
+              📸 {g.pedidoFotoAt ? `Foto pedida ${dia(g.pedidoFotoAt)} · otra vez` : 'Pedile foto o reseña (10% OFF)'}
+            </a>
+          )}
+          {g.pedidoFotoAt &&
+            (darCodigo ? (
+              <a className="btn btn-sm btn-primary" href={darCodigo} target="_blank" rel="noreferrer" onClick={activar}>
+                <IconCheck /> Mandó foto → darle el 10%
+              </a>
+            ) : (
+              <button className="btn btn-sm btn-primary" onClick={activar}>
+                <IconCheck /> Mandó foto → activar {cuponDe(g)}
+              </button>
+            ))}
+        </>
+      )}
+    </div>
   )
 }
