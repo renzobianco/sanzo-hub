@@ -12,6 +12,41 @@ const limpio = (s) =>
     .replace(/[^a-zA-Z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
 
+// Recorta el espacio vacío (blanco o transparente) alrededor del dibujo, para que el marco quede pegado a la imagen.
+// Solo imágenes comunes (PNG, JPG, WEBP); SVG, PDF y archivos del láser se suben tal cual.
+async function recortarBordes(file) {
+  if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) return file
+  const bmp = await createImageBitmap(file)
+  const { width: w, height: h } = bmp
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const ctx = c.getContext('2d', { willReadFrequently: true })
+  ctx.drawImage(bmp, 0, 0)
+  const px = ctx.getImageData(0, 0, w, h).data
+  const lleno = (i) => px[i + 3] > 16 && !(px[i] > 242 && px[i + 1] > 242 && px[i + 2] > 242)
+  let top = h, left = w, right = -1, bottom = -1
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (lleno((y * w + x) * 4)) {
+        if (y < top) top = y
+        if (y > bottom) bottom = y
+        if (x < left) left = x
+        if (x > right) right = x
+      }
+  if (right < 0) return file
+  const cw = right - left + 1
+  const ch = bottom - top + 1
+  if (cw === w && ch === h) return file
+  const out = document.createElement('canvas')
+  out.width = cw
+  out.height = ch
+  out.getContext('2d').drawImage(c, left, top, cw, ch, 0, 0, cw, ch)
+  const blob = await new Promise((res) => out.toBlob(res, 'image/png'))
+  if (!blob) return file
+  return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.png', { type: 'image/png' })
+}
+
 export default function GrabadoListo({ grabados = [], quien, pedido, onCambio }) {
   const { notify } = useApp()
   const input = useRef(null)
@@ -24,7 +59,10 @@ export default function GrabadoListo({ grabados = [], quien, pedido, onCambio })
     setSubiendo(true)
     try {
       const nuevos = []
-      for (const f of archivos) nuevos.push({ url: await uploadContentMedia(f), nombre: f.name, subidoAt: new Date().toISOString() })
+      for (const original of archivos) {
+        const f = await recortarBordes(original).catch(() => original)
+        nuevos.push({ url: await uploadContentMedia(f), nombre: f.name, subidoAt: new Date().toISOString() })
+      }
       onCambio([...grabados, ...nuevos])
       notify(nuevos.length === 1 ? 'Imagen lista para grabar subida' : `${nuevos.length} imágenes listas para grabar subidas`)
     } catch (err) {
