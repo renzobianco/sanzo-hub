@@ -607,7 +607,7 @@ const REDES_SEG = [
 const PERIODOS_SEG = [
   { value: 'mes', label: 'Este mes' },
   { value: 'anterior', label: 'Mes anterior' },
-  { value: 'todo', label: 'Histórico' },
+  { value: 'semana', label: 'Esta semana' },
 ]
 function seguidoresPeriodo(followers, today, periodo) {
   const orden = [...followers].filter((f) => f.date).sort((a, b) => (a.date < b.date ? -1 : 1))
@@ -620,9 +620,11 @@ function seguidoresPeriodo(followers, today, periodo) {
   if (periodo === 'anterior') {
     fin = ultimoAntesDe(`${mes}-01`)
     base = ultimoAntesDe(`${mesAnt}-01`)
-  } else if (periodo === 'todo') {
+  } else if (periodo === 'semana') {
+    // Últimos 7 días: contra el último registro de hace una semana o antes.
+    const hace7 = new Date(Date.parse(today) - 7 * 864e5).toISOString().slice(0, 10)
     fin = orden[orden.length - 1]
-    base = orden[0] === fin ? null : orden[0]
+    base = [...orden].reverse().find((f) => f.date <= hace7) || null
   } else {
     fin = orden[orden.length - 1]
     base = ultimoAntesDe(`${mes}-01`)
