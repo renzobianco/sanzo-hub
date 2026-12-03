@@ -18,6 +18,21 @@ const DIAS_PARA_ATRAS = 14 // despachados más viejos que esto no aparecen (salv
 
 const haceDias = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
 const quien = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
+
+/**
+ * Qué lleva el paquete, para imprimirlo en el rótulo de la térmica: una línea por producto, tal cual lo pidió
+ * en la web ("1 × Kit Completo · Talle M", "1 × Chapita personalizada · Huesito · ZEUS · Letra Clásica").
+ * El teléfono que va grabado en la chapita no hace falta acá.
+ */
+function textoPedido(g) {
+  return (g.items || []).map((it) => {
+    const detalle = [it.opcion, it.personalizacion && `Personalizado: ${it.personalizacion}`]
+      .flatMap((x) => String(x || '').split(' · '))
+      .map((x) => x.trim())
+      .filter((x) => x && !/^tel\.?\s/i.test(x))
+    return [`${it.cant || 1} × ${it.nombre}`, ...detalle].join(' · ')
+  })
+}
 const queLleva = (g) => g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : ''}${it.nombre}${it.opcion ? ` ${it.opcion}` : ''}`).join(' · ')
 
 /**
@@ -101,7 +116,7 @@ export default function Rotulos({ compras, onCambio }) {
       // Los dos formatos le sacan la hoja de resumen de Fácil Uno (también con uno solo).
       const pdf =
         formato === 'termica'
-          ? new Blob([await (await import('../lib/termica.js')).pdfTermica(blobs)], { type: 'application/pdf' })
+          ? new Blob([await (await import('../lib/termica.js')).pdfTermica(blobs.map((pdf, i) => ({ pdf, pedido: textoPedido(cuales[i]) })))], { type: 'application/pdf' })
           : await unirPdfs(blobs)
       const url = URL.createObjectURL(pdf)
       if (ventana) ventana.location.href = url
