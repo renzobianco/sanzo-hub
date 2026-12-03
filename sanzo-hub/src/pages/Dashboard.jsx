@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { ImageUpload } from '../components/ui/ImageUpload.jsx'
 import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } from '../components/ui/Primitives.jsx'
 import { ExchangeRate, DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
-import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff, IconX, IconChevronDown } from '../components/ui/Icons.jsx'
+import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff, IconX, IconChevronDown, IconUsers } from '../components/ui/Icons.jsx'
 import { fmtARS, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween, addDays } from '../utils/format.js'
 import { sumExpenses, sumUnits, inRange, recovery, countPurchases, currentPhase, saleTotal, saleRevenue, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey } from '../utils/calc.js'
 import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
@@ -131,6 +131,8 @@ export default function Dashboard({ navigate }) {
     return all.sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || ''))).slice(0, 5)
   }, [sales, expenses, products, settings.exchangeRate])
 
+  const seg = useMemo(() => seguidoresDelMes(state.followers || [], today), [state.followers, today])
+
   const visibleKpis = KPI_KEYS.filter(show).length
   const showChart = show('grafico')
   const sideBlocks = show('movimientos') || show('dolar')
@@ -182,6 +184,7 @@ export default function Dashboard({ navigate }) {
           {show('kpi_netoads') && <Kpi key="kpi_netoads" tint={tint('kpi_netoads')} icon={IconWallet} label="Neto después de publicidad" value={netoAds === null ? '—' : fmtARS(netoAds)} foot="Ganancia neta − publicidad" tone={netoAds > 0 ? 'pos' : netoAds < 0 ? 'neg' : ''} />}
           {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos" />}
           {show('kpi_stock') && <Kpi key="kpi_stock" tint={tint('kpi_stock')} icon={IconCoins} label="Stock de kits" value={fmtNum(kit?.stock || 0)} foot={kit?.initialStock ? `de ${fmtNum(kit.initialStock)} del lote` : 'Cargá el lote en Productos'} tone={kit && kit.stock > 0 && kit.stock < settings.stockThreshold ? 'neg' : ''} />}
+          {show('kpi_seguidores') && <Kpi key="kpi_seguidores" tint={tint('kpi_seguidores')} icon={IconUsers} label="Seguidores" value={seg ? fmtNum(seg.total) : '—'} foot={seg ? `IG ${fmtNum(seg.ig)} · FB ${fmtNum(seg.fb)} · TikTok ${fmtNum(seg.tt)}${seg.mes !== null ? ` · ${seg.mes >= 0 ? '+' : ''}${fmtNum(seg.mes)} este mes` : ''}` : 'Se cargan solos cada día desde Meta'} tone={seg?.mes > 0 ? 'pos' : seg?.mes < 0 ? 'neg' : ''} />}
           {show('kpi_recupero') && <Kpi key="kpi_recupero" tint={tint('kpi_recupero')} icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct} />}
         </div>
       )}
@@ -583,6 +586,7 @@ const HOME_ITEMS = [
     ['kpi_unidades', 'Unidades vendidas'],
     ['kpi_stock', 'Stock de kits'],
     ['kpi_recupero', 'Inversión recuperada'],
+    ['kpi_seguidores', 'Seguidores (Instagram, Facebook y TikTok)'],
   ] },
   { group: 'Bloques', items: [
     ['lineas', 'Neto por combo'],
@@ -595,6 +599,17 @@ const HOME_ITEMS = [
     ['notas', 'Notas fijadas'],
   ] },
 ]
+// Último registro de seguidores y cuánto cambió desde el último registro del mes anterior.
+function seguidoresDelMes(followers, today) {
+  const orden = [...followers].filter((f) => f.date).sort((a, b) => (a.date < b.date ? -1 : 1))
+  const ult = orden[orden.length - 1]
+  if (!ult) return null
+  const tot = (f) => (Number(f.instagram) || 0) + (Number(f.facebook) || 0) + (Number(f.tiktok) || 0)
+  const inicioMes = String(today).slice(0, 7) + '-01'
+  const antes = [...orden].reverse().find((f) => f.date < inicioMes)
+  return { total: tot(ult), ig: Number(ult.instagram) || 0, fb: Number(ult.facebook) || 0, tt: Number(ult.tiktok) || 0, mes: antes ? tot(ult) - tot(antes) : null }
+}
+
 const KPI_KEYS = HOME_ITEMS[0].items.map(([k]) => k)
 // Bloques que se pueden mover en el Inicio (el gráfico va junto con Últimos movimientos y el dólar).
 const BLOQUES_INICIO = [
