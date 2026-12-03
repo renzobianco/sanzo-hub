@@ -13,6 +13,7 @@ import { fetchMeta, summarize } from '../lib/meta.js'
 import { MENU_COLORS } from '../lib/menu.js'
 import { ChartsGrid } from './Graficos.jsx'
 import { comisionPedidoMP } from '../lib/rinde.js'
+import MercadoPagoCard from '../components/MercadoPagoCard.jsx'
 
 // Compras de stock: ya están dentro del costo de cada producto vendido, así que no se
 // vuelven a restar en la ganancia neta (si no, se descontarían dos veces).
@@ -148,6 +149,8 @@ export default function Dashboard({ navigate }) {
       )}
 
       {show('lineas') && <NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} />}
+
+      {show('mp') && <MercadoPagoCard tint={tint('mp')} />}
 
       {show('misgraficos') && <MisGraficos tint={tint('misgraficos')} navigate={navigate} />}
 
@@ -510,7 +513,8 @@ const HOME_ITEMS = [
     ['kpi_recupero', 'Inversión recuperada'],
   ] },
   { group: 'Bloques', items: [
-    ['lineas', 'Neto por línea'],
+    ['lineas', 'Neto por combo'],
+    ['mp', 'Mercado Pago (saldo y liquidaciones)'],
     ['misgraficos', 'Mis gráficos'],
     ['grafico', 'Gráfico de los últimos 30 días'],
     ['movimientos', 'Últimos movimientos'],

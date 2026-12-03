@@ -1,5 +1,6 @@
 // Orden y colores del menú, a gusto de cada socio.
-// Se guarda en settings.navLayout[socio] = { order: [keys], colors: { key: '#hex' } }
+// Se guarda en settings.navLayout[socio] = { order: [keys], colors: { key: '#hex' }, hidden: [keys] }
+// (hidden: las secciones que ese socio ocultó del menú; siguen existiendo y se pueden volver a mostrar).
 // para que siga igual en la compu y en el celu.
 
 export const MENU_COLORS = [
@@ -20,6 +21,7 @@ export const MENU_COLORS = [
 export function applyMenuLayout(items, layout) {
   const order = Array.isArray(layout?.order) ? layout.order : []
   const colors = layout?.colors || {}
+  const hidden = new Set(Array.isArray(layout?.hidden) ? layout.hidden : [])
   const byKey = new Map(items.map((it) => [it.key, it]))
   const sorted = []
   for (const k of order) {
@@ -29,5 +31,5 @@ export function applyMenuLayout(items, layout) {
     }
   }
   for (const it of items) if (byKey.has(it.key)) sorted.push(it)
-  return sorted.map((it) => (colors[it.key] ? { ...it, color: colors[it.key] } : it))
+  return sorted.map((it) => ({ ...it, ...(colors[it.key] ? { color: colors[it.key] } : {}), hidden: it.key !== 'dashboard' && hidden.has(it.key) }))
 }

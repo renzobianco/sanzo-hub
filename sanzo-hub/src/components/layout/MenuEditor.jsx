@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../../context/AppContext.jsx'
 import { Modal } from '../ui/Primitives.jsx'
-import { IconChevronDown, IconCheck, IconRefresh, IconX } from '../ui/Icons.jsx'
+import { IconChevronDown, IconCheck, IconRefresh, IconX, IconEye, IconEyeOff } from '../ui/Icons.jsx'
 import { MENU_COLORS, applyMenuLayout } from '../../lib/menu.js'
 
 // Ventana para acomodar el menú: arrastrar (o flechitas) para cambiar el orden y
@@ -14,7 +14,7 @@ export function MenuEditor({ open, onClose, baseItems }) {
 function MenuEditorBody({ onClose, baseItems }) {
   const { state, updateSettings, currentUser, notify } = useApp()
   const saved = state.settings.navLayout?.[currentUser]
-  const [items, setItems] = useState(() => applyMenuLayout(baseItems, saved).map(({ key, label, icon, color }) => ({ key, label, icon, color: color || null })))
+  const [items, setItems] = useState(() => applyMenuLayout(baseItems, saved).map(({ key, label, icon, color, hidden }) => ({ key, label, icon, color: color || null, hidden: !!hidden })))
   const [picking, setPicking] = useState(null)
   const [dragKey, setDragKey] = useState(null)
   const [overKey, setOverKey] = useState(null)
@@ -29,6 +29,8 @@ function MenuEditorBody({ onClose, baseItems }) {
     })
   }
 
+  const toggleHidden = (key) => setItems((list) => list.map((it) => (it.key === key ? { ...it, hidden: !it.hidden } : it)))
+
   const setColor = (key, color) => {
     setItems((list) => list.map((it) => (it.key === key ? { ...it, color } : it)))
     setPicking(null)
@@ -37,19 +39,19 @@ function MenuEditorBody({ onClose, baseItems }) {
   const save = () => {
     const colors = {}
     for (const it of items) if (it.color) colors[it.key] = it.color
-    const layout = { order: items.map((it) => it.key), colors }
+    const layout = { order: items.map((it) => it.key), colors, hidden: items.filter((it) => it.hidden).map((it) => it.key) }
     updateSettings({ navLayout: { ...(state.settings.navLayout || {}), [currentUser]: layout } })
     notify?.('Menú guardado')
     onClose()
   }
 
   const reset = () => {
-    setItems(baseItems.map(({ key, label, icon }) => ({ key, label, icon, color: null })))
+    setItems(baseItems.map(({ key, label, icon }) => ({ key, label, icon, color: null, hidden: false })))
     setPicking(null)
   }
 
   return (
-    <Modal open onClose={onClose} title="Acomodar menú" subtitle="Arrastrá o usá las flechitas para cambiar el orden. Tocá el circulito para ponerle color." size="narrow">
+    <Modal open onClose={onClose} title="Acomodar menú" subtitle="Arrastrá o usá las flechitas para cambiar el orden. Tocá el circulito para ponerle color y el ojito para ocultar una sección que no usás." size="narrow">
       <div className="menu-editor">
         {items.map((it, i) => {
           const Icon = it.icon
@@ -57,7 +59,7 @@ function MenuEditorBody({ onClose, baseItems }) {
             <div key={it.key}>
               {i === 4 && <div className="menu-editor-sep">En el celu, desde acá van dentro de “Más”</div>}
               <div
-                className={`menu-editor-row ${dragKey === it.key ? 'dragging' : ''} ${overKey === it.key && dragKey !== it.key ? 'over' : ''}`}
+                className={`menu-editor-row ${it.hidden ? 'home-off' : ''} ${dragKey === it.key ? 'dragging' : ''} ${overKey === it.key && dragKey !== it.key ? 'over' : ''}`}
                 draggable
                 onDragStart={(e) => {
                   setDragKey(it.key)
@@ -83,7 +85,15 @@ function MenuEditorBody({ onClose, baseItems }) {
                 <span className="menu-editor-icon" style={it.color ? { color: it.color, background: `${it.color}1f` } : undefined}>
                   <Icon />
                 </span>
-                <span className="menu-editor-label">{it.label}</span>
+                <span className="menu-editor-label">
+                  {it.label}
+                  {it.hidden && <span className="muted small"> · oculta</span>}
+                </span>
+                {it.key !== 'dashboard' && (
+                  <button type="button" className="btn btn-icon btn-sm" onClick={() => toggleHidden(it.key)} title={it.hidden ? 'Mostrar en el menú' : 'Ocultar del menú'} aria-label={it.hidden ? `Mostrar ${it.label}` : `Ocultar ${it.label}`}>
+                    {it.hidden ? <IconEyeOff /> : <IconEye />}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="menu-editor-swatch"

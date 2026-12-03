@@ -51,6 +51,8 @@ export default function App() {
   const user = state.settings.currentUser
   const layout = state.settings.navLayout?.[user]
   const nav = useMemo(() => applyMenuLayout(NAV, layout), [layout])
+  // En el menú van solo las que no ocultó; la sección actual se sigue pudiendo abrir por link.
+  const navVisible = useMemo(() => nav.filter((n) => !n.hidden), [nav])
 
   useEffect(() => {
     const onHash = () => setCurrent(readHash())
@@ -79,7 +81,7 @@ export default function App() {
   const Page = item.page
   return (
     <div className="app-shell">
-      <Sidebar items={nav} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} />
+      <Sidebar items={navVisible} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} />
       <div className="main">
         <TopBar title={item.label} accent={item.color} />
         <main className="page" key={current}>
@@ -89,7 +91,7 @@ export default function App() {
           </Suspense>
         </main>
       </div>
-      <BottomNav items={nav} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} />
+      <BottomNav items={navVisible} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} />
       <MenuEditor open={editMenu} onClose={() => setEditMenu(false)} baseItems={NAV} />
       <Toast toast={toast} />
     </div>
