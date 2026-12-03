@@ -15,7 +15,7 @@ import {
   byChannel,
   expensesByCategory,
   recoveryCurve,
-  sumSales,
+  saleRevenue,
   sumExpenses,
   contentByStatus,
   contentByPillar,
@@ -288,7 +288,8 @@ export default function Graficos() {
     updateSettings({ homeCharts: { ...(settings.homeCharts || {}), [user]: next } })
   }
 
-  const totalSales = sumSales(fs)
+  // Sin el envío: lo que se cobra de envío se le paga al Correo / Fácil Uno (igual que en el Inicio).
+  const totalSales = fs.reduce((a, s) => a + saleRevenue(s), 0)
   const totalExp = sumExpenses(fe, rate)
   const totalNeto = monthly.reduce((acc, m) => acc + m.neto, 0)
   const kitShare = prod.length ? (prod.filter((p) => p.isKit).reduce((a, p) => a + p.total, 0) / (prod.reduce((a, p) => a + p.total, 0) || 1)) * 100 : 0

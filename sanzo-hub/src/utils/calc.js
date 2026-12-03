@@ -201,7 +201,7 @@ export function monthlySeries(sales, expenses, rate, products, pack) {
   }
   for (const s of sales) {
     const m = ensure(monthKey(s.date))
-    m.ventas += saleTotal(s)
+    m.ventas += saleRevenue(s)
     m.unidades += num(s.qty)
     if (cost) m.costo += num(s.qty) * (cost.get(s.productId) || 0)
     if (pack) m.costo += num(s.qty) * num(pack[lineOfProduct(s.productId)])
@@ -228,7 +228,7 @@ export function dailySeries(sales, days = 30, endISO = todayISO()) {
   for (const s of sales) {
     if (map.has(s.date)) {
       const row = map.get(s.date)
-      row.ventas += saleTotal(s)
+      row.ventas += saleRevenue(s)
       row.unidades += num(s.qty)
     }
   }
@@ -247,7 +247,7 @@ export function dailySeriesInRange(sales, from, to) {
     for (const s of sales) {
       const wk = addDays(s.date, -(new Date(s.date).getUTCDay() || 7) + 1)
       if (!map.has(wk)) map.set(wk, { date: wk, label: fmtDateShort(wk), ventas: 0, unidades: 0 })
-      map.get(wk).ventas += saleTotal(s)
+      map.get(wk).ventas += saleRevenue(s)
       map.get(wk).unidades += num(s.qty)
     }
     return [...map.values()].sort((a, b) => (a.date < b.date ? -1 : 1))
@@ -271,7 +271,7 @@ export function byChannel(sales, channels) {
   for (const s of sales) {
     if (!map.has(s.channel)) map.set(s.channel, { name: s.channel, total: 0, ventas: 0 })
     const row = map.get(s.channel)
-    row.total += saleTotal(s)
+    row.total += saleRevenue(s)
     if (!row.keys) row.keys = new Set()
     row.keys.add(purchaseKey(s))
     row.ventas = row.keys.size
