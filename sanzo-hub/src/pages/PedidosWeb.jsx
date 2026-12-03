@@ -6,6 +6,7 @@ import { esPdf, subirComprobante } from '../lib/comprobantes.js'
 import { bajarPdf, llamarCorreo } from '../lib/correo.js'
 import { PUNTOS_RETIRO, HORARIOS_RETIRO } from '../lib/entrega.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
+import { ORIGENES, origenDe } from '../lib/rinde.js'
 import { fmtARS, fmtNum } from '../utils/format.js'
 
 // Pedidos que entran por la tienda (sanzo-web). Los pagados con Mercado Pago se pasan solos a
@@ -165,6 +166,11 @@ export default function PedidosWeb() {
   const escritos = orders.filter(escritoSinCompra)
   const convencidos = orders.filter(convencido)
   const recuperado = convencidos.reduce((a, o) => a + (Number(o.total) || 0), 0)
+  // "¿Cómo nos conociste?" del checkout, de los que compraron en los últimos 30 días (la pregunta está desde el 2/12).
+  const hace30 = new Date(Date.now() - 30 * 86400000).toISOString()
+  const compraron30 = state.webOrders.filter((o) => o.aplicado && o.canal !== 'mercadolibre' && (o.createdAt || '') >= hace30)
+  const porOrigen = ORIGENES.map((x) => ({ ...x, n: compraron30.filter((o) => o.cliente?.comoNosConociste === x.valor).length })).filter((x) => x.n)
+  const sinRespuesta = compraron30.filter((o) => !origenDe(o.cliente?.comoNosConociste)).length
 
   return (
     <div>
@@ -179,6 +185,23 @@ export default function PedidosWeb() {
         <Stat label="Para atender" value={fmtNum(abiertos)} sub={abiertos ? 'Sin pagar o a coordinar: escribiles' : 'Todo al día'} tone={abiertos ? 'warn' : ''} onClick={() => setSeg('open')} />
         <Stat label="Les escribimos" value={fmtNum(escritos.length)} sub="Todavía no compraron" onClick={() => setSeg('escritos')} />
         <Stat label="Convencimos" value={fmtNum(convencidos.length)} sub={convencidos.length ? `${fmtARS(recuperado)} recuperados` : 'Les escribimos y pagaron'} tone={convencidos.length ? 'pos' : ''} onClick={() => setSeg('convencidos')} />
+      </div>
+
+      <div className="card conocieron mb-16" title="Lo que eligen en «¿Cómo nos conociste?» al comprar en la web">
+        <span className="conocieron-titulo">
+          <span className="kpi-label">Cómo nos conocieron</span>
+          <span className="muted small"> · los que compraron en los últimos 30 días</span>
+        </span>
+        {porOrigen.map((x) => (
+          <span key={x.valor} className="origen-chip" style={{ '--origen': x.color }}>
+            {x.emoji} {x.texto} <b>{x.n}</b>
+          </span>
+        ))}
+        {sinRespuesta > 0 && (
+          <span className="origen-chip sin">
+            Sin responder <b>{sinRespuesta}</b>
+          </span>
+        )}
       </div>
 
       <div className="card">
@@ -467,6 +490,11 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
             <span className="status" style={{ background: est.bg, color: est.color }}>
               {est.label}
             </span>
+            {origenDe(c.comoNosConociste) && (
+              <span className="origen-chip" style={{ '--origen': origenDe(c.comoNosConociste).color }} title="Cómo nos conoció (lo eligió en el checkout)">
+                {origenDe(c.comoNosConociste).emoji} {origenDe(c.comoNosConociste).texto}
+              </span>
+            )}
           </div>
           <div className="muted small">{fmtCuando(o.createdAt)}</div>
         </div>

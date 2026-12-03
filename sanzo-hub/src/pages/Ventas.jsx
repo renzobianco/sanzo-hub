@@ -9,7 +9,7 @@ import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido from '../components/ItemPedido.jsx'
 import Rotulos from '../components/Rotulos.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
-import { ORIGENES } from '../lib/rinde.js'
+import { ORIGENES, origenDe } from '../lib/rinde.js'
 import AvisarEnvios, { cuantosSinAvisar } from '../components/AvisarEnvios.jsx'
 
 const emptyForm = (products) => ({
@@ -525,14 +525,15 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
         </div>
         <select
           className={`origen-select ${g.origen ? 'on' : ''}`}
+          style={g.origen && origenDe(g.origen) ? { '--origen': origenDe(g.origen).color } : undefined}
           value={g.origen}
           onChange={(e) => onOrigen(e.target.value)}
-          title="Cómo nos conoció. Lo usa el semáforo de Ads para saber qué ventas trajeron los anuncios."
+          title="Cómo nos conoció (lo eligió en la web o lo cargaste vos). Lo usa el semáforo de Ads para saber qué ventas trajeron los anuncios."
         >
           <option value="">Nos conoció por…</option>
           {ORIGENES.map((o) => (
             <option key={o.valor} value={o.valor}>
-              {o.texto}
+              {o.emoji} {o.texto}
             </option>
           ))}
         </select>

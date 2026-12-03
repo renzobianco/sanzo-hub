@@ -4787,9 +4787,42 @@ table.table {
   cursor: pointer;
 }
 .origen-select.on {
-  color: var(--caramel-dark);
-  background: var(--caramel-soft);
-  border: 1px solid transparent;
+  color: var(--origen, var(--caramel-dark));
+  background: color-mix(in srgb, var(--origen, var(--caramel)) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--origen, var(--caramel)) 35%, transparent);
+  font-weight: 600;
+}
+
+/* Pedidos web: cómo nos conocieron (lo que eligen en el checkout). */
+.conocieron {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 14px 18px;
+}
+.conocieron-titulo {
+  margin-right: 6px;
+}
+.origen-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--origen);
+  background: color-mix(in srgb, var(--origen) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--origen) 35%, transparent);
+  white-space: nowrap;
+}
+.origen-chip b {
+  font-size: 15px;
+}
+.origen-chip.sin {
+  --origen: var(--muted);
+  font-weight: 500;
 }
 .rinde-comisiones { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 20px; }
 .rinde-comisiones label { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 400; }

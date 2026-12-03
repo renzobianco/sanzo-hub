@@ -15,14 +15,16 @@ import { lineOfProduct, packagingPerLine } from '../utils/calc.js'
 
 // "¿Cómo nos conoció?": la web lo pregunta en el checkout (cliente.comoNosConociste) y en Ventas se carga a mano (venta.origen).
 // Mismos valores que sanzo-web/data/products.ts (comoNosConociste).
+// emoji y color: para verlo de un vistazo en Ventas y en Pedidos web.
 export const ORIGENES = [
-  { valor: 'anuncio', texto: 'Anuncio' },
-  { valor: 'instagram', texto: 'Instagram' },
-  { valor: 'tiktok', texto: 'TikTok' },
-  { valor: 'recomendacion', texto: 'Recomendación' },
-  { valor: 'mercadolibre', texto: 'Mercado Libre' },
-  { valor: 'otro', texto: 'Otro' },
+  { valor: 'anuncio', texto: 'Anuncio', emoji: '📣', color: '#c0622d' },
+  { valor: 'instagram', texto: 'Instagram', emoji: '📸', color: '#a4407a' },
+  { valor: 'tiktok', texto: 'TikTok', emoji: '🎵', color: '#2f2f2f' },
+  { valor: 'recomendacion', texto: 'Recomendación', emoji: '🤝', color: '#4f7a3a' },
+  { valor: 'mercadolibre', texto: 'Mercado Libre', emoji: '🟡', color: '#9a7a12' },
+  { valor: 'otro', texto: 'Otro', emoji: '✨', color: '#6b6158' },
 ]
+export const origenDe = (valor) => ORIGENES.find((o) => o.valor === valor)
 
 export const RINDE_LINES = [
   { key: 'chapitas', label: 'Chapitas' },
