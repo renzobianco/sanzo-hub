@@ -488,16 +488,27 @@ function VistaChapita({
 
   // Todo en partes del ancho del recorte (1 = todo el ancho).
   const zAlto = (z.alto * alto) / ancho;
-  const altoFoto = foto ? zAlto * (hayTexto ? 0.58 : 0.95) : 0;
-  const anchoFoto = foto ? Math.min(z.ancho * 0.85, altoFoto) : 0;
+  // Con imagen y texto (Santino, 2026-12-03): la imagen es lo principal, abajo el nombre y más chico el teléfono.
+  // En las chapitas anchas (huesito) la imagen va a la izquierda y el texto a la derecha, así nada queda diminuto.
+  // El corazón tiene poco lugar: un poco más grande todo.
+  const conTexto = foto && hayTexto;
+  const alLado = conTexto && ancho > alto;
+  const extra = t.id === "Corazón" ? 1.12 : 1;
+  const altoFoto = !foto ? 0 : !hayTexto ? zAlto * 0.95 : alLado ? Math.min(zAlto * 1.05, z.ancho * 0.45) : zAlto * 0.58 * extra;
+  const anchoFoto = foto ? Math.min(z.ancho * (alLado ? 0.45 : 0.95), altoFoto * (alLado ? 1 : 1.05)) : 0;
+  const anchoTexto = alLado ? z.ancho - anchoFoto - 0.02 : z.ancho;
   const altoTexto = foto ? zAlto * 0.4 : zAlto;
-  // El tamaño de siempre por lo que eligió (0,5 a 2), sin pasar los bordes de la chapita.
-  const tamNombre = Math.min(
+  // El tamaño de siempre (fijo en 120 %), sin pasar los bordes de la chapita.
+  const tamNombre = conTexto
+    ? Math.min(zAlto * (alLado ? 0.42 : 0.22 * extra), anchoTexto / (Math.max(lineaNombre.length, 2) * 0.56))
+    : Math.min(
     Math.min(altoTexto * (lineaTel ? 0.42 : 0.55), z.ancho / (Math.max(lineaNombre.length, 3) * 0.6)) * tamLetra,
     altoTexto * (lineaTel ? 0.6 : 0.9),
     z.ancho / (Math.max(lineaNombre.length, 2) * 0.56),
   );
-  const tamTel = Math.min(
+  const tamTel = conTexto
+    ? Math.min(zAlto * (alLado ? 0.2 : 0.11 * extra), anchoTexto / (Math.max(lineaTel.length, 6) * 0.55))
+    : Math.min(
     Math.min(altoTexto * (lineaNombre ? 0.2 : 0.3), z.ancho / (Math.max(lineaTel.length, 6) * 0.56)) * tamLetra,
     altoTexto * (lineaNombre ? 0.3 : 0.5),
     z.ancho / (Math.max(lineaTel.length, 6) * 0.52),
@@ -517,12 +528,12 @@ function VistaChapita({
     >
       <Image key={t.id} src={t.recorte.src} alt={`Chapita ${t.texto}`} fill sizes="(min-width: 640px) 40vw, 70vw" className="animate-fundido object-contain" priority />
       <div
-        className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center text-center leading-[1.1]"
+        className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center text-center leading-[1.1] ${alLado ? "flex-row" : "flex-col"}`}
         style={{
           left: `${z.x * 100}%`,
           top: `${z.y * 100}%`,
           width: cqw(z.ancho),
-          gap: cqw(zAlto * 0.04),
+          gap: cqw(alLado ? 0.02 : conTexto ? zAlto * 0.02 : zAlto * 0.04),
           // Grabado láser sobre acero: gris casi negro, mate y nítido (como las chapitas reales).
           color: "rgba(30, 28, 27, 0.88)",
           textShadow: "0 0 0.4px rgba(30,28,27,0.6)",
@@ -531,22 +542,24 @@ function VistaChapita({
       >
         {foto && (
           <span
-            className="flex aspect-square items-center justify-center rounded-full border border-dashed text-center leading-none"
+            className="flex aspect-square shrink-0 items-center justify-center rounded-full border border-dashed text-center leading-none"
             style={{ width: cqw(anchoFoto), borderColor: "rgba(30, 28, 27, 0.55)", fontSize: cqw(anchoFoto * 0.16) }}
           >
             Tu imagen
           </span>
         )}
-        {lineaNombre && (
-          <span className="whitespace-nowrap" style={{ fontSize: cqw(tamNombre), fontFamily: fam, fontWeight: peso, letterSpacing: mayusculas ? "0.06em" : undefined }}>
-            {mayusculas ? lineaNombre.toUpperCase() : lineaNombre}
-          </span>
-        )}
-        {lineaTel && (
-          <span className="whitespace-nowrap tracking-[0.04em]" style={{ fontSize: cqw(tamTel) }}>
-            {lineaTel}
-          </span>
-        )}
+        <span className={`flex flex-col ${alLado ? "items-start text-left" : "items-center"}`} style={{ gap: cqw(zAlto * 0.03) }}>
+          {lineaNombre && (
+            <span className="whitespace-nowrap" style={{ fontSize: cqw(tamNombre), fontFamily: fam, fontWeight: peso, letterSpacing: mayusculas ? "0.06em" : undefined }}>
+              {mayusculas ? lineaNombre.toUpperCase() : lineaNombre}
+            </span>
+          )}
+          {lineaTel && (
+            <span className="whitespace-nowrap tracking-[0.04em]" style={{ fontSize: cqw(tamTel) }}>
+              {lineaTel}
+            </span>
+          )}
+        </span>
       </div>
     </div>
   );
