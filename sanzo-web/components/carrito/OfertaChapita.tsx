@@ -494,9 +494,9 @@ function VistaChapita({
   const conTexto = foto && hayTexto;
   const alLado = conTexto && ancho > alto;
   const extra = t.id === "Corazón" ? 1.12 : 1;
-  const altoFoto = !foto ? 0 : !hayTexto ? zAlto * 0.95 : alLado ? Math.min(zAlto * 1.05, z.ancho * 0.45) : zAlto * 0.58 * extra;
+  const altoFoto = !foto ? 0 : !hayTexto ? zAlto * 0.95 : alLado ? Math.min(zAlto * 0.9, z.ancho * 0.38) : zAlto * 0.58 * extra;
   const anchoFoto = foto ? Math.min(z.ancho * (alLado ? 0.45 : 0.95), altoFoto * (alLado ? 1 : 1.05)) : 0;
-  const anchoTexto = alLado ? z.ancho - anchoFoto - 0.02 : z.ancho;
+  const anchoTexto = alLado ? z.ancho - anchoFoto - 0.06 : z.ancho;
   const altoTexto = foto ? zAlto * 0.4 : zAlto;
   // El tamaño de siempre (fijo en 120 %), sin pasar los bordes de la chapita.
   const tamNombre = conTexto
@@ -533,7 +533,7 @@ function VistaChapita({
           left: `${z.x * 100}%`,
           top: `${z.y * 100}%`,
           width: cqw(z.ancho),
-          gap: cqw(alLado ? 0.02 : conTexto ? zAlto * 0.02 : zAlto * 0.04),
+          gap: cqw(alLado ? 0.05 : conTexto ? zAlto * 0.02 : zAlto * 0.04),
           // Grabado láser sobre acero: gris casi negro, mate y nítido (como las chapitas reales).
           color: "rgba(30, 28, 27, 0.88)",
           textShadow: "0 0 0.4px rgba(30,28,27,0.6)",
@@ -548,7 +548,7 @@ function VistaChapita({
             Tu imagen
           </span>
         )}
-        <span className={`flex flex-col ${alLado ? "items-start text-left" : "items-center"}`} style={{ gap: cqw(zAlto * 0.03) }}>
+        <span className={`flex flex-col items-center`} style={{ gap: cqw(zAlto * 0.03) }}>
           {lineaNombre && (
             <span className="whitespace-nowrap" style={{ fontSize: cqw(tamNombre), fontFamily: fam, fontWeight: peso, letterSpacing: mayusculas ? "0.06em" : undefined }}>
               {mayusculas ? lineaNombre.toUpperCase() : lineaNombre}
