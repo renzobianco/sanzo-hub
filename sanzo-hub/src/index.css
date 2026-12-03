@@ -5329,3 +5329,5 @@ h2 { letter-spacing: -0.015em; }
 .grabado-listo { background: transparent; padding: 0; gap: 6px 10px; }
 .grabado-listo svg { width: 14px; height: 14px; }
 .grabado-listo-item a { font-size: inherit; }
+/* La miniatura de la imagen lista para grabar va pegada al dibujo: sin cuadrado ni fondo alrededor. */
+.grabado-listo .item-imagen-cliente img { width: auto; height: 56px; max-width: 140px; object-fit: contain; background: transparent; border: 0; border-radius: 0; }
