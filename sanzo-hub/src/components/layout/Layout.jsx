@@ -6,6 +6,7 @@ import { BrandMark, IconDownload, IconUpload, IconMore, IconX, IconLogout, IconA
 import { fmtDateTime, fmtNum } from '../../utils/format.js'
 import { supabase, MEDIA_BUCKET } from '../../lib/supabase.js'
 import { TEMAS, temaGuardado, elegirTema } from '../../lib/tema.js'
+import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
 
 // ---------- Sidebar (desktop) ----------
 export function Sidebar({ items, current, onNavigate, onEditMenu }) {
@@ -182,6 +183,8 @@ export function TopBar({ title, accent }) {
             <IconRefresh style={{ width: 12, height: 12 }} /> <span className="hide-mobile">Sin conexión</span>
           </span>
         )}
+        <BotonAviso />
+        <AvisoVentas />
         <BotonTema />
         <Avatar src={partner?.photo} name={partner?.name || '?'} onClick={() => setMenu(true)} />
       </div>
@@ -336,6 +339,63 @@ export function useDocumentTitle(title) {
   useEffect(() => {
     document.title = title ? `${title} · Sanzo Hub` : 'Sanzo Hub'
   }, [title])
+}
+
+/** Mira los pedidos de la web en vivo: si entra uno nuevo o se paga, suena y avisa en la compu. */
+function AvisoVentas() {
+  const { state } = useApp()
+  const visto = useRef(null) // Map id → estado; null hasta la primera carga
+  useEffect(() => {
+    habilitarSonido()
+  }, [])
+  useEffect(() => {
+    const pedidos = state.webOrders || []
+    if (visto.current === null) {
+      if (pedidos.length) visto.current = new Map(pedidos.map((o) => [o.id, o.estado]))
+      return
+    }
+    for (const o of pedidos) {
+      const antes = visto.current.get(o.id)
+      visto.current.set(o.id, o.estado)
+      if (!avisoPrendido()) continue
+      const quien = o.cliente?.nombre ? ` de ${o.cliente.nombre}` : ''
+      const monto = o.total ? ` · $${Math.round(o.total).toLocaleString('es-AR')}` : ''
+      const texto = `${o.numero || ''}${quien}${monto}`
+      if (antes === undefined) {
+        const pagado = o.estado === 'pagado'
+        sonarVenta(pagado)
+        notificar(pagado ? '¡Venta pagada en la web!' : 'Nuevo pedido en la web', texto)
+      } else if (antes !== 'pagado' && o.estado === 'pagado') {
+        sonarVenta(true)
+        notificar('¡Venta pagada en la web!', texto)
+      }
+    }
+  }, [state.webOrders])
+  return null
+}
+
+/** 🔔 / 🔕: prende o apaga el sonido de ventas en esta compu. Al prenderlo pide permiso para notificar. */
+function BotonAviso() {
+  const [on, setOn] = useState(avisoPrendido)
+  return (
+    <button
+      type="button"
+      className="btn btn-ghost btn-sm"
+      title={on ? 'Suena cuando entra una venta en la web (tocá para silenciar)' : 'Sonido de ventas apagado (tocá para prender)'}
+      aria-label={on ? 'Silenciar aviso de ventas' : 'Prender aviso de ventas'}
+      onClick={() => {
+        const nuevo = !on
+        prenderAviso(nuevo)
+        setOn(nuevo)
+        if (nuevo) {
+          pedirPermisoNotificaciones()
+          sonarVenta()
+        }
+      }}
+    >
+      {on ? '🔔' : '🔕'}
+    </button>
+  )
 }
 
 /** Botón rápido en la barra de arriba: pasa de claro a oscuro y al revés. */

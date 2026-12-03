@@ -48,6 +48,9 @@ async function pagos() {
         pedido: p.external_reference || '',
         detalle: p.description || '',
         medio: p.payment_method_id || '',
+        // regular_payment = cobro de una venta (web o ML). Las transferencias que entran (money_transfer,
+        // account_fund) no son liquidaciones de ventas.
+        tipo: p.operation_type || '',
       })
     }
     if ((r.results || []).length < 100) break

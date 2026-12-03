@@ -19,7 +19,9 @@ export default function MercadoPagoCard({ tint }) {
   }, [])
 
   const hoy = todayISO()
-  const pendientes = (d?.pagos || []).filter((p) => !p.liberado && p.liberaEl)
+  // Solo cobros de ventas: sin transferencias que entran ni plata que movemos nosotros.
+  const cobros = (d?.pagos || []).filter((p) => !p.tipo || p.tipo === 'regular_payment')
+  const pendientes = cobros.filter((p) => !p.liberado && p.liberaEl)
   const aLiberar = pendientes.reduce((a, p) => a + p.neto, 0)
   // Agrupado por día de liberación, del más cercano al más lejano.
   const porDia = new Map()
@@ -33,9 +35,9 @@ export default function MercadoPagoCard({ tint }) {
   const dias = [...porDia.values()].sort((a, b) => a.dia.localeCompare(b.dia))
   const cuando = (dia) => (dia === hoy ? 'Hoy' : dia === addDays(hoy, 1) ? 'Mañana' : fmtDate(dia).slice(0, 5))
   // Últimos cobros, como "Últimas actividades" de Mercado Pago.
-  const ultimos = [...(d?.pagos || [])].filter((p) => p.monto > 0).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 5)
+  const ultimos = [...cobros].filter((p) => p.monto > 0).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 5)
   const horaODia = (iso) => (String(iso).slice(0, 10) === hoy ? new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : fmtDate(String(iso).slice(0, 10)).slice(0, 5))
-  const liberado7 = (d?.pagos || []).filter((p) => p.liberado && p.liberaEl && p.liberaEl.slice(0, 10) >= addDays(hoy, -6)).reduce((a, p) => a + p.neto, 0)
+  const liberado7 = cobros.filter((p) => p.liberado && p.liberaEl && p.liberaEl.slice(0, 10) >= addDays(hoy, -6)).reduce((a, p) => a + p.neto, 0)
 
   return (
     <div className={`card mt-24 mp-card ${tint.className}`} style={tint.style}>
@@ -104,7 +106,7 @@ export default function MercadoPagoCard({ tint }) {
                 <a className="small" href="https://www.mercadopago.com.ar/activities" target="_blank" rel="noreferrer">Ver todas ↗</a>
               </div>
               {ultimos.map((p) => (
-                <a key={p.id} className="mp-act" href={`https://www.mercadopago.com.ar/activities/detail/payment-${p.id}`} target="_blank" rel="noreferrer">
+                <a key={p.id} className="mp-act" href="https://www.mercadopago.com.ar/activities" title="Abre la actividad de Mercado Pago (buscá la operación por su número)" target="_blank" rel="noreferrer">
                   <span className="mp-act-cuando">{horaODia(p.fecha)}</span>
                   <span className="mp-act-icono" aria-hidden="true">🛍</span>
                   <span className="mp-act-texto">
