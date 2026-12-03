@@ -43,7 +43,9 @@ export default function Dashboard({ navigate }) {
   // Período elegido en Neto por combo: el gráfico de ventas, el del neto y la fila de totales muestran lo mismo.
   const [mes, setMes] = useState('actual')
   const [vista, setVista] = useState('mes')
-  const per = periodoDe(mes, vista, today)
+  // Histórico: desde la primera venta cargada.
+  const primeraVenta = useMemo(() => sales.reduce((a, s) => (s.date && s.date < a ? s.date : a), today), [sales, today])
+  const per = periodoDe(mes, vista, today, primeraVenta)
   // Meta no puede traer días que todavía no pasaron.
   const hastaHoy = per.to > today ? today : per.to
   const usaActual = vista === 'mes' && per.mk === per.curMk
@@ -714,13 +716,14 @@ const mesNombre = (k) => MONTHS_ES[Number(k.slice(5, 7)) - 1]
 
 /**
  * Período elegido en Neto por combo (lo usa también el gráfico de abajo, así muestran lo mismo).
- * mes: 'actual' | 'anterior'. vista: 'hoy' | 'mes' | 0..3 (semana I a IV).
+ * mes: 'actual' | 'anterior'. vista: 'hoy' | 'mes' | 'todo' (histórico, desde la primera venta) | 0..3 (semana I a IV).
  */
-function periodoDe(mes, vista, today) {
+function periodoDe(mes, vista, today, desde = SANZO_FOUNDED_DATE) {
   const prevMk = prevMonthKey(today)
   const curMk = today.slice(0, 7)
-  const mk = vista === 'hoy' ? curMk : mes === 'actual' ? curMk : prevMk
+  const mk = vista === 'hoy' || vista === 'todo' ? curMk : mes === 'actual' ? curMk : prevMk
   if (vista === 'hoy') return { from: today, to: today, titulo: 'Hoy', mk, curMk, prevMk }
+  if (vista === 'todo') return { from: desde, to: today, titulo: `Histórico (desde el ${fmtDate(desde)})`, mk, curMk, prevMk }
   if (vista === 'mes') return { from: `${mk}-01`, to: `${mk}-${dd(lastDayOf(mk))}`, titulo: mk === curMk ? 'Este mes' : `Mes anterior (${mesNombre(mk)})`, mk, curMk, prevMk }
   const w = weekRange(mk, vista)
   return { from: w.from, to: w.to, titulo: `Semana ${ROMANOS[vista]} de ${mesNombre(mk)} (${w.d1} al ${w.d2})`, mk, curMk, prevMk }
@@ -776,8 +779,9 @@ function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate }) {
             ))}
           </select>
           {chip(vista === 'hoy', () => setVista('hoy'), 'Hoy')}
-          {chip(vista !== 'hoy' && mes === 'actual', () => { setMes('actual'); if (vista === 'hoy' || semanaFutura(vista)) setVista('mes') }, 'Este mes')}
-          {chip(vista !== 'hoy' && mes === 'anterior', () => { setMes('anterior'); if (vista === 'hoy') setVista('mes') }, mesCap(prevMk))}
+          {chip(vista !== 'hoy' && vista !== 'todo' && mes === 'actual', () => { setMes('actual'); if (vista === 'hoy' || vista === 'todo' || semanaFutura(vista)) setVista('mes') }, 'Este mes')}
+          {chip(vista !== 'hoy' && vista !== 'todo' && mes === 'anterior', () => { setMes('anterior'); if (vista === 'hoy' || vista === 'todo') setVista('mes') }, mesCap(prevMk))}
+          {chip(vista === 'todo', () => setVista('todo'), 'Histórico')}
           <span style={{ width: 1, alignSelf: 'stretch', background: 'var(--border, #e5ddd3)', margin: '0 4px' }} />
           {ROMANOS.map((r, i) =>
             chip(vista === i, () => setVista(vista === i ? 'mes' : i), `Sem ${r}`, vista !== 'hoy' && semanaFutura(i)),
@@ -820,7 +824,7 @@ function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate }) {
             )}
             {!solo && (
             <tr className="lineas-sub">
-              <td>{vista === 'hoy' ? 'Otros gastos de hoy' : vista === 'mes' ? 'Otros gastos del mes' : 'Otros gastos de la semana'}</td>
+              <td>{vista === 'hoy' ? 'Otros gastos de hoy' : vista === 'mes' ? 'Otros gastos del mes' : vista === 'todo' ? 'Otros gastos (todos)' : 'Otros gastos de la semana'}</td>
               <td colSpan={5} className="small muted">Envíos, apps, comisiones, etc. (sin stock ni packaging, que ya van arriba)</td>
               <td className="num neg">{money(m.gastosOperativos, true)}</td>
             </tr>
