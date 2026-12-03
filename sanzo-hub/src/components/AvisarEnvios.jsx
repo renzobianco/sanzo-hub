@@ -1,29 +1,123 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
+import { Segmented } from './ui/Primitives.jsx'
 import { IconCheck } from './ui/Icons.jsx'
-import { fmtDate, todayISO } from '../utils/format.js'
+import { fmtDate, todayISO, addDays, parseISO } from '../utils/format.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
-import { mensajeSeguimiento, mandarMailSeguimiento } from '../lib/seguimiento.js'
+import { mensajeSeguimiento, mensajeRetiroListo, mandarMailSeguimiento } from '../lib/seguimiento.js'
 import { bajarRotulo, leerSeguimiento, esCodigoCorreo } from '../lib/rotulos.js'
 
-const DIAS = 30 // los ya avisados de hace más de un mes no se muestran
+const DIAS = 30 // los ya avisados (o ya retirados) de hace más de un mes no se muestran
+// Los retiros recién pasan por Seguimiento desde que existe la pestaña: los marcados antes ya los habían retirado.
+const RETIROS_DESDE = '2026-12-02'
 const haceDias = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
 const quien = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
 const dia = (iso) => fmtDate(iso).slice(0, 5)
 
-/** Despachados por correo que salen en la pestaña Seguimiento: los sin avisar y los avisados del último mes. */
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+/** "Hoy", "Ayer", "Lunes 30 de noviembre". */
+function tituloDia(iso) {
+  const hoy = todayISO()
+  if (!iso) return 'Sin fecha'
+  if (iso === hoy) return 'Hoy'
+  if (iso === addDays(hoy, -1)) return 'Ayer'
+  const d = parseISO(iso)
+  if (!d) return 'Sin fecha'
+  const t = `${DIAS_SEMANA[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
+/** Cuántos días pasaron desde esa fecha: "hoy", "ayer", "hace 5 días". */
+function hace(iso) {
+  const d = parseISO(iso)
+  if (!d) return ''
+  const n = Math.round((parseISO(todayISO()) - d) / 86400000)
+  return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días`
+}
+
+/** Despachados por correo que salen en Seguimiento → Envíos: los sin avisar y los avisados del último mes. */
 export function paraSeguimiento(compras) {
   return compras.filter(
     (g) => g.despachada && !g.destino?.retira && !g.destino?.ml && !g.seguimientoOculto && (!g.avisadoSeguimiento || (g.despachadaEl || '') >= haceDias(DIAS)),
   )
 }
 
+/** Listos para retirar en persona (Seguimiento → Retiros): los que faltan retirar y los retirados del último mes. */
+export function paraRetiro(compras) {
+  return compras.filter(
+    (g) => g.despachada && g.destino?.retira && !g.seguimientoOculto && (g.despachadaEl || '') >= RETIROS_DESDE && (!g.retiradoEl || g.retiradoEl >= haceDias(DIAS)),
+  )
+}
+
+const envioSinAvisar = (g) => g.seguimiento && !g.avisadoSeguimiento
+const retiroSinAvisar = (g) => !g.avisadoRetiro && !g.retiradoEl
+
+/** Para el número de la pestaña: envíos con código sin avisar + retiros sin avisar. */
+export function cuantosSinAvisar(compras) {
+  return paraSeguimiento(compras).filter(envioSinAvisar).length + paraRetiro(compras).filter(retiroSinAvisar).length
+}
+
+/** Agrupa por el día en que se despachó (lo más nuevo arriba); dentro de cada día, primero los que faltan avisar. */
+function porDia(lista, falta) {
+  const dias = new Map()
+  for (const g of lista) {
+    const d = g.despachadaEl || ''
+    if (!dias.has(d)) dias.set(d, [])
+    dias.get(d).push(g)
+  }
+  return [...dias.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([fecha, gs]) => ({ fecha, compras: gs.sort((a, b) => Number(falta(b)) - Number(falta(a))) }))
+}
+
+/** Título de cada día: grande, con hace cuánto y cuántos faltan avisar. */
+function CabezaDia({ fecha, compras, falta, verbo }) {
+  const faltan = compras.filter(falta).length
+  return (
+    <div className="ventas-dia seguimiento-dia">
+      <span className="ventas-dia-titulo">{tituloDia(fecha)}</span>
+      <span className="muted small">
+        {fecha ? `${verbo} el ${fmtDate(fecha)}` : ''}
+        {fecha && hace(fecha) !== 'hoy' && hace(fecha) !== 'ayer' ? ` · ${hace(fecha)}` : ''} · {compras.length} {compras.length === 1 ? 'pedido' : 'pedidos'}
+      </span>
+      <span className={`aviso-pill ${faltan ? 'no' : 'si'}`}>{faltan ? `${faltan} sin avisar` : <><IconCheck /> Todos avisados</>}</span>
+    </div>
+  )
+}
+
 /**
- * Pestaña Seguimiento de Ventas: cuando dejan los paquetes en el Correo, desde acá se le avisa a cada
- * cliente su código, por mail (lo manda la web solo) o por WhatsApp (se abre ya escrito). Subir el
- * rótulo no avisa nada. `compras`: todas las compras (armarCompras). `onCambio(g, patch)`: guarda en la venta.
+ * Pestaña Seguimiento de Ventas, en dos: Envíos (por correo, con su código) y Retiros (en persona, se le
+ * avisa que ya está listo y se le pide día y hora). `compras`: todas las compras (armarCompras).
+ * `onCambio(g, patch)`: guarda en la venta.
  */
 export default function AvisarEnvios({ compras, onCambio }) {
+  const envios = paraSeguimiento(compras)
+  const retiros = paraRetiro(compras)
+  const enviosFaltan = envios.filter(envioSinAvisar).length
+  const retirosFaltan = retiros.filter(retiroSinAvisar).length
+  // Arranca en la que tiene algo pendiente.
+  const [tipo, setTipo] = useState(() => (!enviosFaltan && retirosFaltan ? 'retiros' : 'envios'))
+  return (
+    <div className="seguimientos">
+      <div className="seguimientos-tipo">
+        <Segmented
+          value={tipo}
+          onChange={setTipo}
+          options={[
+            { value: 'envios', label: `📦 Envíos${enviosFaltan ? ` (${enviosFaltan})` : ''}` },
+            { value: 'retiros', label: `🤝 Retiros en persona${retirosFaltan ? ` (${retirosFaltan})` : ''}` },
+          ]}
+        />
+      </div>
+      {tipo === 'envios' ? <Envios compras={compras} lista={envios} onCambio={onCambio} /> : <Retiros lista={retiros} onCambio={onCambio} />}
+    </div>
+  )
+}
+
+/** Envíos por correo: se le avisa a cada cliente su código, por mail (lo manda la web solo) o por WhatsApp. */
+function Envios({ compras, lista, onCambio }) {
   const { notify } = useApp()
   const [elegidos, setElegidos] = useState(new Set())
   const [mandando, setMandando] = useState(new Set()) // keys con el mail saliendo
@@ -48,7 +142,6 @@ export default function AvisarEnvios({ compras, onCambio }) {
     }
   }, [compras, onCambio])
 
-  const lista = paraSeguimiento(compras).sort((a, b) => !!a.avisadoSeguimiento - !!b.avisadoSeguimiento || (b.despachadaEl || '').localeCompare(a.despachadaEl || ''))
   const puedeMail = (g) => esCodigoCorreo(g.seguimiento) && g.email && g.pedido?.numero
   const conMail = lista.filter((g) => puedeMail(g) && !g.avisadoMail)
   const aMandar = conMail.filter((g) => elegidos.has(g.key))
@@ -108,7 +201,7 @@ export default function AvisarEnvios({ compras, onCambio }) {
   }
 
   return (
-    <div className="seguimientos">
+    <>
       <div className="rotulos-cabeza seguimientos-cabeza">
         {conMail.length > 0 && (
           <input type="checkbox" className="rotulo-check" checked={todos} onChange={() => setElegidos(new Set(todos ? [] : conMail.map((g) => g.key)))} title={todos ? 'No elegir ninguno' : 'Elegir todos'} />
@@ -123,69 +216,173 @@ export default function AvisarEnvios({ compras, onCambio }) {
         )}
       </div>
 
-      <div className="rotulos-lista">
-        {lista.map((g) => {
-          const wa = g.seguimiento && linkWhatsapp(g.celular, mensajeSeguimiento(g))
-          return (
-            <div key={g.key} className={`rotulo seguimiento-fila ${g.avisadoSeguimiento ? 'impreso' : ''}`}>
-              <input
-                type="checkbox"
-                className="rotulo-check"
-                checked={elegidos.has(g.key)}
-                disabled={!puedeMail(g) || !!g.avisadoMail}
-                onChange={() => alternar(g)}
-                title={g.avisadoMail ? 'Ya le llegó el mail' : puedeMail(g) ? 'Mandarle mail' : 'Sin mail o sin código'}
-              />
-              <div className="rotulo-quien">
-                <b>{quien(g)}</b>
-                {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
-                {g.rotuloDeOtro && <div className="rotulo-de-otro">El rótulo que subiste parece de otra persona: cambialo en Despachadas</div>}
-                <div className="muted small">
-                  {g.seguimiento || (g.rotulo && !g.rotuloDeOtro ? 'Leyendo el código del rótulo…' : 'Sin código')}
-                  {g.despachadaEl ? ` · despachado ${dia(g.despachadaEl)}` : ''}
-                  {g.avisadoMail ? ` · mail ✓ ${dia(g.avisadoMail)}` : ''}
-                  {g.avisadoWa ? ` · WhatsApp ✓ ${dia(g.avisadoWa)}` : ''}
-                  {!g.avisadoSeguimiento && g.seguimiento ? ' · sin avisar' : ''}
-                </div>
-              </div>
-              {g.seguimiento ? (
-                <>
-                  <button className="btn btn-sm btn-ghost" onClick={() => copiar(g)} title="Copiar el mensaje con el código para pegarlo donde quieras">
-                    {copiado === g.key ? <><IconCheck /> Copiado</> : 'Copiar mensaje'}
-                  </button>
-                  {wa ? (
-                    <a className={`btn btn-sm ${g.avisadoWa ? 'btn-ghost' : 'wa-aviso'}`} href={wa} target="_blank" rel="noreferrer" onClick={() => whatsapp(g)}>
-                      {g.avisadoWa ? 'WhatsApp otra vez' : 'WhatsApp'}
-                    </a>
-                  ) : (
-                    <span className="muted small">sin celular</span>
-                  )}
-                  {puedeMail(g) ? (
-                    <button className={`btn btn-sm ${g.avisadoMail ? 'btn-ghost' : ''}`} disabled={mandando.has(g.key)} onClick={() => mails([g])}>
-                      {mandando.has(g.key) ? 'Mandando…' : g.avisadoMail ? 'Mail otra vez' : 'Mail'}
-                    </button>
-                  ) : (
-                    <span className="muted small">sin mail</span>
-                  )}
-                </>
-              ) : (
-                <>
+      {porDia(lista, envioSinAvisar).map((d) => (
+        <section key={d.fecha} className="seguimiento-seccion">
+          <CabezaDia fecha={d.fecha} compras={d.compras} falta={envioSinAvisar} verbo="despachado" />
+          <div className="rotulos-lista">
+            {d.compras.map((g) => {
+              const wa = g.seguimiento && linkWhatsapp(g.celular, mensajeSeguimiento(g))
+              return (
+                <div key={g.key} className={`rotulo seguimiento-fila ${g.avisadoSeguimiento ? 'impreso' : ''}`}>
                   <input
-                    className="input seguimiento-input"
-                    placeholder="Código (o subí el rótulo en Despachadas)"
-                    value={codigos[g.key] || ''}
-                    onChange={(e) => setCodigos({ ...codigos, [g.key]: e.target.value })}
-                    onKeyDown={(e) => e.key === 'Enter' && guardarCodigo(g)}
+                    type="checkbox"
+                    className="rotulo-check"
+                    checked={elegidos.has(g.key)}
+                    disabled={!puedeMail(g) || !!g.avisadoMail}
+                    onChange={() => alternar(g)}
+                    title={g.avisadoMail ? 'Ya le llegó el mail' : puedeMail(g) ? 'Mandarle mail' : 'Sin mail o sin código'}
                   />
-                  <button className="btn btn-sm" disabled={!(codigos[g.key] || '').trim()} onClick={() => guardarCodigo(g)}>
-                    <IconCheck /> Guardar
-                  </button>
-                </>
-              )}
-            </div>
-          )
-        })}
+                  <div className="rotulo-quien">
+                    <div className="seguimiento-nombre">
+                      <b>{quien(g)}</b>
+                      {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
+                      {g.avisadoSeguimiento ? (
+                        <span className="aviso-pill si">
+                          <IconCheck /> Avisado{g.avisadoWa ? ` por WhatsApp ${dia(g.avisadoWa)}` : ''}{g.avisadoMail ? `${g.avisadoWa ? ' y' : ''} por mail ${dia(g.avisadoMail)}` : ''}
+                        </span>
+                      ) : (
+                        g.seguimiento && <span className="aviso-pill no">Sin avisar</span>
+                      )}
+                    </div>
+                    {g.rotuloDeOtro && <div className="rotulo-de-otro">El rótulo que subiste parece de otra persona: cambialo en Despachadas</div>}
+                    <div className="muted small">
+                      {g.seguimiento || (g.rotulo && !g.rotuloDeOtro ? 'Leyendo el código del rótulo…' : 'Sin código')}
+                      {g.date ? ` · compró ${hace(g.date)}` : ''}
+                    </div>
+                  </div>
+                  {g.seguimiento ? (
+                    <>
+                      <button className="btn btn-sm btn-ghost" onClick={() => copiar(g)} title="Copiar el mensaje con el código para pegarlo donde quieras">
+                        {copiado === g.key ? <><IconCheck /> Copiado</> : 'Copiar mensaje'}
+                      </button>
+                      {wa ? (
+                        <a className={`btn btn-sm ${g.avisadoWa ? 'btn-ghost' : 'wa-aviso'}`} href={wa} target="_blank" rel="noreferrer" onClick={() => whatsapp(g)}>
+                          {g.avisadoWa ? 'WhatsApp otra vez' : 'WhatsApp'}
+                        </a>
+                      ) : (
+                        <span className="muted small">sin celular</span>
+                      )}
+                      {puedeMail(g) ? (
+                        <button className={`btn btn-sm ${g.avisadoMail ? 'btn-ghost' : ''}`} disabled={mandando.has(g.key)} onClick={() => mails([g])}>
+                          {mandando.has(g.key) ? 'Mandando…' : g.avisadoMail ? 'Mail otra vez' : 'Mail'}
+                        </button>
+                      ) : (
+                        <span className="muted small">sin mail</span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <input
+                        className="input seguimiento-input"
+                        placeholder="Código (o subí el rótulo en Despachadas)"
+                        value={codigos[g.key] || ''}
+                        onChange={(e) => setCodigos({ ...codigos, [g.key]: e.target.value })}
+                        onKeyDown={(e) => e.key === 'Enter' && guardarCodigo(g)}
+                      />
+                      <button className="btn btn-sm" disabled={!(codigos[g.key] || '').trim()} onClick={() => guardarCodigo(g)}>
+                        <IconCheck /> Guardar
+                      </button>
+                    </>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      ))}
+    </>
+  )
+}
+
+/** Retiros en persona: se le avisa que ya está listo y se le pide día y hora; cuando viene, "Ya lo retiró". */
+function Retiros({ lista, onCambio }) {
+  const { notify } = useApp()
+  const [copiado, setCopiado] = useState('')
+  const copiar = async (g) => {
+    try {
+      await navigator.clipboard.writeText(mensajeRetiroListo(g))
+      setCopiado(g.key)
+      setTimeout(() => setCopiado((k) => (k === g.key ? '' : k)), 2000)
+    } catch {
+      notify('No se pudo copiar', 'error')
+    }
+  }
+
+  if (!lista.length) {
+    return (
+      <div className="muted small" style={{ padding: '18px 4px' }}>
+        No hay retiros para avisar. Cuando marques como listo un pedido que retira en persona, aparece acá para mandarle el mensaje.
       </div>
-    </div>
+    )
+  }
+
+  return (
+    <>
+      <div className="rotulos-cabeza seguimientos-cabeza">
+        <span className="muted small">Ya están listos: mandale el WhatsApp para que te confirme qué día y a qué hora viene. Cuando lo retire, tocá «Ya lo retiró».</span>
+      </div>
+      {porDia(lista, retiroSinAvisar).map((d) => (
+        <section key={d.fecha} className="seguimiento-seccion">
+          <CabezaDia fecha={d.fecha} compras={d.compras} falta={retiroSinAvisar} verbo="listo" />
+          <div className="rotulos-lista">
+            {d.compras.map((g) => {
+              const wa = linkWhatsapp(g.celular, mensajeRetiroListo(g))
+              return (
+                <div key={g.key} className={`rotulo seguimiento-fila ${g.retiradoEl ? 'impreso' : ''}`}>
+                  <div className="rotulo-quien">
+                    <div className="seguimiento-nombre">
+                      <b>{quien(g)}</b>
+                      {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
+                      {g.retiradoEl ? (
+                        <span className="aviso-pill retirado">
+                          <IconCheck /> Retirado {dia(g.retiradoEl)}
+                        </span>
+                      ) : g.avisadoRetiro ? (
+                        <span className="aviso-pill si">
+                          <IconCheck /> Avisado {dia(g.avisadoRetiro)}
+                        </span>
+                      ) : (
+                        <span className="aviso-pill no">Sin avisar</span>
+                      )}
+                    </div>
+                    <div className="muted small">
+                      {g.destino?.linea || 'Retira en persona'}
+                      {g.date ? ` · compró ${hace(g.date)}` : ''}
+                    </div>
+                  </div>
+                  {!g.retiradoEl && (
+                    <>
+                      <button className="btn btn-sm btn-ghost" onClick={() => copiar(g)} title="Copiar el mensaje para pegarlo donde quieras">
+                        {copiado === g.key ? <><IconCheck /> Copiado</> : 'Copiar mensaje'}
+                      </button>
+                      {wa ? (
+                        <a
+                          className={`btn btn-sm ${g.avisadoRetiro ? 'btn-ghost' : 'wa-aviso'}`}
+                          href={wa}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={() => onCambio(g, { avisadoRetiro: g.avisadoRetiro || todayISO() })}
+                        >
+                          {g.avisadoRetiro ? 'WhatsApp otra vez' : 'WhatsApp'}
+                        </a>
+                      ) : (
+                        <span className="muted small">sin celular</span>
+                      )}
+                    </>
+                  )}
+                  <button
+                    className={`btn btn-sm ${g.retiradoEl ? 'btn-ghost' : ''}`}
+                    onClick={() => onCambio(g, { retiradoEl: g.retiradoEl ? '' : todayISO() })}
+                    title={g.retiradoEl ? 'Volver a pendiente de retirar' : 'Ya vino a buscarlo'}
+                  >
+                    {g.retiradoEl ? 'Deshacer' : <><IconCheck /> Ya lo retiró</>}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      ))}
+    </>
   )
 }

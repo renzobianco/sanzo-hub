@@ -2,6 +2,9 @@
 
 // Retiro en persona (sanzo-web/data/envios.ts → retiro.puntos): el pedido trae el id del lugar.
 export const PUNTOS_RETIRO = { scalabrini: 'Av. Scalabrini Ortiz 2083', moldes: 'Moldes 1375' }
+// Horario de retiro (los dos puntos). Provisorio, Santino 2026-12-02: "todos los días de 14 a 20 h".
+// Ojo: la web (sanzo-web/data/envios.ts → retiro.horarios) todavía muestra los de antes.
+export const HORARIOS_RETIRO = 'todos los días de 14 a 20 h'
 
 /** Dirección del pedido web en dos renglones: { linea, lugar, retira }. */
 export function destinoPedido(o) {
