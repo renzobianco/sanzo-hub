@@ -167,6 +167,7 @@ export default function Calendario({ navigate }) {
   const coverage = useMemo(() => weekCoverage(contentPosts, today), [contentPosts, today])
   const monthSummary = useMemo(() => contentMonthSummary(contentPosts, month, cadence), [contentPosts, month, cadence])
   const sorted = useMemo(() => sortContent(contentPosts), [contentPosts])
+  const repetidos = useMemo(() => postsRepetidos(contentPosts, today), [contentPosts, today])
 
   const filteredList = useMemo(() => {
     const q = filters.q.trim().toLowerCase()
@@ -271,6 +272,7 @@ export default function Calendario({ navigate }) {
       </PageHeader>
 
       <WeekAlert coverage={coverage} />
+      <AvisoRepetidos grupos={repetidos} onOpen={setDetail} />
 
       {contentPosts.length > 0 && (
         <div className="grid grid-2 mb-16">
@@ -1341,5 +1343,61 @@ function PostForm({ post, initialDate, pillars, onClose, onSave, onUnschedule })
     </Modal>
     {showPreview && <InstagramPreviewPanel post={f} onClose={() => setShowPreview(false)} />}
     </>
+  )
+}
+
+/**
+ * Publicaciones repetidas: mismo texto o mismo archivo en dos posts de las últimas 2 semanas en adelante
+ * (sin contar las ideas). Pasó con reels cargados dos veces en Buffer el mismo día.
+ */
+function postsRepetidos(posts, today) {
+  const desde = new Date(new Date(today).getTime() - 14 * 86400000).toISOString().slice(0, 10)
+  const limpio = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9áéíóúñü ]/gi, '').replace(/\s+/g, ' ').trim()
+  const grupos = new Map()
+  for (const p of posts) {
+    if (p.status === 'Idea' || (p.date || '') < desde) continue
+    const claves = [limpio(p.title) && `t:${limpio(p.title)}`, p.assetUrl && `a:${p.assetUrl}`].filter(Boolean)
+    for (const k of claves) grupos.set(k, [...(grupos.get(k) || []), p])
+  }
+  const vistos = new Set()
+  const out = []
+  for (const g of grupos.values()) {
+    if (g.length < 2) continue
+    const ids = g.map((p) => p.id).sort().join(',')
+    if (vistos.has(ids)) continue
+    vistos.add(ids)
+    out.push([...g].sort((a, b) => (a.date || '').localeCompare(b.date || '')))
+  }
+  return out.sort((a, b) => (a[0].date || '').localeCompare(b[0].date || ''))
+}
+
+function AvisoRepetidos({ grupos, onOpen }) {
+  const [abierto, setAbierto] = useState(false)
+  if (!grupos.length) return null
+  return (
+    <div className="banner warn" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+      <div className="row" style={{ gap: 10, alignItems: 'center' }}>
+        <span style={{ flex: 1 }}>
+          <b>
+            {grupos.length} {grupos.length === 1 ? 'publicación repetida' : 'publicaciones repetidas'}
+          </b>{' '}
+          (mismo texto o mismo archivo). Revisá que no salgan dos veces, sobre todo las que ya están en Buffer.
+        </span>
+        <button className="btn btn-ghost btn-sm" onClick={() => setAbierto((v) => !v)}>
+          {abierto ? 'Ocultar' : 'Ver cuáles'}
+        </button>
+      </div>
+      {abierto &&
+        grupos.map((g, i) => (
+          <div key={i} className="small" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <span className="muted">«{(g[0].title || '').slice(0, 50)}»:</span>
+            {g.map((p) => (
+              <button key={p.id} className="btn btn-ghost btn-sm" onClick={() => onOpen(p)} title="Abrir">
+                {contentCode(p.seq)} · {fmtDate(p.date).slice(0, 5)} · {p.status}
+              </button>
+            ))}
+          </div>
+        ))}
+    </div>
   )
 }
