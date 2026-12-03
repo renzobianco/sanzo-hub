@@ -4,7 +4,7 @@ import { Segmented, EmptyState } from '../components/ui/Primitives.jsx'
 import { IconRefresh, IconTrash, IconPlus, IconChevronRight, IconSparkle, IconFlame, IconHeart, IconCommentBubble } from '../components/ui/Icons.jsx'
 import { fmtNum, fmtDate, uid } from '../utils/format.js'
 import { fetchMeta, getInstagramCached, igPost } from '../lib/meta.js'
-import { competitorList, analyzeCompetitor, findOpportunities, cleanHandle, daysSince } from '../lib/competencia.js'
+import { competitorList, analyzeCompetitor, findOpportunities, cleanHandle, daysSince, resumenSemana, liftLabel } from '../lib/competencia.js'
 
 export function libraryUrl(q) {
   const p = new URLSearchParams({ active_status: 'active', ad_type: 'all', country: 'AR', media_type: 'all', q, search_type: 'keyword_unordered' })
@@ -201,6 +201,9 @@ export default function CompetitorsTab() {
           <p className="muted small">{st.error.message}</p>
         </div>
       )}
+
+      {/* ---------- Resumen de la semana ---------- */}
+      {st.data && <ResumenSemana brands={brands} own={own} />}
 
       {/* ---------- Oportunidades ---------- */}
       <div className="row mt-24" style={{ gap: 8, alignItems: 'baseline' }}>
@@ -462,5 +465,123 @@ function AddBrand({ onAdd }) {
         <IconPlus /> Sumar marca
       </button>
     </form>
+  )
+}
+
+const PLURAL = { Reel: 'Reels', Carrusel: 'Carruseles', Foto: 'Fotos' }
+
+/** Arriba de todo: la competencia argentina en una mirada. */
+function ResumenSemana({ brands, own }) {
+  const r = useMemo(() => resumenSemana({ brands, own }), [brands, own])
+  const ideas = useMemo(() => findOpportunities({ brands: brands.filter((b) => b.group === 'directa'), own }).slice(0, 3), [brands, own])
+  if (!r.marcas.length) return null
+  const top = r.formatos[0]
+  const masActiva = r.marcas[0]
+  const vamos = r.nuestros.porSemana >= r.rubroPorSemana
+  return (
+    <div className="card resumen-comp mt-16">
+      <div className="row between" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <div className="card-title" style={{ margin: 0 }}>Resumen de la semana</div>
+        <span className="muted small">Competencia argentina · últimos 7 días</span>
+      </div>
+
+      <div className="resumen-claves mt-12">
+        <div className="resumen-clave">
+          <span className="kpi-label">Qué formato rinde más</span>
+          <strong>{top ? PLURAL[top.kind] || top.kind : 'Sin datos'}</strong>
+          <span className="muted small">
+            {top ? `${top.rinde.toFixed(1)}x el promedio de cada marca` : 'Faltan posts del último mes'}
+            {r.formatos[1] ? ` · después ${(PLURAL[r.formatos[1].kind] || r.formatos[1].kind).toLowerCase()} (${r.formatos[1].rinde.toFixed(1)}x)` : ''}
+          </span>
+        </div>
+        <div className="resumen-clave">
+          <span className="kpi-label">La más activa</span>
+          <strong>{masActiva.nombre}</strong>
+          <span className="muted small">
+            {masActiva.posts} posts esta semana{masActiva.reels ? `, ${masActiva.reels} reels` : ''}
+          </span>
+        </div>
+        <div className="resumen-clave">
+          <span className="kpi-label">Pagando anuncios</span>
+          <strong>{r.pautando.length ? r.pautando.map((m) => m.nombre).join(', ') : 'Nadie cargado'}</strong>
+          <span className="muted small">{r.pautando.length ? 'Según la Biblioteca de anuncios' : 'Los carga la rutina desde la Biblioteca de anuncios'}</span>
+        </div>
+        <div className={`resumen-clave ${vamos ? 'ok' : 'alerta'}`}>
+          <span className="kpi-label">Nosotros</span>
+          <strong>
+            {r.nuestros.semana} posts esta semana{r.nuestros.reelsSemana ? ` (${r.nuestros.reelsSemana} reels)` : ''}
+          </strong>
+          <span className="muted small">
+            {r.nuestros.porSemana.toFixed(1)} por semana contra {r.rubroPorSemana.toFixed(1)} del rubro{vamos ? ' · vamos bien' : ' · publicamos menos'}
+          </span>
+        </div>
+      </div>
+
+      <div className="table-wrap mt-16">
+        <table className="table resumen-tabla">
+          <thead>
+            <tr>
+              <th>Marca</th>
+              <th className="num">Posts 7 días</th>
+              <th>Su mejor post de la semana</th>
+              <th>Anuncios</th>
+              <th className="num">Último post</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.marcas.map((m) => (
+              <tr key={m.ig}>
+                <td>
+                  <a href={`https://www.instagram.com/${m.ig}/`} target="_blank" rel="noreferrer" className="strong">
+                    {m.nombre}
+                  </a>
+                </td>
+                <td className="num">
+                  {m.posts}
+                  {m.reels ? <span className="muted small"> · {m.reels} reels</span> : null}
+                </td>
+                <td>
+                  {m.mejor ? (
+                    <a href={m.mejor.permalink} target="_blank" rel="noreferrer">
+                      {m.mejor.kind} · {m.mejor.likes.toLocaleString('es-AR')} likes{' '}
+                      <span className={`chip ${m.mejor.lift >= 2 ? 'terra' : 'beige'}`}>{liftLabel(m.mejor.lift)}</span>
+                    </a>
+                  ) : (
+                    <span className="muted small">No publicó</span>
+                  )}
+                </td>
+                <td>
+                  {m.anuncios ? (
+                    <span>
+                      {m.anuncios} activos{m.anunciosViejos ? <span className="muted small"> · {m.anunciosViejos} hace +14 días</span> : null}
+                    </span>
+                  ) : (
+                    <span className="muted small">{m.adsRevisados ? 'Ninguno' : 'Sin revisar'}</span>
+                  )}
+                </td>
+                <td className="num">{m.diasSinPublicar == null ? '—' : m.diasSinPublicar === 0 ? 'hoy' : `hace ${m.diasSinPublicar} d`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {ideas.length > 0 && (
+        <>
+          <div className="kpi-label mt-16">3 ideas para adaptar esta semana</div>
+          <ol className="resumen-ideas">
+            {ideas.map((o) => (
+              <li key={o.key}>
+                <a href={o.link} target="_blank" rel="noreferrer" className="strong">
+                  {o.type === 'own' ? 'Lo nuestro' : o.brand}: {o.title}
+                </a>
+                <div className="muted small">{o.why}</div>
+                <div>{o.idea}</div>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </div>
   )
 }

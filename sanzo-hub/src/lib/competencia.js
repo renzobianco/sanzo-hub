@@ -196,3 +196,55 @@ function ideaFor(kind) {
   if (kind === 'Carrusel') return 'Armá un carrusel con el mismo tema y orden de placas, con fotos y estilo Sanzo.'
   return 'Mirá qué muestra y cómo lo cuenta: probá la misma idea con un producto Sanzo.'
 }
+
+// Resumen de la semana para arriba de todo: qué publicó cada marca argentina en
+// los últimos 7 días, su mejor post, si está pagando anuncios, qué formato rinde
+// más en el rubro y cómo estamos nosotros al lado.
+export function resumenSemana({ brands, own }) {
+  const marcas = brands
+    .filter((b) => b.group === 'directa' && b.media?.length)
+    .map((b) => {
+      const semana = b.media.filter((m) => daysSince(m.timestamp) <= 7)
+      const mejor = [...semana].filter((m) => !m.giveaway).sort((a, z) => z.lift - a.lift)[0] || null
+      const anuncios = (b.ads || []).length
+      const anunciosViejos = (b.ads || []).filter((a) => daysSince(a.startedAt) >= 14).length
+      return {
+        ig: b.ig,
+        nombre: b.name || b.username || b.ig,
+        posts: semana.length,
+        reels: semana.filter((m) => m.kind === 'Reel').length,
+        mejor,
+        anuncios,
+        anunciosViejos,
+        adsRevisados: b.adsCheckedAt || null,
+        diasSinPublicar: daysSince(b.lastPost),
+        porSemana: b.postsPerWeek,
+      }
+    })
+    .sort((a, z) => z.posts - a.posts || (z.mejor?.lift || 0) - (a.mejor?.lift || 0))
+
+  // Formato que más rinde en el rubro: rendimiento promedio contra la mediana de
+  // cada marca (así una cuenta grande no tapa a las chicas), últimos 30 días.
+  const acum = {}
+  for (const b of brands.filter((x) => x.group === 'directa'))
+    for (const m of b.media || []) {
+      if (m.giveaway || daysSince(m.timestamp) > 30) continue
+      acum[m.kind] = acum[m.kind] || { suma: 0, n: 0 }
+      acum[m.kind].suma += m.lift
+      acum[m.kind].n++
+    }
+  const formatos = Object.entries(acum)
+    .filter(([, v]) => v.n >= 3)
+    .map(([kind, v]) => ({ kind, rinde: v.suma / v.n, n: v.n }))
+    .sort((a, z) => z.rinde - a.rinde)
+
+  const propios = (own || []).filter((p) => p.kind !== 'Historia')
+  const nuestros = {
+    semana: propios.filter((p) => daysSince(p.timestamp) <= 7).length,
+    reelsSemana: propios.filter((p) => p.kind === 'Reel' && daysSince(p.timestamp) <= 7).length,
+    porSemana: propios.filter((p) => daysSince(p.timestamp) <= 30).length / (30 / 7),
+  }
+  const conDatos = marcas.filter((m) => m.porSemana > 0)
+  const rubroPorSemana = conDatos.length ? conDatos.reduce((a, m) => a + m.porSemana, 0) / conDatos.length : 0
+  return { marcas, formatos, nuestros, rubroPorSemana, pautando: marcas.filter((m) => m.anuncios > 0) }
+}

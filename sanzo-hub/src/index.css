@@ -5259,3 +5259,16 @@ h2 { letter-spacing: -0.015em; }
 .card.kpi.home-tint .kpi-value,
 .card.kpi.home-tint .kpi-value.pos,
 .card.kpi.home-tint .kpi-value.neg { color: color-mix(in srgb, var(--home-color) 85%, #000); }
+
+/* Competencia: resumen de la semana */
+.resumen-comp { border-left: 4px solid var(--terra); }
+.resumen-claves { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.resumen-clave { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--beige-soft, rgba(0,0,0,0.03)); }
+.resumen-clave strong { font-size: 17px; line-height: 1.2; }
+.resumen-clave.ok { box-shadow: inset 0 0 0 1px rgba(60, 140, 80, 0.35); }
+.resumen-clave.alerta { box-shadow: inset 0 0 0 1px rgba(200, 80, 60, 0.45); }
+.resumen-tabla td, .resumen-tabla th { white-space: nowrap; }
+.resumen-tabla .num { text-align: right; }
+.resumen-ideas { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 900px) { .resumen-claves { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .resumen-claves { grid-template-columns: 1fr; } }
