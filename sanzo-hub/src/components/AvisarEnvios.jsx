@@ -4,7 +4,7 @@ import { Segmented } from './ui/Primitives.jsx'
 import { IconCheck } from './ui/Icons.jsx'
 import { fmtDate, todayISO, addDays, parseISO } from '../utils/format.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
-import { mensajeSeguimiento, mensajeRetiroListo, mensajeRecordatorioRetiro, mandarMailSeguimiento } from '../lib/seguimiento.js'
+import { mensajeSeguimiento, mensajeRetiroListo, mensajeRecordatorioRetiro, mandarMailSeguimiento, linkFacil, SEGUIMIENTO_CORREO } from '../lib/seguimiento.js'
 import { bajarRotulo, leerSeguimiento, esCodigoCorreo } from '../lib/rotulos.js'
 
 const DIAS = 30 // los ya avisados (o ya retirados) de hace más de un mes no se muestran
@@ -421,14 +421,26 @@ function Retiros({ lista, onCambio }) {
 /** Estado del envío en Fácil Uno: En camino / En sucursal / Entregado, con el último movimiento. */
 // Preparando = el Correo todavía no lo recibió (si ya lo dejaste hace días, revisalo).
 const ESTADO_ICONO = [[/entregad/i, '✅', 'ok'], [/sucursal/i, '🏤', 'suc'], [/camino|tr[aá]nsito|viaj/i, '🚚', 'camino'], [/prepar/i, '⏳', 'prep']]
+// Tocándolo se abre su seguimiento: el de Fácil Uno si está, si no el del Correo con el código.
 function EstadoEnvio({ g, info }) {
-  if (g.entregada) return <span className="estado-envio ok">✅ Entregado</span>
-  if (!info?.estado) return null
+  const link = linkFacil(g.seguimientoFacil) || (g.seguimiento ? `${SEGUIMIENTO_CORREO}?id=${encodeURIComponent(g.seguimiento)}` : '')
+  const abrir = (clase, contenido, title) =>
+    link ? (
+      <a className={`estado-envio ${clase}`} href={link} target="_blank" rel="noreferrer" title={title || 'Ver el seguimiento'}>
+        {contenido} <span className="estado-envio-ir">↗</span>
+      </a>
+    ) : (
+      <span className={`estado-envio ${clase}`} title={title}>{contenido}</span>
+    )
+  if (g.entregada) return abrir('ok', '✅ Entregado')
+  if (!info?.estado) return link ? abrir('', '📦 Ver seguimiento') : null
   const [, icono, clase] = ESTADO_ICONO.find(([re]) => re.test(info.estado)) || [null, '📦', '']
-  return (
-    <span className={`estado-envio ${clase}`} title={info.evento ? `Último movimiento: ${info.evento}${info.fecha ? ` · ${info.fecha}` : ''}` : undefined}>
+  return abrir(
+    clase,
+    <>
       {icono} {info.estado}
       {info.evento && <span className="estado-envio-evento"> · {info.evento.toLowerCase()}{info.fecha ? ` (${info.fecha.split(' · ').slice(0, 2).join(' ')})` : ''}</span>}
-    </span>
+    </>,
+    info.evento ? `Último movimiento: ${info.evento}${info.fecha ? ` · ${info.fecha}` : ''} · tocá para ver el seguimiento` : undefined,
   )
 }

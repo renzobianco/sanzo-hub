@@ -4603,6 +4603,18 @@ table.table {
   background: var(--green-soft);
   color: var(--green);
 }
+a.estado-envio {
+  text-decoration: none;
+  cursor: pointer;
+}
+a.estado-envio:hover {
+  text-decoration: underline;
+  filter: brightness(0.97);
+}
+.estado-envio-ir {
+  font-size: 11px;
+  opacity: 0.7;
+}
 .estado-envio-evento {
   font-weight: 400;
   opacity: 0.85;
