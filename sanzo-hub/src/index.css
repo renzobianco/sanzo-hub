@@ -4787,3 +4787,11 @@ table.table {
 @media (max-width: 900px) { .hist-periodos, .hist-grid { grid-template-columns: 1fr; } }
 .hist-tabla th.hist-linea { text-align: center; }
 .hist-mes-sel { width: auto; min-width: 170px; }
+
+/* Neto final debajo del gráfico de 30 días */
+.neto30 { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--beige-soft); }
+.neto30-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 600; }
+.neto30-head strong { font-size: 20px; }
+.neto30-head .pos { color: var(--green, #6b8f5e); }
+.neto30-head .neg { color: var(--terra, #b5533c); }
+.neto30-desglose { margin-top: 4px; line-height: 1.5; }

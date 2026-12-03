@@ -42,6 +42,12 @@ export default function Dashboard({ navigate }) {
   const phase = useMemo(() => currentPhase(phases, today), [phases, today])
   const trend = useMemo(() => dailySeries(sales, 30, today), [sales, today])
   const trendTotal = trend.reduce((a, d) => a + d.ventas, 0)
+  // Neto final de esos mismos 30 días, con la misma cuenta que "Neto por línea".
+  const trendFrom = trend[0]?.date || today
+  const ads30 = useAdSpend(trendFrom, today, show('grafico'))
+  const r30 = useMemo(() => rangeData(trendFrom, today), [sales, expenses, products, settings, pack, state.webOrders, trendFrom, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pub30 = ads30.spend === null ? 0 : ads30.spend
+  const neto30 = r30.ventas - r30.costo - r30.packaging - r30.comision - pub30 - r30.gastosOperativos
 
   const movements = useMemo(() => {
     const productName = (id) => products.find((p) => p.id === id)?.name || 'Producto'
@@ -142,6 +148,17 @@ export default function Dashboard({ navigate }) {
             </div>
           ) : (
             <EmptyState compact title="Todavía no hay ventas" text="Cuando registres la primera, acá vas a ver cómo evoluciona día a día." action={() => navigate('ventas')} actionLabel="Cargar una venta" />
+          )}
+          {trendTotal > 0 && (
+            <div className="neto30">
+              <div className="neto30-head">
+                <span>Neto final de las ventas (30 días)</span>
+                <strong className={neto30 >= 0 ? 'pos' : 'neg'}>{ads30.spend === null && ads30.loading ? '…' : fmtARS(neto30)}</strong>
+              </div>
+              <div className="neto30-desglose small muted">
+                Ventas {fmtARS(r30.ventas)} − material {fmtARS(r30.costo)} − packaging {fmtARS(r30.packaging)} − comisión MP / ML {fmtARS(r30.comision)} − publicidad {ads30.spend === null ? (ads30.loading ? '…' : '? (no se pudo traer de Meta)') : fmtARS(pub30)} − otros gastos {fmtARS(r30.gastosOperativos)}
+              </div>
+            </div>
           )}
         </div>
         )}
