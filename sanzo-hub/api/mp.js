@@ -25,6 +25,9 @@ async function saldo() {
 }
 
 async function pagos() {
+  // Solo lo que COBRAMOS: la búsqueda también trae lo que pagamos nosotros con la cuenta
+  // (compras en ML, envíos de MiCorreo), que no es plata que entra.
+  const yo = await mp('/users/me')
   const desde = new Date(Date.now() - DIAS * 864e5).toISOString()
   const hasta = new Date().toISOString()
   const out = []
@@ -32,6 +35,9 @@ async function pagos() {
     const q = new URLSearchParams({ sort: 'date_created', criteria: 'desc', range: 'date_created', begin_date: desde, end_date: hasta, status: 'approved', limit: '100', offset: String(offset) })
     const r = await mp(`/v1/payments/search?${q}`)
     for (const p of r.results || []) {
+      const cobrador = p.collector_id ?? p.collector?.id
+      if (cobrador != null && String(cobrador) !== String(yo.id)) continue
+      if (!(Number(p.transaction_amount) > 0)) continue
       out.push({
         id: p.id,
         fecha: p.date_approved || p.date_created,

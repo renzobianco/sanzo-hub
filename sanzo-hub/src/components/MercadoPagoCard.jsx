@@ -32,6 +32,9 @@ export default function MercadoPagoCard({ tint }) {
   }
   const dias = [...porDia.values()].sort((a, b) => a.dia.localeCompare(b.dia))
   const cuando = (dia) => (dia === hoy ? 'Hoy' : dia === addDays(hoy, 1) ? 'Mañana' : fmtDate(dia).slice(0, 5))
+  // Últimos cobros, como "Últimas actividades" de Mercado Pago.
+  const ultimos = [...(d?.pagos || [])].filter((p) => p.monto > 0).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 5)
+  const horaODia = (iso) => (String(iso).slice(0, 10) === hoy ? new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : fmtDate(String(iso).slice(0, 10)).slice(0, 5))
   const liberado7 = (d?.pagos || []).filter((p) => p.liberado && p.liberaEl && p.liberaEl.slice(0, 10) >= addDays(hoy, -6)).reduce((a, p) => a + p.neto, 0)
 
   return (
@@ -81,7 +84,7 @@ export default function MercadoPagoCard({ tint }) {
               <div className="kpi-label" style={{ marginBottom: 6 }}>
                 Próximas liquidaciones
               </div>
-              {dias.slice(0, 8).map((x) => (
+              {dias.map((x) => (
                 <div key={x.dia} className="mp-liq">
                   <span className="mp-liq-dia">{cuando(x.dia)}</span>
                   <span className="muted small">
@@ -93,6 +96,27 @@ export default function MercadoPagoCard({ tint }) {
             </div>
           ) : (
             <p className="muted small">No hay plata pendiente de liberar: todo lo cobrado ya está disponible.</p>
+          )}
+          {ultimos.length > 0 && (
+            <div className="mp-actividades">
+              <div className="row between" style={{ marginBottom: 6 }}>
+                <span className="kpi-label">Últimas actividades</span>
+                <a className="small" href="https://www.mercadopago.com.ar/activities" target="_blank" rel="noreferrer">Ver todas ↗</a>
+              </div>
+              {ultimos.map((p) => (
+                <a key={p.id} className="mp-act" href={`https://www.mercadopago.com.ar/activities/detail/payment-${p.id}`} target="_blank" rel="noreferrer">
+                  <span className="mp-act-cuando">{horaODia(p.fecha)}</span>
+                  <span className="mp-act-icono" aria-hidden="true">🛍</span>
+                  <span className="mp-act-texto">
+                    <b>{/^SZ-/.test(p.pedido) ? `Venta web · ${p.pedido}` : /^\d+$/.test(p.pedido) ? 'Venta en Mercado Libre' : 'Venta'}</b>
+                    <span className="muted small">{p.detalle || 'Cobro'}</span>
+                  </span>
+                  <span className="mp-act-op muted small">Operación {p.id}</span>
+                  <span className="mp-act-estado">✓ Aprobado</span>
+                  <b className="pos mp-act-monto">+{fmtARS(p.monto)}</b>
+                </a>
+              ))}
+            </div>
           )}
         </>
       )}

@@ -5293,3 +5293,19 @@ h2 { letter-spacing: -0.015em; }
 .unid-barra { width: 100%; max-width: 30px; border-radius: 5px 5px 2px 2px; background: var(--home-color, #6b8f5e); opacity: 0.85; }
 .unid-num { font-size: 11px; font-weight: 600; color: var(--ink, #2a201a); }
 .unid-nombre { font-size: 10px; color: var(--muted, #8a7a6c); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Mercado Pago: últimas actividades */
+.mp-actividades { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
+.mp-act { display: grid; grid-template-columns: 52px 34px minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--line, rgba(0,0,0,.08)); color: inherit; text-decoration: none; }
+.mp-act:last-child { border-bottom: 0; }
+.mp-act:hover { background: var(--beige-soft); }
+.mp-act-cuando { font-size: 13px; color: var(--muted, #8a7a6c); }
+.mp-act-icono { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line, rgba(0,0,0,.12)); font-size: 15px; }
+.mp-act-texto { display: flex; flex-direction: column; min-width: 0; }
+.mp-act-texto .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-act-estado { font-size: 13px; font-weight: 600; color: #4f7a3a; white-space: nowrap; }
+.mp-act-monto { white-space: nowrap; }
+@media (max-width: 760px) {
+  .mp-act { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .mp-act-icono, .mp-act-op, .mp-act-estado { display: none; }
+}
