@@ -10,7 +10,9 @@ import { streamsDePagina, textoDePagina, esResumen } from './pdfTexto.js'
 
 const MM = 72 / 25.4
 export const ANCHO_MM = 48
-const ANCHO = ANCHO_MM * MM
+// Ancho del papel: 48 mm por defecto; se puede elegir más ancho (58 o 72 mm) si la impresora lo deja.
+let ANCHO = ANCHO_MM * MM
+let TAM_PEDIDO = 8
 
 // Modelo de rótulo de Fácil Uno (Correo Argentino, Paq.ar): 245.69 × 454.64 pt.
 const MODELO = { ancho: 245.69, alto: 454.64 }
@@ -25,7 +27,10 @@ const esModelo = (p) => Math.abs(p.getWidth() - MODELO.ancho) < 1 && Math.abs(p.
  * Cada fuente es el PDF (Blob/ArrayBuffer/Uint8Array) o { pdf, pedido }: `pedido` son las líneas de lo que
  * lleva el paquete, que se imprimen debajo del rótulo en letra que se lee.
  */
-export async function pdfTermica(fuentes) {
+export async function pdfTermica(fuentes, anchoMm = ANCHO_MM) {
+  ANCHO = anchoMm * MM
+  // El texto de "Qué lleva" crece con el ancho, para que se lea igual de bien.
+  TAM_PEDIDO = 8 * (anchoMm / ANCHO_MM)
   const lib = await import('pdf-lib')
   const salida = await lib.PDFDocument.create()
   const fuentesTexto = { negrita: await salida.embedFont(lib.StandardFonts.HelveticaBold), normal: await salida.embedFont(lib.StandardFonts.Helvetica) }
@@ -43,7 +48,6 @@ export async function pdfTermica(fuentes) {
 }
 
 // Bloque "Qué lleva" debajo del rótulo: el título y cada producto, partido en renglones que entran en el ancho.
-const TAM_PEDIDO = 8
 const MARGEN = 2 * MM
 function bloquePedido(lineas, { negrita, normal }) {
   // La fuente estándar no tiene emojis ni algunos símbolos: se sacan para que no falle.
