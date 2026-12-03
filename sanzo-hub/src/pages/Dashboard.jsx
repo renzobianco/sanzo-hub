@@ -9,7 +9,7 @@ import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWal
 import { fmtARS, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween, addDays } from '../utils/format.js'
 import { sumExpenses, sumUnits, inRange, recovery, countPurchases, currentPhase, saleTotal, saleRevenue, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey } from '../utils/calc.js'
 import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
-import { fetchMeta, summarize } from '../lib/meta.js'
+import { fetchMeta } from '../lib/meta.js'
 import { MENU_COLORS } from '../lib/menu.js'
 import { ChartsGrid } from './Graficos.jsx'
 import { comisionPedidoMP } from '../lib/rinde.js'
@@ -507,7 +507,22 @@ function PhaseChip({ phase, onClick }) {
 
 // Lo gastado en Meta Ads en el mes (mismo endpoint que la pestaña Ads). Se guarda un rato
 // en la sesión para no pedirlo de nuevo cada vez que se vuelve al Inicio.
-const ADS_CACHE_KEY = 'sanzo_ads3_'
+const ADS_CACHE_KEY = 'sanzo_ads4_'
+
+// Gasto de cada anuncio por día desde el principio, en UNA sola consulta liviana (el servidor la guarda 30 min).
+// Todos los bloques del Inicio (mes, período elegido, últimos 7 días) calculan desde acá: antes eran 3 informes enteros de Meta.
+let historialPromesa = null
+let historialAt = 0
+function historialAds() {
+  if (!historialPromesa || Date.now() - historialAt > 15 * 60 * 1000) {
+    historialAt = Date.now()
+    historialPromesa = fetchMeta('historial').then((d) => d.rows || [])
+    historialPromesa.catch(() => {
+      historialPromesa = null
+    })
+  }
+  return historialPromesa
+}
 function readAdsCache(desde, hasta) {
   try {
     const c = JSON.parse(sessionStorage.getItem(ADS_CACHE_KEY + desde + '_' + hasta) || 'null')
@@ -526,21 +541,20 @@ function useAdSpend(desde, hasta, enabled = true) {
   useEffect(() => {
     if (!st.loading || !enabled) return
     let cancel = false
-    fetchMeta('ads', { desde, hasta: today })
-      .then((data) => {
-        const spend = summarize(data.total)?.spend || 0
-        // Por anuncio con su campaña y conjunto: los de chapitas pueden estar adentro de una campaña de kits.
+    historialAds()
+      .then((rows) => {
+        // Del historial (gasto de cada anuncio por día) sale todo: total, por anuncio y por día.
         const byName = {}
-        for (const r of data.byAd || []) {
-          const name = [r.campaign_name, r.adset_name, r.ad_name].filter(Boolean).join(' | ') || 'Sin nombre'
-          byName[name] = (byName[name] || 0) + (Number(r.spend) || 0)
+        const porDia = {}
+        let spend = 0
+        for (const r of rows) {
+          if (r.d < desde || r.d > today) continue
+          const name = [r.c, r.asn, r.n].filter(Boolean).join(' | ') || 'Sin nombre'
+          byName[name] = (byName[name] || 0) + r.s
+          porDia[r.d] = (porDia[r.d] || 0) + r.s
+          spend += r.s
         }
         const campaigns = Object.entries(byName).map(([name, sp]) => ({ name, spend: sp }))
-        // Lo gastado cada día (para el neto diario del Inicio).
-        const porDia = {}
-        for (const r of (Array.isArray(data.daily) ? data.daily : data.daily?.data) || []) {
-          if (r.date_start) porDia[r.date_start] = (porDia[r.date_start] || 0) + (Number(r.spend) || 0)
-        }
         if (cancel) return
         setSt({ loading: false, spend, campaigns, porDia, key })
         try {
