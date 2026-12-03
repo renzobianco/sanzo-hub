@@ -36,6 +36,17 @@ export function mensajeRetiroListo(g) {
   ].join('\n\n')
 }
 
+/** Avisado hace unos días y no vino: recordatorio amable para que pase a buscarlo. */
+export function mensajeRecordatorioRetiro(g) {
+  const nombre = (g.nombre || '').trim().split(/\s+/)[0]
+  const lugar = PUNTOS_RETIRO[g.pedido?.cliente?.puntoRetiro] || `${PUNTOS_RETIRO.scalabrini} o ${PUNTOS_RETIRO.moldes}`
+  return [
+    `¡Hola${nombre ? ` ${nombre}` : ''}! Te escribimos de Sanzo 🐾 Tu pedido${g.pedido?.numero ? ` ${g.pedido.numero}` : ''} sigue esperándote para retirar.`,
+    `Lo podés pasar a buscar por ${lugar}, ${HORARIOS_RETIRO}.`,
+    '¿Qué día te queda cómodo venir? Así te esperamos 🤎',
+  ].join('\n\n')
+}
+
 /** Le pide a la web que mande el mail con el seguimiento. Tira error con el motivo si no salió. */
 export async function mandarMailSeguimiento(g) {
   const res = await fetch(`${WEB}/api/aviso-envio`, {

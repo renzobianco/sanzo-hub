@@ -409,6 +409,12 @@ button {
 .card.kpi.home-tint .kpi-label svg {
   color: var(--home-color);
 }
+/* La tarjeta con color: el número también va de ese color (un poco más oscuro para que se lea sobre blanco). */
+.card.kpi.home-tint .kpi-value,
+.card.kpi.home-tint .kpi-value.pos,
+.card.kpi.home-tint .kpi-value.neg {
+  color: color-mix(in srgb, var(--home-color) 85%, #000);
+}
 
 .home-eye {
   border: 0;
@@ -453,6 +459,15 @@ select.select.lineas-solo {
   border-color: var(--caramel);
   color: var(--caramel-dark);
   font-weight: 600;
+}
+
+/* Envíos cobrados: aparte, no suman a ventas ni neto. */
+.envios-aparte {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--beige-soft);
+  color: var(--ink);
 }
 
 /* Segundo gráfico (neto de cada día), debajo del de ventas. */
@@ -4560,6 +4575,37 @@ table.table {
 .aviso-pill.retirado {
   background: var(--beige-soft);
   color: var(--muted);
+}
+/* Dónde está el envío según Fácil Uno. */
+.estado-envio {
+  display: inline-block;
+  margin: 3px 0 1px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--beige-soft);
+  color: var(--ink);
+}
+.estado-envio.camino {
+  background: #f3e6cf;
+  color: #8a6420;
+}
+.estado-envio.suc {
+  background: #dbe8f3;
+  color: #2f5d86;
+}
+.estado-envio.prep {
+  background: var(--terra-soft);
+  color: var(--terra);
+}
+.estado-envio.ok {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.estado-envio-evento {
+  font-weight: 400;
+  opacity: 0.85;
 }
 .seguimiento-dia .aviso-pill {
   margin-left: auto;

@@ -128,6 +128,8 @@ function armarCompras(sales, webOrders, productName) {
         avisadoWa: lineas.map((s) => s.avisadoWa).find(Boolean) || '',
         avisadoRetiro: lineas.map((s) => s.avisadoRetiro).find(Boolean) || '',
         retiradoEl: lineas.map((s) => s.retiradoEl).find(Boolean) || '',
+        recordadoRetiro: lineas.map((s) => s.recordadoRetiro).find(Boolean) || '',
+        entregada: lineas.every((s) => s.status === 'Entregado'),
         email: c.email || '',
         total: sumSales(lineas),
         envio: envioDe(pedido, lineas),
@@ -384,7 +386,13 @@ export default function Ventas() {
         {copiadoFacil && <PasosFacil />}
 
         {despacho === 'listo' && <Rotulos compras={todasCompras} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
-        {despacho === 'seguimiento' && <AvisarEnvios compras={todasCompras} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
+        {despacho === 'seguimiento' && (
+          <AvisarEnvios
+            compras={todasCompras}
+            onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)}
+            onEntregado={(g) => g.lineas.forEach((s) => updateSale(s.id, { status: 'Entregado', entregadoAt: todayISO() }))}
+          />
+        )}
 
         {despacho === 'seguimiento' ? null : sales.length === 0 ? (
           <EmptyState title="Todavía no hay ventas" text="Cuando llegue el lote y hagas la primera venta, cargala acá. El stock se descuenta solo." action={() => setModal('new')} actionLabel="Cargar la primera venta" />

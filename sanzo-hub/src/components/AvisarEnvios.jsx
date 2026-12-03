@@ -4,7 +4,7 @@ import { Segmented } from './ui/Primitives.jsx'
 import { IconCheck } from './ui/Icons.jsx'
 import { fmtDate, todayISO, addDays, parseISO } from '../utils/format.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
-import { mensajeSeguimiento, mensajeRetiroListo, mandarMailSeguimiento } from '../lib/seguimiento.js'
+import { mensajeSeguimiento, mensajeRetiroListo, mensajeRecordatorioRetiro, mandarMailSeguimiento } from '../lib/seguimiento.js'
 import { bajarRotulo, leerSeguimiento, esCodigoCorreo } from '../lib/rotulos.js'
 
 const DIAS = 30 // los ya avisados (o ya retirados) de hace más de un mes no se muestran
@@ -52,7 +52,10 @@ export function paraRetiro(compras) {
 }
 
 const envioSinAvisar = (g) => g.seguimiento && !g.avisadoSeguimiento
-const retiroSinAvisar = (g) => !g.avisadoRetiro && !g.retiradoEl
+// Avisado y no vino a buscarlo en ${DIAS_RECORDAR} días (desde el aviso o el último recordatorio): toca recordarle.
+const DIAS_RECORDAR = 3
+const retiroDemorado = (g) => !!g.avisadoRetiro && !g.retiradoEl && (g.recordadoRetiro || g.avisadoRetiro) <= haceDias(DIAS_RECORDAR)
+const retiroSinAvisar = (g) => (!g.avisadoRetiro && !g.retiradoEl) || retiroDemorado(g)
 
 /** Para el número de la pestaña: envíos con código sin avisar + retiros sin avisar. */
 export function cuantosSinAvisar(compras) {
@@ -92,7 +95,7 @@ function CabezaDia({ fecha, compras, falta, verbo }) {
  * avisa que ya está listo y se le pide día y hora). `compras`: todas las compras (armarCompras).
  * `onCambio(g, patch)`: guarda en la venta.
  */
-export default function AvisarEnvios({ compras, onCambio }) {
+export default function AvisarEnvios({ compras, onCambio, onEntregado }) {
   const envios = paraSeguimiento(compras)
   const retiros = paraRetiro(compras)
   const enviosFaltan = envios.filter(envioSinAvisar).length
@@ -111,14 +114,33 @@ export default function AvisarEnvios({ compras, onCambio }) {
           ]}
         />
       </div>
-      {tipo === 'envios' ? <Envios compras={compras} lista={envios} onCambio={onCambio} /> : <Retiros lista={retiros} onCambio={onCambio} />}
+      {tipo === 'envios' ? <Envios compras={compras} lista={envios} onCambio={onCambio} onEntregado={onEntregado} /> : <Retiros lista={retiros} onCambio={onCambio} />}
     </div>
   )
 }
 
 /** Envíos por correo: se le avisa a cada cliente su código, por mail (lo manda la web solo) o por WhatsApp. */
-function Envios({ compras, lista, onCambio }) {
+function Envios({ compras, lista, onCambio, onEntregado }) {
   const { notify } = useApp()
+  // Estado de cada envío en Fácil Uno (api/seguimiento): se consulta una vez al abrir. Los que ya llegaron
+  // se marcan solos como Entregado (cuentan en «Llegaron bien»).
+  const [estados, setEstados] = useState({})
+  const consultado = useRef(false)
+  useEffect(() => {
+    if (consultado.current) return
+    const codigos = lista.filter((g) => g.seguimientoFacil && !g.entregada).map((g) => g.seguimientoFacil)
+    if (!codigos.length) return
+    consultado.current = true
+    fetch(`/api/seguimiento?codigos=${encodeURIComponent(codigos.join(','))}`)
+      .then((r) => (r.ok ? r.json() : { estados: {} }))
+      .then(({ estados: e }) => {
+        setEstados(e || {})
+        const llegaron = lista.filter((g) => !g.entregada && /entregad/i.test(e?.[g.seguimientoFacil]?.estado || ''))
+        for (const g of llegaron) onEntregado?.(g)
+        if (llegaron.length) notify(llegaron.length === 1 ? `El envío de ${quien(llegaron[0])} ya llegó: quedó como Entregado` : `${llegaron.length} envíos ya llegaron: quedaron como Entregado`)
+      })
+      .catch(() => {})
+  }, [lista, onEntregado, notify])
   const [elegidos, setElegidos] = useState(new Set())
   const [mandando, setMandando] = useState(new Set()) // keys con el mail saliendo
   const [codigos, setCodigos] = useState({}) // lo que se va tipeando en los que no tienen código
@@ -245,6 +267,7 @@ function Envios({ compras, lista, onCambio }) {
                       )}
                     </div>
                     {g.rotuloDeOtro && <div className="rotulo-de-otro">El rótulo que subiste parece de otra persona: cambialo en Despachadas</div>}
+                    <EstadoEnvio g={g} info={estados[g.seguimientoFacil]} />
                     <div className="muted small">
                       {g.seguimiento || (g.rotulo && !g.rotuloDeOtro ? 'Leyendo el código del rótulo…' : 'Sin código')}
                       {g.date ? ` · compró ${hace(g.date)}` : ''}
@@ -300,7 +323,7 @@ function Retiros({ lista, onCambio }) {
   const [copiado, setCopiado] = useState('')
   const copiar = async (g) => {
     try {
-      await navigator.clipboard.writeText(mensajeRetiroListo(g))
+      await navigator.clipboard.writeText(retiroDemorado(g) ? mensajeRecordatorioRetiro(g) : mensajeRetiroListo(g))
       setCopiado(g.key)
       setTimeout(() => setCopiado((k) => (k === g.key ? '' : k)), 2000)
     } catch {
@@ -326,7 +349,9 @@ function Retiros({ lista, onCambio }) {
           <CabezaDia fecha={d.fecha} compras={d.compras} falta={retiroSinAvisar} verbo="listo" />
           <div className="rotulos-lista">
             {d.compras.map((g) => {
-              const wa = linkWhatsapp(g.celular, mensajeRetiroListo(g))
+              const demorado = retiroDemorado(g)
+              const texto = demorado ? mensajeRecordatorioRetiro(g) : mensajeRetiroListo(g)
+              const wa = linkWhatsapp(g.celular, texto)
               return (
                 <div key={g.key} className={`rotulo seguimiento-fila ${g.retiradoEl ? 'impreso' : ''}`}>
                   <div className="rotulo-quien">
@@ -337,9 +362,15 @@ function Retiros({ lista, onCambio }) {
                         <span className="aviso-pill retirado">
                           <IconCheck /> Retirado {dia(g.retiradoEl)}
                         </span>
+                      ) : retiroDemorado(g) ? (
+                        <span className="aviso-pill no" title="Le avisamos y todavía no vino: mandale un recordatorio">
+                          Sin retirar · avisado {hace(g.avisadoRetiro)}
+                          {g.recordadoRetiro ? ` · recordado ${dia(g.recordadoRetiro)}` : ''}
+                        </span>
                       ) : g.avisadoRetiro ? (
                         <span className="aviso-pill si">
                           <IconCheck /> Avisado {dia(g.avisadoRetiro)}
+                          {g.recordadoRetiro ? ` · recordado ${dia(g.recordadoRetiro)}` : ''}
                         </span>
                       ) : (
                         <span className="aviso-pill no">Sin avisar</span>
@@ -357,13 +388,13 @@ function Retiros({ lista, onCambio }) {
                       </button>
                       {wa ? (
                         <a
-                          className={`btn btn-sm ${g.avisadoRetiro ? 'btn-ghost' : 'wa-aviso'}`}
+                          className={`btn btn-sm ${g.avisadoRetiro && !demorado ? 'btn-ghost' : 'wa-aviso'}`}
                           href={wa}
                           target="_blank"
                           rel="noreferrer"
-                          onClick={() => onCambio(g, { avisadoRetiro: g.avisadoRetiro || todayISO() })}
+                          onClick={() => onCambio(g, demorado ? { recordadoRetiro: todayISO() } : { avisadoRetiro: g.avisadoRetiro || todayISO() })}
                         >
-                          {g.avisadoRetiro ? 'WhatsApp otra vez' : 'WhatsApp'}
+                          {demorado ? 'Recordarle' : g.avisadoRetiro ? 'WhatsApp otra vez' : 'WhatsApp'}
                         </a>
                       ) : (
                         <span className="muted small">sin celular</span>
@@ -384,5 +415,20 @@ function Retiros({ lista, onCambio }) {
         </section>
       ))}
     </>
+  )
+}
+
+/** Estado del envío en Fácil Uno: En camino / En sucursal / Entregado, con el último movimiento. */
+// Preparando = el Correo todavía no lo recibió (si ya lo dejaste hace días, revisalo).
+const ESTADO_ICONO = [[/entregad/i, '✅', 'ok'], [/sucursal/i, '🏤', 'suc'], [/camino|tr[aá]nsito|viaj/i, '🚚', 'camino'], [/prepar/i, '⏳', 'prep']]
+function EstadoEnvio({ g, info }) {
+  if (g.entregada) return <span className="estado-envio ok">✅ Entregado</span>
+  if (!info?.estado) return null
+  const [, icono, clase] = ESTADO_ICONO.find(([re]) => re.test(info.estado)) || [null, '📦', '']
+  return (
+    <span className={`estado-envio ${clase}`} title={info.evento ? `Último movimiento: ${info.evento}${info.fecha ? ` · ${info.fecha}` : ''}` : undefined}>
+      {icono} {info.estado}
+      {info.evento && <span className="estado-envio-evento"> · {info.evento.toLowerCase()}{info.fecha ? ` (${info.fecha.split(' · ').slice(0, 2).join(' ')})` : ''}</span>}
+    </span>
   )
 }

@@ -17,6 +17,12 @@ function metaApiDev(env) {
         req.url = '/api/meta' + (req.url === '/' ? '' : req.url)
         await handler(req, res)
       })
+      // Estado de los envíos de Fácil Uno (api/seguimiento.js).
+      server.middlewares.use('/api/seguimiento', async (req, res) => {
+        const { default: handler } = await server.ssrLoadModule('/api/seguimiento.js')
+        req.url = '/api/seguimiento' + (req.url === '/' ? '' : req.url)
+        await handler(req, res)
+      })
     },
   }
 }

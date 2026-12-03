@@ -7,7 +7,7 @@ import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } fr
 import { ExchangeRate, DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
 import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff, IconX } from '../components/ui/Icons.jsx'
 import { fmtARS, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween, addDays } from '../utils/format.js'
-import { sumSales, sumExpenses, sumUnits, inRange, recovery, countPurchases, currentPhase, saleTotal, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey } from '../utils/calc.js'
+import { sumExpenses, sumUnits, inRange, recovery, countPurchases, currentPhase, saleTotal, saleRevenue, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey } from '../utils/calc.js'
 import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
 import { fetchMeta, summarize } from '../lib/meta.js'
 import { MENU_COLORS } from '../lib/menu.js'
@@ -57,13 +57,13 @@ export default function Dashboard({ navigate }) {
   const trend = useMemo(() => {
     if (porHora) {
       const horas = Array.from({ length: 24 }, (_, h) => ({ date: `${h}`, label: `${String(h).padStart(2, '0')} h`, ventas: 0 }))
-      for (const s of sales) if (s.date === today) horas[s.createdAt ? new Date(s.createdAt).getHours() : 12].ventas += saleTotal(s)
+      for (const s of sales) if (s.date === today) horas[s.createdAt ? new Date(s.createdAt).getHours() : 12].ventas += saleRevenue(s)
       return horas
     }
     const dias = []
     for (let d = per.from; d <= hastaHoy; d = addDays(d, 1)) dias.push({ date: d, label: fmtDate(d).slice(0, 5), ventas: 0 })
     const idx = new Map(dias.map((x) => [x.date, x]))
-    for (const s of sales) if (idx.has(s.date)) idx.get(s.date).ventas += saleTotal(s)
+    for (const s of sales) if (idx.has(s.date)) idx.get(s.date).ventas += saleRevenue(s)
     return dias
   }, [sales, porHora, per.from, hastaHoy, today])
   const trendTotal = trend.reduce((a, d) => a + d.ventas, 0)
@@ -135,7 +135,7 @@ export default function Dashboard({ navigate }) {
 
       {visibleKpis > 0 && (
         <div className="grid grid-kpi">
-          {show('kpi_ventas') && <Kpi key="kpi_ventas" tint={tint('kpi_ventas')} icon={IconTag} label="Ventas del mes" value={fmtARS(m.ventas)} foot={`${fmtNum(m.cant)} ${m.cant === 1 ? 'venta' : 'ventas'} este mes`} tone={m.ventas > 0 ? 'pos' : ''} />}
+          {show('kpi_ventas') && <Kpi key="kpi_ventas" tint={tint('kpi_ventas')} icon={IconTag} label="Ventas del mes" value={fmtARS(m.ventas)} foot={`${fmtNum(m.cant)} ${m.cant === 1 ? 'venta' : 'ventas'} este mes · sin envíos`} tone={m.ventas > 0 ? 'pos' : ''} />}
           {show('kpi_costo') && <Kpi key="kpi_costo" tint={tint('kpi_costo')} icon={IconBox} label="Costo de lo vendido" value={fmtARS(m.costo + m.packaging)} foot={`Material ${fmtARS(m.costo, { compact: true })} + packaging ${fmtARS(m.packaging, { compact: true })}`} tone={m.costo > 0 ? 'neg' : ''} />}
           {show('kpi_gastos') && <Kpi key="kpi_gastos" tint={tint('kpi_gastos')} icon={IconReceipt} label="Gastos del mes" value={fmtARS(m.gastos)} foot={m.gastos !== m.gastosOperativos ? `${fmtARS(m.gastos - m.gastosOperativos, { compact: true })} son stock y packaging (ya van en el costo)` : 'Convertidos al tipo de cambio cargado'} tone={m.gastos > 0 ? 'neg' : ''} />}
           {show('kpi_neto') && <Kpi key="kpi_neto" tint={tint('kpi_neto')} icon={IconTrendUp} label="Ganancia neta del mes" value={fmtARS(m.neto)} foot="Ventas − costo y packaging de lo vendido − gastos" tone={m.neto > 0 ? 'pos' : m.neto < 0 ? 'neg' : ''} />}
@@ -651,7 +651,9 @@ function adsPorLinea(campaigns, porLinea) {
 function computeRange({ sales, expenses, products, rate, pack, from, to, webOrders, settings }) {
   const ms = sales.filter((s) => inRange(s.date, from, to))
   const me = expenses.filter((e) => inRange(e.date, from, to))
-  const ventas = sumSales(ms)
+  // Ventas sin el envío: lo que se cobra de envío se le paga al Correo / Fácil Uno, no es ganancia. Va aparte (envios).
+  const ventas = ms.reduce((a, s) => a + saleRevenue(s), 0)
+  const envios = ms.reduce((a, s) => a + (Number(s.shipping) || 0), 0)
   const gastos = sumExpenses(me, rate)
   const gastosOperativos = sumExpenses(me.filter((e) => !STOCK_CATEGORIES.includes(e.category)), rate)
   const gastosPackaging = sumExpenses(me.filter((e) => e.category === 'Packaging'), rate)
@@ -665,14 +667,14 @@ function computeRange({ sales, expenses, products, rate, pack, from, to, webOrde
     const key = lineaDeVenta(s, chapitasDe)
     const l = (porLinea[key] ||= { ventas: 0, costo: 0, packaging: 0, comision: 0, unidades: 0 })
     const q = Number(s.qty) || 0
-    l.ventas += saleTotal(s)
+    l.ventas += saleRevenue(s)
     l.costo += q * (costUnit.get(s.productId) || 0)
     l.packaging += q * (Number(pack[PACK_DE(key)]) || 0)
     l.unidades += q
     if (s.webOrderId) {
       const p = porPedido.get(s.webOrderId) || { total: 0, lineas: {} }
-      p.total += saleTotal(s)
-      p.lineas[key] = (p.lineas[key] || 0) + saleTotal(s)
+      p.total += saleRevenue(s)
+      p.lineas[key] = (p.lineas[key] || 0) + saleRevenue(s)
       porPedido.set(s.webOrderId, p)
     }
   }
@@ -689,7 +691,7 @@ function computeRange({ sales, expenses, products, rate, pack, from, to, webOrde
   const packaging = lineas.reduce((a, l) => a + l.packaging, 0)
   const comision = lineas.reduce((a, l) => a + l.comision, 0)
   const neto = ventas - costo - packaging - gastosOperativos
-  return { ventas, gastos, gastosOperativos, gastosPackaging, costo, packaging, comision, neto, porLinea, unidades: sumUnits(ms), cant: countPurchases(ms) }
+  return { ventas, envios, gastos, gastosOperativos, gastosPackaging, costo, packaging, comision, neto, porLinea, unidades: sumUnits(ms), cant: countPurchases(ms) }
 }
 // Números de un mes (mk = 'AAAA-MM').
 function computeMonth({ mk, ...rest }) {
@@ -843,6 +845,11 @@ function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate }) {
           </tbody>
         </table>
       </div>
+      {m.envios > 0 && (
+        <div className="envios-aparte small" title="Lo que pagaron de envío se le paga al Correo / Fácil Uno: no es venta ni ganancia, por eso no suma arriba.">
+          🚚 Envíos cobrados en este período: <b>{fmtARS(m.envios)}</b> · no suman a las ventas ni al neto: se le pagan al Correo / Fácil Uno
+        </div>
+      )}
       <div className="row small muted" style={{ marginTop: 10, gap: 8, flexWrap: 'wrap' }}>
         <span>
           Packaging por unidad: chapita {fmtARS(pack.chapitas)} · kit {fmtARS(pack.kits)} · resto {fmtARS(pack.resto)}
