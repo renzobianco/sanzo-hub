@@ -197,6 +197,7 @@ export default function Ventas() {
   const [toDelete, setToDelete] = useState(null)
   const [restoreStock, setRestoreStock] = useState(true)
   const [periodo, setPeriodo] = useState('7d')
+  const enListaFacil = (g) => g.despachada && !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && !g.rotuloImpreso
   const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'listo' | 'seguimiento'
   const [filters, setFilters] = useState(FILTROS_VACIOS)
   const [masFiltros, setMasFiltros] = useState(false)
@@ -248,12 +249,14 @@ export default function Ventas() {
   }, [todasCompras])
   const sinAvisar = cuantosSinAvisar(todasCompras)
   // Los que retiran en persona no pasan por Despachadas: de En proceso van directo a Seguimiento → Retiros.
-  const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? !g.despachada : despacho === 'listo' ? g.despachada && !g.destino?.retira : true))
+  const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? !g.despachada : despacho === 'listo' ? enListaFacil(g) : true))
   const pendientes = comprasPeriodo.filter((g) => !g.despachada)
   // Ya llegaron: marcadas Entregado (o retiradas en persona). En camino: despachadas que todavía no.
   const llegó = (g) => g.lineas.every((s) => s.status === 'Entregado') && (!g.destino?.retira || g.retiradoEl || (g.despachadaEl || '') < '2026-12-02')
   const llegaron = comprasPeriodo.filter((g) => g.despachada && llegó(g))
   const enCamino = comprasPeriodo.filter((g) => g.despachada && !g.destino?.retira && !llegó(g))
+  // "Copiar en Fácil Uno": despachadas por correo que todavía están en la lista de rótulos (no se sacaron ni se imprimieron).
+  const porCopiar = todasCompras.filter(enListaFacil)
   // Los que se mandan por correo (pedidos web, sin los que retiran en persona).
   const paraFacil = compras.filter((g) => !g.despachada && g.pedido && !g.destino?.retira && !g.destino?.ml)
   const [copiadoFacil, setCopiadoFacil] = useState(false)
@@ -339,7 +342,7 @@ export default function Ventas() {
       <div className="grid grid-5 mb-16 ventas-stats">
         <Stat label="Ventas" value={fmtNum(nCompras)} sub={nombrePeriodo} onClick={() => setDespacho('')} />
         <Stat label="En proceso" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Tocá para verlas' : 'Todo despachado'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
-        <Stat label="Copiar en Fácil Uno" value={fmtNum(enCamino.length)} sub="En camino por correo" onClick={() => setDespacho('listo')} />
+        <Stat label="Copiar en Fácil Uno" value={fmtNum(porCopiar.length)} sub={porCopiar.length ? 'Para cargar e imprimir' : 'Nada pendiente'} onClick={() => setDespacho('listo')} />
         <Stat label="Seguimiento" value={fmtNum(sinAvisar)} sub={sinAvisar ? 'Sin avisar al cliente' : 'Todos avisados'} tone={sinAvisar ? 'warn' : 'pos'} onClick={() => setDespacho('seguimiento')} />
         <Stat label="Llegaron bien" value={fmtNum(llegaron.length)} sub="Entregadas o retiradas" tone={llegaron.length ? 'pos' : ''} />
       </div>
