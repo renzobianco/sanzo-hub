@@ -7,6 +7,7 @@ import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../
 import { saleTotal, sumSales, inRange, normalizeHandle, countPurchases, purchaseKey } from '../utils/calc.js'
 import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido from '../components/ItemPedido.jsx'
+import GrabadoListo from '../components/GrabadoListo.jsx'
 import Rotulos from '../components/Rotulos.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
@@ -126,6 +127,8 @@ function armarCompras(sales, webOrders, productName) {
         rotulo: lineas.map((s) => s.rotulo).find(Boolean) || '',
         rotuloImpreso: lineas.map((s) => s.rotuloImpreso).find(Boolean) || '',
         rotuloOculto: lineas.some((s) => s.rotuloOculto),
+        // Imágenes ya preparadas para el láser (las sube Santino, las baja Renzo). Van en la primera línea.
+        grabados: lineas.flatMap((s) => s.grabados || []),
         rotuloDeOtro: lineas.some((s) => s.rotuloDeOtro),
         seguimientoOculto: lineas.some((s) => s.seguimientoOculto),
         seguimiento: lineas.map((s) => s.seguimiento).find(Boolean) || '',
@@ -592,6 +595,9 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
         {g.items.map((it, i) => (
           <ItemPedido key={i} {...it} />
         ))}
+        {(g.grabados.length > 0 || g.items.some((it) => (it.imagenes || []).length)) && (
+          <GrabadoListo grabados={g.grabados} quien={g.nombre} pedido={g.pedido?.numero} onCambio={(grabados) => onSeguimiento({ grabados })} />
+        )}
         {g.notas.map((n, i) => (
           <div key={`n${i}`} className="cell-sub">
             “{n}”

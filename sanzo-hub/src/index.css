@@ -5319,3 +5319,10 @@ h2 { letter-spacing: -0.015em; }
 :root[data-theme='dark'] .nota-pastel .small { color: #5e4c3f; }
 :root[data-theme='dark'] .note-card .strong,
 :root[data-theme='dark'] .nota-pastel .strong { color: #2a201a; }
+
+/* Venta: imagen lista para grabar (la sube Santino, la baja Renzo) */
+.grabado-listo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--beige-soft); }
+.grabado-listo-titulo { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #8a7a6c); }
+.grabado-listo-item { display: inline-flex; align-items: center; gap: 4px; }
+.grabado-listo-item a { display: inline-flex; align-items: center; gap: 8px; color: inherit; font-size: 13px; text-decoration: underline; }
+.grabado-listo-item img { width: 40px; height: 40px; object-fit: contain; border-radius: 6px; background: #fff; border: 1px solid rgba(0,0,0,.08); }
