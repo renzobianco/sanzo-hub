@@ -455,7 +455,14 @@ select.select.lineas-solo {
   font-weight: 600;
 }
 
-/* Neto final de los 30 días, debajo del gráfico. */
+/* Segundo gráfico (neto de cada día), debajo del de ventas. */
+.neto30-head {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+/* Neto final de los 30 días, debajo de los dos gráficos. */
 .neto30 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.35fr);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Modal } from '../components/ui/Primitives.jsx'
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
+import { AreaChart, Area, BarChart, Bar, Cell, ReferenceLine, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { useApp } from '../context/AppContext.jsx'
 import { ImageUpload } from '../components/ui/ImageUpload.jsx'
 import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } from '../components/ui/Primitives.jsx'
@@ -48,6 +48,16 @@ export default function Dashboard({ navigate }) {
   const ads30 = useAdSpend(desde30, today, show('grafico'))
   const costos30 = r30.costo + r30.packaging + r30.comision
   const neto30 = r30.ventas - costos30 - (ads30.spend || 0) - r30.gastosOperativos
+  // Segundo gráfico: el neto de cada día de esos 30 (con la publicidad de ese día, si Meta la trajo).
+  const netoDiario = useMemo(
+    () =>
+      trend.map((d) => {
+        const r = rangeData(d.date, d.date)
+        const pub = ads30.porDia?.[d.date] || 0
+        return { date: d.date, label: d.label, neto: Math.round(r.ventas - r.costo - r.packaging - r.comision - r.gastosOperativos - pub) }
+      }),
+    [trend, sales, expenses, products, settings, pack, state.webOrders, ads30.porDia], // eslint-disable-line react-hooks/exhaustive-deps
+  )
 
   const movements = useMemo(() => {
     const productName = (id) => products.find((p) => p.id === id)?.name || 'Producto'
@@ -148,6 +158,31 @@ export default function Dashboard({ navigate }) {
             </div>
           ) : (
             <EmptyState compact title="Todavía no hay ventas" text="Cuando registres la primera, acá vas a ver cómo evoluciona día a día." action={() => navigate('ventas')} actionLabel="Cargar una venta" />
+          )}
+          {trendTotal > 0 && (
+            <>
+              <div className="neto30-head">
+                <div className="card-sub">
+                  Neto de cada día · ventas − costos − publicidad − otros gastos
+                  {ads30.spend === null && !ads30.loading ? ' (sin publicidad: no se pudo traer de Meta)' : ''}
+                </div>
+              </div>
+              <div className="chart-box" style={{ height: 170 }}>
+                <ResponsiveContainer>
+                  <BarChart data={netoDiario} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={4} />
+                    <YAxis hide />
+                    <ReferenceLine y={0} stroke="#D5B9A2" />
+                    <Tooltip content={<ChartTooltip formatter={(v) => fmtARS(v)} />} cursor={{ fill: 'rgba(149,96,55,.08)' }} />
+                    <Bar dataKey="neto" name="Neto" radius={[3, 3, 3, 3]} maxBarSize={14}>
+                      {netoDiario.map((d) => (
+                        <Cell key={d.date} fill={d.neto >= 0 ? '#5f8a4a' : '#B5533C'} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </>
           )}
           {trendTotal > 0 && (
             <div className="neto30">
@@ -384,11 +419,11 @@ function PhaseChip({ phase, onClick }) {
 
 // Lo gastado en Meta Ads en el mes (mismo endpoint que la pestaña Ads). Se guarda un rato
 // en la sesión para no pedirlo de nuevo cada vez que se vuelve al Inicio.
-const ADS_CACHE_KEY = 'sanzo_ads2_'
+const ADS_CACHE_KEY = 'sanzo_ads3_'
 function readAdsCache(desde, hasta) {
   try {
     const c = JSON.parse(sessionStorage.getItem(ADS_CACHE_KEY + desde + '_' + hasta) || 'null')
-    if (c && Array.isArray(c.campaigns) && Date.now() - c.at < 15 * 60 * 1000) return { loading: false, spend: c.spend, campaigns: c.campaigns, key: desde + hasta }
+    if (c && Array.isArray(c.campaigns) && Date.now() - c.at < 15 * 60 * 1000) return { loading: false, spend: c.spend, campaigns: c.campaigns, porDia: c.porDia || {}, key: desde + hasta }
   } catch {
     /* sin caché */
   }
@@ -413,10 +448,15 @@ function useAdSpend(desde, hasta, enabled = true) {
           byName[name] = (byName[name] || 0) + (Number(r.spend) || 0)
         }
         const campaigns = Object.entries(byName).map(([name, sp]) => ({ name, spend: sp }))
+        // Lo gastado cada día (para el neto diario del Inicio).
+        const porDia = {}
+        for (const r of (Array.isArray(data.daily) ? data.daily : data.daily?.data) || []) {
+          if (r.date_start) porDia[r.date_start] = (porDia[r.date_start] || 0) + (Number(r.spend) || 0)
+        }
         if (cancel) return
-        setSt({ loading: false, spend, campaigns, key })
+        setSt({ loading: false, spend, campaigns, porDia, key })
         try {
-          sessionStorage.setItem(ADS_CACHE_KEY + desde + '_' + today, JSON.stringify({ spend, campaigns, at: Date.now() }))
+          sessionStorage.setItem(ADS_CACHE_KEY + desde + '_' + today, JSON.stringify({ spend, campaigns, porDia, at: Date.now() }))
         } catch {
           /* no pasa nada */
         }
