@@ -8,9 +8,11 @@ import { letrasChapita, tipoChapita, textoGrabado, validarGrabado, type ErroresG
 import { familia } from "@/lib/fuentes";
 import { imagenParaSubir } from "@/lib/laser";
 import { formatearPrecio } from "@/lib/formato";
-import { TAM_LETRA } from "@/lib/personalizacion";
+
 import { IconoCerrar } from "../Iconos";
 import { GarantiaChapita } from "../GarantiaChapita";
+
+const TAM_LETRA_CHAPITA = 1.2;
 
 /** Pasos del grabado, como en el personalizador de los parches. */
 const PASOS = ["Forma", "Qué grabamos", "Letra"];
@@ -52,7 +54,8 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
   const [letra, setLetra] = useState(letrasChapita[0]?.id ?? "jost");
-  const [tamLetra, setTamLetra] = useState(1);
+  // Tamaño de letra fijo (Santino, 2026-12-03): 120 %, que queda bien en todas las formas. Solo se elige el tipo de letra.
+  const tamLetra = TAM_LETRA_CHAPITA;
   const [pasoGrabado, setPasoGrabado] = useState(0);
   const [errores, setErrores] = useState<ErroresGrabado>({});
   // Si lo que compra ya trae la chapita (combo), el cartel no se muestra nunca: directo a personalizar.
@@ -411,25 +414,6 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                         </label>
                       );
                     })}
-                  </div>
-                  {/* Tamaño de la letra: de la mitad a lo más grande que entra en la chapita. */}
-                  <label htmlFor={`${id}-tam-letra`} className="eyebrow mb-3 mt-6 flex items-baseline justify-between">
-                    Tamaño de letra
-                    <span className="normal-case tracking-normal text-tinta/60">{Math.round(tamLetra * 100)} %</span>
-                  </label>
-                  <div className="flex items-center gap-3">
-                    <span aria-hidden="true" className="text-[11px] text-tinta/60">A</span>
-                    <input
-                      id={`${id}-tam-letra`}
-                      type="range"
-                      min={TAM_LETRA.min}
-                      max={TAM_LETRA.max}
-                      step={TAM_LETRA.paso}
-                      value={tamLetra}
-                      onChange={(e) => setTamLetra(Number(e.target.value))}
-                      className="h-8 w-full cursor-pointer accent-tinta"
-                    />
-                    <span aria-hidden="true" className="text-lg leading-none text-tinta/60">A</span>
                   </div>
                 </fieldset>
               )}
