@@ -15,6 +15,7 @@ import { PagoTarjeta } from "./PagoTarjeta";
 import { datosVacios, validarCheckout, type DatosCheckout } from "@/lib/validacion";
 import { chapitaConFoto, esChapita } from "@/lib/chapita";
 import { useCarrito } from "../carrito/CarritoProvider";
+import { FaltaTercera, faltaTerceraChapita } from "../carrito/FaltaTercera";
 import { textoOpcion } from "@/lib/combos";
 import { ahorroChapitas, ahorroTotal, precioDeLinea, zonaDeUbicacion } from "@/lib/carrito";
 import { trackMeta } from "@/lib/meta/cliente";
@@ -154,6 +155,11 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
       return;
     }
     if (totales.lineas.length === 0) return;
+    // 3x2: no se paga con 2 chapitas, falta grabar la tercera (gratis).
+    if (faltaTerceraChapita(totales.lineas)) {
+      document.getElementById("falta-tercera")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     const envioCobrable = totales.envio.tipo === "gratis" || totales.envio.tipo === "precio" || totales.envio.tipo === "retiro";
     const conTransferencia = medio === "transferencia" && transferenciaLista() && envioCobrable;
     const conTarjeta = !conTransferencia && (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "tarjeta";
@@ -702,6 +708,10 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
             </dd>
           </div>
         </dl>
+
+        <div id="falta-tercera" className="mt-8 empty:hidden">
+          <FaltaTercera lineas={lineas} />
+        </div>
 
         {porTransferencia ? (
           <button type="submit" disabled={enviando} className="btn-primario mt-8 w-full py-4">

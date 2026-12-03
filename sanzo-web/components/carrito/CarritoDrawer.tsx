@@ -11,6 +11,7 @@ import { esPersonalizable } from "@/lib/personalizacion";
 import { IconoCerrar, IconoMas, IconoMenos } from "../Iconos";
 import { PrecioLinea } from "@/components/carrito/PrecioLinea";
 import { LineaManada } from "@/components/carrito/LineaManada";
+import { FaltaTercera, faltaTerceraChapita } from "@/components/carrito/FaltaTercera";
 import { MiniaturaLinea } from "@/components/carrito/MiniaturaLinea";
 import { detalleEnvio, formatearPrecio, textoEnvio } from "@/lib/formato";
 import { ahorroChapitas, ahorroTotal, chapitasEnCarrito, MAX_CANTIDAD, precioDeLinea } from "@/lib/carrito";
@@ -257,9 +258,14 @@ export function CarritoDrawer() {
                   </dd>
                 </div>
               </dl>
-              <Link href="/checkout" onClick={cerrar} className="btn-primario w-full">
-                Finalizar compra
-              </Link>
+              {/* 3x2 con 2 chapitas: no deja seguir hasta grabar la tercera (gratis). */}
+              {faltaTerceraChapita(lineas) ? (
+                <FaltaTercera lineas={lineas} />
+              ) : (
+                <Link href="/checkout" onClick={cerrar} className="btn-primario w-full">
+                  Finalizar compra
+                </Link>
+              )}
             </div>
           </>
         )}
