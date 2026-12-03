@@ -441,6 +441,65 @@ button {
   border-top: 2px solid var(--line);
 }
 
+select.select.lineas-solo {
+  width: auto;
+  flex: none;
+  min-width: 0;
+  padding: 5px 30px 5px 12px;
+  font-size: 13px;
+  border-radius: 999px;
+}
+.lineas-solo.on {
+  border-color: var(--caramel);
+  color: var(--caramel-dark);
+  font-weight: 600;
+}
+
+/* Neto final de los 30 días, debajo del gráfico. */
+.neto30 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.35fr);
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.neto30 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.neto30 b {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.neto30 .pos {
+  color: var(--green);
+}
+.neto30 .neg {
+  color: var(--terra);
+}
+.neto30-final {
+  padding: 8px 12px;
+  margin: -8px 0;
+  border-radius: 12px;
+  background: var(--beige-soft);
+}
+.neto30-final b {
+  font-family: var(--serif);
+  font-size: 18px;
+}
+@media (max-width: 640px) {
+  .neto30 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .neto30-final {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+}
+
 .home-toggle {
   width: 100%;
   text-align: left;
