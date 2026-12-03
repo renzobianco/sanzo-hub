@@ -76,6 +76,8 @@ const horaDe = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-AR', { hour:
 
 // Junta las líneas cargadas en "compras": un pedido web es una compra; si no, la misma persona el mismo día
 // (misma regla que el conteo de ventas: un combo = 1, 1 por persona por día).
+const haceDiasFacil = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
+
 function armarCompras(sales, webOrders, productName) {
   const pedidos = new Map(webOrders.map((o) => [o.id, o]))
   const map = new Map()
@@ -197,7 +199,8 @@ export default function Ventas() {
   const [toDelete, setToDelete] = useState(null)
   const [restoreStock, setRestoreStock] = useState(true)
   const [periodo, setPeriodo] = useState('7d')
-  const enListaFacil = (g) => g.despachada && !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && !g.rotuloImpreso
+  // Lo mismo que muestra la lista de Rótulos: despachadas por correo que no se sacaron con la X (las impresas siguen hasta que las saques).
+  const enListaFacil = (g) => g.despachada && !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && ((g.despachadaEl || '') >= haceDiasFacil(14) || (g.rotulo && !g.rotuloImpreso))
   const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'listo' | 'seguimiento'
   const [filters, setFilters] = useState(FILTROS_VACIOS)
   const [masFiltros, setMasFiltros] = useState(false)
