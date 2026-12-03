@@ -5,6 +5,7 @@ import { Modal, ConfirmDialog, PawRow } from '../ui/Primitives.jsx'
 import { BrandMark, IconDownload, IconUpload, IconMore, IconX, IconLogout, IconAlert, IconSettings, IconPaw, IconTrash, IconRefresh, IconEdit } from '../ui/Icons.jsx'
 import { fmtDateTime, fmtNum } from '../../utils/format.js'
 import { supabase, MEDIA_BUCKET } from '../../lib/supabase.js'
+import { TEMAS, temaGuardado, elegirTema } from '../../lib/tema.js'
 
 // ---------- Sidebar (desktop) ----------
 export function Sidebar({ items, current, onNavigate, onEditMenu }) {
@@ -222,6 +223,8 @@ export function TopBar({ title, accent }) {
           )}
         </div>
         <div className="divider" />
+        <TemaBlock />
+        <div className="divider" />
         <SettingsBlock />
         <div className="divider" />
         <button className="btn btn-ghost btn-sm btn-block" onClick={() => setConfirmReset(true)}>
@@ -332,4 +335,30 @@ export function useDocumentTitle(title) {
   useEffect(() => {
     document.title = title ? `${title} · Sanzo Hub` : 'Sanzo Hub'
   }, [title])
+}
+
+/** Claro / oscuro / automático: se guarda en este dispositivo. */
+function TemaBlock() {
+  const [tema, setTema] = useState(temaGuardado)
+  return (
+    <div>
+      <div className="kpi-label" style={{ marginBottom: 8 }}>Apariencia (en este dispositivo)</div>
+      <div className="segmented" role="radiogroup">
+        {TEMAS.map((t) => (
+          <button
+            key={t.valor}
+            type="button"
+            className={tema === t.valor ? 'active' : ''}
+            onClick={() => {
+              setTema(t.valor)
+              elegirTema(t.valor)
+            }}
+          >
+            {t.valor === 'oscuro' ? '🌙 ' : t.valor === 'claro' ? '☀️ ' : ''}
+            {t.texto}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 }
