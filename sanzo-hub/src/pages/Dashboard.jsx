@@ -38,9 +38,9 @@ export default function Dashboard({ navigate }) {
   const [editing, setEditing] = useState(false)
 
   const pack = useMemo(() => packagingPerLine(settings), [settings])
-  const monthData = (mk) => computeMonth({ sales, expenses, products, rate: settings.exchangeRate, pack, mk })
+  const monthData = (mk) => computeMonth({ sales, expenses, products, rate: settings.exchangeRate, pack, mk, webOrders: state.webOrders, settings })
   const rangeData = (from, to) => computeRange({ sales, expenses, products, rate: settings.exchangeRate, pack, from, to, webOrders: state.webOrders, settings })
-  const m = useMemo(() => monthData(today.slice(0, 7)), [sales, expenses, products, settings.exchangeRate, pack, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const m = useMemo(() => monthData(today.slice(0, 7)), [sales, expenses, products, settings, pack, state.webOrders, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const ads = useAdSpend(today.slice(0, 8) + '01', today, show('kpi_ads') || show('kpi_netoads') || show('lineas') || show('grafico'))
   const netoAds = ads.spend === null ? null : m.neto - ads.spend
 
@@ -177,7 +177,7 @@ export default function Dashboard({ navigate }) {
           {show('kpi_ventas') && <Kpi key="kpi_ventas" tint={tint('kpi_ventas')} icon={IconTag} label="Ventas del mes" value={fmtARS(m.ventas)} foot={`${fmtNum(m.cant)} ${m.cant === 1 ? 'venta' : 'ventas'} este mes · sin envíos`} tone={m.ventas > 0 ? 'pos' : ''} />}
           {show('kpi_costo') && <Kpi key="kpi_costo" tint={tint('kpi_costo')} icon={IconBox} label="Costo de lo vendido" value={fmtARS(m.costo + m.packaging)} foot={`Material ${fmtARS(m.costo, { compact: true })} + packaging ${fmtARS(m.packaging, { compact: true })}`} tone={m.costo > 0 ? 'neg' : ''} />}
           {show('kpi_gastos') && <Kpi key="kpi_gastos" tint={tint('kpi_gastos')} icon={IconReceipt} label="Gastos del mes" value={fmtARS(m.gastos)} foot={m.gastos !== m.gastosOperativos ? `${fmtARS(m.gastos - m.gastosOperativos, { compact: true })} son stock y packaging (ya van en el costo)` : 'Convertidos al tipo de cambio cargado'} tone={m.gastos > 0 ? 'neg' : ''} />}
-          {show('kpi_neto') && <Kpi key="kpi_neto" tint={tint('kpi_neto')} icon={IconTrendUp} label="Ganancia neta del mes" value={fmtARS(m.neto)} foot="Ventas − costo y packaging de lo vendido − gastos" tone={m.neto > 0 ? 'pos' : m.neto < 0 ? 'neg' : ''} />}
+          {show('kpi_neto') && <Kpi key="kpi_neto" tint={tint('kpi_neto')} icon={IconTrendUp} label="Ganancia neta del mes" value={fmtARS(m.neto)} foot="Ventas − costo, packaging y comisión MP/ML − gastos" tone={m.neto > 0 ? 'pos' : m.neto < 0 ? 'neg' : ''} />}
           {show('kpi_ads') && <Kpi key="kpi_ads" tint={tint('kpi_ads')} icon={IconFlame} label="Publicidad del mes" value={ads.spend === null ? '—' : fmtARS(ads.spend)} foot={ads.loading ? 'Trayendo lo gastado en Meta…' : ads.spend === null ? 'No se pudo traer de Meta Ads' : 'Gastado en Meta Ads desde el 1°'} tone={ads.spend > 0 ? 'neg' : ''} />}
           {show('kpi_netoads') && <Kpi key="kpi_netoads" tint={tint('kpi_netoads')} icon={IconWallet} label="Neto después de publicidad" value={netoAds === null ? '—' : fmtARS(netoAds)} foot="Ganancia neta − publicidad" tone={netoAds > 0 ? 'pos' : netoAds < 0 ? 'neg' : ''} />}
           {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos" />}
@@ -791,7 +791,8 @@ function computeRange({ sales, expenses, products, rate, pack, from, to, webOrde
   const costo = lineas.reduce((a, l) => a + l.costo, 0)
   const packaging = lineas.reduce((a, l) => a + l.packaging, 0)
   const comision = lineas.reduce((a, l) => a + l.comision, 0)
-  const neto = ventas - costo - packaging - gastosOperativos
+  // Igual que el Total de Neto por combo (sin la publicidad): también descuenta la comisión de MP / ML.
+  const neto = ventas - costo - packaging - comision - gastosOperativos
   return { ventas, envios, gastos, gastosOperativos, gastosPackaging, costo, packaging, comision, neto, porLinea, unidades: sumUnits(ms), cant: countPurchases(ms) }
 }
 // Números de un mes (mk = 'AAAA-MM').
