@@ -4,6 +4,7 @@ import { ImageUpload, Avatar } from '../ui/ImageUpload.jsx'
 import { Modal, ConfirmDialog, PawRow } from '../ui/Primitives.jsx'
 import { BrandMark, IconDownload, IconUpload, IconMore, IconX, IconLogout, IconAlert, IconSettings, IconPaw, IconTrash, IconRefresh, IconEdit } from '../ui/Icons.jsx'
 import { fmtDateTime, fmtNum } from '../../utils/format.js'
+import { supabase, MEDIA_BUCKET } from '../../lib/supabase.js'
 
 // ---------- Sidebar (desktop) ----------
 export function Sidebar({ items, current, onNavigate, onEditMenu }) {
@@ -207,6 +208,18 @@ export function TopBar({ title, accent }) {
             <IconUpload /> Importar backup
           </button>
           <BackupStatus />
+          {state.settings.lastBackupAutoPath && (
+            <a
+              className="btn btn-ghost btn-sm btn-block"
+              href={supabase?.storage.from(MEDIA_BUCKET).getPublicUrl(state.settings.lastBackupAutoPath).data.publicUrl}
+              target="_blank"
+              rel="noreferrer"
+              download
+              title="Se guarda solo una vez por semana"
+            >
+              <IconDownload /> Bajar el backup automático ({new Date(state.settings.lastBackupAuto).toLocaleDateString('es-AR')})
+            </a>
+          )}
         </div>
         <div className="divider" />
         <SettingsBlock />
@@ -256,7 +269,8 @@ function SettingsBlock() {
 // ---------- Aviso de backup ----------
 export function BackupBanner() {
   const { state, exportBackup, online } = useApp()
-  const last = state.settings.lastBackupExport
+  // Cuenta el último backup, exportado a mano o automático (el más nuevo).
+  const last = [state.settings.lastBackupExport, state.settings.lastBackupAuto].filter(Boolean).sort().pop()
   const hasData = state.sales.length + state.expenses.length + state.orders.length + state.clients.length > 0
   const days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null
   const stale = hasData && (days === null || days >= 7)

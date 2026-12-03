@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { buildInitialState, DATA_VERSION, PRODUCT_DEFS } from '../data/defaults.js'
 import { todayISO, uid } from '../utils/format.js'
 import { mergeStockOps, stockTargets, withKitFromPieces } from '../utils/calc.js'
-import { supabase, supabaseReady, TABLES, COLLECTION_TABLES, PRODUCTS_TABLE, STATE_TABLE } from '../lib/supabase.js'
+import { supabase, supabaseReady, TABLES, COLLECTION_TABLES, PRODUCTS_TABLE, STATE_TABLE, MEDIA_BUCKET } from '../lib/supabase.js'
 import { BrandMark } from '../components/ui/Icons.jsx'
 import { fetchDolarQuotes, loadLastKnownDolar, DOLAR_CACHE_MS } from '../services/dolar.js'
 import { avisarCompraAMeta } from '../lib/metaCompras.js'
@@ -649,6 +649,33 @@ export function AppProvider({ children }) {
     updateSettings({ lastBackupExport: now })
     notify('Backup exportado. Guardalo en un lugar seguro.')
   }, [state, updateSettings, notify])
+
+  // Backup automático: una vez por semana, al abrir el Hub con los datos ya cargados, se guarda solo una copia
+  // completa (el mismo JSON que «Exportar backup») en Supabase Storage, con un nombre al azar que no se adivina.
+  // settings.lastBackupAuto / lastBackupAutoPath: cuándo y dónde quedó la última.
+  const autoBackupHecho = useRef(false)
+  useEffect(() => {
+    if (!remoteLoaded || !online || !currentUser || autoBackupHecho.current) return
+    const ultimo = state.settings.lastBackupAuto
+    if (ultimo && Date.now() - new Date(ultimo).getTime() < 7 * 86400000) return
+    if (state.sales.length + state.expenses.length === 0) return
+    autoBackupHecho.current = true
+    const now = new Date().toISOString()
+    const snapshot = { ...state, settings: { ...state.settings, lastBackupAuto: now }, exportedAt: now, app: 'Sanzo Hub', automatico: true }
+    const azar = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).replace(/-/g, '').slice(0, 16)
+    const path = `backups/sanzo-hub-backup_${now.slice(0, 10)}_${azar}.json`
+    supabase.storage
+      .from(MEDIA_BUCKET)
+      .upload(path, new Blob([JSON.stringify(snapshot)], { type: 'application/json' }), { contentType: 'application/json', upsert: false })
+      .then(({ error }) => {
+        if (error) throw error
+        updateSettings({ lastBackupAuto: now, lastBackupAutoPath: path })
+      })
+      .catch((e) => {
+        console.error('No se pudo guardar el backup automático', e)
+        autoBackupHecho.current = false
+      })
+  }, [remoteLoaded, online, state, currentUser, updateSettings])
 
   const importBackup = useCallback(
     (file) =>
