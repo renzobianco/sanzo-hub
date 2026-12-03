@@ -5145,3 +5145,117 @@ a.estado-envio:hover {
     height: auto;
   }
 }
+
+/* ==========================================================================
+   Sanzo 2.0 — capa de terminación (diciembre 2026). Misma identidad (caramelo, crema, Fraunces),
+   con sombras en capas, números más grandes, íconos en insignias y foco visible.
+   Para volver al look anterior alcanza con borrar este bloque.
+   ========================================================================== */
+:root {
+  --r-lg: 22px;
+  --shadow-sm: 0 1px 1px rgba(60, 40, 20, 0.03), 0 2px 6px rgba(60, 40, 20, 0.04), 0 8px 24px -12px rgba(60, 40, 20, 0.08);
+  --shadow-md: 0 2px 4px rgba(60, 40, 20, 0.04), 0 12px 32px -10px rgba(60, 40, 20, 0.16);
+  --ring: 0 0 0 3px rgba(149, 96, 55, 0.18);
+}
+:root[data-theme='dark'] {
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px -14px rgba(0, 0, 0, 0.6);
+  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 36px -12px rgba(0, 0, 0, 0.7);
+  --ring: 0 0 0 3px rgba(196, 138, 90, 0.28);
+}
+body {
+  background:
+    radial-gradient(1200px 500px at 85% -10%, rgba(201, 160, 106, 0.12), transparent 60%),
+    radial-gradient(900px 420px at -10% 110%, rgba(107, 143, 94, 0.07), transparent 60%),
+    var(--cream);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+h1 { letter-spacing: -0.025em; }
+h2 { letter-spacing: -0.015em; }
+
+/* Tarjetas: borde finito del color de la línea y sombra en capas */
+.card {
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  box-shadow: var(--shadow-sm);
+}
+.card.hoverable:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+
+/* KPIs: etiqueta en versalitas chicas, número grande con cifras alineadas, ícono en insignia */
+.kpi-label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.kpi-label svg {
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border-radius: 9px;
+  background: var(--caramel-soft);
+  box-sizing: border-box;
+}
+.card.kpi.home-tint .kpi-label svg { background: color-mix(in srgb, var(--home-color) 14%, transparent); }
+.kpi-value {
+  font-size: clamp(22px, 2.1vw, 30px);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 600;
+}
+.kpi-value.sm { font-size: 26px; }
+
+/* Menú lateral: más aire, activo con degradé suave en vez de bloque plano */
+.sidebar { background: color-mix(in srgb, var(--white) 88%, transparent); backdrop-filter: blur(12px); }
+.nav-item { border-radius: 12px; padding: 10px 13px; }
+.nav-item:hover { background: color-mix(in srgb, var(--beige-soft) 80%, transparent); transform: translateX(2px); }
+.nav-item.active {
+  background: linear-gradient(135deg, var(--caramel), var(--caramel-dark));
+  box-shadow: 0 8px 20px -8px rgba(149, 96, 55, 0.55);
+}
+
+/* Encabezado de cada sección: la línea de arriba como etiqueta */
+.page-header .eyebrow {
+  display: inline-flex;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--caramel-soft);
+  font-size: 11px;
+}
+
+/* Botones */
+.btn { transition: background 0.2s var(--ease), box-shadow 0.2s var(--ease), transform 0.2s var(--ease), color 0.2s, border-color 0.2s; }
+.btn-primary {
+  background: linear-gradient(135deg, var(--caramel), var(--caramel-dark));
+  box-shadow: 0 8px 18px -8px rgba(149, 96, 55, 0.6);
+}
+.btn-primary:hover { background: linear-gradient(135deg, var(--caramel-dark), var(--caramel-dark)); }
+.btn:focus-visible,
+.nav-item:focus-visible,
+.segmented button:focus-visible { outline: none; box-shadow: var(--ring); }
+
+/* Campos: fondo de tarjeta y anillo al enfocar */
+.input,
+.select,
+.textarea { background: var(--white); }
+.input:focus,
+.select:focus,
+.textarea:focus { box-shadow: var(--ring); }
+
+/* Selector de pestañas: botón activo apenas elevado */
+.segmented { box-shadow: inset 0 1px 2px rgba(60, 40, 20, 0.06); }
+.segmented button.active { box-shadow: 0 1px 2px rgba(60, 40, 20, 0.08), 0 4px 10px -6px rgba(60, 40, 20, 0.25); }
+
+/* Tablas: encabezado en versalitas y filas que se marcan al pasar */
+.table th { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+.table tbody tr { transition: background 0.15s; }
+.table tbody tr:hover { background: color-mix(in srgb, var(--beige-soft) 55%, transparent); }
+
+/* Scroll finito */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--beige) 80%, transparent) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+/* Tarjeta con color: el número va de ese color (más oscuro para que se lea). */
+.card.kpi.home-tint .kpi-value,
+.card.kpi.home-tint .kpi-value.pos,
+.card.kpi.home-tint .kpi-value.neg { color: color-mix(in srgb, var(--home-color) 85%, #000); }
