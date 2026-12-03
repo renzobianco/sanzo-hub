@@ -5101,3 +5101,12 @@ a.estado-envio:hover {
   flex-wrap: wrap;
   align-items: center;
 }
+
+/* Inicio: los bloques se ordenan con order (Personalizar → Orden de los bloques). */
+.inicio-bloques {
+  display: flex;
+  flex-direction: column;
+}
+.inicio-bloques > * {
+  min-width: 0;
+}

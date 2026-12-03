@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { ImageUpload } from '../components/ui/ImageUpload.jsx'
 import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } from '../components/ui/Primitives.jsx'
 import { ExchangeRate, DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
-import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff, IconX } from '../components/ui/Icons.jsx'
+import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff, IconX, IconChevronDown } from '../components/ui/Icons.jsx'
 import { fmtARS, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween, addDays } from '../utils/format.js'
 import { sumExpenses, sumUnits, inRange, recovery, countPurchases, currentPhase, saleTotal, saleRevenue, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey } from '../utils/calc.js'
 import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
@@ -26,6 +26,12 @@ export default function Dashboard({ navigate }) {
   const partner = partners[settings.currentUser]
   const hidden = settings.homeHidden?.[settings.currentUser] || []
   const show = (key) => !hidden.includes(key)
+  // Orden de los bloques del Inicio (Personalizar → flechitas). Cada socio tiene el suyo.
+  const ordenGuardado = settings.homeOrder?.[settings.currentUser] || BLOQUES_INICIO.map((b) => b[0])
+  const orden = (key) => {
+    const i = ordenGuardado.indexOf(key)
+    return i === -1 ? BLOQUES_INICIO.findIndex((b) => b[0] === key) + 50 : i
+  }
   const homeColors = settings.homeColors?.[settings.currentUser] || {}
   // Color elegido para un bloque: borde de arriba e ícono de ese color.
   const tint = (key) => (homeColors[key] ? { className: 'home-tint', style: { '--home-color': homeColors[key] } } : { className: '', style: undefined })
@@ -165,8 +171,9 @@ export default function Dashboard({ navigate }) {
         </div>
       </div>
 
+      <div className="inicio-bloques">
       {visibleKpis > 0 && (
-        <div className="grid grid-kpi">
+        <div className="grid grid-kpi" style={{ order: orden('kpis') }}>
           {show('kpi_ventas') && <Kpi key="kpi_ventas" tint={tint('kpi_ventas')} icon={IconTag} label="Ventas del mes" value={fmtARS(m.ventas)} foot={`${fmtNum(m.cant)} ${m.cant === 1 ? 'venta' : 'ventas'} este mes · sin envíos`} tone={m.ventas > 0 ? 'pos' : ''} />}
           {show('kpi_costo') && <Kpi key="kpi_costo" tint={tint('kpi_costo')} icon={IconBox} label="Costo de lo vendido" value={fmtARS(m.costo + m.packaging)} foot={`Material ${fmtARS(m.costo, { compact: true })} + packaging ${fmtARS(m.packaging, { compact: true })}`} tone={m.costo > 0 ? 'neg' : ''} />}
           {show('kpi_gastos') && <Kpi key="kpi_gastos" tint={tint('kpi_gastos')} icon={IconReceipt} label="Gastos del mes" value={fmtARS(m.gastos)} foot={m.gastos !== m.gastosOperativos ? `${fmtARS(m.gastos - m.gastosOperativos, { compact: true })} son stock y packaging (ya van en el costo)` : 'Convertidos al tipo de cambio cargado'} tone={m.gastos > 0 ? 'neg' : ''} />}
@@ -180,7 +187,7 @@ export default function Dashboard({ navigate }) {
       )}
 
       {show('lineas') && pierden.length > 0 && (
-        <div className="banner warn mt-24 alerta-combos">
+        <div className="banner warn mt-24 alerta-combos" style={{ order: orden('lineas') }}>
           <IconAlert />
           <span>
             <b>Ojo, en los últimos 7 días:</b>{' '}
@@ -198,14 +205,14 @@ export default function Dashboard({ navigate }) {
         </div>
       )}
 
-      {show('lineas') && <NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} />}
+      {show('lineas') && <div style={{ order: orden('lineas') }}><NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} /></div>}
 
-      {show('mp') && <MercadoPagoCard tint={tint('mp')} />}
+      {show('mp') && <div style={{ order: orden('mp') }}><MercadoPagoCard tint={tint('mp')} /></div>}
 
-      {show('misgraficos') && <MisGraficos tint={tint('misgraficos')} navigate={navigate} />}
+      {show('misgraficos') && <div style={{ order: orden('misgraficos') }}><MisGraficos tint={tint('misgraficos')} navigate={navigate} /></div>}
 
       {(showChart || sideBlocks) && (
-      <div className={`grid ${showChart ? 'grid-3' : 'grid-2'} mt-24`}>
+      <div className={`grid ${showChart ? 'grid-3' : 'grid-2'} mt-24`} style={{ order: orden('grafico') }}>
         {showChart && (
         <div className={`card span-2 ${tint('grafico').className}`} style={tint('grafico').style}>
           <div className="card-head">
@@ -335,15 +342,16 @@ export default function Dashboard({ navigate }) {
       )}
 
       {show('contenido') && (
-        <div className={tint('contenido').className} style={tint('contenido').style}>
+        <div className={tint('contenido').className} style={{ ...tint('contenido').style, order: orden('contenido') }}>
           <ContentToday contentPosts={contentPosts} today={today} navigate={navigate} />
         </div>
       )}
       {show('notas') && (
-        <div className={tint('notas').className} style={tint('notas').style}>
+        <div className={tint('notas').className} style={{ ...tint('notas').style, order: orden('notas') }}>
           <PinnedNotes notes={notes} navigate={navigate} />
         </div>
       )}
+      </div>
 
       <HomeEditor open={editing} onClose={() => setEditing(false)} hidden={hidden} colors={homeColors} />
     </div>
@@ -574,6 +582,16 @@ const HOME_ITEMS = [
   ] },
 ]
 const KPI_KEYS = HOME_ITEMS[0].items.map(([k]) => k)
+// Bloques que se pueden mover en el Inicio (el gráfico va junto con Últimos movimientos y el dólar).
+const BLOQUES_INICIO = [
+  ['kpis', 'Tarjetas de arriba'],
+  ['lineas', 'Neto por combo'],
+  ['mp', 'Mercado Pago'],
+  ['misgraficos', 'Mis gráficos'],
+  ['grafico', 'Gráfico + movimientos + dólar'],
+  ['contenido', 'Contenido de hoy'],
+  ['notas', 'Notas fijadas'],
+]
 
 function HomeEditor({ open, onClose, hidden, colors }) {
   const { state, updateSettings } = useApp()
@@ -590,8 +608,18 @@ function HomeEditor({ open, onClose, hidden, colors }) {
     const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key]
     updateSettings({ homeHidden: { ...(state.settings.homeHidden || {}), [user]: next } })
   }
+  // Orden de los bloques: flechitas para subir o bajar cada uno.
+  const guardado = state.settings.homeOrder?.[user] || []
+  const ordenActual = [...guardado.filter((k) => BLOQUES_INICIO.some((b) => b[0] === k)), ...BLOQUES_INICIO.map((b) => b[0]).filter((k) => !guardado.includes(k))]
+  const mover = (i, j) => {
+    if (j < 0 || j >= ordenActual.length) return
+    const next = [...ordenActual]
+    const [k] = next.splice(i, 1)
+    next.splice(j, 0, k)
+    updateSettings({ homeOrder: { ...(state.settings.homeOrder || {}), [user]: next } })
+  }
   return (
-    <Modal open={open} onClose={onClose} title="Personalizar el Inicio" subtitle="Tocá el ojito para mostrar u ocultar y el circulito para ponerle color. Se guarda solo, para vos." size="narrow">
+    <Modal open={open} onClose={onClose} title="Personalizar el Inicio" subtitle="Tocá el ojito para mostrar u ocultar, el circulito para ponerle color y las flechitas de abajo para cambiar el orden. Se guarda solo, para vos." size="narrow">
       {HOME_ITEMS.map((g) => (
         <div key={g.group} style={{ marginBottom: 16 }}>
           <div className="menu-editor-sep" style={{ borderTop: 0, marginTop: 0 }}>{g.group}</div>
@@ -636,6 +664,25 @@ function HomeEditor({ open, onClose, hidden, colors }) {
           </div>
         </div>
       ))}
+      <div style={{ marginBottom: 16 }}>
+        <div className="menu-editor-sep" style={{ borderTop: 0, marginTop: 0 }}>Orden de los bloques</div>
+        <div className="menu-editor">
+          {ordenActual.map((k, i) => (
+            <div key={k} className="menu-editor-row">
+              <span className="menu-editor-grip" aria-hidden>
+                {i + 1}
+              </span>
+              <span className="menu-editor-label">{BLOQUES_INICIO.find((b) => b[0] === k)?.[1]}</span>
+              <button type="button" className="btn btn-icon btn-sm" onClick={() => mover(i, i - 1)} disabled={i === 0} aria-label="Subir">
+                <IconChevronDown style={{ transform: 'rotate(180deg)' }} />
+              </button>
+              <button type="button" className="btn btn-icon btn-sm" onClick={() => mover(i, i + 1)} disabled={i === ordenActual.length - 1} aria-label="Bajar">
+                <IconChevronDown />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
       <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
         <button className="btn btn-primary" onClick={onClose}>
           <IconCheck /> Listo
