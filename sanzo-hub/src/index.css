@@ -5277,7 +5277,7 @@ h2 { letter-spacing: -0.015em; }
 .seg-card { grid-column: span 1; }
 .seg-periodos { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--beige-soft); }
 .seg-periodos button { border: 0; background: transparent; color: var(--muted, #8a7a6c); font: inherit; font-size: 11.5px; font-weight: 500; padding: 4px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
-.seg-periodos button.active { background: var(--card, #fff); color: var(--ink, #2a201a); box-shadow: 0 1px 3px rgba(60, 40, 20, 0.12); }
+.seg-periodos button.active { background: var(--white); color: var(--ink); box-shadow: 0 1px 3px rgba(60, 40, 20, 0.12); }
 .seg-delta { font-size: 14px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--beige-soft); }
 .seg-delta.pos, .seg-red-cambio.pos { color: #4f7a3a; }
 .seg-delta.neg, .seg-red-cambio.neg { color: #b0472f; }
@@ -5331,3 +5331,14 @@ h2 { letter-spacing: -0.015em; }
 .grabado-listo-item a { font-size: inherit; }
 /* La miniatura de la imagen lista para grabar va pegada al dibujo: sin cuadrado ni fondo alrededor. */
 .grabado-listo .item-imagen-cliente img { width: auto; height: 56px; max-width: 140px; object-fit: contain; background: transparent; border: 0; border-radius: 0; }
+
+/* Modo oscuro: etiquetas y cajas con fondo claro fijo llevan texto oscuro para que se lean. */
+:root[data-theme='dark'] .status.s-senado,
+:root[data-theme='dark'] .status.o-en-produccion,
+:root[data-theme='dark'] .entrega-tag.sucursal,
+:root[data-theme='dark'] .entrega-tag.ml,
+:root[data-theme='dark'] .despacho.no,
+:root[data-theme='dark'] .estado-envio.camino,
+:root[data-theme='dark'] .comprobantes { color: #2a201a; }
+:root[data-theme='dark'] .envio-datos { background: var(--beige-soft); border-color: var(--line); color: var(--ink); }
+:root[data-theme='dark'] .rinde-compara { background: var(--white); color: var(--ink); }
