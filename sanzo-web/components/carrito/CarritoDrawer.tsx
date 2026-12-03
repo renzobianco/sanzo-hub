@@ -20,6 +20,8 @@ import { chapita, ofertaChapita } from "@/data/products";
 import { esChapita, regaloKitVigente } from "@/lib/chapita";
 import { textoPersonalizacion } from "@/lib/personalizacion";
 import { trabarScroll } from "@/lib/scroll";
+import { totalTransferencia, transferenciaLista } from "@/lib/transferencia";
+import { transferencia } from "@/data/products";
 
 export function CarritoDrawer() {
   const { abierto, cerrar, totales, cambiarCantidad, quitar, personalizar, agregar, pedirGrabado } = useCarrito();
@@ -257,6 +259,15 @@ export function CarritoDrawer() {
                     )}
                   </dd>
                 </div>
+                {/* Transferencia: deja más que Mercado Pago (no hay comisión), así que se muestra el precio con el descuento. */}
+                {transferenciaLista() && (
+                  <div className="flex justify-between gap-3 rounded-lg bg-crema/70 px-3 py-2 text-[14px] text-marron">
+                    <dt>Pagando por transferencia ({Math.round(transferencia.descuento * 100)}% off)</dt>
+                    <dd className="shrink-0 font-medium">
+                      {envio.tipo === "cotizar" || envio.tipo === "sin-zona" ? `${Math.round(transferencia.descuento * 100)}% menos` : formatearPrecio(totalTransferencia({ total }))}
+                    </dd>
+                  </div>
+                )}
               </dl>
               {/* 3x2 con 2 chapitas: no deja seguir hasta grabar la tercera (gratis). */}
               {faltaTerceraChapita(lineas) ? (
