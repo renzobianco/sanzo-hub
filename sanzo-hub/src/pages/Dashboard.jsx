@@ -131,8 +131,6 @@ export default function Dashboard({ navigate }) {
     return all.sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || ''))).slice(0, 5)
   }, [sales, expenses, products, settings.exchangeRate])
 
-  const seg = useMemo(() => seguidoresDelMes(state.followers || [], today), [state.followers, today])
-
   const visibleKpis = KPI_KEYS.filter(show).length
   const showChart = show('grafico')
   const sideBlocks = show('movimientos') || show('dolar')
@@ -184,7 +182,7 @@ export default function Dashboard({ navigate }) {
           {show('kpi_netoads') && <Kpi key="kpi_netoads" tint={tint('kpi_netoads')} icon={IconWallet} label="Neto después de publicidad" value={netoAds === null ? '—' : fmtARS(netoAds)} foot="Ganancia neta − publicidad" tone={netoAds > 0 ? 'pos' : netoAds < 0 ? 'neg' : ''} />}
           {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos" />}
           {show('kpi_stock') && <Kpi key="kpi_stock" tint={tint('kpi_stock')} icon={IconCoins} label="Stock de kits" value={fmtNum(kit?.stock || 0)} foot={kit?.initialStock ? `de ${fmtNum(kit.initialStock)} del lote` : 'Cargá el lote en Productos'} tone={kit && kit.stock > 0 && kit.stock < settings.stockThreshold ? 'neg' : ''} />}
-          {show('kpi_seguidores') && <Kpi key="kpi_seguidores" tint={tint('kpi_seguidores')} icon={IconUsers} label="Seguidores" value={seg ? fmtNum(seg.total) : '—'} foot={seg ? `IG ${fmtNum(seg.ig)} · FB ${fmtNum(seg.fb)} · TikTok ${fmtNum(seg.tt)}${seg.mes !== null ? ` · ${seg.mes >= 0 ? '+' : ''}${fmtNum(seg.mes)} este mes` : ''}` : 'Se cargan solos cada día desde Meta'} tone={seg?.mes > 0 ? 'pos' : seg?.mes < 0 ? 'neg' : ''} />}
+          {show('kpi_seguidores') && <SeguidoresCard key="kpi_seguidores" followers={state.followers || []} today={today} tint={tint('kpi_seguidores')} />}
           {show('kpi_recupero') && <Kpi key="kpi_recupero" tint={tint('kpi_recupero')} icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct} />}
         </div>
       )}
@@ -599,15 +597,82 @@ const HOME_ITEMS = [
     ['notas', 'Notas fijadas'],
   ] },
 ]
-// Último registro de seguidores y cuánto cambió desde el último registro del mes anterior.
-function seguidoresDelMes(followers, today) {
+// Seguidores por red al final del período elegido y cuánto cambió en ese período.
+const REDES_SEG = [
+  { key: 'instagram', label: 'Instagram', color: '#C1508A' },
+  { key: 'facebook', label: 'Facebook', color: '#3B6FB6' },
+  { key: 'tiktok', label: 'TikTok', color: '#2A201A' },
+]
+const PERIODOS_SEG = [
+  { value: 'mes', label: 'Este mes' },
+  { value: 'anterior', label: 'Mes anterior' },
+  { value: 'todo', label: 'Histórico' },
+]
+function seguidoresPeriodo(followers, today, periodo) {
   const orden = [...followers].filter((f) => f.date).sort((a, b) => (a.date < b.date ? -1 : 1))
-  const ult = orden[orden.length - 1]
-  if (!ult) return null
-  const tot = (f) => (Number(f.instagram) || 0) + (Number(f.facebook) || 0) + (Number(f.tiktok) || 0)
-  const inicioMes = String(today).slice(0, 7) + '-01'
-  const antes = [...orden].reverse().find((f) => f.date < inicioMes)
-  return { total: tot(ult), ig: Number(ult.instagram) || 0, fb: Number(ult.facebook) || 0, tt: Number(ult.tiktok) || 0, mes: antes ? tot(ult) - tot(antes) : null }
+  if (!orden.length) return null
+  const mes = String(today).slice(0, 7)
+  const [y, m] = mes.split('-').map(Number)
+  const mesAnt = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+  const ultimoAntesDe = (fecha) => [...orden].reverse().find((f) => f.date < fecha)
+  let fin, base
+  if (periodo === 'anterior') {
+    fin = ultimoAntesDe(`${mes}-01`)
+    base = ultimoAntesDe(`${mesAnt}-01`)
+  } else if (periodo === 'todo') {
+    fin = orden[orden.length - 1]
+    base = orden[0] === fin ? null : orden[0]
+  } else {
+    fin = orden[orden.length - 1]
+    base = ultimoAntesDe(`${mes}-01`)
+  }
+  if (!fin) return null
+  const n = (f, k) => Number(f?.[k]) || 0
+  const redes = REDES_SEG.map((r) => ({ ...r, valor: n(fin, r.key), cambio: base ? n(fin, r.key) - n(base, r.key) : null }))
+  const total = redes.reduce((a, r) => a + r.valor, 0)
+  const cambio = base ? redes.reduce((a, r) => a + r.cambio, 0) : null
+  return { total, cambio, redes, desde: base?.date || null }
+}
+
+function SeguidoresCard({ followers, today, tint }) {
+  const [periodo, setPeriodo] = useState('mes')
+  const d = useMemo(() => seguidoresPeriodo(followers, today, periodo), [followers, today, periodo])
+  const signo = (x) => (x > 0 ? `+${fmtNum(x)}` : x < 0 ? `−${fmtNum(-x)}` : '0')
+  return (
+    <div className={`card kpi hoverable seg-card ${tint?.className || ''}`} style={tint?.style}>
+      <div className="row between" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <div className="kpi-label" style={{ margin: 0 }}>
+          <IconUsers /> Seguidores
+        </div>
+        <div className="seg-periodos" role="radiogroup" aria-label="Período">
+          {PERIODOS_SEG.map((p) => (
+            <button key={p.value} type="button" role="radio" aria-checked={periodo === p.value} className={periodo === p.value ? 'active' : ''} onClick={() => setPeriodo(p.value)}>
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {!d ? (
+        <div className="kpi-foot mt-8">Todavía no hay datos de este período. Se cargan solos cada día desde Meta.</div>
+      ) : (
+        <>
+          <div className="row" style={{ gap: 10, alignItems: 'baseline' }}>
+            <div className="kpi-value">{fmtNum(d.total)}</div>
+            {d.cambio !== null && <span className={`seg-delta ${d.cambio > 0 ? 'pos' : d.cambio < 0 ? 'neg' : ''}`}>{signo(d.cambio)}</span>}
+          </div>
+          <div className="seg-redes">
+            {d.redes.map((r) => (
+              <div key={r.key} className="seg-red" style={{ '--red': r.color }}>
+                <span className="seg-red-nombre">{r.label}</span>
+                <strong>{fmtNum(r.valor)}</strong>
+                {r.cambio !== null && <span className={`seg-red-cambio ${r.cambio > 0 ? 'pos' : r.cambio < 0 ? 'neg' : ''}`}>{signo(r.cambio)}</span>}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
 }
 
 const KPI_KEYS = HOME_ITEMS[0].items.map(([k]) => k)
