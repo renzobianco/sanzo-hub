@@ -438,7 +438,8 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
               [
                 ["domicilio", "Envío a domicilio"],
                 ["sucursal", "Retiro en sucursal de Correo Argentino"],
-                ...(retiro.activo ? ([["retiro", retiro.texto]] as const) : []),
+                // Retiro gratis solo si todavía no sabemos la zona o es AMBA (al resto del país no le sirve).
+                ...(retiro.activo && (!zona || zona.id === 1 || d.entrega === "retiro") ? ([["retiro", retiro.texto]] as const) : []),
               ] as const
             ).map(([valor, texto]) => (
               <label key={valor} className="cursor-pointer">

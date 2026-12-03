@@ -34,13 +34,18 @@ export function SelectorZona({ elegir = true }: { elegir?: boolean }) {
 
   const calcular = () => {
     const nueva = { ...ubicacion, provincia: "", cp };
-    if (!zonaDeUbicacion(nueva)) return setError(true);
+    const z = zonaDeUbicacion(nueva);
+    if (!z) return setError(true);
+    // El retiro es solo en CABA: si es de otra zona, no le sirve.
+    if (z.id !== 1 && nueva.entrega === "retiro") nueva.entrega = "domicilio";
     setError(false);
     setUbicacion(nueva);
     setEditando(false);
   };
   const elegirProvincia = (provincia: string) => {
-    setUbicacion({ ...ubicacion, provincia, cp: "" });
+    const z = provincia ? zonaDeUbicacion({ ...ubicacion, provincia, cp: "" }) : null;
+    const entrega = z && z.id !== 1 && ubicacion.entrega === "retiro" ? "domicilio" : ubicacion.entrega;
+    setUbicacion({ ...ubicacion, provincia, cp: "", entrega });
     if (provincia) setEditando(false);
   };
   const entregar = (entrega: Entrega) =>
@@ -57,6 +62,8 @@ export function SelectorZona({ elegir = true }: { elegir?: boolean }) {
     ? ubicacion.provincia
     : `CP ${ubicacion.cp}`;
   const mostrarZona = zona && !editando;
+  // Retiro gratis en CABA: se ofrece mientras no sepamos la zona o si es AMBA; al resto no le interesa.
+  const ofrecerRetiro = retiro.activo && (!zona || zona.id === 1);
 
   return (
     <div className="space-y-3">
@@ -194,7 +201,7 @@ export function SelectorZona({ elegir = true }: { elegir?: boolean }) {
             />
           );
         })}
-        {retiro.activo && (
+        {ofrecerRetiro && (
           <Opcion
             elegir={elegir}
             activo={elegir && ubicacion.entrega === "retiro"}
