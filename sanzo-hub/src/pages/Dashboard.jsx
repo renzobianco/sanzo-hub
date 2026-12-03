@@ -54,35 +54,51 @@ export default function Dashboard({ navigate }) {
   const adsPer = usaActual ? ads : adsOtro
   const mPer = useMemo(() => rangeData(per.from, per.to), [sales, expenses, products, settings, pack, state.webOrders, per.from, per.to]) // eslint-disable-line react-hooks/exhaustive-deps
   const porHora = vista === 'hoy'
+  // Combo elegido en «Solo …» de Neto por combo: el gráfico y los totales de abajo muestran solo ese.
+  const [solo, setSolo] = useState('')
+  // Combo de cada venta (las chapitas del 3x2 se cuentan por compra).
+  const lineaDe = useMemo(() => {
+    const chapitasDe = new Map()
+    for (const s of sales) if (s.productId === 'chapita') chapitasDe.set(compraDe(s), (chapitasDe.get(compraDe(s)) || 0) + (Number(s.qty) || 0))
+    return new Map(sales.map((s) => [s.id, lineaDeVenta(s, chapitasDe)]))
+  }, [sales])
+  const delCombo = (s) => !solo || lineaDe.get(s.id) === solo
   // Ventas del gráfico: día por día del período (hasta hoy) o, si es Hoy, hora por hora.
   const trend = useMemo(() => {
     if (porHora) {
       const horas = Array.from({ length: 24 }, (_, h) => ({ date: `${h}`, label: `${String(h).padStart(2, '0')} h`, ventas: 0 }))
-      for (const s of sales) if (s.date === today) horas[s.createdAt ? new Date(s.createdAt).getHours() : 12].ventas += saleRevenue(s)
+      for (const s of sales) if (s.date === today && delCombo(s)) horas[s.createdAt ? new Date(s.createdAt).getHours() : 12].ventas += saleRevenue(s)
       return horas
     }
     const dias = []
     for (let d = per.from; d <= hastaHoy; d = addDays(d, 1)) dias.push({ date: d, label: fmtDate(d).slice(0, 5), ventas: 0 })
     const idx = new Map(dias.map((x) => [x.date, x]))
-    for (const s of sales) if (idx.has(s.date)) idx.get(s.date).ventas += saleRevenue(s)
+    for (const s of sales) if (idx.has(s.date) && delCombo(s)) idx.get(s.date).ventas += saleRevenue(s)
     return dias
-  }, [sales, porHora, per.from, hastaHoy, today])
+  }, [sales, porHora, per.from, hastaHoy, today, solo, lineaDe]) // eslint-disable-line react-hooks/exhaustive-deps
   const trendTotal = trend.reduce((a, d) => a + d.ventas, 0)
-  // Neto final del período: lo mismo que el Total de Neto por combo.
-  const costosPer = mPer.costo + mPer.packaging + mPer.comision
-  const pubPer = publicidadDe(adsPer)
-  const netoPer = mPer.ventas - costosPer - pubPer - mPer.gastosOperativos
+  // Neto final del período: lo mismo que el Total de Neto por combo (o, con «Solo …», la fila de ese combo).
+  const adsLineas = adsPer.spend === null ? {} : adsPorLinea(adsPer.campaigns, mPer.porLinea)
+  const pubTotal = publicidadDe(adsPer)
+  const vacia = { ventas: 0, costo: 0, packaging: 0, comision: 0 }
+  const base = solo ? { ...vacia, ...(mPer.porLinea[solo] || {}), gastosOperativos: 0 } : mPer
+  const costosPer = base.costo + base.packaging + base.comision
+  const pubPer = solo ? adsLineas[solo] || 0 : pubTotal
+  const netoPer = base.ventas - costosPer - pubPer - base.gastosOperativos
+  // Parte de la publicidad que le toca al combo elegido (para repartir la de cada día).
+  const parteAds = solo ? (pubTotal ? pubPer / pubTotal : 0) : 1
   // Segundo gráfico: el neto de cada día del período (con la publicidad de ese día, si Meta la trajo).
   const netoDiario = useMemo(
     () =>
       porHora
         ? []
         : trend.map((d) => {
-            const r = rangeData(d.date, d.date)
-            const pub = adsPer.porDia?.[d.date] || 0
+            const r0 = rangeData(d.date, d.date)
+            const r = solo ? { ...vacia, ...(r0.porLinea[solo] || {}), gastosOperativos: 0 } : r0
+            const pub = (adsPer.porDia?.[d.date] || 0) * parteAds
             return { date: d.date, label: d.label, neto: Math.round(r.ventas - r.costo - r.packaging - r.comision - r.gastosOperativos - pub) }
           }),
-    [trend, porHora, sales, expenses, products, settings, pack, state.webOrders, adsPer.porDia], // eslint-disable-line react-hooks/exhaustive-deps
+    [trend, porHora, sales, expenses, products, settings, pack, state.webOrders, adsPer.porDia, solo, parteAds], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   const movements = useMemo(() => {
@@ -148,7 +164,7 @@ export default function Dashboard({ navigate }) {
         </div>
       )}
 
-      {show('lineas') && <NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} />}
+      {show('lineas') && <NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} />}
 
       {show('mp') && <MercadoPagoCard tint={tint('mp')} />}
 
@@ -160,7 +176,7 @@ export default function Dashboard({ navigate }) {
         <div className={`card span-2 ${tint('grafico').className}`} style={tint('grafico').style}>
           <div className="card-head">
             <div>
-              <div className="card-title">{per.titulo}</div>
+              <div className="card-title">{per.titulo}{solo ? ` · solo ${nombreLinea(solo)}` : ''}</div>
               <div className="card-sub">
                 {porHora ? 'Ventas de cada hora' : 'Ventas de cada día'} · total {fmtARS(trendTotal)}
               </div>
@@ -214,11 +230,11 @@ export default function Dashboard({ navigate }) {
               </div>
             </>
           )}
-          {(mPer.ventas > 0 || pubPer > 0 || mPer.gastosOperativos > 0) && (
+          {(base.ventas > 0 || pubPer > 0 || base.gastosOperativos > 0) && (
             <div className="neto30">
               <div>
                 <span className="kpi-label">Ventas</span>
-                <b className="pos">{fmtARS(mPer.ventas)}</b>
+                <b className="pos">{fmtARS(base.ventas)}</b>
               </div>
               <div title="Material, packaging y comisión de Mercado Pago / Mercado Libre">
                 <span className="kpi-label">Costos</span>
@@ -228,9 +244,9 @@ export default function Dashboard({ navigate }) {
                 <span className="kpi-label">Publicidad</span>
                 <b className="neg">{adsPer.spend === null ? (adsPer.loading ? '…' : '?') : `− ${fmtARS(pubPer)}`}</b>
               </div>
-              <div title="Envíos, apps y otros gastos (sin stock ni packaging)">
+              <div title={solo ? 'Los otros gastos no son de un combo: van solo en el total de todos' : 'Envíos, apps y otros gastos (sin stock ni packaging)'}>
                 <span className="kpi-label">Otros gastos</span>
-                <b className="neg">− {fmtARS(mPer.gastosOperativos)}</b>
+                <b className="neg">{solo ? '—' : `− ${fmtARS(base.gastosOperativos)}`}</b>
               </div>
               <div className="neto30-final">
                 <span className="kpi-label">Neto final</span>
@@ -740,9 +756,8 @@ const publicidadDe =(ads) => (ads.spend === null ? 0 : ads.campaigns?.length ? a
 
 function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate }) {
   const { updateSettings } = useApp()
-  const { mes, setMes, vista, setVista, titulo, curMk, prevMk } = periodo
+  const { mes, setMes, vista, setVista, titulo, curMk, prevMk, solo, setSolo } = periodo
   const [editPack, setEditPack] = useState(false)
-  const [solo, setSolo] = useState('') // '' = todas las líneas; si no, la key de una sola
   const mesCap = (k) => mesNombre(k).replace(/^./, (c) => c.toUpperCase())
   const semanaFutura = (i) => mes === 'actual' && weekRange(curMk, i).from > today
 
