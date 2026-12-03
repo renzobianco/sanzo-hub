@@ -5309,3 +5309,13 @@ h2 { letter-spacing: -0.015em; }
   .mp-act { grid-template-columns: 44px minmax(0, 1fr) auto; }
   .mp-act-icono, .mp-act-op, .mp-act-estado { display: none; }
 }
+
+/* Modo oscuro: las notas tienen fondos pastel fijos, así que el texto va oscuro para que se lea. */
+:root[data-theme='dark'] .note-card,
+:root[data-theme='dark'] .nota-pastel { color: #2a201a; }
+:root[data-theme='dark'] .note-card .muted,
+:root[data-theme='dark'] .nota-pastel .muted,
+:root[data-theme='dark'] .note-card .small,
+:root[data-theme='dark'] .nota-pastel .small { color: #5e4c3f; }
+:root[data-theme='dark'] .note-card .strong,
+:root[data-theme='dark'] .nota-pastel .strong { color: #2a201a; }

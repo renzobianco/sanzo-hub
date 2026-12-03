@@ -382,7 +382,7 @@ function PinnedNotes({ notes, navigate }) {
             return (
               <div
                 key={n.id}
-                className="card"
+                className="card nota-pastel"
                 style={{ background: NOTE_COLORS.find((c) => c.key === n.color)?.bg || '#F7F1EA', padding: 14, cursor: 'pointer' }}
                 onClick={() => navigate('notas')}
               >
