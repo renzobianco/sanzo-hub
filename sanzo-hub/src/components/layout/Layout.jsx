@@ -182,6 +182,7 @@ export function TopBar({ title, accent }) {
             <IconRefresh style={{ width: 12, height: 12 }} /> <span className="hide-mobile">Sin conexión</span>
           </span>
         )}
+        <BotonTema />
         <Avatar src={partner?.photo} name={partner?.name || '?'} onClick={() => setMenu(true)} />
       </div>
 
@@ -335,6 +336,25 @@ export function useDocumentTitle(title) {
   useEffect(() => {
     document.title = title ? `${title} · Sanzo Hub` : 'Sanzo Hub'
   }, [title])
+}
+
+/** Botón rápido en la barra de arriba: pasa de claro a oscuro y al revés. */
+function BotonTema() {
+  const [oscuro, setOscuro] = useState(() => document.documentElement.dataset.theme === 'dark')
+  return (
+    <button
+      type="button"
+      className="btn btn-ghost btn-sm"
+      title={oscuro ? 'Pasar a modo claro' : 'Pasar a modo oscuro'}
+      aria-label={oscuro ? 'Pasar a modo claro' : 'Pasar a modo oscuro'}
+      onClick={() => {
+        elegirTema(oscuro ? 'claro' : 'oscuro')
+        setOscuro(!oscuro)
+      }}
+    >
+      {oscuro ? '☀️' : '🌙'}
+    </button>
+  )
 }
 
 /** Claro / oscuro / automático: se guarda en este dispositivo. */
