@@ -193,7 +193,7 @@ export default function Objetivos() {
               <IconTrendUp style={{ width: 18, height: 18, verticalAlign: '-3px', marginRight: 6 }} />
               Crecimiento en redes
             </div>
-            <div className="card-sub">Cargá los seguidores una vez por semana para ver la curva. Sin ads, esto es el termómetro de la Fase 01.</div>
+            <div className="card-sub">Instagram y Facebook se cargan solos cada día (desde Meta). TikTok lo cargás vos cuando quieras con «Cargar seguidores».</div>
           </div>
           <button className="btn btn-primary btn-sm" onClick={() => setFollowerModal('new')}>
             <IconPlus /> Cargar seguidores
@@ -201,7 +201,7 @@ export default function Objetivos() {
         </div>
 
         {followers.length === 0 ? (
-          <EmptyState compact title="Todavía no cargaste seguidores" text="Anotá cuántos seguidores tienen Instagram, X, Facebook y TikTok hoy, y repetilo cada semana." action={() => setFollowerModal('new')} actionLabel="Cargar la primera medición" />
+          <EmptyState compact title="Todavía no cargaste seguidores" text="Instagram y Facebook se cargan solos al abrir el Hub. TikTok, cargalo a mano." action={() => setFollowerModal('new')} actionLabel="Cargar la primera medición" />
         ) : (
           <div className="grid grid-3">
             <div className="span-2">
@@ -214,7 +214,6 @@ export default function Objetivos() {
                     <Tooltip content={<ChartTooltip formatter={(v) => fmtNum(v)} />} cursor={{ stroke: '#D5B9A2' }} />
                     <Legend iconType="circle" wrapperStyle={{ fontSize: 12, color: '#8a7a6d' }} />
                     <Line type="monotone" dataKey="instagram" name="Instagram" stroke="#956037" strokeWidth={2.2} dot={{ r: 3, fill: '#956037', strokeWidth: 0 }} />
-                    <Line type="monotone" dataKey="twitter" name="X" stroke="#1A1A1A" strokeWidth={2.2} dot={{ r: 3, fill: '#1A1A1A', strokeWidth: 0 }} />
                     <Line type="monotone" dataKey="facebook" name="Facebook" stroke="#C9A06A" strokeWidth={2.2} dot={{ r: 3, fill: '#C9A06A', strokeWidth: 0 }} />
                     <Line type="monotone" dataKey="tiktok" name="TikTok" stroke="#B5533C" strokeWidth={2.2} dot={{ r: 3, fill: '#B5533C', strokeWidth: 0 }} />
                   </LineChart>

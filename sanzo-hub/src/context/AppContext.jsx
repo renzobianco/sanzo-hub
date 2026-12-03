@@ -677,6 +677,37 @@ export function AppProvider({ children }) {
       })
   }, [remoteLoaded, online, state, currentUser, updateSettings])
 
+  // Seguidores automáticos: una vez por día, al abrir el Hub, se traen de Meta los de Instagram y Facebook y se
+  // guarda la medición del día. TikTok no se puede leer solo: queda el último que se cargó a mano.
+  const seguidoresHecho = useRef(false)
+  useEffect(() => {
+    if (!remoteLoaded || !online || !currentUser || seguidoresHecho.current) return
+    const hoy = new Date().toLocaleDateString('en-CA') // AAAA-MM-DD en hora local
+    if (state.followers.some((f) => f.date === hoy && f.auto)) return
+    seguidoresHecho.current = true
+    fetch('/api/meta?tipo=seguidores')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Meta ${r.status}`))))
+      .then(({ instagram, facebook }) => {
+        if (instagram == null && facebook == null) return
+        const anteriores = [...state.followers].sort((a, b) => (a.date < b.date ? -1 : 1))
+        const ultimo = anteriores[anteriores.length - 1] || {}
+        const deHoy = state.followers.find((f) => f.date === hoy)
+        const data = {
+          date: hoy,
+          instagram: instagram ?? ultimo.instagram ?? 0,
+          facebook: facebook ?? ultimo.facebook ?? 0,
+          tiktok: deHoy?.tiktok ?? ultimo.tiktok ?? 0,
+          auto: true,
+        }
+        if (deHoy) updateItem('followers', deHoy.id, data)
+        else addItem('followers', data)
+      })
+      .catch((e) => {
+        console.error('No se pudieron traer los seguidores de Meta', e)
+        seguidoresHecho.current = false
+      })
+  }, [remoteLoaded, online, currentUser, state.followers, addItem, updateItem])
+
   const importBackup = useCallback(
     (file) =>
       new Promise((resolve, reject) => {

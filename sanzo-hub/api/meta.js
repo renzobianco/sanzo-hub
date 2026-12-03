@@ -206,6 +206,19 @@ async function findInstagramAccount() {
   return withIg.instagram_business_account.id
 }
 
+// Seguidores de hoy: Instagram (cuenta de empresa) y la página de Facebook vinculada. Los carga solo el Hub cada día.
+async function readSeguidores() {
+  const pages = await graphAll('me/accounts', { fields: 'name,fan_count,followers_count,instagram_business_account{followers_count}', limit: 50 }, 2).catch(() => [])
+  const pagina = pages.find((p) => p.instagram_business_account?.id) || pages[0]
+  let instagram = pagina?.instagram_business_account?.followers_count ?? null
+  if (instagram === null) {
+    const igId = await findInstagramAccount()
+    instagram = (await graph(igId, { fields: 'followers_count' })).followers_count ?? null
+  }
+  const facebook = pagina ? pagina.followers_count ?? pagina.fan_count ?? null : null
+  return { instagram, facebook }
+}
+
 async function mediaInsights(m) {
   const metrics = m.media_product_type === 'REELS' ? REEL_METRICS : FEED_METRICS
   try {
@@ -332,6 +345,7 @@ export default async function handler(req, res) {
     if (tipo === 'historial') return send(200, await readHistorial(q), 'public, s-maxage=1800, stale-while-revalidate=86400')
     if (tipo === 'presupuestos') return send(200, await readPresupuestos(), 'public, s-maxage=600, stale-while-revalidate=3600')
     if (tipo === 'instagram') return send(200, await readInstagram(q))
+    if (tipo === 'seguidores') return send(200, await readSeguidores(), 'private, max-age=600')
     if (tipo === 'competencia') return send(200, await readCompetencia(q), 'public, s-maxage=21600, stale-while-revalidate=86400')
     return send(400, { error: 'tipo tiene que ser ads, historial, presupuestos, instagram o competencia' })
   } catch (e) {

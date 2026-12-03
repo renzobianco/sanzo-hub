@@ -42,7 +42,6 @@ export const ORDER_STATUSES = ['Cotizado', 'Pagado', 'En producción', 'En camin
 
 export const NETWORKS = [
   { key: 'instagram', label: 'Instagram', color: '#956037' },
-  { key: 'twitter', label: 'X', color: '#1A1A1A' },
   { key: 'facebook', label: 'Facebook', color: '#C9A06A' },
   { key: 'tiktok', label: 'TikTok', color: '#B5533C' },
 ]
