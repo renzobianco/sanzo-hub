@@ -115,8 +115,8 @@ export default function Rotulos({ compras, onCambio }) {
       const blobs = await Promise.all(cuales.map((g) => bajarRotulo(g.rotulo)))
       // Los dos formatos le sacan la hoja de resumen de Fácil Uno (también con uno solo).
       const pdf =
-        formato.startsWith('termica')
-          ? new Blob([await (await import('../lib/termica.js')).pdfTermica(blobs.map((pdf, i) => ({ pdf, pedido: textoPedido(cuales[i]) })), Number(formato.slice(7)) || 48)], { type: 'application/pdf' })
+        formato !== 'original'
+          ? new Blob([await (await import('../lib/termica.js')).pdfTermica(blobs.map((pdf, i) => ({ pdf, pedido: textoPedido(cuales[i]) })))], { type: 'application/pdf' })
           : await unirPdfs(blobs)
       const url = URL.createObjectURL(pdf)
       if (ventana) ventana.location.href = url
@@ -167,8 +167,6 @@ export default function Rotulos({ compras, onCambio }) {
         </div>
         <select className="select rotulos-formato" value={formato} onChange={(e) => cambiarFormato(e.target.value)} title="Tamaño del PDF para imprimir">
           <option value="termica">Térmica 48 mm</option>
-          <option value="termica58">Térmica 58 mm (papel ancho)</option>
-          <option value="termica72">Térmica 72 mm (papel de 80 mm)</option>
           <option value="original">Tamaño original</option>
         </select>
         <button className="btn btn-primary btn-sm" disabled={!!ocupado || !aImprimir.length} onClick={() => abrir(aImprimir, { marcar: true })}>

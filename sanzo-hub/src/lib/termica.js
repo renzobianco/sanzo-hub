@@ -20,6 +20,8 @@ const MODELO = { ancho: 245.69, alto: 454.64 }
 // Son los cortes de siempre si no se encuentra el texto agregado.
 const FIN_TT = 400
 const CORTE_PEDIDO = 405.6
+// Lo que se recorta de cada costado del rótulo (pt). El QR arranca a 6,8 pt del borde.
+const COSTADO = 6
 const esModelo = (p) => Math.abs(p.getWidth() - MODELO.ancho) < 1 && Math.abs(p.getHeight() - MODELO.alto) < 1
 
 /**
@@ -84,9 +86,9 @@ function partir(texto, fuente, tam, max) {
 
 // Recorte de una página en sus propias coordenadas (la página puede no empezar en 0,0: la de Fácil Uno no),
 // con la matriz que lo lleva al origen para poder dibujarlo en cualquier lado.
-function recorte(pagina, desdeArriba, hastaArriba) {
+function recorte(pagina, desdeArriba, hastaArriba, costado = 0) {
   const m = pagina.getMediaBox()
-  const caja = { left: m.x, right: m.x + m.width, bottom: m.y + m.height - hastaArriba, top: m.y + m.height - desdeArriba }
+  const caja = { left: m.x + costado, right: m.x + m.width - costado, bottom: m.y + m.height - hastaArriba, top: m.y + m.height - desdeArriba }
   return [caja, [1, 0, 0, 1, -caja.left, -caja.bottom]]
 }
 
@@ -100,9 +102,11 @@ async function paginaAchicada(salida, pagina) {
 
 /** El rótulo tal cual, a 48 mm de ancho: de arriba hasta el bloque del T&T, y abajo la línea "Pedido … Tel. …". */
 async function rotuloSinSku(lib, salida, pagina, lineasPedido, fuentes) {
-  const s = ANCHO / MODELO.ancho
+  // El recuadro de Fácil Uno ya llega al borde de la hoja: se le saca el aire de los costados (hasta antes del QR)
+  // para que todo salga un poco más grande en el mismo ancho de papel.
+  const s = ANCHO / (MODELO.ancho - 2 * COSTADO)
   const { arriba, pedido } = cortesAgregado(lib, pagina)
-  const tramos = [recorte(pagina, 0, arriba), recorte(pagina, pedido, MODELO.alto)]
+  const tramos = [recorte(pagina, 0, arriba, COSTADO), recorte(pagina, pedido, MODELO.alto, COSTADO)]
   const [rotulo, ped] = await salida.embedPages(
     tramos.map(() => pagina),
     tramos.map((t) => t[0]),
