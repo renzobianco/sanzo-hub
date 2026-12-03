@@ -266,7 +266,7 @@ function Envios({ compras, lista, onCambio, onEntregado }) {
                         g.seguimiento && <span className="aviso-pill no">Sin avisar</span>
                       )}
                     </div>
-                    {g.rotuloDeOtro && <div className="rotulo-de-otro">El rótulo que subiste parece de otra persona: cambialo en Despachadas</div>}
+                    {g.rotuloDeOtro && <div className="rotulo-de-otro">El rótulo que subiste parece de otra persona: cambialo en Copiar en Fácil Uno</div>}
                     <EstadoEnvio g={g} info={estados[g.seguimientoFacil]} />
                     {g.entregada && <FotoResena g={g} onCambio={onCambio} />}
                     <div className="muted small">
@@ -298,7 +298,7 @@ function Envios({ compras, lista, onCambio, onEntregado }) {
                     <>
                       <input
                         className="input seguimiento-input"
-                        placeholder="Código (o subí el rótulo en Despachadas)"
+                        placeholder="Código (o subí el rótulo en Copiar en Fácil Uno)"
                         value={codigos[g.key] || ''}
                         onChange={(e) => setCodigos({ ...codigos, [g.key]: e.target.value })}
                         onKeyDown={(e) => e.key === 'Enter' && guardarCodigo(g)}

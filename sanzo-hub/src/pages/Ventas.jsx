@@ -247,7 +247,7 @@ export default function Ventas() {
     return out
   }, [todasCompras])
   const sinAvisar = cuantosSinAvisar(todasCompras)
-  // Los que retiran en persona no pasan por Despachadas: de Por despachar van directo a Seguimiento → Retiros.
+  // Los que retiran en persona no pasan por Despachadas: de En proceso van directo a Seguimiento → Retiros.
   const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? !g.despachada : despacho === 'listo' ? g.despachada && !g.destino?.retira : true))
   const pendientes = comprasPeriodo.filter((g) => !g.despachada)
   // Ya llegaron: marcadas Entregado (o retiradas en persona). En camino: despachadas que todavía no.
@@ -288,7 +288,7 @@ export default function Ventas() {
     const status = si ? (g.destino?.retira ? 'Entregado' : 'Enviado') : 'Pagado'
     for (const s of g.lineas) updateSale(s.id, { status, despachadoAt: si ? hoy : '', ...(si ? {} : { retiradoEl: '' }) })
     if (si && g.destino?.retira) notify('Listo para retirar: pasó a Seguimiento → Retiros para avisarle.')
-    else if (si && g.pedido) notify('Despachado. Subile el rótulo en Despachadas.')
+    else if (si && g.pedido) notify('Despachado. Subile el rótulo en Copiar en Fácil Uno.')
   }
 
   const onSave = (data, id) => {
@@ -338,8 +338,8 @@ export default function Ventas() {
       {/* En qué anda cada venta del período: cuántas hay, por despachar, en camino, para avisar y ya entregadas. */}
       <div className="grid grid-5 mb-16 ventas-stats">
         <Stat label="Ventas" value={fmtNum(nCompras)} sub={nombrePeriodo} onClick={() => setDespacho('')} />
-        <Stat label="Por despachar" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Tocá para verlas' : 'Todo despachado'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
-        <Stat label="Despachadas" value={fmtNum(enCamino.length)} sub="En camino por correo" onClick={() => setDespacho('listo')} />
+        <Stat label="En proceso" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Tocá para verlas' : 'Todo despachado'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
+        <Stat label="Copiar en Fácil Uno" value={fmtNum(enCamino.length)} sub="En camino por correo" onClick={() => setDespacho('listo')} />
         <Stat label="Seguimiento" value={fmtNum(sinAvisar)} sub={sinAvisar ? 'Sin avisar al cliente' : 'Todos avisados'} tone={sinAvisar ? 'warn' : 'pos'} onClick={() => setDespacho('seguimiento')} />
         <Stat label="Llegaron bien" value={fmtNum(llegaron.length)} sub="Entregadas o retiradas" tone={llegaron.length ? 'pos' : ''} />
       </div>
@@ -351,8 +351,8 @@ export default function Ventas() {
             onChange={setDespacho}
             options={[
               { value: '', label: 'Todas' },
-              { value: 'pendiente', label: `Por despachar${pendientes.length ? ` (${pendientes.length})` : ''}` },
-              { value: 'listo', label: 'Despachadas' },
+              { value: 'pendiente', label: `En proceso${pendientes.length ? ` (${pendientes.length})` : ''}` },
+              { value: 'listo', label: 'Copiar en Fácil Uno' },
               { value: 'seguimiento', label: `Seguimiento${sinAvisar ? ` (${sinAvisar})` : ''}` },
             ]}
           />
@@ -622,7 +622,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
         <button
           className={`despacho ${g.despachada ? 'si' : 'no'}`}
           onClick={() => onDespachar(!g.despachada)}
-          title={g.despachada ? 'Tocá para volver a Por despachar' : 'Tocá cuando ya salió'}
+          title={g.despachada ? 'Tocá para volver a En proceso' : 'Tocá cuando ya salió'}
         >
           {g.despachada ? (
             <>
@@ -631,7 +631,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
             </>
           ) : (
             <>
-              <IconShip /> {g.destino?.retira ? 'Por preparar' : 'Por despachar'}
+              <IconShip /> {g.destino?.retira ? 'Por preparar' : 'En proceso'}
             </>
           )}
         </button>
