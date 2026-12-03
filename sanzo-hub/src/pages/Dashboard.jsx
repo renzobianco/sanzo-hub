@@ -7,7 +7,7 @@ import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } fr
 import { ExchangeRate, DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
 import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff, IconX } from '../components/ui/Icons.jsx'
 import { fmtARS, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween, addDays } from '../utils/format.js'
-import { sumSales, sumExpenses, sumUnits, inRange, dailySeries, recovery, countPurchases, currentPhase, saleTotal, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey } from '../utils/calc.js'
+import { sumSales, sumExpenses, sumUnits, inRange, recovery, countPurchases, currentPhase, saleTotal, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey } from '../utils/calc.js'
 import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
 import { fetchMeta, summarize } from '../lib/meta.js'
 import { MENU_COLORS } from '../lib/menu.js'
@@ -34,29 +34,52 @@ export default function Dashboard({ navigate }) {
   const monthData = (mk) => computeMonth({ sales, expenses, products, rate: settings.exchangeRate, pack, mk })
   const rangeData = (from, to) => computeRange({ sales, expenses, products, rate: settings.exchangeRate, pack, from, to, webOrders: state.webOrders, settings })
   const m = useMemo(() => monthData(today.slice(0, 7)), [sales, expenses, products, settings.exchangeRate, pack, today]) // eslint-disable-line react-hooks/exhaustive-deps
-  const ads = useAdSpend(today.slice(0, 8) + '01', today, show('kpi_ads') || show('kpi_netoads') || show('lineas'))
+  const ads = useAdSpend(today.slice(0, 8) + '01', today, show('kpi_ads') || show('kpi_netoads') || show('lineas') || show('grafico'))
   const netoAds = ads.spend === null ? null : m.neto - ads.spend
 
   const kit = products.find((p) => p.isKit)
   const rec = useMemo(() => recovery(state), [state])
   const phase = useMemo(() => currentPhase(phases, today), [phases, today])
-  const trend = useMemo(() => dailySeries(sales, 30, today), [sales, today])
+  // Período elegido en Neto por combo: el gráfico de ventas, el del neto y la fila de totales muestran lo mismo.
+  const [mes, setMes] = useState('actual')
+  const [vista, setVista] = useState('mes')
+  const per = periodoDe(mes, vista, today)
+  // Meta no puede traer días que todavía no pasaron.
+  const hastaHoy = per.to > today ? today : per.to
+  const usaActual = vista === 'mes' && per.mk === per.curMk
+  const adsOtro = useAdSpend(per.from, hastaHoy, !usaActual && (show('lineas') || show('grafico')))
+  const adsPer = usaActual ? ads : adsOtro
+  const mPer = useMemo(() => rangeData(per.from, per.to), [sales, expenses, products, settings, pack, state.webOrders, per.from, per.to]) // eslint-disable-line react-hooks/exhaustive-deps
+  const porHora = vista === 'hoy'
+  // Ventas del gráfico: día por día del período (hasta hoy) o, si es Hoy, hora por hora.
+  const trend = useMemo(() => {
+    if (porHora) {
+      const horas = Array.from({ length: 24 }, (_, h) => ({ date: `${h}`, label: `${String(h).padStart(2, '0')} h`, ventas: 0 }))
+      for (const s of sales) if (s.date === today) horas[s.createdAt ? new Date(s.createdAt).getHours() : 12].ventas += saleTotal(s)
+      return horas
+    }
+    const dias = []
+    for (let d = per.from; d <= hastaHoy; d = addDays(d, 1)) dias.push({ date: d, label: fmtDate(d).slice(0, 5), ventas: 0 })
+    const idx = new Map(dias.map((x) => [x.date, x]))
+    for (const s of sales) if (idx.has(s.date)) idx.get(s.date).ventas += saleTotal(s)
+    return dias
+  }, [sales, porHora, per.from, hastaHoy, today])
   const trendTotal = trend.reduce((a, d) => a + d.ventas, 0)
-  // Neto final de los mismos 30 días del gráfico: ventas − material y packaging − comisiones − publicidad − otros gastos.
-  const desde30 = addDays(today, -29)
-  const r30 = useMemo(() => rangeData(desde30, today), [sales, expenses, products, settings, pack, state.webOrders, today]) // eslint-disable-line react-hooks/exhaustive-deps
-  const ads30 = useAdSpend(desde30, today, show('grafico'))
-  const costos30 = r30.costo + r30.packaging + r30.comision
-  const neto30 = r30.ventas - costos30 - (ads30.spend || 0) - r30.gastosOperativos
-  // Segundo gráfico: el neto de cada día de esos 30 (con la publicidad de ese día, si Meta la trajo).
+  // Neto final del período: lo mismo que el Total de Neto por combo.
+  const costosPer = mPer.costo + mPer.packaging + mPer.comision
+  const pubPer = publicidadDe(adsPer)
+  const netoPer = mPer.ventas - costosPer - pubPer - mPer.gastosOperativos
+  // Segundo gráfico: el neto de cada día del período (con la publicidad de ese día, si Meta la trajo).
   const netoDiario = useMemo(
     () =>
-      trend.map((d) => {
-        const r = rangeData(d.date, d.date)
-        const pub = ads30.porDia?.[d.date] || 0
-        return { date: d.date, label: d.label, neto: Math.round(r.ventas - r.costo - r.packaging - r.comision - r.gastosOperativos - pub) }
-      }),
-    [trend, sales, expenses, products, settings, pack, state.webOrders, ads30.porDia], // eslint-disable-line react-hooks/exhaustive-deps
+      porHora
+        ? []
+        : trend.map((d) => {
+            const r = rangeData(d.date, d.date)
+            const pub = adsPer.porDia?.[d.date] || 0
+            return { date: d.date, label: d.label, neto: Math.round(r.ventas - r.costo - r.packaging - r.comision - r.gastosOperativos - pub) }
+          }),
+    [trend, porHora, sales, expenses, products, settings, pack, state.webOrders, adsPer.porDia], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   const movements = useMemo(() => {
@@ -122,7 +145,7 @@ export default function Dashboard({ navigate }) {
         </div>
       )}
 
-      {show('lineas') && <NetoPorLinea adsActual={ads} rangeData={rangeData} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} />}
+      {show('lineas') && <NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} />}
 
       {show('misgraficos') && <MisGraficos tint={tint('misgraficos')} navigate={navigate} />}
 
@@ -132,8 +155,10 @@ export default function Dashboard({ navigate }) {
         <div className={`card span-2 ${tint('grafico').className}`} style={tint('grafico').style}>
           <div className="card-head">
             <div>
-              <div className="card-title">Últimos 30 días</div>
-              <div className="card-sub">Tendencia de ventas diarias · total {fmtARS(trendTotal)}</div>
+              <div className="card-title">{per.titulo}</div>
+              <div className="card-sub">
+                {porHora ? 'Ventas de cada hora' : 'Ventas de cada día'} · total {fmtARS(trendTotal)}
+              </div>
             </div>
             <button className="btn btn-ghost btn-sm" onClick={() => navigate('graficos')}>
               Ver gráficos <IconChevronRight />
@@ -149,7 +174,7 @@ export default function Dashboard({ navigate }) {
                       <stop offset="100%" stopColor="#956037" stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={4} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={porHora ? 3 : trend.length > 10 ? 4 : 0} />
                   <YAxis hide />
                   <Tooltip content={<ChartTooltip formatter={(v) => fmtARS(v)} />} cursor={{ stroke: '#D5B9A2' }} />
                   <Area type="monotone" dataKey="ventas" name="Ventas" stroke="#956037" strokeWidth={2.2} fill="url(#gCaramel)" dot={false} activeDot={{ r: 5, fill: '#956037', stroke: '#fff', strokeWidth: 2 }} />
@@ -157,20 +182,20 @@ export default function Dashboard({ navigate }) {
               </ResponsiveContainer>
             </div>
           ) : (
-            <EmptyState compact title="Todavía no hay ventas" text="Cuando registres la primera, acá vas a ver cómo evoluciona día a día." action={() => navigate('ventas')} actionLabel="Cargar una venta" />
+            <EmptyState compact title="Sin ventas en este período" text="Elegí otro período en Neto por combo, o cargá una venta." action={() => navigate('ventas')} actionLabel="Ir a Ventas" />
           )}
-          {trendTotal > 0 && (
+          {trendTotal > 0 && !porHora && (
             <>
               <div className="neto30-head">
                 <div className="card-sub">
                   Neto de cada día · ventas − costos − publicidad − otros gastos
-                  {ads30.spend === null && !ads30.loading ? ' (sin publicidad: no se pudo traer de Meta)' : ''}
+                  {adsPer.spend === null && !adsPer.loading ? ' (sin publicidad: no se pudo traer de Meta)' : ''}
                 </div>
               </div>
               <div className="chart-box" style={{ height: 170 }}>
                 <ResponsiveContainer>
                   <BarChart data={netoDiario} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={4} />
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={netoDiario.length > 10 ? 4 : 0} />
                     <YAxis hide />
                     <ReferenceLine y={0} stroke="#D5B9A2" />
                     <Tooltip content={<ChartTooltip formatter={(v) => fmtARS(v)} />} cursor={{ fill: 'rgba(149,96,55,.08)' }} />
@@ -184,27 +209,27 @@ export default function Dashboard({ navigate }) {
               </div>
             </>
           )}
-          {trendTotal > 0 && (
+          {(mPer.ventas > 0 || pubPer > 0 || mPer.gastosOperativos > 0) && (
             <div className="neto30">
               <div>
                 <span className="kpi-label">Ventas</span>
-                <b className="pos">{fmtARS(r30.ventas)}</b>
+                <b className="pos">{fmtARS(mPer.ventas)}</b>
               </div>
               <div title="Material, packaging y comisión de Mercado Pago / Mercado Libre">
                 <span className="kpi-label">Costos</span>
-                <b className="neg">− {fmtARS(costos30)}</b>
+                <b className="neg">− {fmtARS(costosPer)}</b>
               </div>
               <div>
                 <span className="kpi-label">Publicidad</span>
-                <b className="neg">{ads30.spend === null ? (ads30.loading ? '…' : '?') : `− ${fmtARS(ads30.spend)}`}</b>
+                <b className="neg">{adsPer.spend === null ? (adsPer.loading ? '…' : '?') : `− ${fmtARS(pubPer)}`}</b>
               </div>
               <div title="Envíos, apps y otros gastos (sin stock ni packaging)">
                 <span className="kpi-label">Otros gastos</span>
-                <b className="neg">− {fmtARS(r30.gastosOperativos)}</b>
+                <b className="neg">− {fmtARS(mPer.gastosOperativos)}</b>
               </div>
               <div className="neto30-final">
                 <span className="kpi-label">Neto final</span>
-                <b className={neto30 >= 0 ? 'pos' : 'neg'}>{fmtARS(neto30)}</b>
+                <b className={netoPer >= 0 ? 'pos' : 'neg'}>{fmtARS(netoPer)}</b>
               </div>
             </div>
           )}
@@ -685,39 +710,31 @@ function weekRange(mk, i) {
   return { from: `${mk}-${dd(from)}`, to: `${mk}-${dd(to)}`, d1: from, d2: to }
 }
 
-function NetoPorLinea({ adsActual, rangeData, today, pack, tint, navigate }) {
-  const { updateSettings } = useApp()
-  // mes: 'actual' | 'anterior'. vista: 'hoy' | 'mes' | 0..3 (semana I a IV).
-  const [mes, setMes] = useState('actual')
-  const [vista, setVista] = useState('mes')
-  const [editPack, setEditPack] = useState(false)
-  const [solo, setSolo] = useState('') // '' = todas las líneas; si no, la key de una sola
+const mesNombre = (k) => MONTHS_ES[Number(k.slice(5, 7)) - 1]
+
+/**
+ * Período elegido en Neto por combo (lo usa también el gráfico de abajo, así muestran lo mismo).
+ * mes: 'actual' | 'anterior'. vista: 'hoy' | 'mes' | 0..3 (semana I a IV).
+ */
+function periodoDe(mes, vista, today) {
   const prevMk = prevMonthKey(today)
   const curMk = today.slice(0, 7)
   const mk = vista === 'hoy' ? curMk : mes === 'actual' ? curMk : prevMk
-  const mesNombre = (k) => MONTHS_ES[Number(k.slice(5, 7)) - 1]
-  const mesCap = (k) => mesNombre(k).replace(/^./, (c) => c.toUpperCase())
+  if (vista === 'hoy') return { from: today, to: today, titulo: 'Hoy', mk, curMk, prevMk }
+  if (vista === 'mes') return { from: `${mk}-01`, to: `${mk}-${dd(lastDayOf(mk))}`, titulo: mk === curMk ? 'Este mes' : `Mes anterior (${mesNombre(mk)})`, mk, curMk, prevMk }
+  const w = weekRange(mk, vista)
+  return { from: w.from, to: w.to, titulo: `Semana ${ROMANOS[vista]} de ${mesNombre(mk)} (${w.d1} al ${w.d2})`, mk, curMk, prevMk }
+}
 
-  let from, to, titulo
-  if (vista === 'hoy') {
-    from = to = today
-    titulo = 'Hoy'
-  } else if (vista === 'mes') {
-    from = `${mk}-01`
-    to = `${mk}-${dd(lastDayOf(mk))}`
-    titulo = mk === curMk ? 'Este mes' : `Mes anterior (${mesNombre(mk)})`
-  } else {
-    const w = weekRange(mk, vista)
-    from = w.from
-    to = w.to
-    titulo = `Semana ${ROMANOS[vista]} de ${mesNombre(mk)} (${w.d1} al ${w.d2})`
-  }
-  // Meta no puede traer días que todavía no pasaron.
-  const adsTo = to > today ? today : to
-  const usaActual = vista === 'mes' && mk === curMk
-  const adsOtro = useAdSpend(from, adsTo, !usaActual)
-  const ads = usaActual ? adsActual : adsOtro
-  const m = rangeData(from, to)
+/** Publicidad del período: la suma por anuncio (la misma que se reparte por combo), o el total si no vino el detalle. */
+const publicidadDe =(ads) => (ads.spend === null ? 0 : ads.campaigns?.length ? ads.campaigns.reduce((a, c) => a + c.spend, 0) : ads.spend || 0)
+
+function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate }) {
+  const { updateSettings } = useApp()
+  const { mes, setMes, vista, setVista, titulo, curMk, prevMk } = periodo
+  const [editPack, setEditPack] = useState(false)
+  const [solo, setSolo] = useState('') // '' = todas las líneas; si no, la key de una sola
+  const mesCap = (k) => mesNombre(k).replace(/^./, (c) => c.toUpperCase())
   const semanaFutura = (i) => mes === 'actual' && weekRange(curMk, i).from > today
 
   const sinAds = ads.spend === null
@@ -815,7 +832,7 @@ function NetoPorLinea({ adsActual, rangeData, today, pack, tint, navigate }) {
               <td className="num neg">{money(m.costo, true)}</td>
               <td className="num neg">{money(m.packaging, true)}</td>
               <td className="num neg">{money(m.comision, true)}</td>
-              <td className="num neg">{sinAds ? '?' : money(ads.spend, true)}</td>
+              <td className="num neg">{sinAds ? '?' : money(publicidadDe(ads), true)}</td>
               <td className={`num ${total >= 0 ? 'pos' : 'neg'}`}>{fmtARS(total)}</td>
             </tr>
             )}
