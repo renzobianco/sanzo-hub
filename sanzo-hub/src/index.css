@@ -5286,3 +5286,10 @@ h2 { letter-spacing: -0.015em; }
 .seg-red-nombre { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted, #8a7a6c); }
 .seg-red strong { font-size: 18px; }
 .seg-red-cambio { font-size: 12px; color: var(--muted, #8a7a6c); }
+
+/* Inicio: columnitas de unidades por producto */
+.unid-cols { display: flex; align-items: flex-end; gap: 6px; height: 96px; margin-top: 12px; position: relative; z-index: 1; }
+.unid-col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; }
+.unid-barra { width: 100%; max-width: 30px; border-radius: 5px 5px 2px 2px; background: var(--home-color, #6b8f5e); opacity: 0.85; }
+.unid-num { font-size: 11px; font-weight: 600; color: var(--ink, #2a201a); }
+.unid-nombre { font-size: 10px; color: var(--muted, #8a7a6c); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -180,7 +180,7 @@ export default function Dashboard({ navigate }) {
           {show('kpi_neto') && <Kpi key="kpi_neto" tint={tint('kpi_neto')} icon={IconTrendUp} label="Ganancia neta del mes" value={fmtARS(m.neto)} foot="Ventas − costo, packaging y comisión MP/ML − gastos" tone={m.neto > 0 ? 'pos' : m.neto < 0 ? 'neg' : ''} />}
           {show('kpi_ads') && <Kpi key="kpi_ads" tint={tint('kpi_ads')} icon={IconFlame} label="Publicidad del mes" value={ads.spend === null ? '—' : fmtARS(ads.spend)} foot={ads.loading ? 'Trayendo lo gastado en Meta…' : ads.spend === null ? 'No se pudo traer de Meta Ads' : 'Gastado en Meta Ads desde el 1°'} tone={ads.spend > 0 ? 'neg' : ''} />}
           {show('kpi_netoads') && <Kpi key="kpi_netoads" tint={tint('kpi_netoads')} icon={IconWallet} label="Neto después de publicidad" value={netoAds === null ? '—' : fmtARS(netoAds)} foot="Ganancia neta − publicidad" tone={netoAds > 0 ? 'pos' : netoAds < 0 ? 'neg' : ''} />}
-          {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos" />}
+          {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos"><UnidadesPorProducto sales={sales} products={products} mes={today.slice(0, 7)} /></Kpi>}
           {show('kpi_stock') && <Kpi key="kpi_stock" tint={tint('kpi_stock')} icon={IconCoins} label="Stock de kits" value={fmtNum(kit?.stock || 0)} foot={kit?.initialStock ? `de ${fmtNum(kit.initialStock)} del lote` : 'Cargá el lote en Productos'} tone={kit && kit.stock > 0 && kit.stock < settings.stockThreshold ? 'neg' : ''} />}
           {show('kpi_seguidores') && <SeguidoresCard key="kpi_seguidores" followers={state.followers || []} today={today} tint={tint('kpi_seguidores')} />}
           {show('kpi_recupero') && <Kpi key="kpi_recupero" tint={tint('kpi_recupero')} icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct} />}
@@ -459,7 +459,7 @@ function ContentToday({ contentPosts, today, navigate }) {
   )
 }
 
-function Kpi({ icon: Icon, label, value, foot, tone = '', progress, tint }) {
+function Kpi({ icon: Icon, label, value, foot, tone = '', progress, tint, children }) {
   return (
     <div className={`card kpi hoverable ${tint?.className || ''}`} style={tint?.style}>
       <div className="kpi-label">
@@ -473,6 +473,7 @@ function Kpi({ icon: Icon, label, value, foot, tone = '', progress, tint }) {
           </div>
         )}
         {foot && <div className="kpi-foot">{foot}</div>}
+        {children}
       </div>
       <IconPaw className="paw-deco" />
     </div>
@@ -671,6 +672,32 @@ function SeguidoresCard({ followers, today, tint }) {
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+// Columnitas: cuántas unidades de cada producto se vendieron en el mes.
+function UnidadesPorProducto({ sales, products, mes }) {
+  const filas = useMemo(() => {
+    const por = new Map()
+    for (const s of sales) if (String(s.date || '').startsWith(mes)) por.set(s.productId, (por.get(s.productId) || 0) + (Number(s.qty) || 0))
+    return [...por.entries()]
+      .filter(([, q]) => q > 0)
+      .map(([id, q]) => ({ id, q, nombre: products.find((p) => p.id === id)?.name || id }))
+      .sort((a, b) => b.q - a.q)
+      .slice(0, 8)
+  }, [sales, products, mes])
+  if (!filas.length) return null
+  const max = Math.max(...filas.map((f) => f.q))
+  return (
+    <div className="unid-cols" role="img" aria-label={filas.map((f) => `${f.nombre}: ${f.q}`).join(', ')}>
+      {filas.map((f) => (
+        <div key={f.id} className="unid-col" title={`${f.nombre}: ${f.q}`}>
+          <span className="unid-num">{f.q}</span>
+          <span className="unid-barra" style={{ height: `${Math.max(6, (f.q / max) * 100)}%` }} />
+          <span className="unid-nombre">{f.nombre}</span>
+        </div>
+      ))}
     </div>
   )
 }
