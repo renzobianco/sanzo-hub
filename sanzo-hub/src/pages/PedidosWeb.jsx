@@ -4,7 +4,7 @@ import { PageHeader, ConfirmDialog, EmptyState, Segmented, Modal, Field } from '
 import { IconCheck, IconX, IconPhone, IconRefresh, IconTrash, IconShip, IconDownload, IconAlert, IconUpload } from '../components/ui/Icons.jsx'
 import { esPdf, subirComprobante } from '../lib/comprobantes.js'
 import { bajarPdf, llamarCorreo } from '../lib/correo.js'
-import { PUNTOS_RETIRO } from '../lib/entrega.js'
+import { PUNTOS_RETIRO, HORARIOS_RETIRO } from '../lib/entrega.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { fmtARS, fmtNum } from '../utils/format.js'
 
@@ -26,9 +26,6 @@ const cerrado = (o) => o.aplicado || o.estado === 'cancelado' || o.estado === 'r
 
 const fmtCuando = (iso) =>
   iso ? new Date(iso).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
-
-// Mismos horarios que la web (sanzo-web/data/envios.ts → retiro.horarios).
-const HORARIOS_RETIRO = 'miércoles, jueves y viernes de 11 a 16 h, o sábados de 12 a 15 h'
 
 /** Mensaje para coordinar el retiro en persona. */
 function mensajeRetiro(o, c) {
@@ -148,12 +145,26 @@ export default function PedidosWeb() {
   }
 
   const sorted = useMemo(() => [...orders].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')), [orders])
-  const filtered = sorted.filter((o) => (seg === 'open' ? !cerrado(o) : seg === 'done' ? o.aplicado : true))
+  // Para atender: abiertos a los que todavía no les escribimos. Les escribimos: no pagaron (todavía).
+  // Convencimos: les escribimos y terminaron pagando (ya están en Ventas con los demás).
+  const escritoSinCompra = (o) => o.escritoAt && !o.aplicado && o.estado !== 'cancelado'
+  const convencido = (o) => o.escritoAt && o.aplicado
+  const FILTROS = {
+    open: (o) => !cerrado(o) && !o.escritoAt,
+    escritos: escritoSinCompra,
+    convencidos: convencido,
+    done: (o) => o.aplicado,
+    all: () => true,
+  }
+  const filtered = sorted.filter(FILTROS[seg] || FILTROS.all)
 
   const mes = new Date().toISOString().slice(0, 7)
   const delMes = orders.filter((o) => (o.createdAt || '').startsWith(mes))
   const vendidoMes = delMes.filter((o) => o.aplicado).reduce((a, o) => a + (Number(o.total) || 0), 0)
-  const abiertos = orders.filter((o) => !cerrado(o)).length
+  const abiertos = orders.filter(FILTROS.open).length
+  const escritos = orders.filter(escritoSinCompra)
+  const convencidos = orders.filter(convencido)
+  const recuperado = convencidos.reduce((a, o) => a + (Number(o.total) || 0), 0)
 
   return (
     <div>
@@ -163,10 +174,11 @@ export default function PedidosWeb() {
         subtitle="Lo que entra por sanzo-web. Si pagan con Mercado Pago se pasa solo a Ventas (descuenta stock y suma a la ganancia); los que se coordinan por mensaje los confirmás acá."
       />
 
-      <div className="grid grid-3 mb-16">
-        <Stat label="Para atender" value={fmtNum(abiertos)} sub="Esperando pago o a coordinar" />
-        <Stat label="Pedidos este mes" value={fmtNum(delMes.length)} sub={`${fmtNum(delMes.filter((o) => o.aplicado).length)} ya pasados a ventas`} />
-        <Stat label="Vendido por la web este mes" value={fmtARS(vendidoMes)} sub="Solo los confirmados" />
+      <div className="grid grid-4 mb-16">
+        <Stat label="Vendido por la web este mes" value={fmtARS(vendidoMes)} sub={`${fmtNum(delMes.filter((o) => o.aplicado).length)} de ${fmtNum(delMes.length)} pedidos pagaron`} tone="pos" />
+        <Stat label="Para atender" value={fmtNum(abiertos)} sub={abiertos ? 'Sin pagar o a coordinar: escribiles' : 'Todo al día'} tone={abiertos ? 'warn' : ''} onClick={() => setSeg('open')} />
+        <Stat label="Les escribimos" value={fmtNum(escritos.length)} sub="Todavía no compraron" onClick={() => setSeg('escritos')} />
+        <Stat label="Convencimos" value={fmtNum(convencidos.length)} sub={convencidos.length ? `${fmtARS(recuperado)} recuperados` : 'Les escribimos y pagaron'} tone={convencidos.length ? 'pos' : ''} onClick={() => setSeg('convencidos')} />
       </div>
 
       <div className="card">
@@ -175,7 +187,9 @@ export default function PedidosWeb() {
             value={seg}
             onChange={setSeg}
             options={[
-              { value: 'open', label: 'Para atender' },
+              { value: 'open', label: `Para atender${abiertos ? ` (${abiertos})` : ''}` },
+              { value: 'escritos', label: `Les escribimos${escritos.length ? ` (${escritos.length})` : ''}` },
+              { value: 'convencidos', label: 'Convencimos' },
               { value: 'done', label: 'En ventas' },
               { value: 'all', label: 'Todos' },
             ]}
@@ -185,7 +199,19 @@ export default function PedidosWeb() {
         {orders.length === 0 ? (
           <EmptyState title="Todavía no entraron pedidos" text="Cuando alguien compre en la web, aparece acá al instante." />
         ) : filtered.length === 0 ? (
-          <EmptyState compact title="Nada por acá" text={seg === 'open' ? 'No hay pedidos pendientes. Todo al día.' : 'Probá con otro filtro.'} />
+          <EmptyState
+            compact
+            title="Nada por acá"
+            text={
+              seg === 'open'
+                ? 'No hay pedidos pendientes. Todo al día.'
+                : seg === 'escritos'
+                ? 'Cuando le escribas a alguien que no pagó (botón verde de WhatsApp), queda acá hasta que pague.'
+                : seg === 'convencidos'
+                ? 'Acá aparecen los que pagaron después de que les escribimos.'
+                : 'Probá con otro filtro.'
+            }
+          />
         ) : (
           <div className="grid grid-2" style={{ marginTop: 14 }}>
             {filtered.map((o) => (
@@ -395,11 +421,11 @@ function GenerarEnvio({ order: o, onClose }) {
   )
 }
 
-function Stat({ label, value, sub }) {
+function Stat({ label, value, sub, tone = '', onClick }) {
   return (
-    <div className="card" style={{ padding: '16px 18px' }}>
+    <div className={`card ${onClick ? 'hoverable' : ''}`} style={{ padding: '16px 18px', cursor: onClick ? 'pointer' : undefined }} onClick={onClick}>
       <div className="kpi-label">{label}</div>
-      <div className="kpi-value sm" style={{ marginTop: 6 }}>
+      <div className={`kpi-value sm ${tone}`} style={{ marginTop: 6 }}>
         {value}
       </div>
       {sub && <div className="kpi-foot">{sub}</div>}
@@ -418,8 +444,11 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
   const sinPagar = !o.aplicado && (o.estado === 'pendiente_pago' || o.estado === 'rechazado')
   // Sin pagar: el chat se abre vacío (WhatsApp rompe el 🐾 si va en el link) y el mensaje se copia para pegarlo.
   const wa = linkWhatsapp(c.celular, sinPagar ? undefined : c.entrega === 'retiro' ? mensajeRetiro(o, c) : undefined)
+  const { updateItem } = useApp()
+  // Al abrir el chat queda anotado que le escribimos: pasa a «Les escribimos» y, si paga, a «Convencimos».
   const copiarMensaje = () => {
     try { navigator.clipboard?.writeText(mensajeSinPagar(o, c)) } catch { /* sin portapapeles: queda el botón Copiar mensaje */ }
+    if (!o.escritoAt) updateItem('webOrders', o.id, { escritoAt: new Date().toISOString() })
   }
   const direccion =
     c.entrega === 'retiro'

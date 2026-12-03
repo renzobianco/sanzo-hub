@@ -10,7 +10,7 @@ import ItemPedido from '../components/ItemPedido.jsx'
 import Rotulos from '../components/Rotulos.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES } from '../lib/rinde.js'
-import AvisarEnvios, { paraSeguimiento } from '../components/AvisarEnvios.jsx'
+import AvisarEnvios, { cuantosSinAvisar } from '../components/AvisarEnvios.jsx'
 
 const emptyForm = (products) => ({
   date: todayISO(),
@@ -126,6 +126,8 @@ function armarCompras(sales, webOrders, productName) {
         avisadoSeguimiento: lineas.map((s) => s.avisadoSeguimiento).find(Boolean) || '',
         avisadoMail: lineas.map((s) => s.avisadoMail).find(Boolean) || '',
         avisadoWa: lineas.map((s) => s.avisadoWa).find(Boolean) || '',
+        avisadoRetiro: lineas.map((s) => s.avisadoRetiro).find(Boolean) || '',
+        retiradoEl: lineas.map((s) => s.retiradoEl).find(Boolean) || '',
         email: c.email || '',
         total: sumSales(lineas),
         envio: envioDe(pedido, lineas),
@@ -214,9 +216,14 @@ export default function Ventas() {
   const comprasPeriodo = useMemo(() => armarCompras(delPeriodo, webOrders || [], productName), [delPeriodo, webOrders, products])
   // Para los rótulos: todos los despachados, sin importar el período elegido.
   const todasCompras = useMemo(() => armarCompras(sales, webOrders || [], productName), [sales, webOrders, products])
-  const sinAvisar = paraSeguimiento(todasCompras).filter((g) => g.seguimiento && !g.avisadoSeguimiento).length
-  const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? !g.despachada : despacho === 'listo' ? g.despachada : true))
+  const sinAvisar = cuantosSinAvisar(todasCompras)
+  // Los que retiran en persona no pasan por Despachadas: de Por despachar van directo a Seguimiento → Retiros.
+  const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? !g.despachada : despacho === 'listo' ? g.despachada && !g.destino?.retira : true))
   const pendientes = comprasPeriodo.filter((g) => !g.despachada)
+  // Ya llegaron: marcadas Entregado (o retiradas en persona). En camino: despachadas que todavía no.
+  const llegó = (g) => g.lineas.every((s) => s.status === 'Entregado') && (!g.destino?.retira || g.retiradoEl || (g.despachadaEl || '') < '2026-12-02')
+  const llegaron = comprasPeriodo.filter((g) => g.despachada && llegó(g))
+  const enCamino = comprasPeriodo.filter((g) => g.despachada && !g.destino?.retira && !llegó(g))
   // Los que se mandan por correo (pedidos web, sin los que retiran en persona).
   const paraFacil = compras.filter((g) => !g.despachada && g.pedido && !g.destino?.retira && !g.destino?.ml)
   const [copiadoFacil, setCopiadoFacil] = useState(false)
@@ -242,17 +249,16 @@ export default function Ventas() {
     return dias
   }, [compras])
 
-  const total = sumSales(delPeriodo)
   const nCompras = countPurchases(delPeriodo)
-  const ticket = nCompras ? total / nCompras : 0
   const hayFiltrosExtra = Object.values(filters).some(Boolean)
   const nombrePeriodo = filters.from || filters.to ? 'en esas fechas' : { '7d': 'en los últimos 7 días', mes: 'este mes', mesAnt: 'el mes anterior', todo: 'en total' }[periodo]
 
   const setDespachada = (g, si) => {
     const hoy = todayISO()
     const status = si ? (g.destino?.retira ? 'Entregado' : 'Enviado') : 'Pagado'
-    for (const s of g.lineas) updateSale(s.id, { status, despachadoAt: si ? hoy : '' })
-    if (si && !g.destino?.retira && g.pedido) notify('Despachado. Subile el rótulo en Despachadas.')
+    for (const s of g.lineas) updateSale(s.id, { status, despachadoAt: si ? hoy : '', ...(si ? {} : { retiradoEl: '' }) })
+    if (si && g.destino?.retira) notify('Listo para retirar: pasó a Seguimiento → Retiros para avisarle.')
+    else if (si && g.pedido) notify('Despachado. Subile el rótulo en Despachadas.')
   }
 
   const onSave = (data, id) => {
@@ -299,11 +305,13 @@ export default function Ventas() {
         <span className="muted small">{desde || hasta ? `${desde ? fmtDate(desde) : '…'} al ${hasta ? fmtDate(hasta) : 'hoy'}` : 'Desde la primera venta'}</span>
       </div>
 
-      <div className="grid grid-4 mb-16 ventas-stats">
-        <Stat label="Vendido" value={fmtARS(total)} sub={nombrePeriodo} tone="pos" />
-        <Stat label="Ventas" value={fmtNum(nCompras)} sub="1 por persona por día" />
-        <Stat label="Por despachar" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Tocá para verlas' : 'Todo despachado'} tone={pendientes.length ? 'warn' : 'pos'} onClick={pendientes.length ? () => setDespacho('pendiente') : undefined} />
-        <Stat label="Ticket promedio" value={fmtARS(ticket)} sub="Por venta" />
+      {/* En qué anda cada venta del período: cuántas hay, por despachar, en camino, para avisar y ya entregadas. */}
+      <div className="grid grid-5 mb-16 ventas-stats">
+        <Stat label="Ventas" value={fmtNum(nCompras)} sub={nombrePeriodo} onClick={() => setDespacho('')} />
+        <Stat label="Por despachar" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Tocá para verlas' : 'Todo despachado'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
+        <Stat label="Despachadas" value={fmtNum(enCamino.length)} sub="En camino por correo" onClick={() => setDespacho('listo')} />
+        <Stat label="Seguimiento" value={fmtNum(sinAvisar)} sub={sinAvisar ? 'Sin avisar al cliente' : 'Todos avisados'} tone={sinAvisar ? 'warn' : 'pos'} onClick={() => setDespacho('seguimiento')} />
+        <Stat label="Llegaron bien" value={fmtNum(llegaron.length)} sub="Entregadas o retiradas" tone={llegaron.length ? 'pos' : ''} />
       </div>
 
       <div className="card">
@@ -574,12 +582,12 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
         >
           {g.despachada ? (
             <>
-              <IconCheck /> {g.destino?.retira ? 'Entregado' : 'Despachado'}
+              <IconCheck /> {g.destino?.retira ? (g.retiradoEl || (g.despachadaEl || '') < '2026-12-02' ? 'Entregado' : 'Listo p/ retirar') : 'Despachado'}
               {g.despachadaEl && <span className="despacho-fecha">{fmtDate(g.despachadaEl).slice(0, 5)}</span>}
             </>
           ) : (
             <>
-              <IconShip /> {g.destino?.retira ? 'Por entregar' : 'Por despachar'}
+              <IconShip /> {g.destino?.retira ? 'Por preparar' : 'Por despachar'}
             </>
           )}
         </button>

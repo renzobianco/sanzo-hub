@@ -4085,6 +4085,14 @@ table.table {
     align-items: baseline;
   }
 }
+.grid.grid-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .grid.grid-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 @media (max-width: 560px) {
   .grid.ventas-stats {
     grid-template-columns: 1fr 1fr;
@@ -4440,6 +4448,58 @@ table.table {
 }
 .seguimientos-cabeza {
   padding: 6px 0 4px;
+}
+.seguimientos-tipo {
+  padding: 4px 0 8px;
+}
+/* Cada día separado: título grande y una línea, como en la lista de ventas. */
+.seguimiento-seccion {
+  margin-top: 18px;
+}
+.seguimiento-dia {
+  align-items: center;
+  border-bottom: 2px solid var(--line);
+}
+.seguimiento-nombre {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.seguimiento-nombre .rotulo-num {
+  margin-left: 0;
+}
+.aviso-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.aviso-pill svg {
+  width: 12px;
+  height: 12px;
+}
+.aviso-pill.no {
+  background: var(--terra-soft);
+  color: var(--terra);
+}
+.aviso-pill.si {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.aviso-pill.retirado {
+  background: var(--beige-soft);
+  color: var(--muted);
+}
+.seguimiento-dia .aviso-pill {
+  margin-left: auto;
+}
+.rotulo.impreso .seguimiento-nombre b {
+  color: var(--muted);
 }
 .seguimiento-fila .btn {
   white-space: nowrap;

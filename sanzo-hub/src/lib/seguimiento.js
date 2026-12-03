@@ -2,6 +2,8 @@
 // El mail lo manda la web (sanzo-web, /api/aviso-envio, desde el Gmail de sanzo); el WhatsApp no se
 // puede mandar solo: el Hub arma el link con el mensaje escrito y se manda con un toque.
 
+import { PUNTOS_RETIRO, HORARIOS_RETIRO } from './entrega.js'
+
 export const SEGUIMIENTO_CORREO = 'https://www.correoargentino.com.ar/formularios/e-commerce'
 const WEB = (import.meta.env.VITE_WEB_URL || 'https://sanzo-web.vercel.app').replace(/\/+$/, '')
 
@@ -20,6 +22,17 @@ export function mensajeSeguimiento(g) {
       ? `Lo podés seguir acá: ${facil}`
       : `Lo podés seguir acá: ${SEGUIMIENTO_CORREO} (elegí "Origen Nacional - Destino Nacional" y pegá el código).`,
     '¡Gracias por tu compra! 🤎',
+  ].join('\n\n')
+}
+
+/** Retira en persona: ya está listo, le pedimos que confirme día y hora aproximada para esperarlo. */
+export function mensajeRetiroListo(g) {
+  const nombre = (g.nombre || '').trim().split(/\s+/)[0]
+  const lugar = PUNTOS_RETIRO[g.pedido?.cliente?.puntoRetiro] || `${PUNTOS_RETIRO.scalabrini} o ${PUNTOS_RETIRO.moldes}`
+  return [
+    `¡Hola${nombre ? ` ${nombre}` : ''}! Tu pedido${g.pedido?.numero ? ` ${g.pedido.numero}` : ''} de Sanzo ya está listo para retirar 🐾`,
+    `Lo podés pasar a buscar por ${lugar}, ${HORARIOS_RETIRO}.`,
+    '¿Nos confirmás qué día y a qué hora más o menos venís? Así te esperamos 🤎',
   ].join('\n\n')
 }
 
