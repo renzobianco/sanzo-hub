@@ -59,6 +59,11 @@ function tituloDia(iso) {
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
+const diasDesde = (iso) => {
+  const d = parseISO(iso)
+  return d ? Math.round((parseISO(todayISO()) - d) / 86400000) : 0
+}
+
 function haceDias(iso) {
   const d = parseISO(iso)
   if (!d) return ''
@@ -630,6 +635,12 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
             </>
           )}
         </button>
+        {/* Sin despachar hace más de 2 días: en rojo para que no se olvide. */}
+        {!g.despachada && diasDesde(g.date) > 2 && (
+          <div className="atrasada" title="Hace más de 2 días que entró y todavía no salió">
+            ⏰ Hace {diasDesde(g.date)} días
+          </div>
+        )}
         <div className="venta-iconos">
         {wa && (
           <a className="btn btn-icon wa-venta" href={wa} target="_blank" rel="noreferrer" aria-label="WhatsApp" title={`Escribirle por WhatsApp (${g.celular})`}>

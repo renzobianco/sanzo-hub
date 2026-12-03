@@ -5110,3 +5110,15 @@ a.estado-envio:hover {
 .inicio-bloques > * {
   min-width: 0;
 }
+
+/* Ventas: sin despachar hace más de 2 días. */
+.atrasada {
+  margin-top: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--terra);
+  background: var(--terra-soft);
+}
