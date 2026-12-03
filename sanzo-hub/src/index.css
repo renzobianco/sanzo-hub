@@ -5122,3 +5122,26 @@ a.estado-envio:hover {
   color: var(--terra);
   background: var(--terra-soft);
 }
+
+/* Celu: nada de lo que tiene una venta (parche, ítems) se sale del ancho de la pantalla. */
+@media (max-width: 640px) {
+  .venta > *,
+  .venta-que,
+  .item-pedido,
+  .parche-pedido {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .parche-cabeza {
+    flex-wrap: wrap;
+  }
+  .parche-ver-piezas {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+  }
+  .item-pedido img {
+    max-width: 100%;
+    height: auto;
+  }
+}

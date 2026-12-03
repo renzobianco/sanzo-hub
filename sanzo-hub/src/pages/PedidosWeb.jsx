@@ -180,7 +180,7 @@ export default function PedidosWeb() {
         subtitle="Lo que entra por sanzo-web. Si pagan con Mercado Pago se pasa solo a Ventas (descuenta stock y suma a la ganancia); los que se coordinan por mensaje los confirmás acá."
       />
 
-      <div className="grid grid-4 mb-16">
+      <div className="grid grid-4 mb-16 ventas-stats">
         <Stat label="Vendido por la web este mes" value={fmtARS(vendidoMes)} sub={`${fmtNum(delMes.filter((o) => o.aplicado).length)} de ${fmtNum(delMes.length)} pedidos pagaron`} tone="pos" />
         <Stat label="Para atender" value={fmtNum(abiertos)} sub={abiertos ? 'Sin pagar o a coordinar: escribiles' : 'Todo al día'} tone={abiertos ? 'warn' : ''} onClick={() => setSeg('open')} />
         <Stat label="Les escribimos" value={fmtNum(escritos.length)} sub="Todavía no compraron" onClick={() => setSeg('escritos')} />
