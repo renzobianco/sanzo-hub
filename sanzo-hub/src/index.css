@@ -5345,3 +5345,36 @@ h2 { letter-spacing: -0.015em; }
 :root[data-theme='dark'] .comprobantes { color: #2a201a; }
 :root[data-theme='dark'] .envio-datos { background: var(--beige-soft); border-color: var(--line); color: var(--ink); }
 :root[data-theme='dark'] .rinde-compara { background: var(--white); color: var(--ink); }
+
+/* "Ventas hoy" dentro de la tarjeta Unidades vendidas */
+.ventas-hoy {
+  margin-top: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.05);
+  font-size: 12.5px;
+  display: grid;
+  gap: 3px;
+}
+.ventas-hoy-fila {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.ventas-hoy-fila span {
+  opacity: 0.7;
+}
+.ventas-hoy b.pos {
+  color: var(--green);
+}
+.ventas-hoy b.neg {
+  color: var(--terra);
+}
+.ventas-hoy-nota {
+  font-size: 11px;
+  opacity: 0.6;
+}
+:root[data-theme="dark"] .ventas-hoy {
+  background: rgb(255 255 255 / 0.08);
+}

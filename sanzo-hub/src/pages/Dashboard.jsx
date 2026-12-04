@@ -43,6 +43,8 @@ export default function Dashboard({ navigate }) {
   const m = useMemo(() => monthData(today.slice(0, 7)), [sales, expenses, products, settings, pack, state.webOrders, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const ads = useAdSpend(today.slice(0, 8) + '01', today, show('kpi_ads') || show('kpi_netoads') || show('lineas') || show('grafico'))
   const netoAds = ads.spend === null ? null : m.neto - ads.spend
+  // Lo de hoy, para la tarjeta Unidades vendidas: si el día viene dando positivo o negativo.
+  const hoy = useMemo(() => rangeData(today, today), [sales, expenses, products, settings, pack, state.webOrders, today]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kit = products.find((p) => p.isKit)
   const rec = useMemo(() => recovery(state), [state])
@@ -180,7 +182,7 @@ export default function Dashboard({ navigate }) {
           {show('kpi_neto') && <Kpi key="kpi_neto" tint={tint('kpi_neto')} icon={IconTrendUp} label="Ganancia neta del mes" value={fmtARS(m.neto)} foot="Ventas − costo, packaging y comisión MP/ML − gastos" tone={m.neto > 0 ? 'pos' : m.neto < 0 ? 'neg' : ''} />}
           {show('kpi_ads') && <Kpi key="kpi_ads" tint={tint('kpi_ads')} icon={IconFlame} label="Publicidad del mes" value={ads.spend === null ? '—' : fmtARS(ads.spend)} foot={ads.loading ? 'Trayendo lo gastado en Meta…' : ads.spend === null ? 'No se pudo traer de Meta Ads' : 'Gastado en Meta Ads desde el 1°'} tone={ads.spend > 0 ? 'neg' : ''} />}
           {show('kpi_netoads') && <Kpi key="kpi_netoads" tint={tint('kpi_netoads')} icon={IconWallet} label="Neto después de publicidad" value={netoAds === null ? '—' : fmtARS(netoAds)} foot="Ganancia neta − publicidad" tone={netoAds > 0 ? 'pos' : netoAds < 0 ? 'neg' : ''} />}
-          {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos"><UnidadesPorProducto sales={sales} products={products} mes={today.slice(0, 7)} /></Kpi>}
+          {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos"><VentasHoy hoy={hoy} pub={ads.loading ? undefined : ads.spend === null ? null : ads.porDia?.[today] || 0} /><UnidadesPorProducto sales={sales} products={products} mes={today.slice(0, 7)} /></Kpi>}
           {show('kpi_stock') && <Kpi key="kpi_stock" tint={tint('kpi_stock')} icon={IconCoins} label="Stock de kits" value={fmtNum(kit?.stock || 0)} foot={kit?.initialStock ? `de ${fmtNum(kit.initialStock)} del lote` : 'Cargá el lote en Productos'} tone={kit && kit.stock > 0 && kit.stock < settings.stockThreshold ? 'neg' : ''} />}
           {show('kpi_seguidores') && <SeguidoresCard key="kpi_seguidores" followers={state.followers || []} today={today} tint={tint('kpi_seguidores')} />}
           {show('kpi_recupero') && <Kpi key="kpi_recupero" tint={tint('kpi_recupero')} icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct} />}
@@ -679,6 +681,27 @@ function SeguidoresCard({ followers, today, tint }) {
 }
 
 // Columnitas: cuántas unidades de cada producto se vendieron en el mes.
+// Lo de hoy, arriba del gráfico de Unidades vendidas: cuántas ventas y si el día va positivo o negativo.
+// Mismo neto que el gráfico de neto por día: ventas − costo − packaging − comisión − gastos del día − publicidad de hoy.
+// `pub`: lo gastado hoy en Meta (undefined mientras carga, null si no se pudo traer).
+function VentasHoy({ hoy, pub }) {
+  const neto = Math.round(hoy.ventas - hoy.costo - hoy.packaging - hoy.comision - hoy.gastosOperativos - (pub || 0))
+  const tono = neto > 0 ? 'pos' : neto < 0 ? 'neg' : ''
+  return (
+    <div className="ventas-hoy">
+      <div className="ventas-hoy-fila">
+        <span>Ventas hoy</span>
+        <b>{hoy.cant ? `${fmtNum(hoy.cant)} ${hoy.cant === 1 ? 'venta' : 'ventas'} · ${fmtNum(hoy.unidades)} ${hoy.unidades === 1 ? 'unidad' : 'unidades'}` : 'Todavía ninguna'}</b>
+      </div>
+      <div className="ventas-hoy-fila">
+        <span title="Ventas de hoy menos costo, packaging, comisión, gastos de hoy y lo gastado hoy en Meta">Neto del día{pub ? ` (con ${fmtARS(pub)} de publi)` : ''}</span>
+        <b className={tono}>{pub === undefined ? '…' : `${neto > 0 ? '+' : neto < 0 ? '− ' : ''}${fmtARS(Math.abs(neto))}`}</b>
+      </div>
+      {pub === null && <div className="ventas-hoy-nota">Sin la publicidad: no se pudo traer de Meta</div>}
+    </div>
+  )
+}
+
 function UnidadesPorProducto({ sales, products, mes }) {
   const filas = useMemo(() => {
     const por = new Map()
