@@ -50,6 +50,11 @@ const TEXTOS: Record<string, { eyebrow: string; titulo: string; texto: string }>
     titulo: "Solo falta la transferencia",
     texto: "Transferí el monto a esta cuenta y subí el comprobante acá abajo. Apenas lo vemos, preparamos tu pedido.",
   },
+  efectivo: {
+    eyebrow: "Pedido recibido",
+    titulo: "Ya lo tenemos",
+    texto: "Pagás en efectivo cuando lo retirás. Coordinamos el día por WhatsApp.",
+  },
   recibido: {
     eyebrow: "Pedido recibido",
     titulo: "Ya lo tenemos",

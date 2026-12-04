@@ -1,7 +1,7 @@
 import { transferencia } from "@/data/products";
 import type { Totales } from "./carrito";
 
-export type MedioPago = "mp" | "transferencia";
+export type MedioPago = "mp" | "transferencia" | "efectivo";
 
 /** Descuento por pagar con transferencia, en pesos redondos (así el monto a transferir es fácil de copiar). */
 export function descuentoTransferencia(t: Pick<Totales, "total">) {

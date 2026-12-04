@@ -61,7 +61,7 @@ export function piezasHub(p: Producto): { id: string; peso: number }[] {
     .map((x) => ({ id: ID_HUB[x.id] ?? x.id, peso: x.precio ?? 1 }));
 }
 
-function ventasDelPedido(numero: string, c: DatosCheckout, t: Totales, pagoOnline: boolean, transf?: Transferencia): VentaHub[] {
+function ventasDelPedido(numero: string, c: DatosCheckout, t: Totales, pagoOnline: boolean, transf?: Transferencia, efectivo?: boolean): VentaHub[] {
   // Descuento por transferencia: va sobre todo el pedido (piezas y envío), en proporción.
   const factorTransf = transf && t.total > 0 ? transf.monto / t.total : 1;
   // Las promos (combos armados con sueltas) se reparten en proporción entre todo lo vendido.
@@ -85,7 +85,7 @@ function ventasDelPedido(numero: string, c: DatosCheckout, t: Totales, pagoOnlin
         unitPrice: centavos(l.unitario * factor * (x.peso / pesoTotal)),
         shipping: 0,
         channel: "Tienda online",
-        payment: transf ? "Transferencia" : pagoOnline ? "Mercado Pago" : "Otro",
+        payment: transf ? "Transferencia" : efectivo ? "Efectivo" : pagoOnline ? "Mercado Pago" : "Otro",
         status: "Pagado",
         clientName: c.nombre.trim(),
         clientHandle: "",
@@ -211,15 +211,16 @@ export async function sumarComprobante(numero: string, c: Comprobante) {
 }
 
 /** Guarda el pedido en "Pedidos web" del Hub. Si falla, solo queda en los logs: el pedido ya salió por mail. */
-export async function guardarPedidoEnHub(numero: string, c: DatosCheckout, t: Totales, linkPago?: string, meta?: MetaPedido, transf?: Transferencia) {
+export async function guardarPedidoEnHub(numero: string, c: DatosCheckout, t: Totales, linkPago?: string, meta?: MetaPedido, transf?: Transferencia, efectivo?: boolean) {
   if (!hubActivo()) return;
   const zona = detalleEnvio(t.envio) ? ` (${detalleEnvio(t.envio)})` : "";
   const payload = {
     numero,
     createdAt: new Date().toISOString(),
+    // Efectivo: "a_coordinar" como cualquier pedido sin pago online (el Hub lo confirma a mano al entregarlo).
     estado: (transf ? "transferencia" : linkPago ? "pendiente_pago" : "a_coordinar") satisfies EstadoPedidoWeb,
     // "transferencia" → el Hub muestra "Esperando transferencia" y el descuento; se confirma a mano al ver la plata.
-    medioPago: transf ? "transferencia" : "mp",
+    medioPago: transf ? "transferencia" : efectivo ? "efectivo" : "mp",
     aplicado: false,
     pagoOnline: !!linkPago,
     // Link de Mercado Pago de este pedido: el Hub lo manda por WhatsApp si se quedó antes de pagar.
@@ -254,7 +255,7 @@ export async function guardarPedidoEnHub(numero: string, c: DatosCheckout, t: To
     ...(transf ? { descuentoTransferencia: transf.descuento, totalSinDescuento: t.total } : {}),
     // Clave para que el cliente suba el comprobante desde /gracias (el Hub no la muestra).
     ...(transf?.clave ? { claveComprobante: transf.clave } : {}),
-    ventas: ventasDelPedido(numero, c, t, !!linkPago, transf),
+    ventas: ventasDelPedido(numero, c, t, !!linkPago, transf, efectivo),
     // Datos para mandar la compra a Meta (lib/meta/capi.ts) cuando se aprueba el pago.
     ...(meta ? { meta } : {}),
   };

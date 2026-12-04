@@ -498,3 +498,10 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - Excepción a "nada de % off": el 3% lo pidió Santino.
 - Envíos recotizados en Fácil Uno (2026-12-01, Santino vio que Fácil Uno cobraba más que la web): Fácil Uno usa 4 zonas, no 3. Paquete de 600 g (franja 501–1000 g) desde CABA, domicilio / sucursal: Zona 1 AMBA $8.398 / $5.910; Zona 2 Centro (interior de Buenos Aires, Córdoba, Santa Fe, Entre Ríos, La Pampa) $10.069 / $7.337; Zona 3 Interior (NEA, Cuyo, Tucumán, Santiago, Catamarca, La Rioja, Neuquén, Río Negro) $10.968 / $8.072; Zona 4 Norte y sur (Salta, Jujuy, Chubut, Santa Cruz, Tierra del Fuego) $11.047 / $8.432. Sin provincia, la zona sale del CP (letra del CPA o rangos de los 4 números).
 - 2026-12-01: comprobante de transferencia. En /gracias el cliente sube foto/captura/PDF (api/comprobante, con clave del pedido); queda en sanzo-content-media/comprobantes/ y en Pedidos web del Hub (estado "Comprobante recibido"). Pedido de Santino.
+
+## 2026-12-04 — Pago en efectivo, solo retirando en persona (Renzo)
+
+- En "Elegí tu medio de pago" aparece una tercera opción, **Efectivo al retirar**, solo cuando eligió "Retiro en persona" en Entrega (no hay forma de cobrarlo si se manda por Correo). Sin descuento, sin Mercado Pago: un solo botón "Confirmar pedido", igual que transferencia.
+- En /gracias: mismo mensaje de "Ya lo tenemos" + el cartel de "Coordiná el retiro" con WhatsApp que ya existía para cualquier retiro en persona (ahí se avisa que paga en efectivo al entregarlo).
+- El pedido entra al búnker como "A coordinar" (como cualquier pedido sin pago online) con `medioPago: "efectivo"`; el Hub lo confirma a mano cuando lo entrega y cobra. Las ventas quedan con pago "Efectivo".
+- Texto en `data/products.ts` → `efectivo` (`activo: false` lo saca). FAQ "¿Cómo pago?" actualizada.

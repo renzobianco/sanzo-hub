@@ -243,10 +243,13 @@ export async function POST(req: Request) {
       ? { monto: totalTransferencia(totales), descuento: descuentoTransferencia(totales), clave: crypto.randomUUID() }
       : undefined;
 
+  // Efectivo: solo retirando en persona (no hay forma de cobrarlo si se manda por Correo). Sin Mercado Pago.
+  const efectivo = !transf && body.medioPago === "efectivo" && cliente.entrega === "retiro";
+
   // Pago online con Mercado Pago (Checkout Pro): tarjeta de crédito/débito o cuenta de MP.
   // Si no hay credenciales, el envío está "a cotizar" o MP falla, el pedido igual se registra y le escribimos.
   let linkPago: string | undefined;
-  if (!transf && pagoOnlineActivo() && sePuedeCobrar(totales)) {
+  if (!transf && !efectivo && pagoOnlineActivo() && sePuedeCobrar(totales)) {
     try {
       linkPago = await crearPreferencia(numero, cliente, totales, new URL(req.url).origin);
     } catch (err) {
@@ -255,6 +258,8 @@ export async function POST(req: Request) {
   }
   const pago = transf
     ? `Transferencia bancaria (${Math.round(datosTransferencia.descuento * 100)}% de descuento): tiene que transferir ${formatearPrecio(transf.monto)}. Confirmalo cuando llegue la plata.`
+    : efectivo
+    ? `Efectivo al retirarlo en ${puntoRetiro(cliente.puntoRetiro).direccion}. Cobralo al entregarlo.`
     : linkPago
     ? "Online con Mercado Pago. Confirmá el cobro en tu cuenta de MP (referencia: número de pedido)."
     : "A coordinar: escribile con el link de pago.";
@@ -292,20 +297,22 @@ export async function POST(req: Request) {
   // Copia en "Pedidos web" del Hub (se pasa a ventas cuando se confirma el pago).
   // Con el bloque meta (cookies de Meta, IP, UTM, event_id) para mandar la compra cuando se apruebe el pago.
   const meta = metaDelPedido(req, numero, totales);
-  await guardarPedidoEnHub(numero, cliente, totales, linkPago, meta, transf);
+  await guardarPedidoEnHub(numero, cliente, totales, linkPago, meta, transf, efectivo);
   if (cupon) await marcarCuponUsado(cupon.origen, numero).catch((err) => console.error("[pedido] No se pudo marcar el código como usado", err));
 
   // Notificación al celular (app ntfy).
   await avisarAlCelular(
-    `Nuevo pedido ${numero} · ${formatearPrecio(transf ? transf.monto : totales.total)}${transf ? " · transferencia" : ""}`,
+    `Nuevo pedido ${numero} · ${formatearPrecio(transf ? transf.monto : totales.total)}${transf ? " · transferencia" : efectivo ? " · efectivo" : ""}`,
     [
       `${cliente.nombre} (${cliente.entrega === "retiro" ? `retira en ${puntoRetiro(cliente.puntoRetiro).direccion}` : cliente.provincia})`,
       ...totales.lineas.map((l) => `${l.cantidad} x ${l.producto.nombre}${l.opcion ? ` (${textoOpcion(l.producto, l.opcion)})` : ""}`),
       transf
         ? `Paga por transferencia: el comprobante de ${formatearPrecio(transf.monto)} lo sube en la web y aparece en Pedidos web.`
-        : linkPago
-          ? "Pago online: falta que lo apruebe Mercado Pago."
-          : "Pago a coordinar: escribile con el link de pago.",
+        : efectivo
+          ? "Paga en efectivo al retirarlo: cóbraselo al entregarlo."
+          : linkPago
+            ? "Pago online: falta que lo apruebe Mercado Pago."
+            : "Pago a coordinar: escribile con el link de pago.",
     ].join("\n"),
   );
 
@@ -315,7 +322,7 @@ export async function POST(req: Request) {
   const precioFijo = unica !== null && unica.unitario === unica.producto.precio;
   const sinEnvio = totales.envio.tipo === "gratis" || totales.envio.tipo === "retiro";
   const linkFijo = unica && precioFijo && sinEnvio ? unica.producto.linkPago || undefined : undefined;
-  const redirigirA = transf ? undefined : linkPago ?? linkFijo;
+  const redirigirA = transf || efectivo ? undefined : linkPago ?? linkFijo;
 
   return NextResponse.json<PedidoRespuesta>({
     ok: true,

@@ -21,7 +21,7 @@ import { textoOpcion } from "@/lib/combos";
 import { ahorroChapitas, ahorroTotal, precioDeLinea, zonaDeUbicacion } from "@/lib/carrito";
 import { trackMeta } from "@/lib/meta/cliente";
 import { datosDeContenidos, datosDeLineas } from "@/lib/meta/datos";
-import { comoNosConociste, transferencia } from "@/data/products";
+import { comoNosConociste, efectivo, transferencia } from "@/data/products";
 import { descuentoTransferencia, totalTransferencia, transferenciaLista, type MedioPago } from "@/lib/transferencia";
 
 type Campo = keyof DatosCheckout;
@@ -182,7 +182,8 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
     }
     const envioCobrable = totales.envio.tipo === "gratis" || totales.envio.tipo === "precio" || totales.envio.tipo === "retiro";
     const conTransferencia = medio === "transferencia" && transferenciaLista() && envioCobrable;
-    const conTarjeta = !conTransferencia && (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "tarjeta";
+    const conEfectivo = !conTransferencia && medio === "efectivo" && efectivo.activo && d.entrega === "retiro";
+    const conTarjeta = !conTransferencia && !conEfectivo && (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "tarjeta";
     setMetodo(conTarjeta ? "tarjeta" : "mp");
 
     setEnviando(true);
@@ -195,7 +196,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         imagen: l.imagen,
         cantidad: l.cantidad,
       })),
-      medioPago: conTransferencia ? "transferencia" : "mp",
+      medioPago: conTransferencia ? "transferencia" : conEfectivo ? "efectivo" : "mp",
       cupon: cupon ?? undefined,
       empresa,
     };
@@ -224,6 +225,12 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         if (data.meta) trackMeta("AddPaymentInfo", datosDeContenidos(data.meta.contents, data.meta.value, data.meta.personalizado));
         vaciar();
         router.push(`/gracias?pedido=${encodeURIComponent(data.numero)}&estado=transferencia`);
+        return;
+      }
+      if (conEfectivo) {
+        // Efectivo al retirar: el pedido ya quedó, sin pago online; en /gracias se coordina el retiro.
+        vaciar();
+        router.push(`/gracias?pedido=${encodeURIComponent(data.numero)}&estado=efectivo`);
         return;
       }
       if (conTarjeta && data.pagoOnline && data.total) {
@@ -321,7 +328,10 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
   const ofreceTransferencia = transferenciaLista() && envioCobrable;
   const porTransferencia = ofreceTransferencia && medio === "transferencia";
   const descuentoTransf = descuentoTransferencia(totalesC);
-  const dosBotones = pagaAhora && !!clavePublica && !porTransferencia;
+  // Efectivo: solo retirando en persona (no hay forma de cobrarlo si se manda por Correo). Sin descuento.
+  const ofreceEfectivo = efectivo.activo && d.entrega === "retiro";
+  const porEfectivo = ofreceEfectivo && medio === "efectivo";
+  const dosBotones = pagaAhora && !!clavePublica && !porTransferencia && !porEfectivo;
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-12 md:grid-cols-[1fr_380px] md:gap-16">
@@ -338,14 +348,16 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
           </div>
         )}
         {/* Medio de pago primero de todo (Santino, 2026-11-29); después, el resto en el orden de siempre. */}
-        {transferenciaLista() && envio.tipo !== "cotizar" && (
+        {(ofreceTransferencia || ofreceEfectivo) && (
           <fieldset>
             <legend className="titulo-form">Elegí tu medio de pago</legend>
             <div className="grid gap-3">
               {(
                 [
-                  ["transferencia", transferencia.titulo, transferencia.bajada, totalTransferencia(totales)],
+                  ...(ofreceTransferencia ? ([["transferencia", transferencia.titulo, transferencia.bajada, totalTransferencia(totales)]] as const) : []),
                   ["mp", "Mercado Pago", "Tarjeta de crédito, débito o dinero en cuenta", total],
+                  // Solo retirando en persona: no hay forma de cobrarlo si se manda por Correo.
+                  ...(ofreceEfectivo ? ([["efectivo", efectivo.titulo, efectivo.bajada, total]] as const) : []),
                 ] as const
               ).map(([valor, titulo, bajada, monto]) => (
                 <label key={valor} className="cursor-pointer">
@@ -355,7 +367,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                       aria-hidden="true"
                       className={`h-4 w-4 shrink-0 rounded-full border border-tinta ${medio === valor ? "bg-tinta shadow-[inset_0_0_0_3px_rgb(var(--crema))]" : ""}`}
                     />
-                    {valor === "transferencia" ? <IconoBanco /> : <IconoTarjeta />}
+                    {valor === "transferencia" ? <IconoBanco /> : valor === "efectivo" ? <IconoEfectivo /> : <IconoTarjeta />}
                     <span className="flex-1 leading-snug">
                       {titulo}
                       <span className={`block text-[13px] ${valor === "transferencia" ? "text-marron" : "text-tinta/65"}`}>{bajada}</span>
@@ -779,7 +791,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
           <FaltaTercera lineas={lineas} />
         </div>
 
-        {porTransferencia ? (
+        {porTransferencia || porEfectivo ? (
           <button type="submit" disabled={enviando} className="btn-primario mt-8 w-full py-4">
             {enviando ? "Enviando…" : "Confirmar pedido"}
           </button>
@@ -813,6 +825,11 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
           <div className="mt-4 space-y-1 text-[15px] leading-snug">
             <p>Confirmás el pedido y te mostramos los datos para transferir.</p>
             <p className="text-tinta/70">Lo preparamos apenas nos llega la transferencia.</p>
+          </div>
+        ) : porEfectivo ? (
+          <div className="mt-4 space-y-1 text-[15px] leading-snug">
+            <p>Confirmás el pedido y pagás en efectivo cuando lo retirás.</p>
+            <p className="text-tinta/70">Coordinamos el día por WhatsApp.</p>
           </div>
         ) : dosBotones ? (
           <div className="mt-4 space-y-1 text-[15px] leading-snug">
@@ -889,6 +906,16 @@ function IconoTarjeta() {
     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" className="shrink-0 text-tinta/80">
       <rect x="3" y="6" width="18" height="13" rx="2" />
       <path d="M3 10h18M7 15h4" />
+    </svg>
+  );
+}
+
+function IconoEfectivo() {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" className="shrink-0 text-tinta/80">
+      <rect x="3" y="7" width="18" height="11" rx="2" />
+      <circle cx="12" cy="12.5" r="2.6" />
+      <path d="M6.5 7v11M17.5 7v11" />
     </svg>
   );
 }

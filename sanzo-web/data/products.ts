@@ -835,7 +835,8 @@ export const preguntas: { pregunta: string; respuesta: string }[] = [
   },
   {
     pregunta: "¿Cómo pago?",
-    respuesta: "Con Mercado Pago (tarjeta de crédito, débito o dinero en cuenta) o por transferencia bancaria, con 3% de descuento.",
+    respuesta:
+      "Con Mercado Pago (tarjeta de crédito, débito o dinero en cuenta), por transferencia bancaria con 3% de descuento o, si lo retirás en persona, en efectivo.",
   },
   {
     pregunta: "¿Puedo cambiar el talle?",
@@ -901,6 +902,17 @@ export const transferencia = {
     otro: "Subir otro",
     whatsapp: "O mandalo por WhatsApp",
   },
+};
+
+/**
+ * Pago en efectivo (Renzo, 2026-12-04): solo cuando retira en persona (no hay forma de cobrar en
+ * efectivo si lo mandamos por Correo). Sin descuento, se paga al momento de retirarlo.
+ * activo: false → no se ofrece (aunque haya retiro en persona activo).
+ */
+export const efectivo = {
+  activo: true,
+  titulo: "Efectivo al retirar",
+  bajada: "Pagás cuando lo retirás",
 };
 
 export const ofertaChapita = {
