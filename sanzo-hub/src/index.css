@@ -4394,6 +4394,9 @@ table.table {
 .btn-icon.con-nota {
   color: var(--terra);
 }
+.btn-icon.etiqueta-hecha {
+  color: var(--green);
+}
 .btn-icon.wa-venta {
   color: var(--green);
 }

@@ -111,6 +111,13 @@ export const IconDownload = make(
     <path d="M4 19h16" />
   </>,
 )
+export const IconPrinter = make(
+  <>
+    <path d="M7 9V3h10v6" />
+    <rect x="3" y="9" width="18" height="8" rx="2" />
+    <path d="M7 14h10v7H7z" />
+  </>,
+)
 export const IconUpload = make(
   <>
     <path d="M12 15V4M7 9l5-5 5 5" />

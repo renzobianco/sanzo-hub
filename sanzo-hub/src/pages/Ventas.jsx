@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { PageHeader, Modal, ConfirmDialog, EmptyState, Field, MoneyInput, Segmented } from '../components/ui/Primitives.jsx'
-import { IconPlus, IconEdit, IconTrash, IconSearch, IconAlert, IconX, IconCheck, IconShip, IconChevronDown, IconPin } from '../components/ui/Icons.jsx'
+import { IconPlus, IconEdit, IconTrash, IconSearch, IconAlert, IconX, IconCheck, IconShip, IconChevronDown, IconPin, IconPrinter } from '../components/ui/Icons.jsx'
 import { CHANNELS, PAYMENT_METHODS, SALE_STATUSES } from '../data/defaults.js'
 import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../utils/format.js'
 import { saleTotal, sumSales, inRange, normalizeHandle, countPurchases, purchaseKey } from '../utils/calc.js'
@@ -139,6 +139,7 @@ function armarCompras(sales, webOrders, productName) {
         avisadoRetiro: lineas.map((s) => s.avisadoRetiro).find(Boolean) || '',
         retiradoEl: lineas.map((s) => s.retiradoEl).find(Boolean) || '',
         recordadoRetiro: lineas.map((s) => s.recordadoRetiro).find(Boolean) || '',
+        etiquetaRetiro: lineas.map((s) => s.etiquetaRetiro).find(Boolean) || '',
         pedidoFotoAt: lineas.map((s) => s.pedidoFotoAt).find(Boolean) || '',
         fotoRecibidaAt: lineas.map((s) => s.fotoRecibidaAt).find(Boolean) || '',
         entregada: lineas.every((s) => s.status === 'Entregado'),
@@ -292,6 +293,28 @@ export default function Ventas() {
   const hayFiltrosExtra = Object.values(filters).some(Boolean)
   const nombrePeriodo = filters.from || filters.to ? 'en esas fechas' : { '7d': 'en los últimos 7 días', mes: 'este mes', mesAnt: 'el mes anterior', todo: 'en total' }[periodo]
 
+  // Etiquetas para la bolsa de los que retiran en persona (térmica de 48 mm): nombre, pedido, fecha, qué lleva y si falta cobrar.
+  const retirosSinEtiqueta = pendientes.filter((g) => g.destino?.retira && !g.etiquetaRetiro)
+  const [armandoEtiquetas, setArmandoEtiquetas] = useState(false)
+  const imprimirEtiquetas = async (cuales) => {
+    // La pestaña se abre antes de esperar el PDF, si no el navegador la bloquea.
+    const ventana = window.open('', '_blank')
+    setArmandoEtiquetas(true)
+    try {
+      const { pdfEtiquetasRetiro } = await import('../lib/etiquetaRetiro.js')
+      const url = URL.createObjectURL(new Blob([await pdfEtiquetasRetiro(cuales)], { type: 'application/pdf' }))
+      if (ventana) ventana.location.href = url
+      else window.location.href = url
+      const hoy = todayISO()
+      for (const g of cuales) if (!g.etiquetaRetiro) updateSale(g.lineas[0].id, { etiquetaRetiro: hoy })
+      notify(cuales.length === 1 ? `Etiqueta de ${cuales[0].nombre || 'retiro'} lista para imprimir` : `${cuales.length} etiquetas de retiro en un solo PDF`)
+    } catch (e) {
+      ventana?.close()
+      notify('No se pudo armar la etiqueta: ' + e.message, 'error')
+    }
+    setArmandoEtiquetas(false)
+  }
+
   const setDespachada = (g, si) => {
     const hoy = todayISO()
     const status = si ? (g.destino?.retira ? 'Entregado' : 'Enviado') : 'Pagado'
@@ -412,6 +435,11 @@ export default function Ventas() {
             <button className="btn btn-ghost btn-sm" onClick={() => setMarcarTodas(true)}>
               <IconCheck /> Marcar todas como despachadas
             </button>
+            {retirosSinEtiqueta.length > 0 && (
+              <button className="btn btn-sm" disabled={armandoEtiquetas} onClick={() => imprimirEtiquetas(retirosSinEtiqueta)} title="Una etiqueta por bolsa, para la térmica: nombre, pedido, fecha de compra, qué lleva y si falta cobrar">
+                <IconPrinter /> {armandoEtiquetas ? 'Armando…' : `Etiquetas de retiro (${retirosSinEtiqueta.length})`}
+              </button>
+            )}
             {paraFacil.length > 0 && (
               <button className="btn btn-primary btn-sm" onClick={() => { copiarFacil(); abrirFacil() }}>
                 {copiadoFacil ? <><IconCheck /> Copiado: pegalo en Fácil Uno</> : `Copiar ${paraFacil.length} y abrir Fácil Uno`}
@@ -473,6 +501,7 @@ export default function Ventas() {
                     }}
                     productName={productName}
                     verEnvio={despacho === 'pendiente'}
+                    onEtiqueta={g.destino?.retira ? () => imprimirEtiquetas([g]) : null}
                   />
                 ))}
               </section>
@@ -544,7 +573,7 @@ function tipoEntrega(pedido, destino) {
   return pedido.cliente?.entrega === 'sucursal' ? 'sucursal' : 'domicilio'
 }
 
-function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, productName, verEnvio }) {
+function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, productName, verEnvio, onEtiqueta }) {
   const [editandoNota, setEditandoNota] = useState(false)
   const [textoNota, setTextoNota] = useState('')
   const abrirNota = () => {
@@ -658,6 +687,16 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
           <a className="btn btn-icon wa-venta" href={wa} target="_blank" rel="noreferrer" aria-label="WhatsApp" title={`Escribirle por WhatsApp (${g.celular})`}>
             <IconWhatsapp />
           </a>
+        )}
+        {onEtiqueta && (
+          <button
+            className={`btn btn-icon ${g.etiquetaRetiro ? 'etiqueta-hecha' : ''}`}
+            onClick={onEtiqueta}
+            aria-label="Etiqueta de retiro"
+            title={g.etiquetaRetiro ? `Etiqueta de retiro impresa el ${fmtDate(g.etiquetaRetiro).slice(0, 5)} (tocá para imprimirla de nuevo)` : 'Imprimir la etiqueta para la bolsa (térmica): nombre, pedido, fecha, qué lleva y si falta cobrar'}
+          >
+            <IconPrinter />
+          </button>
         )}
         <button className={`btn btn-icon ${g.nota ? 'con-nota' : ''}`} onClick={abrirNota} aria-label="Nota" title={g.nota ? 'Editar la nota' : 'Agregar una nota (un error, algo a revisar…)'}>
           <IconNota />
