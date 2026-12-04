@@ -463,8 +463,9 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
   const est = o.estado === 'transferencia' && !o.aplicado && comprobantes.length ? COMPROBANTE_RECIBIDO : ESTADOS[o.estado] || ESTADOS.a_coordinar
   // Si retira en persona, el chat se abre con el mensaje para coordinar el día y la hora.
   const retira = c.entrega === 'retiro' && o.estado !== 'cancelado' && o.estado !== 'rechazado'
-  // Se quedó antes de pagar o el pago no pasó: recuadro para escribirle con el mensaje ya armado.
-  const sinPagar = !o.aplicado && (o.estado === 'pendiente_pago' || o.estado === 'rechazado')
+  // Se quedó antes de pagar, el pago no pasó, o eligió transferencia y todavía no subió el comprobante:
+  // recuadro para escribirle con el mensaje ya armado. Si ya subió comprobante, no le preguntamos si no pagó.
+  const sinPagar = !o.aplicado && (o.estado === 'pendiente_pago' || o.estado === 'rechazado' || (o.estado === 'transferencia' && !comprobantes.length))
   // Sin pagar: el chat se abre vacío (WhatsApp rompe el 🐾 si va en el link) y el mensaje se copia para pegarlo.
   const wa = linkWhatsapp(c.celular, sinPagar ? undefined : c.entrega === 'retiro' ? mensajeRetiro(o, c) : undefined)
   const { updateItem } = useApp()
