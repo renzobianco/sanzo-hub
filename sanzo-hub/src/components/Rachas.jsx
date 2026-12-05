@@ -28,11 +28,21 @@ export default function Rachas({ tint }) {
 }
 
 const MINI = [
-  { key: 'ventas', icono: '🛍', nombre: 'Ventas' },
-  { key: 'contenido', icono: '📸', nombre: 'Publicaciones' },
+  { key: 'dias', color: 'verde', nombre: 'Días seguidos con al menos una venta', unidad: ['día', 'días'] },
+  { key: 'contenido', color: 'naranja', nombre: 'Semanas seguidas publicando', unidad: ['semana', 'semanas'] },
 ]
 
-/** Encabezado del Inicio: dos fueguitos mínimos (ventas y publicaciones), el detalle al pasar el mouse. */
+// Llama dibujada (sin emoji) para poder pintarla y poner el número adentro.
+function Llama({ n, color, apagada }) {
+  return (
+    <svg className={`llama ${color} ${apagada ? 'apagada' : ''}`} viewBox="0 0 32 40" aria-hidden="true">
+      <path d="M16 1c1.5 6.5 9.5 10.5 11.8 18.2C30.3 27.6 24.6 39 16 39S1.7 31.4 4.3 22.6C5.7 17.9 9.4 15.4 10 9.5c3.1 2.6 3.7 6.4 3.3 9.2C17.4 15.3 17.5 7.6 16 1z" />
+      <text x="16" y="31" textAnchor="middle">{n}</text>
+    </svg>
+  )
+}
+
+/** Encabezado del Inicio: dos fueguitos sin texto. Verde = días seguidos con venta, naranja = semanas publicando. */
 export function RachasChips() {
   const { state } = useApp()
   const today = todayISO()
@@ -41,12 +51,9 @@ export function RachasChips() {
     <span className="rachas-mini">
       {MINI.map((m) => {
         const r = rachas.find((x) => x.key === m.key)
-        const viva = r.n > 0
         return (
-          <span key={m.key} className={`racha-mini ${viva ? 'viva' : 'apagada'} ${viva && !r.hechaAhora ? 'en-riesgo' : ''}`} title={`${m.nombre}: ${r.n} ${r.n === 1 ? 'semana' : 'semanas'} seguidas. ${r.hechaAhora ? 'Esta semana ya está.' : r.falta + '.'} Récord: ${r.record}.`}>
-            <span className="racha-fuego" aria-hidden="true">{viva ? '🔥' : '🪵'}</span>
-            <b>{r.n}</b>
-            <span className="racha-mini-ico" aria-label={m.nombre}>{m.icono}</span>
+          <span key={m.key} className={`racha-llama ${r.n > 0 && !r.hechaAhora ? 'en-riesgo' : ''}`} title={`${m.nombre}: ${r.n}. ${r.hechaAhora ? `Hoy/esta semana ya está.` : r.falta + '.'} Récord: ${r.record} ${m.unidad[r.record === 1 ? 0 : 1]}.`}>
+            <Llama n={r.n} color={m.color} apagada={r.n === 0} />
           </span>
         )
       })}
