@@ -5685,3 +5685,8 @@ h2 { letter-spacing: -0.015em; }
 .mp-mov:last-child { border-bottom: 0; }
 .mp-mov-medio { text-align: right; white-space: nowrap; }
 .mp-mov .mp-act-texto .small { color: var(--muted); }
+
+/* Productos: tarjetitas de Valor del inventario (andan en modo claro y oscuro) */
+.mini-stat { background: color-mix(in srgb, var(--white) 60%, transparent); border-radius: 14px; padding: 12px 14px; }
+.mini-stat-label { color: var(--caramel-dark); }
+:root[data-theme='dark'] .mini-stat { background: color-mix(in srgb, var(--white) 75%, transparent); border: 1px solid var(--line); }

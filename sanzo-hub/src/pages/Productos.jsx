@@ -187,8 +187,8 @@ export default function Productos() {
 
 function MiniStat({ icon: Icon, label, value, sub, tone = '' }) {
   return (
-    <div style={{ background: 'rgba(255,255,255,0.55)', borderRadius: 14, padding: '12px 14px' }}>
-      <div className="kpi-label" style={{ color: 'var(--caramel-dark)' }}>
+    <div className="mini-stat">
+      <div className="kpi-label mini-stat-label">
         <Icon /> {label}
       </div>
       <div className={`kpi-value sm ${tone}`} style={{ marginTop: 6, fontSize: 22 }}>
