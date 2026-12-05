@@ -20,7 +20,6 @@ import {
   textoCorto,
   textoPersonalizacion,
   tramoTamano,
-  TAM_LETRA,
   tamLetraValido,
   validarPersonalizacion,
   type ErroresPersonalizacion,
@@ -945,97 +944,6 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                       {errores.nombre && <p className="mt-1.5 text-sm text-marron">{errores.nombre}</p>}
                     </div>
 
-                    {/* Tamaño de la letra (justo debajo del nombre, para que se vea sin bajar): de la mitad a lo más grande que entra en el parche. */}
-                    {!config.fuentes.find((x) => x.id === fuente)?.propia && (
-                      <div>
-                        <label htmlFor={`${id}-tam-letra`} className="eyebrow mb-3 flex items-baseline justify-between">
-                          Tamaño de letra
-                          <span className="normal-case tracking-normal text-tinta/60">{Math.round(actual.tamLetra * 100)} %</span>
-                        </label>
-                        <div className="flex items-center gap-3">
-                          <span aria-hidden="true" className="text-[11px] text-tinta/60">A</span>
-                          <input
-                            id={`${id}-tam-letra`}
-                            type="range"
-                            min={TAM_LETRA.min}
-                            max={TAM_LETRA.max}
-                            step={TAM_LETRA.paso}
-                            value={actual.tamLetra}
-                            onChange={(e) => cambiar({ tamLetra: Number(e.target.value) })}
-                            className="h-8 w-full cursor-pointer accent-tinta"
-                          />
-                          <span aria-hidden="true" className="text-lg leading-none text-tinta/60">A</span>
-                        </div>
-                      </div>
-                    )}
-    
-                    {/* min-w-0: el fieldset no se estira con el recuadro de "Tu letra". */}
-                    <fieldset className="min-w-0">
-                      <legend id={`${id}-fuente`} tabIndex={-1} className="eyebrow mb-3">
-                        Letra
-                      </legend>
-                      {/* Cada letra muestra su nombre escrito con ella: se elige viendo. */}
-                      {/* relative: los radios ocultos (sr-only) quedan dentro de la fila y no estiran el panel. */}
-                      <div className="sin-scrollbar relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
-                        {config.fuentes.map((f) => {
-                          const { familia: fam, peso } = familia(f.id);
-                          return (
-                            <label key={f.id} className="min-w-0 shrink-0 cursor-pointer">
-                              <input type="radio" name={`${id}-fuente`} value={f.id} checked={fuente === f.id} onChange={() => setFuente(f.id)} className="peer sr-only" />
-                              <span className="flex h-16 w-full min-w-[6.5rem] flex-col items-center justify-center gap-1 overflow-hidden border border-tinta/20 px-2 sm:min-w-0 transition-colors peer-checked:border-tinta peer-checked:bg-lino peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marron">
-                                {f.propia ? (
-                                  <span className="block w-full max-w-[8rem] truncate text-center text-lg leading-none" style={{ fontFamily: familia("caveat").familia, fontWeight: 600 }}>
-                                    {muestra}
-                                  </span>
-                                ) : (
-                                  <span
-                                    className="block w-full max-w-[8rem] truncate text-center text-lg leading-none"
-                                    style={{ fontFamily: fam, fontWeight: peso, letterSpacing: f.mayusculas ? "0.06em" : undefined }}
-                                  >
-                                    {f.mayusculas ? muestra.toUpperCase() : muestra}
-                                  </span>
-                                )}
-                                <span className="text-[9px] uppercase tracking-[0.14em] text-tinta/60">{f.nombre}</span>
-                              </span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                      {/* "Tu letra": escribe el nombre con el dedo y se graba tal cual. */}
-                      {config.fuentes.find((x) => x.id === fuente)?.propia && (
-                        <div className="mt-3">
-                          <div className="mb-3 grid grid-cols-2 gap-2">
-                            {(
-                              [
-                                [false, "Escribirla acá"],
-                                [true, "Mandarla por WhatsApp"],
-                              ] as const
-                            ).map(([v, texto]) => (
-                              <button
-                                key={texto}
-                                type="button"
-                                onClick={() => {
-                                  cambiar({ letraWhatsapp: v });
-                                  setErrores((x) => ({ ...x, fuente: undefined }));
-                                }}
-                                className={`h-11 border text-[10px] uppercase tracking-[0.12em] transition-colors ${actual.letraWhatsapp === v ? "border-tinta bg-tinta text-crema" : "border-tinta/20"}`}
-                              >
-                                {texto}
-                              </button>
-                            ))}
-                          </div>
-                          {actual.letraWhatsapp ? (
-                            <p className="animate-entrada text-[12px] leading-relaxed text-tinta/70">
-                              Escribí el nombre en un papel con birome o fibra negra, sacale una foto bien de frente y mandala por WhatsApp después del pedido, con tu número de pedido. Mientras, en la vista previa lo mostramos con una letra a mano.
-                            </p>
-                          ) : (
-                            <PadEscritura key={piezaEdit} hayDibujo={!!vistaImagen} onListo={(archivo) => subirImagen(archivo, false)} />
-                          )}
-                          {errores.fuente && <p className="mt-1.5 text-sm text-marron">{errores.fuente}</p>}
-                        </div>
-                      )}
-                    </fieldset>
-
                     <fieldset>
                       <legend className="eyebrow mb-3">¿Sumamos otra línea abajo?</legend>
                       <div className="grid grid-cols-3 gap-2">
@@ -1105,6 +1013,73 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                             aria-invalid={!!errores.telefono}
                           />
                           {errores.telefono && <p className="mt-1.5 text-sm text-marron">{errores.telefono}</p>}
+                        </div>
+                      )}
+                    </fieldset>
+
+                    {/* min-w-0: el fieldset no se estira con el recuadro de "Tu letra". */}
+                    <fieldset className="min-w-0">
+                      <legend id={`${id}-fuente`} tabIndex={-1} className="eyebrow mb-3">
+                        Letra
+                      </legend>
+                      {/* Cada letra muestra su nombre escrito con ella: se elige viendo. */}
+                      {/* relative: los radios ocultos (sr-only) quedan dentro de la fila y no estiran el panel. */}
+                      <div className="sin-scrollbar relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
+                        {config.fuentes.map((f) => {
+                          const { familia: fam, peso } = familia(f.id);
+                          return (
+                            <label key={f.id} className="min-w-0 shrink-0 cursor-pointer">
+                              <input type="radio" name={`${id}-fuente`} value={f.id} checked={fuente === f.id} onChange={() => setFuente(f.id)} className="peer sr-only" />
+                              <span className="flex h-16 w-full min-w-[6.5rem] flex-col items-center justify-center gap-1 overflow-hidden border border-tinta/20 px-2 sm:min-w-0 transition-colors peer-checked:border-tinta peer-checked:bg-lino peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marron">
+                                {f.propia ? (
+                                  <span className="block w-full max-w-[8rem] truncate text-center text-lg leading-none" style={{ fontFamily: familia("caveat").familia, fontWeight: 600 }}>
+                                    {muestra}
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="block w-full max-w-[8rem] truncate text-center text-lg leading-none"
+                                    style={{ fontFamily: fam, fontWeight: peso, letterSpacing: f.mayusculas ? "0.06em" : undefined }}
+                                  >
+                                    {f.mayusculas ? muestra.toUpperCase() : muestra}
+                                  </span>
+                                )}
+                                <span className="text-[9px] uppercase tracking-[0.14em] text-tinta/60">{f.nombre}</span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                      {/* "Tu letra": escribe el nombre con el dedo y se graba tal cual. */}
+                      {config.fuentes.find((x) => x.id === fuente)?.propia && (
+                        <div className="mt-3">
+                          <div className="mb-3 grid grid-cols-2 gap-2">
+                            {(
+                              [
+                                [false, "Escribirla acá"],
+                                [true, "Mandarla por WhatsApp"],
+                              ] as const
+                            ).map(([v, texto]) => (
+                              <button
+                                key={texto}
+                                type="button"
+                                onClick={() => {
+                                  cambiar({ letraWhatsapp: v });
+                                  setErrores((x) => ({ ...x, fuente: undefined }));
+                                }}
+                                className={`h-11 border text-[10px] uppercase tracking-[0.12em] transition-colors ${actual.letraWhatsapp === v ? "border-tinta bg-tinta text-crema" : "border-tinta/20"}`}
+                              >
+                                {texto}
+                              </button>
+                            ))}
+                          </div>
+                          {actual.letraWhatsapp ? (
+                            <p className="animate-entrada text-[12px] leading-relaxed text-tinta/70">
+                              Escribí el nombre en un papel con birome o fibra negra, sacale una foto bien de frente y mandala por WhatsApp después del pedido, con tu número de pedido. Mientras, en la vista previa lo mostramos con una letra a mano.
+                            </p>
+                          ) : (
+                            <PadEscritura key={piezaEdit} hayDibujo={!!vistaImagen} onListo={(archivo) => subirImagen(archivo, false)} />
+                          )}
+                          {errores.fuente && <p className="mt-1.5 text-sm text-marron">{errores.fuente}</p>}
                         </div>
                       )}
                     </fieldset>
