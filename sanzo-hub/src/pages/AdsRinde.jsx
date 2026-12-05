@@ -246,7 +246,6 @@ function LineCard({ l, c, pres, hoy, marcadoHoy, onMarcar, onDeshacer }) {
           }
         />
         <Stat label="Cada venta costó" value={l.cpa !== null ? fmtARS(l.cpa) : '—'} foot="en publicidad" tone={l.cpa === null ? '' : l.cpa <= l.margin ? 'pos' : 'neg'} />
-        <Stat label="Cada venta te deja" value={fmtARS(l.margin)} foot={`${l.marginFromSales ? 'promedio real' : 'estimado'}, ya sin material ni Mercado Pago`} />
         <Stat
           label="Ganancia por venta"
           value={ganancia !== null ? fmtARS(ganancia) : '—'}
@@ -261,7 +260,7 @@ function LineCard({ l, c, pres, hoy, marcadoHoy, onMarcar, onDeshacer }) {
           <strong className="pos">{fmtARS(Math.max(0, l.margin * 0.7))}</strong>
         </div>
         <div>
-          <span className="muted">Techo: para no perder, cada venta tiene que costar menos de</span>
+          <span className="muted">Techo: lo que te deja cada venta ({l.marginFromSales ? 'promedio real' : 'estimado'}, sin material ni Mercado Pago). Más caro que esto, perdés</span>
           <strong>{fmtARS(l.margin)}</strong>
         </div>
         <div>
