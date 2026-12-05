@@ -53,6 +53,18 @@ export default function RecorridoCliente() {
       </div>
       {res.conDatos === 0 ? (
         <p className="muted small">Todavía no hay compras con recorrido en estos días ({fmtNum(res.total)} compras web pagadas). Aparece solo con las próximas compras.</p>
+      ) : res.conDatos < 5 ? (
+        <>
+          <p className="muted small">
+            Recién empezó a anotarse: {fmtNum(res.conDatos)} de {fmtNum(res.total)} compras web tienen recorrido. Los promedios aparecen cuando haya 5 o más.
+          </p>
+          {res.ultimos.map(({ o, r }) => (
+            <div key={o.id} className="recorrido-fila">
+              <span className="small"><b>{o.cliente?.nombre || o.numero}</b> <span className="muted">· {fmtDate(String(o.createdAt).slice(0, 10)).slice(0, 5)} · {r.n} {r.n === 1 ? 'visita' : 'visitas'}{r.dias ? ` en ${r.dias} ${r.dias === 1 ? 'día' : 'días'}` : ''}</span></span>
+              <RecorridoLinea r={r} />
+            </div>
+          ))}
+        </>
       ) : (
         <>
           <div className="grid grid-4">

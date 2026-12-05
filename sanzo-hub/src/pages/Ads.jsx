@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
 import { useApp } from '../context/AppContext.jsx'
-import { PageHeader, Segmented, ChartTooltip, EmptyState } from '../components/ui/Primitives.jsx'
-import { IconRefresh, IconAlert, IconSparkle } from '../components/ui/Icons.jsx'
+import { PageHeader, Segmented, ChartTooltip, EmptyState, Modal } from '../components/ui/Primitives.jsx'
+import { IconRefresh, IconAlert, IconSparkle, IconEye, IconEyeOff, IconChevronDown, IconCheck } from '../components/ui/Icons.jsx'
 import { fmtARS, fmtNum, fmtPct, fmtDecimal, fmtDate, fmtAxis } from '../utils/format.js'
 import { fetchMeta, summarize, suggestionsFor, biggestDrop, pctChange } from '../lib/meta.js'
-import { saleTotal } from '../utils/calc.js'
 import AdsRinde from './AdsRinde.jsx'
 import AdsHistorial from './AdsHistorial.jsx'
 import MetaVsReal from '../components/MetaVsReal.jsx'
@@ -18,6 +17,70 @@ const PERIODS = [
   { value: '14', label: '14 días' },
   { value: '30', label: '30 días' },
 ]
+// Bloques de la pestaña Ads: cada socio elige cuáles ve y en qué orden (settings.adsOrder / adsHidden por socio).
+const BLOQUES_ADS = [
+  ['kpis', 'Números principales (gasto, clics, compras, ROAS)'],
+  ['semaforo', '¿Subo, mantengo o bajo? (semáforo)'],
+  ['metaVsReal', 'Meta vs lo que vendimos de verdad'],
+  ['camino', 'El camino hasta la compra'],
+  ['anuncios', 'Anuncios (galería y retención)'],
+  ['sugerencias', 'Sugerencias'],
+  ['gastoDia', 'Gasto por día y campañas'],
+  ['recorrido', 'Recorrido del cliente'],
+  ['historial', 'Cómo fueron las campañas (mes a mes)'],
+  ['publico', 'Dónde se vio y a quién le llegó'],
+  ['horas', 'Horas y provincias'],
+]
+const ordenDe = (guardado = []) => [...guardado.filter((k) => BLOQUES_ADS.some((b) => b[0] === k)), ...BLOQUES_ADS.map((b) => b[0]).filter((k) => !guardado.includes(k))]
+
+function AdsEditor({ open, onClose }) {
+  const { state, updateSettings } = useApp()
+  const user = state.settings.currentUser
+  const orden = ordenDe(state.settings.adsOrder?.[user])
+  const ocultos = state.settings.adsHidden?.[user] || []
+  const toggle = (k) => {
+    const next = ocultos.includes(k) ? ocultos.filter((x) => x !== k) : [...ocultos, k]
+    updateSettings({ adsHidden: { ...(state.settings.adsHidden || {}), [user]: next } })
+  }
+  const mover = (i, j) => {
+    if (j < 0 || j >= orden.length) return
+    const next = [...orden]
+    const [k] = next.splice(i, 1)
+    next.splice(j, 0, k)
+    updateSettings({ adsOrder: { ...(state.settings.adsOrder || {}), [user]: next } })
+  }
+  return (
+    <Modal open={open} onClose={onClose} title="Personalizar Ads" subtitle="El ojito muestra u oculta cada bloque y las flechitas lo suben o bajan. Se guarda solo, para vos." size="narrow">
+      <div className="menu-editor">
+        {orden.map((k, i) => {
+          const on = !ocultos.includes(k)
+          return (
+            <div key={k} className={`menu-editor-row ${on ? '' : 'home-off'}`}>
+              <button type="button" className="menu-editor-icon home-eye" onClick={() => toggle(k)} title={on ? 'Ocultar' : 'Mostrar'}>
+                {on ? <IconEye /> : <IconEyeOff />}
+              </button>
+              <span className="menu-editor-label" onClick={() => toggle(k)} style={{ cursor: 'pointer' }}>
+                {BLOQUES_ADS.find((b) => b[0] === k)?.[1]}
+              </span>
+              <button type="button" className="btn btn-icon btn-sm" onClick={() => mover(i, i - 1)} disabled={i === 0} aria-label="Subir">
+                <IconChevronDown style={{ transform: 'rotate(180deg)' }} />
+              </button>
+              <button type="button" className="btn btn-icon btn-sm" onClick={() => mover(i, i + 1)} disabled={i === orden.length - 1} aria-label="Bajar">
+                <IconChevronDown />
+              </button>
+            </div>
+          )
+        })}
+      </div>
+      <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+        <button className="btn btn-primary" onClick={onClose}>
+          <IconCheck /> Listo
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
 const isoDaysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10)
 
 // Instagram y Competencia y oportunidades viven aparte, en la página "Contenido" (src/pages/Contenido.jsx).
@@ -97,29 +160,12 @@ function AdsTab() {
   const [selected, setSelected] = useState(null)
 
   const { state } = useApp()
+  const [editando, setEditando] = useState(false)
+  const orden = ordenDe(state.settings.adsOrder?.[state.settings.currentUser])
+  const ocultos = state.settings.adsHidden?.[state.settings.currentUser] || []
   const total = useMemo(() => summarize(data?.total), [data])
   const prev = useMemo(() => summarize(data?.previous), [data])
   const d = (k) => (total && prev ? pctChange(total[k], prev[k]) : null)
-  // Ventas reales cargadas en el hub en el mismo período, por canal (no dependen del píxel).
-  const hubSales = useMemo(() => {
-    if (!data) return null
-    const inRange = (state.sales || []).filter((s) => s.date >= data.range.since && s.date <= data.range.until)
-    // 1 venta por persona por día (un combo cuenta como 1)
-    const key = (s) => `${s.date}|${(s.clientHandle || s.clientName || s.id || '').toLowerCase()}`
-    const byChannel = {}
-    for (const s of inRange) {
-      const c = (byChannel[s.channel || 'Sin canal'] ||= { keys: new Set(), ars: 0 })
-      c.keys.add(key(s))
-      c.ars += saleTotal(s)
-    }
-    return {
-      all: new Set(inRange.map(key)).size,
-      allARS: inRange.reduce((a, s) => a + saleTotal(s), 0),
-      channels: Object.entries(byChannel)
-        .map(([name, c]) => ({ name, n: c.keys.size, ars: c.ars }))
-        .sort((x, y) => y.n - x.n),
-    }
-  }, [data, state.sales])
   const placements = useMemo(
     () =>
       (data?.placements || [])
@@ -178,77 +224,60 @@ function AdsTab() {
   const tips = useMemo(() => suggestionsFor(total, ads), [total, ads])
   const current = ads.find((a) => a.id === selected) || ads.find((a) => a.s.curve.length) || null
 
-  return (
-    <div>
-      <div className="row between mt-8">
-        <Segmented options={PERIODS} value={period} onChange={setPeriod} />
-        <button className="btn btn-ghost btn-sm" onClick={reload} disabled={loading}>
-          <IconRefresh /> {loading ? 'Cargando…' : 'Actualizar'}
-        </button>
-      </div>
-
-      {error && <div className="mt-16"><MetaError error={error} onRetry={reload} /></div>}
-
-      {data && (
+  const bloques = data
+    ? {
+        kpis: (
         <>
           <div className="grid grid-kpi mt-16">
             <Kpi label="Gastado" value={`$ ${fmtNum(total?.spend)}`} foot={`${fmtDate(data.range.since)} al ${fmtDate(data.range.until)}`} delta={d('spend')} upIsGood={false} />
-            <Kpi label="Alcance" value={fmtNum(total?.reach)} foot={`${fmtNum(total?.impressions)} impresiones · frecuencia ${fmtDecimal(total?.frequency, 1)}`} delta={d('reach')} />
             <Kpi label="Clics al enlace" value={fmtNum(total?.linkClicks)} foot={`CTR ${fmtPct(total?.ctr, 2)} · ${fmtARS(total?.cpc)} por clic`} delta={d('linkClicks')} />
-            <Kpi label="Visitas a la web" value={fmtNum(total?.landing)} foot={`${fmtNum(total?.addToCart)} agregaron al carrito`} delta={d('landing')} />
             <Kpi label="Compras (píxel)" value={fmtNum(total?.purchases)} foot={total?.purchases ? `${fmtARS(total.costPerPurchase)} cada una` : 'Las que Meta atribuye al anuncio'} tone={total?.purchases ? 'pos' : ''} delta={d('purchases')} />
             <Kpi label="ROAS" value={total?.purchases ? fmtDecimal(total.roas, 2) : '—'} foot={total?.revenue ? `Vendido ${fmtARS(total.revenue)}` : `CPM ${fmtARS(total?.cpm)}`} tone={total?.roas >= 1 ? 'pos' : ''} />
           </div>
           {prev && prev.spend > 0 && (
             <div className="muted small mt-8">Las flechitas comparan con {fmtDate(data.previousRange.since)} al {fmtDate(data.previousRange.until)}.</div>
           )}
-
-          <MetaVsReal data={data} />
-          <RecorridoCliente />
-
-          <AdsRinde ads={ads} range={data.range} />
-          <AdsHistorial />
-
-          {hubSales && (
-            <div className="card beige mt-24">
-              <div className="card-head">
-                <div>
-                  <div className="card-title">Ventas reales y anuncios</div>
-                  <div className="card-sub">
-                    Lo cargado en Ventas en el mismo período (1 venta por persona por día). Una venta por la web puede venir de Instagram, de un anuncio o de otro lado: como
-                    venta de anuncio solo cuenta la que Meta registra con el píxel.
-                  </div>
+        </>
+      ),
+        semaforo: <AdsRinde ads={ads} range={data.range} />,
+        metaVsReal: <MetaVsReal data={data} />,
+        camino: <FunnelCard t={total} />,
+        anuncios: (
+          <>
+            <AdsGallery ads={ads} current={current} onSelect={setSelected} />
+            {current && current.s.curve.length > 0 && <RetentionCard ad={current} />}
+          </>
+        ),
+        sugerencias: (
+        <>
+          <div className="card mt-24">
+            <div className="card-head">
+              <div>
+                <div className="card-title">
+                  <IconSparkle style={{ width: 16, height: 16 }} /> Sugerencias
                 </div>
-              </div>
-              <div className="grid grid-3">
-                <div>
-                  <div className="kpi-label">Ventas del período</div>
-                  <div className="kpi-value sm">{fmtNum(hubSales.all)}</div>
-                  <div className="kpi-foot">{fmtARS(hubSales.allARS)} vendidos</div>
-                  <div className="row mt-8" style={{ gap: 6, flexWrap: 'wrap' }}>
-                    {hubSales.channels.map((c) => (
-                      <span className="chip outline" key={c.name}>
-                        {c.name}: {c.n}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <div className="kpi-label">Ventas que vinieron de anuncios</div>
-                  <div className="kpi-value sm">{fmtNum(total.purchases)}</div>
-                  <div className="kpi-foot">{total.purchases ? `${fmtARS(total.costPerPurchase)} de anuncios por cada una` : 'Todavía ninguna compra registrada desde un anuncio'}</div>
-                </div>
-                <div>
-                  <div className="kpi-label">Lo invertido en anuncios</div>
-                  <div className="kpi-value sm">{fmtARS(total.spend)}</div>
-                  <div className="kpi-foot">{hubSales.allARS ? `Equivale al ${fmtPct((total.spend / hubSales.allARS) * 100, 0)} de todo lo vendido` : 'Sin ventas cargadas en el período'}</div>
-                </div>
+                <div className="card-sub">Salen solas de los números del período</div>
               </div>
             </div>
-          )}
-
-          <FunnelCard t={total} />
-
+            {tips.length ? (
+              <div className="list">
+                {tips.map((t, i) => (
+                  <div className="list-item" key={i}>
+                    <div className={`icon ${t.level === 'warn' ? 'expense' : 'sale'}`}>{t.level === 'warn' ? <IconAlert /> : <IconSparkle />}</div>
+                    <div className="body">
+                      <div className="title" style={{ whiteSpace: 'normal', fontWeight: 500 }}>{t.text}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="muted small">Todavía no hay datos suficientes para sugerir algo.</div>
+            )}
+          </div>
+        </>
+      ),
+        gastoDia: (
+        <>
           <div className="grid grid-3 mt-24">
             <div className="card span-2">
               <div className="card-head">
@@ -297,36 +326,12 @@ function AdsTab() {
               </div>
             </div>
           </div>
-
-          <div className="card mt-24">
-            <div className="card-head">
-              <div>
-                <div className="card-title">
-                  <IconSparkle style={{ width: 16, height: 16 }} /> Sugerencias
-                </div>
-                <div className="card-sub">Salen solas de los números del período</div>
-              </div>
-            </div>
-            {tips.length ? (
-              <div className="list">
-                {tips.map((t, i) => (
-                  <div className="list-item" key={i}>
-                    <div className={`icon ${t.level === 'warn' ? 'expense' : 'sale'}`}>{t.level === 'warn' ? <IconAlert /> : <IconSparkle />}</div>
-                    <div className="body">
-                      <div className="title" style={{ whiteSpace: 'normal', fontWeight: 500 }}>{t.text}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="muted small">Todavía no hay datos suficientes para sugerir algo.</div>
-            )}
-          </div>
-
-          <AdsGallery ads={ads} current={current} onSelect={setSelected} />
-
-          {current && current.s.curve.length > 0 && <RetentionCard ad={current} />}
-
+        </>
+      ),
+        recorrido: <RecorridoCliente />,
+        historial: <AdsHistorial />,
+        publico: (
+        <>
           {(placements.length > 0 || demo.length > 0) && (
             <div className="grid grid-2 mt-24">
               <div className="card" style={{ minWidth: 0 }}>
@@ -385,13 +390,43 @@ function AdsTab() {
               </div>
             </div>
           )}
-
+        </>
+      ),
+        horas: (
+        <>
           {(hours.length > 0 || regions.length > 0) && (
             <div className="grid grid-2 mt-24">
               <HoursCard hours={hours} />
               <RegionsCard regions={regions} />
             </div>
           )}
+        </>
+      ),
+      }
+    : {}
+
+  return (
+    <div>
+      <div className="row between mt-8">
+        <Segmented options={PERIODS} value={period} onChange={setPeriod} />
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn btn-ghost btn-sm" onClick={() => setEditando(true)}>
+            <IconEye /> Personalizar
+          </button>
+          <button className="btn btn-ghost btn-sm" onClick={reload} disabled={loading}>
+            <IconRefresh /> {loading ? 'Cargando…' : 'Actualizar'}
+          </button>
+        </div>
+        <AdsEditor open={editando} onClose={() => setEditando(false)} />
+      </div>
+
+      {error && <div className="mt-16"><MetaError error={error} onRetry={reload} /></div>}
+
+      {data && (
+        <>
+          {orden.filter((k) => !ocultos.includes(k)).map((k) => (
+            <div key={k}>{bloques[k]}</div>
+          ))}
         </>
       )}
     </div>

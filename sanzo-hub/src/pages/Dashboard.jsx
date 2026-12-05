@@ -871,7 +871,7 @@ function HomeEditor({ open, onClose, hidden, colors }) {
   const copiarAlOtro = () => {
     const st = state.settings
     const patch = {}
-    for (const k of ['navLayout', 'homeOrder', 'homeHidden', 'homeColors', 'chartsHidden', 'homeCharts']) {
+    for (const k of ['navLayout', 'homeOrder', 'homeHidden', 'homeColors', 'chartsHidden', 'homeCharts', 'adsOrder', 'adsHidden']) {
       if (st[k]?.[user] !== undefined) patch[k] = { ...(st[k] || {}), [otro]: JSON.parse(JSON.stringify(st[k][user])) }
     }
     updateSettings(patch)

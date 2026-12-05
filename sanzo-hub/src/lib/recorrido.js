@@ -16,7 +16,9 @@ export const FUENTES = {
   youtube: { emoji: '▶️', texto: 'YouTube' },
   'otro sitio': { emoji: '🔗', texto: 'Otro sitio' },
 }
-export const fuenteInfo = (f) => FUENTES[f] || { emoji: '🔗', texto: f }
+// Alias que llegan en utm_source (ej. el link de la bio dice ?utm_source=ig).
+const ALIAS = { ig: 'instagram', insta: 'instagram', fb: 'facebook', wa: 'whatsapp', wpp: 'whatsapp', tt: 'tiktok', ml: 'mercadolibre', yt: 'youtube' }
+export const fuenteInfo = (f) => FUENTES[ALIAS[f] || f] || { emoji: '🔗', texto: f }
 
 const fechaPedido = (o) => Date.parse(o.pago?.fecha || o.createdAt || '') || null
 

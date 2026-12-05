@@ -48,19 +48,36 @@ export default function MetaVsReal({ data }) {
     return [...camp.values()].filter((f) => f.spend > 0 || f.realN > 0).sort((a, b) => b.spend - a.spend)
   }, [data, state.webOrders, state.sales, sinLink])
   if (!filas.length) return null
-  const roas = (v, g) => (g ? fmtDecimal(v / g, 2) : '—')
+  const roas = (v, g) => (g ? fmtDecimal(v / g, 1) : '—')
+  const plata = (v) => fmtARS(Math.round(v)).replace(/,00$/, '')
   const t = filas.reduce((a, f) => ({ spend: a.spend + f.spend, metaN: a.metaN + f.metaN, metaARS: a.metaARS + f.metaARS, realN: a.realN + f.realN, realARS: a.realARS + f.realARS }), { spend: 0, metaN: 0, metaARS: 0, realN: 0, realARS: 0 })
   const dif = (f) => {
     const d = f.realN - f.metaN
     if (!d) return <span className="muted">igual</span>
-    return d > 0 ? <span className="pos">{`+${d} que Meta no vio`}</span> : <span className="muted">{`Meta cuenta ${-d} más`}</span>
+    return d > 0 ? <span className="pos">{`+${d} que Meta no vio`}</span> : <span className="muted">{`Meta cuenta ${-d} de más`}</span>
   }
+  const Fila = ({ f, nombre, cls = '' }) => (
+    <tr className={cls}>
+      <td className={cls ? '' : 'strong'}>{nombre}</td>
+      <td className="num">{plata(f.spend)}</td>
+      <td className="num">
+        <b>{fmtNum(f.realN)}</b> <span className="muted small">· Meta {fmtNum(f.metaN)}</span>
+      </td>
+      <td className="num">
+        <b>{plata(f.realARS)}</b>
+      </td>
+      <td className="num">
+        <b>{roas(f.realARS, f.spend)}</b> <span className="muted small">· Meta {roas(f.metaARS, f.spend)}</span>
+      </td>
+      <td className="small">{dif(f)}</td>
+    </tr>
+  )
   return (
     <div className="card beige mt-24">
       <div className="card-head">
         <div>
           <div className="card-title">Meta vs lo que vendimos de verdad</div>
-          <div className="card-sub">Por campaña. "Real" = pedidos web pagados que entraron con el link del anuncio. Si Meta cuenta menos, el píxel se está perdiendo ventas. Si cuenta más, suele ser gente que vio el anuncio y compró después sin el link (o que Meta se atribuye de más).</div>
+          <div className="card-sub">El número grande es lo real (pedidos web pagados con el link del anuncio); al lado, en gris, lo que dice Meta.</div>
         </div>
       </div>
       <div className="table-wrap">
@@ -69,49 +86,24 @@ export default function MetaVsReal({ data }) {
             <tr>
               <th>Campaña</th>
               <th className="num">Gasto</th>
-              <th className="num">Meta: ventas</th>
-              <th className="num">Meta: facturado</th>
-              <th className="num">Meta: ROAS</th>
-              <th className="num">Real: ventas</th>
-              <th className="num">Real: facturado</th>
-              <th className="num">Real: ROAS</th>
+              <th className="num">Ventas</th>
+              <th className="num">Facturado</th>
+              <th className="num">ROAS</th>
               <th>Diferencia</th>
             </tr>
           </thead>
           <tbody>
-            {filas.map((f) => (
-              <tr key={f.id}>
-                <td className="strong">{f.name}</td>
-                <td className="num">{fmtARS(f.spend)}</td>
-                <td className="num">{fmtNum(f.metaN)}</td>
-                <td className="num">{fmtARS(f.metaARS)}</td>
-                <td className="num">{roas(f.metaARS, f.spend)}</td>
-                <td className="num strong">{fmtNum(f.realN)}</td>
-                <td className="num strong">{fmtARS(f.realARS)}</td>
-                <td className="num strong">{roas(f.realARS, f.spend)}</td>
-                <td className="small">{dif(f)}</td>
-              </tr>
-            ))}
+            {filas.map((f) => <Fila key={f.id} f={f} nombre={f.name} />)}
             {sinLink.n > 0 && (
               <tr>
-                <td className="muted" title="Pagaron en la web pero no entraron con el link del anuncio (vinieron de la bio, de un DM, guardaron la página...). Muchas igual vieron el anuncio antes.">Ventas web sin el link del anuncio</td>
-                <td colSpan={4} className="small muted">Meta puede contar algunas de estas: vieron el anuncio y compraron después por otro lado</td>
+                <td className="muted" title="Pagaron en la web pero no entraron con el link del anuncio (bio, DM, guardaron la página...). Muchas igual vieron el anuncio antes.">Ventas web sin el link</td>
+                <td />
                 <td className="num">{fmtNum(sinLink.n)}</td>
-                <td className="num">{fmtARS(sinLink.ars)}</td>
-                <td colSpan={2} />
+                <td className="num">{plata(sinLink.ars)}</td>
+                <td colSpan={2} className="small muted">Meta puede contar algunas de estas</td>
               </tr>
             )}
-            <tr className="lineas-total">
-              <td>Total</td>
-              <td className="num">{fmtARS(t.spend)}</td>
-              <td className="num">{fmtNum(t.metaN)}</td>
-              <td className="num">{fmtARS(t.metaARS)}</td>
-              <td className="num">{roas(t.metaARS, t.spend)}</td>
-              <td className="num">{fmtNum(t.realN)}</td>
-              <td className="num">{fmtARS(t.realARS)}</td>
-              <td className="num">{roas(t.realARS, t.spend)}</td>
-              <td className="small">{dif(t)}</td>
-            </tr>
+            <Fila f={t} nombre="Total" cls="lineas-total" />
           </tbody>
         </table>
       </div>
