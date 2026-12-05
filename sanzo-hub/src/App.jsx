@@ -6,6 +6,7 @@ import { IconHome, IconTag, IconReceipt, IconBox, IconChart, IconShip, IconTarge
 import Dashboard from './pages/Dashboard.jsx'
 import { applyMenuLayout } from './lib/menu.js'
 import { MenuEditor } from './components/layout/MenuEditor.jsx'
+import Buscador, { abrirBuscador } from './components/Buscador.jsx'
 
 // Las demás pestañas se cargan recién cuando se abren: el Inicio arranca más rápido.
 const Ventas = lazy(() => import('./pages/Ventas.jsx'))
@@ -95,6 +96,8 @@ export default function App() {
       </div>
       <BottomNav items={navVisible} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} />
       <MenuEditor open={editMenu} onClose={() => setEditMenu(false)} baseItems={NAV} />
+      <Buscador nav={nav} onNavigate={navigate} />
+      <button type="button" className="buscador-boton" onClick={abrirBuscador} title="Buscar (Ctrl+K)">🔍 Buscar <kbd>Ctrl K</kbd></button>
       <Toast toast={toast} />
     </div>
   )

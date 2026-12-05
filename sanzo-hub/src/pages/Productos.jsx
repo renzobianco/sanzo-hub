@@ -7,6 +7,7 @@ import { IconEdit, IconAlert, IconPlus, IconMinus, IconBox, IconCoins, IconTrend
 import { fmtARS, fmtUSD, fmtNum, fmtPct, fmtDateTime, todayISO, addDays } from '../utils/format.js'
 import { productMargin, inventoryValue, packagingPerLine } from '../utils/calc.js'
 import { gananciaPorProducto } from '../lib/rentabilidad.js'
+import { seCompranJuntos } from '../lib/clientesVuelven.js'
 
 const REASONS = ['Ajuste de inventario', 'Rotura o falla', 'Regalo a influencer', 'Muestra o uso propio', 'Ingreso de mercadería', 'Otro']
 
@@ -70,6 +71,7 @@ export default function Productos() {
       </div>
 
       <GananciaPorProducto />
+      <SeCompranJuntos />
 
       <div className="grid grid-3">
         {products.map((p) => {
@@ -417,6 +419,37 @@ function GananciaPorProducto() {
           </table>
         </div>
       )}
+    </div>
+  )
+}
+
+// ---------- Se compran juntos (cross-sell, idea de Escalafy) ----------
+function SeCompranJuntos() {
+  const { state } = useApp()
+  const pares = useMemo(() => seCompranJuntos(state.sales, state.webOrders || [], state.products).slice(0, 8), [state.sales, state.webOrders, state.products])
+  if (!pares.length) return null
+  const max = pares[0].veces
+  return (
+    <div className="card juntos" style={{ marginBottom: 24 }}>
+      <div className="card-head">
+        <div>
+          <div className="card-title">Se compran juntos</div>
+          <div className="card-sub">Qué productos van en la misma compra. Sirve para armar combos y para sugerir en el carrito.</div>
+        </div>
+      </div>
+      <div className="juntos-lista">
+        {pares.map((p) => (
+          <div key={p.a + p.b} className="juntos-fila">
+            <span className="strong">{p.a} + {p.b}</span>
+            <div className="gp-barra" style={{ maxWidth: 'none', flex: 1 }}>
+              <span style={{ width: `${(p.veces / max) * 100}%` }} />
+            </div>
+            <span className="small">
+              {fmtNum(p.veces)} {p.veces === 1 ? 'vez' : 'veces'} · {Math.round(p.pctA)}% de los que llevan {p.a.toLowerCase()} · {Math.round(p.pctB)}% de los que llevan {p.b.toLowerCase()}
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

@@ -8,6 +8,7 @@ import { fetchMeta, summarize, suggestionsFor, biggestDrop, pctChange } from '..
 import { saleTotal } from '../utils/calc.js'
 import AdsRinde from './AdsRinde.jsx'
 import AdsHistorial from './AdsHistorial.jsx'
+import MetaVsReal from '../components/MetaVsReal.jsx'
 
 const axisTick = { fontSize: 11, fill: '#8a7a6d' }
 const gridProps = { stroke: '#EFE6DB', vertical: false }
@@ -241,6 +242,8 @@ function AdsTab() {
               </div>
             </div>
           )}
+
+          <MetaVsReal data={data} />
 
           <FunnelCard t={total} />
 
