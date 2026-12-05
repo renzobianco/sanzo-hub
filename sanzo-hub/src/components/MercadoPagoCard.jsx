@@ -37,7 +37,6 @@ export default function MercadoPagoCard({ tint }) {
   // Últimos cobros, como "Últimas actividades" de Mercado Pago.
   const ultimos = [...cobros].filter((p) => p.monto > 0).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 5)
   const horaODia = (iso) => (String(iso).slice(0, 10) === hoy ? new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : fmtDate(String(iso).slice(0, 10)).slice(0, 5))
-  const liberado7 = cobros.filter((p) => p.liberado && p.liberaEl && p.liberaEl.slice(0, 10) >= addDays(hoy, -6)).reduce((a, p) => a + p.neto, 0)
 
   return (
     <div className={`card mt-24 mp-card ${tint.className}`} style={tint.style}>
@@ -75,10 +74,6 @@ export default function MercadoPagoCard({ tint }) {
               <span className="muted small">
                 {pendientes.length} {pendientes.length === 1 ? 'cobro' : 'cobros'}
               </span>
-            </div>
-            <div>
-              <span className="kpi-label">Liberado últimos 7 días</span>
-              <b>{fmtARS(liberado7)}</b>
             </div>
           </div>
           {dias.length > 0 ? (
