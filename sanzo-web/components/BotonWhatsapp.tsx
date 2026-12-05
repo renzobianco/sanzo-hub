@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { sitio } from "@/data/products";
-import { useFooterVisible } from "@/lib/flotantes";
+import { useFooterVisible, useTapaCompra } from "@/lib/flotantes";
 import { IconoCerrar, IconoWhatsapp } from "./Iconos";
 
 const link = (texto: string) => `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(texto)}`;
@@ -17,7 +17,9 @@ export function BotonWhatsapp() {
   const [abierto, setAbierto] = useState(false);
   // Sobre el footer se esconde (tapaba los legales).
   const sobreFooter = useFooterVisible();
-  const visible = pasoPortada && !sobreFooter;
+  // Y si abajo a la derecha hay un botón de compra (Agregar, Personalizar, talles), le deja lugar.
+  const tapaCompra = useTapaCompra();
+  const visible = pasoPortada && !sobreFooter && !tapaCompra;
 
   useEffect(() => {
     const onScroll = () => setVisible(window.scrollY > window.innerHeight * 0.5);

@@ -191,7 +191,7 @@ export function AgregarAlCarrito({ producto, etiqueta = "Agregar", irAlCheckout,
 
   if (compacto) {
     return (
-      <div className="space-y-4">
+      <div data-no-tapar className="space-y-4">
         {opcion && (
           <fieldset disabled={deshabilitado} className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-4">
@@ -253,7 +253,7 @@ export function AgregarAlCarrito({ producto, etiqueta = "Agregar", irAlCheckout,
   }
 
   return (
-    <div className={grande ? "space-y-6" : "space-y-3"}>
+    <div data-no-tapar className={grande ? "space-y-6" : "space-y-3"}>
       {opcion && (
         <fieldset disabled={deshabilitado}>
           <div className="mb-2 flex items-baseline justify-between gap-3">
