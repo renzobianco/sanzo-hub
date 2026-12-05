@@ -47,14 +47,14 @@ const slug = (s = '') =>
     .replace(/^-|-$/g, '')
 
 // Fecha de Argentina (UTC-3) de un timestamp ISO.
-const arDay = (iso) => (iso ? new Date(Date.parse(iso) - 3 * 3600e3).toISOString().slice(0, 10) : '')
+export const arDay = (iso) => (iso ? new Date(Date.parse(iso) - 3 * 3600e3).toISOString().slice(0, 10) : '')
 
 export function isAdOrder(o) {
   const u = o?.meta?.utm || {}
   return /^(meta|fb|facebook|ig|instagram)$/i.test(u.utm_source || '') && /paid|cpc|ads?/i.test(u.utm_medium || '')
 }
 
-const isPaid = (o) => o.aplicado || o.estado === 'pagado'
+export const isPaid = (o) => o.aplicado || o.estado === 'pagado'
 const isOpenUnpaid = (o) => !isPaid(o) && ['pendiente_pago', 'rechazado', 'transferencia', 'a_coordinar'].includes(o.estado)
 
 // A qué anuncio y línea corresponde un pedido que vino de un anuncio.

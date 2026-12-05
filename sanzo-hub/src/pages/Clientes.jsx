@@ -5,6 +5,8 @@ import { IconPlus, IconEdit, IconTrash, IconSearch, IconHeart, IconPhone, IconUs
 import { fmtARS, fmtDate, fmtNum } from '../utils/format.js'
 import { aggregateClients, normalizeHandle } from '../utils/calc.js'
 
+import ClientesVuelven from '../components/ClientesVuelven.jsx'
+
 const MapaLugares = lazy(() => import('../components/MapaLugares.jsx'))
 
 export default function Clientes() {
@@ -62,6 +64,8 @@ export default function Clientes() {
         <Stat icon={IconHeart} label="Compraron 2+ veces" value={fmtNum(repeat.length)} sub="Los que más quieren a Sanzo" tone="pos" />
         <Stat icon={IconPhone} label="Interesados sin compra" value={fmtNum(interested.length)} sub="Para avisar cuando abra la preventa" />
       </div>
+
+      <ClientesVuelven />
 
       <div className="card">
         <div className="toolbar">

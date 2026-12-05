@@ -6,6 +6,7 @@ import { CHANNELS, PAYMENT_METHODS, SALE_STATUSES } from '../data/defaults.js'
 import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../utils/format.js'
 import { saleTotal, sumSales, inRange, normalizeHandle, countPurchases, purchaseKey, packagingPerLine } from '../utils/calc.js'
 import { desgloseCompra } from '../lib/rentabilidad.js'
+import { BUSCAR_VENTAS_KEY } from '../components/Buscador.jsx'
 import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
@@ -203,11 +204,17 @@ export default function Ventas() {
   const [modal, setModal] = useState(null) // null | 'new' | sale
   const [toDelete, setToDelete] = useState(null)
   const [restoreStock, setRestoreStock] = useState(true)
-  const [periodo, setPeriodo] = useState('7d')
+  // Si se llegó desde el buscador global (Ctrl+K), arranca filtrando por eso y en todo el historial.
+  const [buscado] = useState(() => {
+    const b = sessionStorage.getItem(BUSCAR_VENTAS_KEY) || ''
+    sessionStorage.removeItem(BUSCAR_VENTAS_KEY)
+    return b
+  })
+  const [periodo, setPeriodo] = useState(buscado ? 'todo' : '7d')
   // Lo mismo que muestra la lista de Rótulos: despachadas por correo que no se sacaron con la X (las impresas siguen hasta que las saques).
   const enListaFacil = (g) => g.despachada && !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && ((g.despachadaEl || '') >= haceDiasFacil(14) || (g.rotulo && !g.rotuloImpreso))
   const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'listo' | 'seguimiento'
-  const [filters, setFilters] = useState(FILTROS_VACIOS)
+  const [filters, setFilters] = useState(() => (buscado ? { ...FILTROS_VACIOS, q: buscado } : FILTROS_VACIOS))
   const [masFiltros, setMasFiltros] = useState(false)
   const [abiertas, setAbiertas] = useState(() => new Set())
   const [marcarTodas, setMarcarTodas] = useState(false)
@@ -676,6 +683,17 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
       <div className="venta-total">
         <div className="strong">{fmtARS(g.total)}</div>
         <div className="cell-sub">{g.pago}</div>
+        {(() => {
+          // Alertas de la venta (idea de Escalafy): cosas que hacen que el número no sea real o que falte algo.
+          const alertas = []
+          if (neto?.sinCosto) alertas.push(['Producto sin costo cargado', 'La ganancia sale inflada: cargá el costo en Productos'])
+          if (neto && neto.cobrado > 0 && neto.neto < 0) alertas.push(['Vendida a pérdida', 'Lo cobrado no cubre material, packaging y comisión'])
+          if (neto && neto.cobrado === 0) alertas.push(['Sin cobro', 'Total $0: ¿regalo o falta el precio?'])
+          if (!g.destino && !g.despachada) alertas.push(['Sin dirección', 'No se sabe a dónde mandarla'])
+          return alertas.map(([t, tip]) => (
+            <div key={t} className="venta-alerta" title={tip}>⚠ {t}</div>
+          ))
+        })()}
         {neto && neto.cobrado > 0 && (
           <button type="button" className={`venta-neto ${neto.neto >= 0 ? 'pos' : 'neg'}`} onClick={onToggle} title="Lo que nos queda: cobrado − material − packaging − comisión. Tocá para ver el detalle.">
             Nos queda {fmtARS(neto.neto)} · {Math.round(neto.margen)}%
