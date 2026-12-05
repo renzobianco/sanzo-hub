@@ -114,8 +114,14 @@ function tipoPagoMP(o) {
 const pagaComision = (o) => !!o && !(o.medioPago === 'transferencia' || o.pago?.manual || o.estado === 'transferencia')
 // Comisión de un pedido en pesos, con IVA. Las ventas de Mercado Libre traen lo que se quedó ML
 // (cargo por vender + envío a nuestro cargo) en comisionML, sacado de la orden de ML.
-const orderFee = (o, tabla) =>
-  o?.canal === 'mercadolibre' ? num(o.comisionML) : pagaComision(o) ? num(o.total) * (tabla[tipoPagoMP(o)] / 100) * (1 + IVA) : 0
+// Si el webhook ya guardó la comisión real que cobró MP (o.pago.comisionReal, de transaction_details.net_received_amount),
+// se usa esa en vez de estimarla con el % de la tabla: es la que de verdad descontó MP en esa venta puntual.
+const orderFee = (o, tabla) => {
+  if (o?.canal === 'mercadolibre') return num(o.comisionML)
+  if (!pagaComision(o)) return 0
+  if (typeof o?.pago?.comisionReal === 'number') return o.pago.comisionReal
+  return num(o.total) * (tabla[tipoPagoMP(o)] / 100) * (1 + IVA)
+}
 // Lo mismo para usar desde afuera (Neto por línea del Inicio), con la tabla de comisiones de settings.
 export const comisionPedidoMP = (o, settings) => orderFee(o, comisionesMP(settings))
 

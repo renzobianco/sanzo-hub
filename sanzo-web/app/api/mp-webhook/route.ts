@@ -21,6 +21,8 @@ interface PagoAPI {
   payment_method_id: string;
   date_approved: string | null;
   date_created: string;
+  // Lo que MP efectivamente liberó después de su comisión (y de la de la cuota, si la hay).
+  transaction_details?: { net_received_amount?: number };
 }
 
 /** Estado del pedido según el estado del pago en MP. null → no cambia nada. */
@@ -51,6 +53,10 @@ export async function POST(req: Request) {
   const estado = estadoPorPago(p.status);
   if (!numero || !estado) return NextResponse.json({ ok: true });
 
+  // Comisión real: lo que MP se quedó, según su propia liquidación del pago (no una estimación por %).
+  const netoMP = p.transaction_details?.net_received_amount;
+  const comisionReal = typeof netoMP === "number" ? Math.max(0, p.transaction_amount - netoMP) : undefined;
+
   const pago: PagoMP = {
     id: String(p.id),
     estado: p.status,
@@ -58,6 +64,7 @@ export async function POST(req: Request) {
     monto: p.transaction_amount,
     medio: p.payment_method_id,
     fecha: p.date_approved ?? p.date_created,
+    ...(comisionReal !== undefined && { comisionReal }),
   };
   try {
     const r = estado === "pagado" ? await aplicarPedidoEnHub(numero, pago) : await estadoPedidoEnHub(numero, estado, pago);

@@ -274,6 +274,9 @@ export interface PagoMP {
   monto: number;
   medio: string;
   fecha: string;
+  /** Comisión REAL que cobró Mercado Pago (monto - net_received_amount), según la propia API de MP.
+   *  Si está, el Hub la usa en vez de estimarla con el % de settings.comisionesMP. */
+  comisionReal?: number;
 }
 
 /** Pago aprobado: pasa el pedido a ventas del Hub (descuenta stock). Devuelve lo que respondió la base. */
