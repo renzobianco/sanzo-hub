@@ -447,6 +447,11 @@ function EstadoEnvio({ g, info }) {
   )
 }
 
+/** Qué compró, cortito, para no tener que ir a buscarlo: "Combo aventura" o "2x Correa simple (celeste)". */
+function resumenItems(g) {
+  return (g.items || []).map((it) => `${it.cant > 1 ? `${it.cant}x ` : ''}${it.nombre}${it.opcion ? ` (${it.opcion})` : ''}`).join(' + ')
+}
+
 /**
  * Ya le llegó (o lo retiró): pedirle una foto o reseña a cambio de 10% en la próxima compra.
  * 1) «Pedile foto» abre WhatsApp con el pedido. 2) Cuando la manda, «Mandó foto → dar 10%» activa su código
@@ -455,6 +460,7 @@ function EstadoEnvio({ g, info }) {
 function FotoResena({ g, onCambio }) {
   const { updateItem, notify } = useApp()
   if (!g.pedido?.id) return null
+  const items = resumenItems(g)
   const pedir = linkWhatsapp(g.celular, mensajePedirFoto(g))
   const darCodigo = linkWhatsapp(g.celular, mensajeCupon(g))
   const activar = () => {
@@ -470,6 +476,7 @@ function FotoResena({ g, onCambio }) {
   }
   return (
     <div className="foto-resena">
+      {items && <div className="muted small foto-resena-items">🛍️ {items}</div>}
       {g.fotoRecibidaAt ? (
         <>
           <span className="aviso-pill si" title="Ya tiene su código de 10%">
