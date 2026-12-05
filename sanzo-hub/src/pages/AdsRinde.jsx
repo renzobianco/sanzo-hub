@@ -128,44 +128,56 @@ function LineCard({ l, c, pres, hoy, marcadoHoy, onMarcar, onDeshacer }) {
         <div className="rinde-budget">
           <div className="kpi-label">{pct > 0 ? 'Poné en Meta' : 'Bajalo a'}</div>
           {nuevos.length ? (
-            nuevos.map((n) => (
-              <div key={n.nombre} className="row between" style={{ gap: 8 }}>
-                <span>
-                  {n.nombre} <span className="muted small">({n.nivel === 'campaña' ? 'presupuesto de la campaña' : 'conjunto'}, hoy {fmtARS(n.hoy)})</span>
-                </span>
-                <strong>{fmtARS(n.nuevo)} por día</strong>
-              </div>
-            ))
+            nuevos.map((n) =>
+              n.compartido ? (
+                <div key={n.nombre} className="muted small">
+                  {n.nombre} <span className="muted small">(presupuesto de la campaña, hoy {fmtARS(n.hoy)})</span> lo reparte Meta entre esta línea y la otra que
+                  también vive ahí: no se puede poner un número distinto para cada una. Subí o bajá el presupuesto total de esa campaña vos mismo según lo que
+                  rinda cada una, y dejá que Meta reparta.
+                </div>
+              ) : (
+                <div key={n.nombre} className="row between" style={{ gap: 8 }}>
+                  <span>
+                    {n.nombre} <span className="muted small">({n.nivel === 'campaña' ? 'presupuesto de la campaña' : 'conjunto'}, hoy {fmtARS(n.hoy)})</span>
+                  </span>
+                  <strong>{fmtARS(n.nuevo)} por día</strong>
+                </div>
+              ),
+            )
           ) : (
             <div className="row between" style={{ gap: 8 }}>
               <span className="muted small">Gasta hoy {fmtARS(l.spend / l.days)} por día en total</span>
               <strong>{fmtARS(Math.round((l.spend / l.days) * (1 + pct / 100) / 100) * 100)} por día</strong>
             </div>
           )}
-          <div className="row" style={{ gap: 8, marginTop: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-            {marcadoHoy ? (
-              <>
-                <span className="small pos">✓ Anotado: la comparación antes/después arranca mañana</span>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={onDeshacer}>
-                  Deshacer
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-soft btn-sm"
-                onClick={() =>
-                  onMarcar(
-                    nuevos.length
-                      ? nuevos.map((n) => ({ nombre: n.nombre, antes: n.hoy, despues: n.nuevo }))
-                      : [{ nombre: l.label, antes: Math.round(l.spend / l.days), despues: Math.round(((l.spend / l.days) * (1 + pct / 100)) / 100) * 100 }],
-                  )
-                }
-              >
-                Ya lo cambié en Meta
-              </button>
-            )}
-          </div>
+          {(() => {
+            // Lo compartido no se anota acá: no hay "antes/después" propio de esta línea para un número que
+            // en realidad decide Meta repartiendo entre dos. Si viene con registro de actividad de Meta,
+            // el cambio real se detecta solo igual (cambiosDePresupuesto). Si no queda nada propio para
+            // anotar, no se muestra el botón.
+            const propios = nuevos.length ? nuevos.filter((n) => !n.compartido) : [{ nombre: l.label, antes: Math.round(l.spend / l.days), despues: Math.round(((l.spend / l.days) * (1 + pct / 100)) / 100) * 100 }]
+            if (!propios.length) return null
+            return (
+              <div className="row" style={{ gap: 8, marginTop: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                {marcadoHoy ? (
+                  <>
+                    <span className="small pos">✓ Anotado: la comparación antes/después arranca mañana</span>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={onDeshacer}>
+                      Deshacer
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-sm"
+                    onClick={() => onMarcar(propios.map((n) => ({ nombre: n.nombre, antes: n.hoy ?? n.antes, despues: n.nuevo ?? n.despues })))}
+                  >
+                    Ya lo cambié en Meta
+                  </button>
+                )}
+              </div>
+            )
+          })()}
         </div>
       )}
 

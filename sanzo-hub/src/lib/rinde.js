@@ -478,9 +478,29 @@ export function contextoLineas({ r, rows, range, state, cambios }) {
 
 const fmtPlata = (v) => `${v < 0 ? '− ' : ''}$ ${Math.round(Math.abs(v || 0)).toLocaleString('es-AR')}`
 
+// Campañas con presupuesto a nivel de campaña (CBO) que reparten esa plata entre conjuntos de MÁS DE UNA línea
+// (ej.: chapitas y kit en la misma campaña). Ahí no existe "el presupuesto de chapitas" y "el de kit" por separado:
+// es un solo número que Meta reparte solo. campanaId -> Set de líneas que lo usan.
+function campanasCompartidas(pres) {
+  const porCampana = new Map()
+  for (const c of pres?.conjuntos || []) {
+    if (c.estado !== 'ACTIVE' || c.nivel !== 'campaña' || !c.campanaId) continue
+    const line = lineOfAdName(c.nombre, c.campana)
+    const set = porCampana.get(c.campanaId) || new Set()
+    set.add(line)
+    porCampana.set(c.campanaId, set)
+  }
+  const out = new Set()
+  for (const [id, lineas] of porCampana) if (lineas.size > 1) out.add(id)
+  return out
+}
+
 // Presupuestos a poner en Meta si se sube o baja un %: uno por conjunto prendido de la línea,
 // o uno por campaña si el presupuesto está en la campaña.
+// Si esa campaña reparte el presupuesto entre más de una línea (CBO compartido), se marca "compartido: true":
+// ese número es cuánto pondría ESTA línea sola, pero no se puede fijar un valor distinto por línea en la misma campaña.
 export function presupuestosNuevos(pres, line, pct) {
+  const compartidas = campanasCompartidas(pres)
   const vistos = new Set()
   const out = []
   for (const c of pres?.conjuntos || []) {
@@ -490,7 +510,13 @@ export function presupuestosNuevos(pres, line, pct) {
     if (vistos.has(key)) continue
     vistos.add(key)
     // Redondeado a $100, que es como se escribe cómodo en Meta.
-    out.push({ nombre: c.nivel === 'campaña' ? c.campana : c.nombre, nivel: c.nivel, hoy: c.diario, nuevo: Math.round((c.diario * (1 + pct / 100)) / 100) * 100 })
+    out.push({
+      nombre: c.nivel === 'campaña' ? c.campana : c.nombre,
+      nivel: c.nivel,
+      hoy: c.diario,
+      nuevo: Math.round((c.diario * (1 + pct / 100)) / 100) * 100,
+      compartido: c.nivel === 'campaña' && compartidas.has(c.campanaId),
+    })
   }
   return out
 }
