@@ -5743,7 +5743,7 @@ h2 { letter-spacing: -0.015em; }
 
 /* Fueguitos del encabezado: número adentro de la llama */
 .racha-llama { display: inline-flex; cursor: default; }
-.llama { width: 30px; height: 38px; overflow: visible; }
+.llama { width: 30px; height: 37px; overflow: visible; display: block; }
 .llama path { stroke: rgba(0,0,0,.15); stroke-width: .8; }
 .llama.naranja path { fill: #f08a24; }
 .llama.verde path { fill: #4caf50; }

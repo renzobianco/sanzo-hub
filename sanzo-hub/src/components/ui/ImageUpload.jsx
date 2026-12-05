@@ -28,7 +28,7 @@ function fileToDataUrl(file, maxSize = 900) {
  * Placeholder elegante (beige + huellita + "Subí tu foto"). Click para subir.
  * shape: 'round' | 'rounded' — size: número (px) o { width, height }
  */
-export function ImageUpload({ value, onChange, shape = 'rounded', size = 120, text = 'Subí tu foto', showText = true, style = {}, className = '', maxSize = 900 }) {
+export function ImageUpload({ value, onChange, shape = 'rounded', size = 120, text = 'Subí tu foto', showText = true, style = {}, className = '', maxSize = 900, canClear = true }) {
   const inputRef = useRef(null)
   const dims = typeof size === 'number' ? { width: size, height: size } : size
 
@@ -63,9 +63,11 @@ export function ImageUpload({ value, onChange, shape = 'rounded', size = 120, te
             <button type="button" onClick={pick} aria-label="Cambiar foto">
               <IconCamera />
             </button>
-            <button type="button" onClick={clear} aria-label="Quitar foto">
-              <IconTrash />
-            </button>
+            {canClear && (
+              <button type="button" onClick={clear} aria-label="Quitar foto">
+                <IconTrash />
+              </button>
+            )}
           </div>
         </>
       ) : (
