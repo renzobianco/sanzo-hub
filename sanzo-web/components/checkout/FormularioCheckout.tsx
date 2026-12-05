@@ -9,7 +9,7 @@ import { MiniaturaLinea } from "@/components/carrito/MiniaturaLinea";
 import { PrecioLinea } from "@/components/carrito/PrecioLinea";
 import { detalleEnvio, formatearPrecio, textoEnvio } from "@/lib/formato";
 import { CLAVE_DATOS_CHECKOUT, CLAVE_ULTIMO_PEDIDO, DIAS_PEDIDO_PENDIENTE, type PedidoEntrada, type PedidoRespuesta } from "@/lib/pedido";
-import { esPersonalizable, sinImagen, textoPersonalizacion } from "@/lib/personalizacion";
+import { algoPersonalizado, esPersonalizable, sinImagen, textoPersonalizacion } from "@/lib/personalizacion";
 import { Personalizar } from "../personalizar/Personalizar";
 import { PagoTarjeta } from "./PagoTarjeta";
 import { datosVacios, validarCheckout, type DatosCheckout } from "@/lib/validacion";
@@ -182,7 +182,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
     }
     const envioCobrable = totales.envio.tipo === "gratis" || totales.envio.tipo === "precio" || totales.envio.tipo === "retiro";
     const conTransferencia = medio === "transferencia" && transferenciaLista() && envioCobrable;
-    const conEfectivo = !conTransferencia && medio === "efectivo" && efectivo.activo && d.entrega === "retiro";
+    const conEfectivo = !conTransferencia && medio === "efectivo" && efectivo.activo && d.entrega === "retiro" && !algoPersonalizado(totales.lineas);
     const conTarjeta = !conTransferencia && !conEfectivo && (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "tarjeta";
     setMetodo(conTarjeta ? "tarjeta" : "mp");
 
@@ -328,8 +328,10 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
   const ofreceTransferencia = transferenciaLista() && envioCobrable;
   const porTransferencia = ofreceTransferencia && medio === "transferencia";
   const descuentoTransf = descuentoTransferencia(totalesC);
-  // Efectivo: solo retirando en persona (no hay forma de cobrarlo si se manda por Correo). Sin descuento.
-  const ofreceEfectivo = efectivo.activo && d.entrega === "retiro";
+  // Efectivo: solo retirando en persona (no hay forma de cobrarlo si se manda por Correo) y solo si nada
+  // del pedido quedó personalizado (una vez que se manda a fabricar algo a medida, se necesita el pago
+  // asegurado). Sin descuento.
+  const ofreceEfectivo = efectivo.activo && d.entrega === "retiro" && !algoPersonalizado(lineas);
   const porEfectivo = ofreceEfectivo && medio === "efectivo";
   const dosBotones = pagaAhora && !!clavePublica && !porTransferencia && !porEfectivo;
 

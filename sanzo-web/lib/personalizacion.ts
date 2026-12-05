@@ -91,6 +91,15 @@ export function esPersonalizable(producto: Producto) {
   return piezasPersonalizables(producto).length > 0;
 }
 
+/**
+ * ¿Alguna línea del carrito quedó personalizada? (chapita grabada, correa/kit con su parche, lo que sea).
+ * Una vez que se manda a fabricar algo a medida, no hay vuelta atrás: por eso ese pedido no puede pagarse
+ * en efectivo al retirar (Renzo, 2026-12-05).
+ */
+export function algoPersonalizado(lineas: { personalizacion?: Personalizacion }[]) {
+  return lineas.some((l) => !!l.personalizacion);
+}
+
 /** Lo más grande que se puede pedir para estas piezas: lo que entra en la más grande (en las chicas se achica solo). */
 export function medidaMaxima(piezas: string[]) {
   const cms = (piezas.length ? piezas : Object.keys(config.piezas)).map((p) => config.piezas[p]?.cm).filter(Boolean);
