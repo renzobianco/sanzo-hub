@@ -5716,3 +5716,10 @@ h2 { letter-spacing: -0.015em; }
 .racha-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .racha.en-riesgo { border-color: color-mix(in srgb, #d9a441 60%, transparent); }
 @keyframes racha-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12) rotate(-4deg); } }
+
+.rachas-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.racha-chip { padding: 8px 12px; font-size: 13px; gap: 4px; }
+.racha-chip .racha-fuego { font-size: 15px; display: inline-block; }
+.racha-chip.viva .racha-fuego { animation: racha-late 2.4s ease-in-out infinite; }
+.racha-chip.apagada { opacity: .65; }
+.racha-chip.en-riesgo { box-shadow: inset 0 0 0 1.5px #d9a441; }

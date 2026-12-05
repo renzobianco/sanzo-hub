@@ -7,14 +7,14 @@ import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } fr
 import { ExchangeRate, DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
 import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff, IconX, IconChevronDown, IconUsers } from '../components/ui/Icons.jsx'
 import { fmtARS, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween, addDays } from '../utils/format.js'
-import { sumExpenses, sumUnits, inRange, recovery, countPurchases, currentPhase, saleTotal, saleRevenue, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey, costosPorFecha } from '../utils/calc.js'
+import { sumExpenses, sumUnits, inRange, recovery, countPurchases, saleTotal, saleRevenue, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey, costosPorFecha } from '../utils/calc.js'
 import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
 import { fetchMeta, summarize } from '../lib/meta.js'
 import { MENU_COLORS } from '../lib/menu.js'
 import { ChartsGrid } from './Graficos.jsx'
 import { comisionPedidoMP } from '../lib/rinde.js'
 import MercadoPagoCard from '../components/MercadoPagoCard.jsx'
-import Rachas from '../components/Rachas.jsx'
+import { RachasChips } from '../components/Rachas.jsx'
 import MetricasClave from '../components/MetricasClave.jsx'
 
 // Compras de stock: ya están dentro del costo de cada producto vendido, así que no se
@@ -23,7 +23,7 @@ const STOCK_CATEGORIES = [...STOCK_EXPENSE_CATEGORIES, 'Packaging']
 
 export default function Dashboard({ navigate }) {
   const { state, updateSettings } = useApp()
-  const { sales, expenses, products, settings, partners, phases, contentPosts, notes } = state
+  const { sales, expenses, products, settings, partners, contentPosts, notes } = state
   const today = todayISO()
   const partner = partners[settings.currentUser]
   const hidden = settings.homeHidden?.[settings.currentUser] || []
@@ -73,7 +73,7 @@ export default function Dashboard({ navigate }) {
 
   const kit = products.find((p) => p.isKit)
   const rec = useMemo(() => recovery(state), [state])
-  const phase = useMemo(() => currentPhase(phases, today), [phases, today])
+  // (La pastilla de la fase se sacó del encabezado: ahí van las rachas 🔥.)
   // Período elegido en Neto por combo: el gráfico de ventas, el del neto y la fila de totales muestran lo mismo.
   const [mes, setMes] = useState('actual')
   const [vista, setVista] = useState('mes')
@@ -279,7 +279,7 @@ export default function Dashboard({ navigate }) {
         </div>
         <div className="page-header-actions">
           <SanzoAgeChip today={today} />
-          <PhaseChip phase={phase} onClick={() => navigate('objetivos')} />
+          <RachasChips />
           <ExchangeRate />
           <button className="btn btn-soft btn-sm" onClick={() => setEditing(true)} title="Elegir qué se ve en el Inicio">
             <IconEye /> Personalizar
@@ -327,8 +327,6 @@ export default function Dashboard({ navigate }) {
       )}
 
       {show('lineas') && <div style={{ order: orden('lineas') }}><NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} graficos={integrado ? graficosPeriodo(true) : null} antes={antesNeto} ahora={{ ventas: mPer.ventas, neto: mPer.ventas - mPer.costo - mPer.packaging - mPer.comision - mPer.gastosOperativos - pubTotal, cant: mPer.cant }} /></div>}
-
-      {show('rachas') && <div style={{ order: orden('rachas') }}><Rachas tint={tint('rachas')} /></div>}
 
       {metricas && <div style={{ order: orden('metricas') }}><MetricasClave dias={metricas.dias} diasAntes={metricas.antes} titulo={per.titulo + ' (se cambia con los botones de Neto por combo)'} sinAds={adsPer.spend === null && !adsPer.loading} tint={tint('metricas')} /></div>}
 
@@ -574,17 +572,6 @@ function SanzoAgeChip({ today }) {
   )
 }
 
-function PhaseChip({ phase, onClick }) {
-  if (!phase) return null
-  const label = phase.upcoming ? `Arranca Fase ${phase.code} en ${phase.daysToStart} días` : `Fase ${phase.code} · ${phase.name}`
-  const dates = phase.end ? `${fmtDate(phase.start)} – ${fmtDate(phase.end)}` : `desde ${fmtDate(phase.start)}`
-  return (
-    <button className="chip ink chip-btn" onClick={onClick} style={{ padding: '9px 14px', fontSize: 13 }} title={dates}>
-      <IconCalendar style={{ width: 14, height: 14 }} /> {label}
-      {phase.active && phase.daysLeft !== null && <span style={{ opacity: 0.7 }}>· {phase.daysLeft} días</span>}
-    </button>
-  )
-}
 
 
 // Lo gastado en Meta Ads en el mes (mismo endpoint que la pestaña Ads). Se guarda un rato
@@ -687,7 +674,6 @@ const HOME_ITEMS = [
     ['kpi_seguidores', 'Seguidores (Instagram, Facebook y TikTok)'],
   ] },
   { group: 'Bloques', items: [
-    ['rachas', 'Rachas 🔥 (contenido y ventas)'],
     ['metricas', 'Métricas clave (con mini-gráficos)'],
     ['lineas', 'Neto por combo'],
     ['mp', 'Mercado Pago (saldo y liquidaciones)'],
@@ -865,7 +851,6 @@ const KPI_KEYS = HOME_ITEMS[0].items.map(([k]) => k)
 // Bloques que se pueden mover en el Inicio (el gráfico va junto con Últimos movimientos y el dólar).
 const BLOQUES_INICIO = [
   ['kpis', 'Tarjetas de arriba'],
-  ['rachas', 'Rachas 🔥'],
   ['metricas', 'Métricas clave'],
   ['lineas', 'Neto por combo'],
   ['mp', 'Mercado Pago'],
