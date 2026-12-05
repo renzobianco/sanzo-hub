@@ -188,7 +188,7 @@ export default function ItemPedido({
               <span>Ver / descargar imagen para grabar{m.pieza ? ` (${m.pieza})` : ''}</span>
             </a>
           ))}
-          {onCambioGrabados && (
+          {onCambioGrabados && (imgs.length > 0 || (grabados || []).length > 0) && (
             <SubirGrabado
               items={grabados}
               pieza={pieza}
