@@ -56,7 +56,7 @@ export default function MetaVsReal({ data }) {
     return d > 0 ? <span className="pos">{`+${d} que Meta no vio`}</span> : <span className="muted">{`Meta cuenta ${-d} más`}</span>
   }
   return (
-    <div className="card mt-24">
+    <div className="card beige mt-24">
       <div className="card-head">
         <div>
           <div className="card-title">Meta vs lo que vendimos de verdad</div>

@@ -5649,3 +5649,7 @@ h2 { letter-spacing: -0.015em; }
     display: none;
   }
 }
+
+/* Atajo de teclado al lado de cada sección del menú */
+.nav-item .nav-tecla { margin-left: auto; font: 600 11px/1 var(--font, inherit); min-width: 18px; text-align: center; padding: 3px 5px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted); background: transparent; opacity: .8; }
+.nav-item.active .nav-tecla { color: inherit; border-color: currentColor; }

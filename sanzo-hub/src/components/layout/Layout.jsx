@@ -20,12 +20,14 @@ export function Sidebar({ items, current, onNavigate, onEditMenu }) {
           <div className="brand-sub">EL BÚNKER</div>
         </div>
       </div>
-      {items.map((it) => {
+      {items.map((it, i) => {
         const Icon = it.icon
+        const tecla = i < 9 ? String(i + 1) : i === 9 ? '0' : null
         return (
-          <button key={it.key} className={`nav-item ${current === it.key ? 'active' : ''} ${it.color ? 'has-color' : ''}`} style={navColorStyle(it)} onClick={() => onNavigate(it.key)}>
+          <button key={it.key} className={`nav-item ${current === it.key ? 'active' : ''} ${it.color ? 'has-color' : ''}`} style={navColorStyle(it)} onClick={() => onNavigate(it.key)} title={tecla ? `Atajo: tecla ${tecla}` : undefined}>
             <Icon />
             {it.label}
+            {tecla && <kbd className="nav-tecla">{tecla}</kbd>}
           </button>
         )
       })}
