@@ -5,7 +5,7 @@ import { PageHeader, Modal, Field, MoneyInput, ProgressBar, EmptyState } from '.
 import { DolarSourceNote } from '../components/ui/ExchangeRate.jsx'
 import { IconEdit, IconAlert, IconPlus, IconMinus, IconBox, IconCoins, IconTrendUp, IconRefresh, IconInfo } from '../components/ui/Icons.jsx'
 import { fmtARS, fmtUSD, fmtNum, fmtPct, fmtDateTime, todayISO, addDays } from '../utils/format.js'
-import { productMargin, inventoryValue, packagingPerLine } from '../utils/calc.js'
+import { productMargin, inventoryValue, packagingPerLine, conCostoNuevo } from '../utils/calc.js'
 import { gananciaPorProducto } from '../lib/rentabilidad.js'
 import { seCompranJuntos } from '../lib/clientesVuelven.js'
 
@@ -200,13 +200,14 @@ function MiniStat({ icon: Icon, label, value, sub, tone = '' }) {
 }
 
 function ProductForm({ product, rate, onClose, onSave }) {
-  const [f, setF] = useState({ costUSD: product.costUSD, priceARS: product.priceARS, stock: product.stock, initialStock: product.initialStock })
+  const [f, setF] = useState({ costUSD: product.costUSD, priceARS: product.priceARS, stock: product.stock, initialStock: product.initialStock, desde: todayISO() })
+  const cambiaCosto = Number(f.costUSD) !== Number(product.costUSD)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
   const m = productMargin({ costUSD: f.costUSD, priceARS: f.priceARS }, rate)
   const submit = (e) => {
     e.preventDefault()
     if (product.isKit) return onSave({ priceARS: Number(f.priceARS) || 0 })
-    onSave({ costUSD: Number(f.costUSD) || 0, priceARS: Number(f.priceARS) || 0, stock: Math.max(0, Math.round(Number(f.stock) || 0)), initialStock: Math.max(0, Math.round(Number(f.initialStock) || 0)) })
+    onSave({ ...conCostoNuevo(product, Number(f.costUSD) || 0, f.desde || todayISO()), priceARS: Number(f.priceARS) || 0, stock: Math.max(0, Math.round(Number(f.stock) || 0)), initialStock: Math.max(0, Math.round(Number(f.initialStock) || 0)) })
   }
   return (
     <Modal open onClose={onClose} title={product.name} subtitle={product.isKit ? 'El kit son las 6 piezas juntas: su costo y su stock salen de cada pieza. Acá solo cambiás el precio.' : 'Costo con flete prorrateado, precio de venta y stock.'}>
@@ -222,6 +223,11 @@ function ProductForm({ product, rate, onClose, onSave }) {
           <Field label="Costo unitario (USD)" hint="Lo que sale de China con flete prorrateado. Lo podés sacar de Pedidos a China.">
             <MoneyInput currency="USD" value={f.costUSD} onChange={(e) => set('costUSD', e.target.value)} autoFocus />
           </Field>
+          {cambiaCosto && (
+            <Field label="Vale desde" hint="Las ventas de antes de esta fecha siguen con el costo anterior, así no cambian las ganancias pasadas.">
+              <input className="input" type="date" value={f.desde} max={todayISO()} onChange={(e) => set('desde', e.target.value)} />
+            </Field>
+          )}
           <Field label="Precio de venta (ARS)">
             <MoneyInput value={f.priceARS} onChange={(e) => set('priceARS', e.target.value)} />
           </Field>

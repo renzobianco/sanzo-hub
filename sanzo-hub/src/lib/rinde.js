@@ -11,7 +11,7 @@
 // de lo que compró.
 
 import { num, saleTotal } from '../utils/calc.js'
-import { lineOfProduct, packagingPerLine } from '../utils/calc.js'
+import { lineOfProduct, packagingPerLine, costosPorFecha } from '../utils/calc.js'
 
 // "¿Cómo nos conoció?": la web lo pregunta en el checkout (cliente.comoNosConociste) y en Ventas se carga a mano (venta.origen).
 // Mismos valores que sanzo-web/data/products.ts (comoNosConociste).
@@ -79,7 +79,7 @@ function orderMargin(sales, costUnit, pack) {
   let m = 0
   for (const s of sales) {
     const q = num(s.qty)
-    m += saleTotal(s) - num(s.shipping) - q * (costUnit.get(s.productId) || 0) - q * num(pack[lineOfProduct(s.productId)])
+    m += saleTotal(s) - num(s.shipping) - q * (costUnit.get(s.productId, s.date) || 0) - q * num(pack[lineOfProduct(s.productId)])
   }
   return m
 }
@@ -181,7 +181,7 @@ const fmtVeces = (r) => `${(Math.round(r * 10) / 10).toLocaleString('es-AR')} ve
 export function analyzeAds({ ads, range, state }) {
   const rate = num(state.settings?.exchangeRate)
   const products = state.products || []
-  const costUnit = new Map(products.map((p) => [p.id, num(p.costUSD) * rate]))
+  const costUnit = costosPorFecha(products, rate)
   const pack = packagingPerLine(state.settings)
   const days = Math.max(1, Math.round((Date.parse(range.until) - Date.parse(range.since)) / 864e5) + 1)
   const inRange = (d) => d && d >= range.since && d <= range.until
