@@ -41,9 +41,34 @@ export function expenseARS(e, rate) {
 
 // Valor a cotización de HOY: cuánto costaría ese mismo gasto si lo pagáramos ahora.
 // Para gastos en ARS no hay conversión posible, así que coincide con expenseARS.
-export function expenseARSToday(e, rate) {
+// Gastos en pesos: se pasan a dólares con la cotización de ese día (historial del dólar) y se vuelven a pesos al de hoy,
+// para que lo pagado hace meses valga lo que costaría hoy (pedido de Santino, 5 dic 2026). Sin settings, queda igual.
+export function expenseARSToday(e, rate, settings) {
   const amt = num(e.amount)
-  return e.currency === 'USD' ? amt * num(rate) : amt
+  if (e.currency === 'USD') return amt * num(rate)
+  const then = settings ? rateAt(settings, e.date) : 0
+  return then > 0 && num(rate) > 0 ? (amt / then) * num(rate) : amt
+}
+
+// Cotización del dólar en una fecha: la última anotada en el historial hasta ese día (o la más vieja que haya).
+export function rateAt(settings, date) {
+  const h = (settings?.exchangeRateHistory || []).filter((x) => num(x.rate) > 0 && x.date)
+  if (!h.length) return num(settings?.exchangeRate)
+  const sorted = [...h].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  let r = num(sorted[0].rate)
+  for (const x of sorted) {
+    if (x.date <= date) r = num(x.rate)
+    else break
+  }
+  return r
+}
+
+// Gasto en dólares: USD tal cual; pesos al dólar de ese día.
+export function expenseUSD(e, settings) {
+  const amt = num(e.amount)
+  if (e.currency === 'USD') return amt
+  const r = rateAt(settings, e.date)
+  return r > 0 ? amt / r : 0
 }
 
 // true si guardamos la cotización del día del gasto (vs. una estimación con la vigente)
@@ -173,14 +198,30 @@ export function grossProfit(sales, products, rate) {
 }
 
 // ---------- Recupero de inversión ----------
+// Todo en dólares, para que la plata de hace meses y la de hoy se comparen a valor presente (pedido de Santino, 5 dic 2026):
+// - Invertido: lo que se pagó en Mercadería y Flete y aduana (USD tal cual, pesos al dólar de ese día). Si no hay, la inversión inicial.
+// - Recuperado: lo que dejó cada venta (precio al dólar del día de la venta, menos el costo en USD del producto).
+// Los pesos que se muestran son esos dólares al dólar de hoy.
+export function inversionUSD(state) {
+  const { expenses = [], settings } = state
+  const stock = expenses.filter((e) => STOCK_EXPENSE_CATEGORIES.includes(e.category))
+  const usd = stock.reduce((a, e) => a + expenseUSD(e, settings), 0)
+  return usd > 0 ? usd : num(settings.initialInvestmentUSD)
+}
+export function gananciaVentaUSD(s, products, settings) {
+  const r = rateAt(settings, s.date)
+  const byId = new Map(products.map((p) => [p.id, p]))
+  return num(s.qty) * ((r > 0 ? num(s.unitPrice) / r : 0) - costoUSDEn(byId.get(s.productId), s.date, products))
+}
 export function recovery(state) {
   const { sales, products, settings } = state
   const rate = num(settings.exchangeRate)
-  const investmentUSD = num(settings.initialInvestmentUSD)
+  const investmentUSD = inversionUSD(state)
   const investmentARS = investmentUSD * rate
-  const profitARS = grossProfit(sales, products, rate)
-  const pct = investmentARS > 0 ? (profitARS / investmentARS) * 100 : 0
-  return { investmentUSD, investmentARS, profitARS, pct, recoveredUSD: rate > 0 ? profitARS / rate : 0 }
+  const recoveredUSD = sales.reduce((a, s) => a + gananciaVentaUSD(s, products, settings), 0)
+  const profitARS = recoveredUSD * rate
+  const pct = investmentUSD > 0 ? (recoveredUSD / investmentUSD) * 100 : 0
+  return { investmentUSD, investmentARS, profitARS, pct, recoveredUSD }
 }
 
 export function breakEven(state) {
@@ -325,11 +366,10 @@ export function expensesByCategory(expenses, rate) {
 export function recoveryCurve(state) {
   const { sales, products, settings } = state
   const rate = num(settings.exchangeRate)
-  const investment = num(settings.initialInvestmentUSD) * rate
-  const cost = costosPorFecha(products, rate)
+  const investment = inversionUSD(state) * rate
   const byDay = new Map()
   for (const s of sortedByDate(sales)) {
-    const profit = num(s.qty) * (num(s.unitPrice) - (cost.get(s.productId, s.date) || 0))
+    const profit = gananciaVentaUSD(s, products, settings) * rate
     byDay.set(s.date, (byDay.get(s.date) || 0) + profit)
   }
   let acc = 0

@@ -5,7 +5,7 @@ import { DolarSourceNote } from '../components/ui/ExchangeRate.jsx'
 import { IconPlus, IconEdit, IconTrash, IconSearch, IconRepeat, IconCheck, IconX } from '../components/ui/Icons.jsx'
 import { EXPENSE_CATEGORIES } from '../data/defaults.js'
 import { fmtARS, fmtUSD, fmtDate, fmtNum, todayISO, monthKey, fmtMonthLong, fmtDecimal } from '../utils/format.js'
-import { expenseARS, expenseARSToday, expenseHasHistoricalRate, sumExpenses, sumExpensesUSD, inRange } from '../utils/calc.js'
+import { expenseARS, expenseARSToday, rateAt, expenseHasHistoricalRate, sumExpenses, sumExpensesUSD, inRange } from '../utils/calc.js'
 
 export default function Gastos() {
   const { state, addItem, updateItem, removeItem, notify } = useApp()
@@ -188,10 +188,10 @@ export default function Gastos() {
               </thead>
               <tbody>
                 {filtered.map((e) => {
-                  const today = expenseARSToday(e, rate)
+                  const today = expenseARSToday(e, rate, state.settings)
                   const hist = expenseARS(e, rate)
                   const hasHist = expenseHasHistoricalRate(e)
-                  const differs = e.currency === 'USD' && Math.round(today) !== Math.round(hist)
+                  const differs = Math.round(today) !== Math.round(hist)
                   return (
                     <tr key={e.id}>
                       <td className="tabular">{fmtDate(e.date)}</td>
@@ -209,6 +209,7 @@ export default function Gastos() {
                       <td className="num">{e.currency === 'USD' ? fmtUSD(e.amount) : fmtARS(e.amount)}</td>
                       <td className="num strong neg">
                         {fmtARS(today)}
+                        {e.currency !== 'USD' && differs && <div className="cell-sub">pagó {fmtARS(hist)} el {fmtDate(e.date)} (dólar a $ {fmtDecimal(rateAt(state.settings, e.date), 0)})</div>}
                         {e.currency === 'USD' && (
                           <>
                             <div className="cell-sub">a $ {fmtDecimal(rate, 0)} hoy</div>
