@@ -5378,3 +5378,46 @@ h2 { letter-spacing: -0.015em; }
 :root[data-theme="dark"] .ventas-hoy {
   background: rgb(255 255 255 / 0.08);
 }
+
+/* "Ventas reales y anuncios" dentro de la tarjeta Inversión recuperada */
+.recupero-ventas {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed color-mix(in srgb, var(--line) 85%, transparent);
+  display: grid;
+  gap: 10px;
+}
+.recupero-ventas-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.recupero-ventas-num {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.recupero-ventas-filas {
+  display: grid;
+  gap: 6px;
+}
+.recupero-ventas-fila {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+}
+.recupero-ventas-fila span {
+  color: var(--muted);
+}
+.recupero-ventas-fila strong {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.recupero-ventas-nota {
+  font-size: 11.5px;
+  color: var(--muted);
+}

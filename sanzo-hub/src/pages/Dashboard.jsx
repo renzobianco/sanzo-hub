@@ -751,21 +751,31 @@ function VentasAnuncios({ hubSales, pixel, adsSpend }) {
   if (!hubSales) return null
   const pct = adsSpend !== null && hubSales.allARS ? fmtPct((adsSpend / hubSales.allARS) * 100, 0) : null
   return (
-    <div className="ventas-hoy">
-      <div className="ventas-hoy-fila">
-        <span>Ventas del mes</span>
-        <b>
-          {fmtNum(hubSales.all)} ({hubSales.channels.map((c) => `${c.name} ${c.n}`).join(' · ')})
-        </b>
+    <div className="recupero-ventas">
+      <div className="recupero-ventas-head">
+        <span className="kpi-label" style={{ margin: 0 }}>Ventas del mes</span>
+        <span className="recupero-ventas-num">{fmtNum(hubSales.all)}</span>
       </div>
-      <div className="ventas-hoy-fila">
-        <span title="Las que Meta atribuye a sus anuncios con el píxel">De anuncios</span>
-        <b>{pixel.total ? `${fmtNum(pixel.total.purchases)} · ${fmtARS(pixel.total.costPerPurchase)} c/u` : pixel.loading ? '…' : '—'}</b>
+      {hubSales.channels.length > 0 && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          {hubSales.channels.map((c) => (
+            <span className="chip outline" key={c.name}>
+              {c.name}: {c.n}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="recupero-ventas-filas">
+        <div className="recupero-ventas-fila">
+          <span title="Las que Meta atribuye a sus anuncios con el píxel">De anuncios</span>
+          <strong>{pixel.total ? `${fmtNum(pixel.total.purchases)} · ${fmtARS(pixel.total.costPerPurchase)} c/u` : pixel.loading ? '…' : '—'}</strong>
+        </div>
+        <div className="recupero-ventas-fila">
+          <span>Invertido en anuncios</span>
+          <strong>{adsSpend === null ? '—' : fmtARS(adsSpend)}</strong>
+        </div>
       </div>
-      <div className="ventas-hoy-fila">
-        <span>Invertido en anuncios</span>
-        <b>{adsSpend === null ? '—' : `${fmtARS(adsSpend)}${pct !== null ? ` · ${pct} de lo vendido` : ''}`}</b>
-      </div>
+      {pct !== null && <div className="recupero-ventas-nota">Lo invertido en anuncios equivale al {pct} de todo lo vendido este mes</div>}
     </div>
   )
 }
