@@ -202,6 +202,8 @@ function AdsTab() {
             <div className="muted small mt-8">Las flechitas comparan con {fmtDate(data.previousRange.since)} al {fmtDate(data.previousRange.until)}.</div>
           )}
 
+          <MetaVsReal data={data} />
+
           <AdsRinde ads={ads} range={data.range} />
           <AdsHistorial />
 
@@ -242,8 +244,6 @@ function AdsTab() {
               </div>
             </div>
           )}
-
-          <MetaVsReal data={data} />
 
           <FunnelCard t={total} />
 

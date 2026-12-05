@@ -69,6 +69,26 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  // Atajos: 1 = primera sección del menú, 2 = la segunda… (0 = la décima). No actúan mientras se escribe.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+      const t = e.target
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      if (document.querySelector('.modal-backdrop, .buscador-fondo')) return
+      if (!/^[0-9]$/.test(e.key)) return
+      const i = e.key === '0' ? 9 : Number(e.key) - 1
+      const destino = navVisible[i]
+      if (!destino) return
+      e.preventDefault()
+      window.location.hash = destino.key
+      setCurrent(destino.key)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [navVisible])
+
   const item = nav.find((n) => n.key === current) || nav[0]
   useDocumentTitle(item.label)
 
