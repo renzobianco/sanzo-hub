@@ -5653,3 +5653,24 @@ h2 { letter-spacing: -0.015em; }
 /* Atajo de teclado al lado de cada sección del menú */
 .nav-item .nav-tecla { margin-left: auto; font: 600 11px/1 var(--font, inherit); min-width: 18px; text-align: center; padding: 3px 5px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted); background: transparent; opacity: .8; }
 .nav-item.active .nav-tecla { color: inherit; border-color: currentColor; }
+
+/* Métricas clave: explicación al pasar el mouse y nivel */
+.mc-card { position: relative; }
+.mc-info { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line); font-size: 9px; color: var(--muted); margin-left: 3px; vertical-align: 1px; }
+.mc-nivel { float: right; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+.mc-nivel.top { background: color-mix(in srgb, var(--green) 22%, transparent); color: var(--green); }
+.mc-nivel.ok { background: color-mix(in srgb, var(--green) 12%, transparent); color: var(--green); }
+.mc-nivel.meh { background: color-mix(in srgb, #d9a441 20%, transparent); color: #b8862a; }
+.mc-nivel.mal { background: color-mix(in srgb, var(--terra) 18%, transparent); color: var(--terra); }
+.mc-tip { display: none; position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: 280px; padding: 12px 14px; border-radius: 12px; background: var(--white); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.18); font-size: 12.5px; line-height: 1.45; color: var(--ink, inherit); }
+.mc-card:hover .mc-tip, .mc-card:focus .mc-tip { display: block; }
+.mc-tip-titulo { font-weight: 700; margin-bottom: 4px; }
+.mc-tip-apuntar { margin-top: 8px; }
+.mc-tip-extra { margin-top: 6px; color: var(--muted); }
+.metricas-clave .mc-grid { overflow: visible; }
+.mc-card:hover, .mc-card:focus { z-index: 31; outline: none; }
+.mc-card:nth-child(1) { border-top-left-radius: 13px; }
+.mc-card:nth-child(5) { border-top-right-radius: 13px; }
+.mc-card:nth-child(6) { border-bottom-left-radius: 13px; }
+.mc-card:nth-child(10) { border-bottom-right-radius: 13px; }
+.mc-card:nth-child(5n) .mc-tip, .mc-card:nth-child(5n-1) .mc-tip { left: auto; right: 0; }
