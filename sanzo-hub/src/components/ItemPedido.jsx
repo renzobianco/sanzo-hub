@@ -2,6 +2,7 @@
 // la chapita como en la vista de la web (foto con el grabado encima); el resto con su color y talle en etiquetas.
 import { IconPhone } from './ui/Icons.jsx'
 import ParchePedido from './ParchePedido.jsx'
+import { SubirGrabado } from './GrabadoListo.jsx'
 
 const FORMAS = ['Circular', 'Huesito', 'Corazón', 'Placa']
 
@@ -129,8 +130,23 @@ function Etiqueta({ texto }) {
   )
 }
 
-/** Una cosa del pedido: { cant, nombre, opcion, personalizacion }. */
-export default function ItemPedido({ cant, nombre, opcion, personalizacion, vista, ubicacion, imagenes = [] }) {
+/** Una cosa del pedido: { cant, nombre, opcion, personalizacion }. `pieza`/`grabados`/`onCambioGrabados` son
+ * para el cartel de "subir imagen lista para grabar" de Ventas: si vienen, queda debajo de esta chapita en vez
+ * de mezclado con el de las demás piezas del pedido. */
+export default function ItemPedido({
+  cant,
+  nombre,
+  opcion,
+  personalizacion,
+  vista,
+  ubicacion,
+  imagenes = [],
+  pieza,
+  grabados,
+  quien,
+  pedido,
+  onCambioGrabados,
+}) {
   const partes = String(opcion || '').split(' · ').map((x) => x.trim()).filter(Boolean)
   const esChapita = /chapita/i.test(nombre) || partes.some((x) => FORMAS.includes(x))
   const veces = Number(cant) > 1 ? <span className="item-cant">{cant}×</span> : null
@@ -172,6 +188,16 @@ export default function ItemPedido({ cant, nombre, opcion, personalizacion, vist
               <span>Ver / descargar imagen para grabar{m.pieza ? ` (${m.pieza})` : ''}</span>
             </a>
           ))}
+          {onCambioGrabados && (
+            <SubirGrabado
+              items={grabados}
+              pieza={pieza}
+              quien={quien}
+              pedido={pedido}
+              onAgregar={(nuevos) => onCambioGrabados([...(grabados || []), ...nuevos])}
+              onQuitar={(g) => onCambioGrabados((grabados || []).filter((x) => x.url !== g.url))}
+            />
+          )}
         </div>
       </div>
     )

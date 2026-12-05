@@ -1,5 +1,8 @@
 // Imagen lista para el láser: Santino la prepara y la sube acá; Renzo la descarga desde la misma venta.
 // Al lado queda la imagen original que subió el cliente (esa no se toca).
+// SubirGrabado es el cartelito de una sola pieza: ItemPedido pone uno debajo de cada chapita del pedido
+// (así se puede cargar la imagen de las 3, no solo de la primera). GrabadoListo es el mismo cartel pero
+// genérico, para lo que quedó sin pieza asignada (ventas cargadas a mano, o imágenes de antes de este cambio).
 import { useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { uploadContentMedia } from '../lib/supabase.js'
@@ -47,16 +50,72 @@ async function recortarBordes(file) {
   return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.png', { type: 'image/png' })
 }
 
-// Una fila de subida: la de una pieza puntual (si el pedido tiene varias, p. ej. 3 chapitas distintas)
-// o la única fila si el pedido trae una sola. Cada una sube y lista solo lo suyo, para no mezclarlas.
-function Fila({ titulo, items, subiendo, onSubir, onQuitar, nombreDescarga, descargar }) {
+// El archivo está en otro dominio (Supabase): se baja como blob para que se descargue con nombre en vez de abrirse.
+async function descargar(e, url, nombre) {
+  e.preventDefault()
+  try {
+    const r = await fetch(url)
+    if (!r.ok) throw new Error(r.status)
+    const href = URL.createObjectURL(await r.blob())
+    const a = Object.assign(document.createElement('a'), { href, download: nombre })
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(href), 2000)
+  } catch {
+    window.open(url, '_blank', 'noopener')
+  }
+}
+
+/** El cartelito de una sola pieza: lo ya subido para ella + el botón para subir otra. `pieza` viaja en cada
+ * imagen (para el nombre del archivo al descargarla) pero quien junta todo en un solo arreglo es quien use esto
+ * (ver ItemPedido y GrabadoListo más abajo), no este componente. */
+export function SubirGrabado({ items = [], pieza = '', quien, pedido, onAgregar, onQuitar }) {
+  const { notify } = useApp()
   const input = useRef(null)
+  const [subiendo, setSubiendo] = useState(false)
+
+  const subir = async (e) => {
+    const archivos = [...(e.target.files || [])]
+    e.target.value = ''
+    if (!archivos.length) return
+    setSubiendo(true)
+    try {
+      const nuevos = []
+      for (const original of archivos) {
+        const f = await recortarBordes(original).catch(() => original)
+        nuevos.push({ url: await uploadContentMedia(f), nombre: f.name, subidoAt: new Date().toISOString(), pieza })
+      }
+      onAgregar(nuevos)
+      notify(nuevos.length === 1 ? 'Imagen lista para grabar subida' : `${nuevos.length} imágenes listas para grabar subidas`)
+    } catch (err) {
+      notify(`No se pudo subir: ${err.message || err}`, 'error')
+    } finally {
+      setSubiendo(false)
+    }
+  }
+
+  const nombreDescarga = (g, i) => {
+    const ext = (g.nombre?.split('.').pop() || 'png').toLowerCase()
+    const base = limpio(pedido || quien || 'pedido')
+    const sufijo = pieza ? `-${limpio(pieza)}` : items.length > 1 ? `-${i + 1}` : ''
+    return `grabar-${base}${sufijo}.${ext}`
+  }
+
   return (
-    <div className="grabado-listo-fila">
-      {titulo && <span className="grabado-listo-pieza">{titulo}</span>}
+    <div className="grabado-listo">
+      <span className="grabado-listo-titulo">Para grabar</span>
       {items.map((g, i) => (
         <span key={g.url} className="grabado-listo-item">
-          <a className="small item-imagen-cliente" href={g.url} download={nombreDescarga(g, i, items.length)} target="_blank" rel="noreferrer" title="Descargar la imagen lista para el láser" onClick={(e) => descargar(e, g.url, nombreDescarga(g, i, items.length))}>
+          <a
+            className="small item-imagen-cliente"
+            href={g.url}
+            download={nombreDescarga(g, i)}
+            target="_blank"
+            rel="noreferrer"
+            title="Descargar la imagen lista para el láser"
+            onClick={(e) => descargar(e, g.url, nombreDescarga(g, i))}
+          >
             <img src={g.url} alt="Imagen lista para grabar" />
             <span>Descargar lista para grabar{items.length > 1 ? ` ${i + 1}` : ''}</span>
           </a>
@@ -68,96 +127,21 @@ function Fila({ titulo, items, subiendo, onSubir, onQuitar, nombreDescarga, desc
       <button type="button" className="btn btn-soft btn-sm" disabled={subiendo} onClick={() => input.current?.click()}>
         <IconUpload /> {subiendo ? 'Subiendo…' : items.length ? 'Subir otra' : 'Subir imagen lista para grabar'}
       </button>
-      <input ref={input} type="file" accept="image/*,.svg,.pdf,.ai,.dxf,.lbrn,.lbrn2" multiple className="hidden-input" onChange={onSubir} />
+      <input ref={input} type="file" accept="image/*,.svg,.pdf,.ai,.dxf,.lbrn,.lbrn2" multiple className="hidden-input" onChange={subir} />
     </div>
   )
 }
 
-/** piezas: una etiqueta por cada chapita/pieza del pedido (ItemPedido.piezaDeItem), en el mismo orden que arriba.
- * Si hay más de una, cada una tiene su propio cartelito de subida (así se puede cargar la imagen de las 3
- * chapitas, no solo de la primera); si hay una sola (o ninguna), queda el cartelito único de siempre. */
-export default function GrabadoListo({ grabados = [], piezas = [], quien, pedido, onCambio }) {
-  const { notify } = useApp()
-  const [subiendo, setSubiendo] = useState(false)
-
-  // Piezas repetidas (2 chapitas con el mismo nombre y forma): se numeran para poder distinguirlas.
-  const nombresPieza = piezas.map((p, i) => (piezas.indexOf(p) === i ? p : `${p} (${i + 1})`))
-
-  const subirA = (pieza) => async (e) => {
-    const archivos = [...(e.target.files || [])]
-    e.target.value = ''
-    if (!archivos.length) return
-    setSubiendo(true)
-    try {
-      const nuevos = []
-      for (const original of archivos) {
-        const f = await recortarBordes(original).catch(() => original)
-        nuevos.push({ url: await uploadContentMedia(f), nombre: f.name, subidoAt: new Date().toISOString(), pieza })
-      }
-      onCambio([...grabados, ...nuevos])
-      notify(nuevos.length === 1 ? 'Imagen lista para grabar subida' : `${nuevos.length} imágenes listas para grabar subidas`)
-    } catch (err) {
-      notify(`No se pudo subir: ${err.message || err}`, 'error')
-    } finally {
-      setSubiendo(false)
-    }
-  }
-
-  const quitar = (g) => onCambio(grabados.filter((x) => x.url !== g.url))
-
-  // El archivo está en otro dominio (Supabase): se baja como blob para que se descargue con nombre en vez de abrirse.
-  const descargar = async (e, url, nombre) => {
-    e.preventDefault()
-    try {
-      const r = await fetch(url)
-      if (!r.ok) throw new Error(r.status)
-      const href = URL.createObjectURL(await r.blob())
-      const a = Object.assign(document.createElement('a'), { href, download: nombre })
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(href), 2000)
-    } catch {
-      window.open(url, '_blank', 'noopener')
-    }
-  }
-
-  const nombreDescarga = (g, i, total) => {
-    const ext = (g.nombre?.split('.').pop() || 'png').toLowerCase()
-    const base = limpio(pedido || quien || 'pedido')
-    const sufijo = g.pieza ? `-${limpio(g.pieza)}` : total > 1 ? `-${i + 1}` : ''
-    return `grabar-${base}${sufijo}.${ext}`
-  }
-
-  if (nombresPieza.length > 1) {
-    // Lo ya subido antes de este cambio (sin pieza asignada) no se pierde: se muestra en una fila aparte.
-    const sinAsignar = grabados.filter((g) => !nombresPieza.includes(g.pieza))
-    return (
-      <div className="grabado-listo grabado-listo-multi">
-        <span className="grabado-listo-titulo">Para grabar</span>
-        {nombresPieza.map((pieza) => (
-          <Fila
-            key={pieza}
-            titulo={pieza}
-            items={grabados.filter((g) => g.pieza === pieza)}
-            subiendo={subiendo}
-            onSubir={subirA(pieza)}
-            onQuitar={quitar}
-            nombreDescarga={nombreDescarga}
-            descargar={descargar}
-          />
-        ))}
-        {sinAsignar.length > 0 && (
-          <Fila titulo="Sin asignar" items={sinAsignar} subiendo={subiendo} onSubir={subirA('')} onQuitar={quitar} nombreDescarga={nombreDescarga} descargar={descargar} />
-        )}
-      </div>
-    )
-  }
-
+/** Mismo cartelito, para lo que no tiene una pieza propia donde colgarse (ventas cargadas a mano, sin ítems
+ * propios, o imágenes subidas antes de este cambio). `grabados`/`onCambio` manejan el arreglo completo. */
+export default function GrabadoListo({ grabados = [], quien, pedido, onCambio }) {
   return (
-    <div className="grabado-listo">
-      <span className="grabado-listo-titulo">Para grabar</span>
-      <Fila items={grabados} subiendo={subiendo} onSubir={subirA(nombresPieza[0] || '')} onQuitar={quitar} nombreDescarga={nombreDescarga} descargar={descargar} />
-    </div>
+    <SubirGrabado
+      items={grabados}
+      quien={quien}
+      pedido={pedido}
+      onAgregar={(nuevos) => onCambio([...grabados, ...nuevos])}
+      onQuitar={(g) => onCambio(grabados.filter((x) => x.url !== g.url))}
+    />
   )
 }

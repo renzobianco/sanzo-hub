@@ -587,6 +587,13 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
   }
   const wa = linkWhatsapp(g.celular)
   const contacto = [g.handle && `@${g.handle}`, g.celular].filter(Boolean).join(' · ')
+  // Una etiqueta por pieza (numerada si hay dos iguales) para poner el cartel de "subir imagen lista para
+  // grabar" debajo de cada chapita del pedido, no todas juntas al final.
+  const piezasBase = g.items.map(piezaDeItem)
+  const piezas = piezasBase.map((p, i) => (piezasBase.indexOf(p) === i ? p : `${p} (${i + 1})`))
+  // Imágenes que quedaron sin pieza asignada (subidas antes de este cambio, o de un pedido cargado a mano
+  // sin ítems propios): se muestran aparte, al final, para no perderlas.
+  const huerfanos = g.grabados.filter((x) => !piezas.includes(x.pieza))
   return (
     <div className={`venta ${g.despachada ? 'listo' : ''}`}>
       <div className="venta-quien">
@@ -622,15 +629,22 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
 
       <div className="venta-que">
         {g.items.map((it, i) => (
-          <ItemPedido key={i} {...it} />
-        ))}
-        {(g.grabados.length > 0 || g.items.some((it) => (it.imagenes || []).length)) && (
-          <GrabadoListo
-            grabados={g.grabados}
-            piezas={g.items.map(piezaDeItem)}
+          <ItemPedido
+            key={i}
+            {...it}
+            pieza={piezas[i]}
+            grabados={g.grabados.filter((x) => x.pieza === piezas[i])}
             quien={g.nombre}
             pedido={g.pedido?.numero}
-            onCambio={(grabados) => onSeguimiento({ grabados })}
+            onCambioGrabados={(nuevos) => onSeguimiento({ grabados: [...g.grabados.filter((x) => x.pieza !== piezas[i]), ...nuevos] })}
+          />
+        ))}
+        {huerfanos.length > 0 && (
+          <GrabadoListo
+            grabados={huerfanos}
+            quien={g.nombre}
+            pedido={g.pedido?.numero}
+            onCambio={(grabados) => onSeguimiento({ grabados: [...g.grabados.filter((x) => piezas.includes(x.pieza)), ...grabados] })}
           />
         )}
         {g.notas.map((n, i) => (

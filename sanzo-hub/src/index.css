@@ -5335,10 +5335,8 @@ h2 { letter-spacing: -0.015em; }
 /* La miniatura de la imagen lista para grabar va pegada al dibujo: sin cuadrado ni fondo alrededor. */
 .grabado-listo .item-imagen-cliente img { width: auto; height: 56px; max-width: 140px; object-fit: contain; background: transparent; border: 0; border-radius: 0; }
 
-/* Pedido con varias chapitas: una fila de subida por cada una, para no mezclar cuál imagen va con cuál. */
-.grabado-listo-multi { flex-direction: column; align-items: flex-start; gap: 6px; }
-.grabado-listo-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.grabado-listo-pieza { font-size: 11px; font-weight: 600; color: var(--muted, #8a7a6c); min-width: 100%; }
+/* El cartel de "para grabar" de cada chapita queda debajo de ella, no de todo el pedido junto. */
+.item-chapita .grabado-listo { width: 100%; }
 
 /* Modo oscuro: etiquetas y cajas con fondo claro fijo llevan texto oscuro para que se lean. */
 :root[data-theme='dark'] .status.s-senado,
