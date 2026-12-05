@@ -180,7 +180,9 @@ export default function Dashboard({ navigate }) {
   // Con Neto por combo visible, los gráficos van adentro de esa tarjeta (pedido de Santino).
   const integrado = show('grafico') && show('lineas')
   const showChart = show('grafico') && !integrado
-  const sideBlocks = show('movimientos') || show('dolar')
+  // Los movimientos van adentro de la tarjeta de Mercado Pago cuando está visible (pedido de Santino).
+  const verMovimientos = show('movimientos') && !show('mp')
+  const sideBlocks = verMovimientos || show('dolar')
 
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Buen día' : hour < 19 ? 'Buenas tardes' : 'Buenas noches'
@@ -369,7 +371,7 @@ export default function Dashboard({ navigate }) {
 
         {sideBlocks && (
         <div className={showChart ? 'stack' : 'grid grid-2 span-all'} style={showChart ? { gap: 24 } : { gridColumn: '1 / -1' }}>
-          {show('movimientos') && (
+          {verMovimientos && (
           <div className={`card ${tint('movimientos').className}`} style={tint('movimientos').style}>
             <div className="card-head">
               <div>

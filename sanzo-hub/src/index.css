@@ -5679,3 +5679,9 @@ h2 { letter-spacing: -0.015em; }
 .lineas-graficos { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .lineas-graficos > :only-child { grid-column: 1 / -1; }
 .lineas-graf-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin-bottom: 6px; }
+
+/* Mercado Pago: últimos movimientos con quién, qué, medio y monto */
+.mp-mov { display: grid; grid-template-columns: 52px 34px minmax(0, 1fr) minmax(150px, auto) auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.mp-mov:last-child { border-bottom: 0; }
+.mp-mov-medio { text-align: right; white-space: nowrap; }
+.mp-mov .mp-act-texto .small { color: var(--muted); }
