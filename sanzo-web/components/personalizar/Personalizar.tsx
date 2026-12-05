@@ -41,6 +41,12 @@ interface Props {
   comoLink?: boolean;
   /** Versión chica para cada ítem del carrito. */
   enCarrito?: boolean;
+  /**
+   * Al elegir el talle, la mayoría no se entera de que existe "Personalizalo" (queda abajo, chiquito).
+   * Pasá acá el valor elegido (ej. el talle): la primera vez que deja de estar vacío, se abre solo el
+   * personalizador. Si no quieren personalizar nada, cierran y siguen; no se vuelve a abrir solo.
+   */
+  abrirAlElegir?: string;
 }
 
 type EstadoSubida = "nada" | "subiendo" | "ok" | "error";
@@ -115,11 +121,15 @@ function propiosIniciales(piezas: string[], valor?: Personalizacion) {
 }
 
 /**
- * Qué piezas van personalizadas (cualquiera se puede dejar sin parche). La primera vez arranca solo la primera
- * y el resto se suma tocándolo: así, si solo quieren el arnés, no pasan pieza por pieza (Santino, 2026-10-30).
+ * Qué piezas van personalizadas (cualquiera se puede dejar sin parche). Antes arrancaba con el arnés ya
+ * elegido (Santino, 2026-10-30): servía para no ir pieza por pieza, pero ahora que el modal se puede abrir
+ * solo (abrirAlElegir) quedaba raro que ya viniera algo tildado sin que lo toquen — lo eligen ellos
+ * (Renzo, 2026-12-05). Si hay un solo pieza (ej. collar suelto) no hay de dónde elegir: esa sigue activa.
  */
 function activasIniciales(piezas: string[], valor?: Personalizacion) {
-  return Object.fromEntries(piezas.map((pz, i) => [pz, valor?.piezas ? valor.piezas[pz] !== null : valor ? true : i === 0]));
+  return Object.fromEntries(
+    piezas.map((pz) => [pz, valor?.piezas ? valor.piezas[pz] !== null : valor ? true : piezas.length === 1]),
+  );
 }
 
 /** La medida final de un diseño: dentro de lo que entra y con la proporción de su forma. */
@@ -243,7 +253,7 @@ function Medida({ etiqueta, valor, min, max, onCambio }: { etiqueta: string; val
  */
 const PASOS = ["Qué grabamos", "Forma y color", "Medida", "Lugar"];
 
-export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCarrito }: Props) {
+export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCarrito, abrirAlElegir }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const liberar = useRef<(() => void) | null>(null);
   useEffect(() => () => liberar.current?.(), []);
@@ -325,6 +335,19 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
     liberar.current = trabarScroll();
     ref.current?.showModal();
   }
+
+  // La primera vez que eligen talle (o lo que mande el padre en abrirAlElegir), se abre solo el
+  // personalizador: así se enteran de que existe en vez de depender de que vean el link chiquito.
+  // No se repite: si lo cierran sin personalizar, cambiar de talle de nuevo no lo vuelve a abrir.
+  const autoAbierto = useRef(false);
+  useEffect(() => {
+    if (abrirAlElegir && !autoAbierto.current && !valor) {
+      autoAbierto.current = true;
+      abrir();
+    }
+    // Solo nos importa cuándo abrirAlElegir pasa de vacío a tener algo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abrirAlElegir]);
 
   // Lugares fijos de la pieza que se está viendo, y cuál coincide con donde está el parche (si ninguno: "A mano").
   const lugaresVista = (vista && config.piezas[vista]?.lugares) || [];
@@ -564,8 +587,16 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
           <Resumen producto={producto} valor={valor} onCambio={onCambio} abrir={abrir} extra={textoExtraGuardado} />
         </div>
       ) : comoLink ? (
-        <button type="button" onClick={abrir} className="mx-auto block py-1 text-[15px] text-marron">
-          {config.link.pregunta} <span className="font-normal underline underline-offset-4">{config.link.accion}</span>
+        // Antes era un texto chico suelto debajo del botón de compra (letra 15px, sin borde): pasaba
+        // desapercibido. Mismo trato que el chip de "+ Personalizar" del carrito, pero ancho completo
+        // y con más aire, para que compita en atención con "Comprar" en vez de perderse debajo.
+        <button
+          type="button"
+          onClick={abrir}
+          className="mx-auto flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-marron/60 bg-marron/5 px-4 py-2.5 text-sm text-marron transition-colors hover:bg-marron/10"
+        >
+          <span aria-hidden="true" className="text-base leading-none">+</span>
+          {config.link.pregunta} <span className="font-semibold underline underline-offset-4">{config.link.accion}</span>
         </button>
       ) : (
         <button
@@ -592,10 +623,28 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
             <h2 id={`${id}-titulo`} className="text-sm uppercase tracking-marca">
               {config.titulo}
             </h2>
-            <button type="button" onClick={() => ref.current?.close()} aria-label="Cerrar" className="-mr-2 p-2">
-              <IconoCerrar />
-            </button>
+            <div className="flex items-center gap-1 sm:gap-3">
+              {/* Como ahora el modal se puede abrir solo (abrirAlElegir), dejamos explícito que no
+                  hace falta personalizar nada: no todos van a leer la X como "seguir sin esto". */}
+              {!valor && (
+                <button type="button" onClick={() => ref.current?.close()} className="hidden text-xs text-tinta/60 underline underline-offset-4 sm:inline">
+                  Continuar sin personalizar
+                </button>
+              )}
+              <button type="button" onClick={() => ref.current?.close()} aria-label="Cerrar" className="-mr-2 p-2">
+                <IconoCerrar />
+              </button>
+            </div>
           </div>
+          {!valor && (
+            <button
+              type="button"
+              onClick={() => ref.current?.close()}
+              className="border-b border-tinta/10 px-4 py-2 text-center text-xs text-tinta/60 underline underline-offset-4 sm:hidden"
+            >
+              Continuar sin personalizar
+            </button>
+          )}
 
           {/* La vista queda fija arriba para ver los cambios mientras elige. */}
           <div className="shrink-0 bg-lino px-4 pt-3 sm:row-span-2 sm:flex sm:flex-col sm:justify-center sm:overflow-hidden sm:px-8 sm:pt-6">
@@ -720,7 +769,11 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
             </div>
 
             {!activa ? (
-              <p className="animate-entrada text-[13px] text-tinta/70">Esta pieza va sin personalizar. Tocá otra pestaña para seguir con las demás.</p>
+              <p className="animate-entrada text-[13px] text-tinta/70">
+                {piezas.some((pz) => activas[pz] !== false)
+                  ? "Esta pieza va sin personalizar. Tocá otra pestaña para seguir con las demás."
+                  : "Tocá arriba la pieza que querés personalizar (podés elegir más de una)."}
+              </p>
             ) : (
             <div key={paso} className="animate-entrada space-y-7">
               {PASOS[paso] === "Lugar" && (
@@ -1258,30 +1311,47 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
           </div>
 
           <div className="border-t border-tinta/10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:col-start-2 sm:row-start-3 sm:px-6">
-            {paso === PASOS.length - 1 && siguientePieza && (
+            {activa && paso === PASOS.length - 1 && siguientePieza && (
               <button type="button" onClick={listo} disabled={guardando || procesando} className="mb-2 block w-full text-center text-[11px] uppercase tracking-[0.12em] text-tinta/70 underline underline-offset-4">
                 {guardando ? "Guardando imagen…" : `Terminar ya${extra ? ` · ${extra}` : ""}`}
               </button>
             )}
             <div className="flex gap-2">
-              {paso > 0 && (
-                <button type="button" onClick={() => setPaso((p) => p - 1)} className="btn w-28 shrink-0 border border-tinta/30 py-4 text-tinta">
-                  Atrás
-                </button>
-              )}
-              {paso < PASOS.length - 1 ? (
-                <button type="button" onClick={siguiente} disabled={procesando} className="btn-primario flex-1 py-4 disabled:opacity-70">
-                  {/* Con "Atrás" al lado no entra el precio: va en el primer paso y en "Listo". */}
-                  Siguiente{extra && paso === 0 ? ` · ${extra}` : ""}
-                </button>
-              ) : siguientePieza ? (
-                <button type="button" onClick={() => seguirConPieza(siguientePieza)} className="btn-primario flex-1 py-4">
-                  Seguir con {getProducto(siguientePieza)?.nombre ?? siguientePieza}
-                </button>
+              {/* Esta pieza no se personaliza (nada tocado todavía, o la sacaron con el chip de arriba):
+                  nada que recorrer acá, "Siguiente"/"Atrás" no tendrían qué hacer. Un solo botón que
+                  sigue con la próxima activa, o cierra derecho si no eligieron ninguna. */}
+              {!activa ? (
+                siguientePieza ? (
+                  <button type="button" onClick={() => seguirConPieza(siguientePieza)} className="btn-primario flex-1 py-4">
+                    Seguir con {getProducto(siguientePieza)?.nombre ?? siguientePieza}
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => ref.current?.close()} className="btn-primario flex-1 py-4">
+                    Continuar sin personalizar
+                  </button>
+                )
               ) : (
-                <button type="button" onClick={listo} disabled={guardando || procesando} className="btn-primario flex-1 py-4 disabled:opacity-70">
-                  {guardando ? "Guardando imagen…" : `Listo${extra ? ` · ${extra}` : ""}`}
-                </button>
+                <>
+                  {paso > 0 && (
+                    <button type="button" onClick={() => setPaso((p) => p - 1)} className="btn w-28 shrink-0 border border-tinta/30 py-4 text-tinta">
+                      Atrás
+                    </button>
+                  )}
+                  {paso < PASOS.length - 1 ? (
+                    <button type="button" onClick={siguiente} disabled={procesando} className="btn-primario flex-1 py-4 disabled:opacity-70">
+                      {/* Con "Atrás" al lado no entra el precio: va en el primer paso y en "Listo". */}
+                      Siguiente{extra && paso === 0 ? ` · ${extra}` : ""}
+                    </button>
+                  ) : siguientePieza ? (
+                    <button type="button" onClick={() => seguirConPieza(siguientePieza)} className="btn-primario flex-1 py-4">
+                      Seguir con {getProducto(siguientePieza)?.nombre ?? siguientePieza}
+                    </button>
+                  ) : (
+                    <button type="button" onClick={listo} disabled={guardando || procesando} className="btn-primario flex-1 py-4 disabled:opacity-70">
+                      {guardando ? "Guardando imagen…" : `Listo${extra ? ` · ${extra}` : ""}`}
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>

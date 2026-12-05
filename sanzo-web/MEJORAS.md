@@ -505,3 +505,10 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - En /gracias: mismo mensaje de "Ya lo tenemos" + el cartel de "Coordiná el retiro" con WhatsApp que ya existía para cualquier retiro en persona (ahí se avisa que paga en efectivo al entregarlo).
 - El pedido entra al búnker como "A coordinar" (como cualquier pedido sin pago online) con `medioPago: "efectivo"`; el Hub lo confirma a mano cuando lo entrega y cobra. Las ventas quedan con pago "Efectivo".
 - Texto en `data/products.ts` → `efectivo` (`activo: false` lo saca). FAQ "¿Cómo pago?" actualizada.
+
+## 2026-12-05 — Personalizar más visible al elegir talle (Renzo)
+
+- El chip "¿Con su nombre? Personalizalo" del kit pasó de texto chico suelto a un chip con borde punteado, fondo tenue y ancho completo (mismo trato que el "+ Personalizar" del carrito), para que no quede perdido debajo de "Comprar el kit".
+- Al elegir el talle del kit, el personalizador se abre solo (antes dependía de que vieran ese link). Si no quieren personalizar nada, "Continuar sin personalizar" bien visible al lado de la X (y como primera línea completa en el celu). No se vuelve a abrir solo si lo cierran y cambian de talle de nuevo.
+- Ninguna pieza viene tildada de entrada (antes el arnés arrancaba elegido solo): las eligen ellos tocando el chip de cada una. Si no tocan ninguna, el botón de abajo pasa a decir "Continuar sin personalizar" en vez de "Siguiente" (que antes quedaba dando vueltas sin avanzar a nada).
+- Probado a 390px y con build (`npm run build`) limpio; el resto del flujo (chapita al comprar, carrito, checkout) sin cambios.

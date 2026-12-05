@@ -227,7 +227,9 @@ export function AgregarAlCarrito({ producto, etiqueta = "Agregar", irAlCheckout,
           <span className="relative">{texto}</span>
         </button>
         {aviso_}
-        {esPersonalizable(producto) && <Personalizar producto={producto} valor={personalizacion} onCambio={setPersonalizacion} grande comoLink />}
+        {esPersonalizable(producto) && (
+          <Personalizar producto={producto} valor={personalizacion} onCambio={setPersonalizacion} grande comoLink abrirAlElegir={seleccion} />
+        )}
       </div>
     );
   }
