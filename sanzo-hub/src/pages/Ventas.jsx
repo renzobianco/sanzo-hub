@@ -6,7 +6,7 @@ import { CHANNELS, PAYMENT_METHODS, SALE_STATUSES } from '../data/defaults.js'
 import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../utils/format.js'
 import { saleTotal, sumSales, inRange, normalizeHandle, countPurchases, purchaseKey } from '../utils/calc.js'
 import { destinoPedido, estaDespachada } from '../lib/entrega.js'
-import ItemPedido from '../components/ItemPedido.jsx'
+import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
 import Rotulos from '../components/Rotulos.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
@@ -625,7 +625,13 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
           <ItemPedido key={i} {...it} />
         ))}
         {(g.grabados.length > 0 || g.items.some((it) => (it.imagenes || []).length)) && (
-          <GrabadoListo grabados={g.grabados} quien={g.nombre} pedido={g.pedido?.numero} onCambio={(grabados) => onSeguimiento({ grabados })} />
+          <GrabadoListo
+            grabados={g.grabados}
+            piezas={g.items.map(piezaDeItem)}
+            quien={g.nombre}
+            pedido={g.pedido?.numero}
+            onCambio={(grabados) => onSeguimiento({ grabados })}
+          />
         )}
         {g.notas.map((n, i) => (
           <div key={`n${i}`} className="cell-sub">

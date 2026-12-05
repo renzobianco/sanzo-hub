@@ -107,6 +107,18 @@ function leerChapita(partes) {
   return r
 }
 
+/** Cómo se llama esta pieza del pedido para el cartelito de "subir imagen lista para grabar" de cada una
+ * (ej. "Chapita placa · BONARDA"): así no se mezcla cuál archivo va con cuál cuando el pedido trae varias. */
+export function piezaDeItem({ nombre, opcion }) {
+  const partes = String(opcion || '').split(' · ').map((x) => x.trim()).filter(Boolean)
+  const esChapita = /chapita/i.test(nombre) || partes.some((x) => FORMAS.includes(x))
+  if (esChapita && partes.some((x) => FORMAS.includes(x))) {
+    const c = leerChapita(partes)
+    return `Chapita ${c.forma.toLowerCase()}${c.nombre ? ` · ${c.nombre}` : ''}`
+  }
+  return nombre
+}
+
 function Etiqueta({ texto }) {
   const color = COLORES[String(texto).replace(/^Color /i, '').trim().toLowerCase()]
   return (
