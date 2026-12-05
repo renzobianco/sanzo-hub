@@ -196,7 +196,7 @@ export default function Dashboard({ navigate }) {
             </div>
           )}
           {trendTotal > 0 ? (
-            <div className="chart-box" style={{ height: 220 }}>
+            <div className="chart-box" style={{ height: integrado ? 150 : 220 }}>
               <ResponsiveContainer>
                 <AreaChart data={trend} margin={{ top: 10, right: 6, left: 0, bottom: 0 }}>
                   <defs>
@@ -224,7 +224,7 @@ export default function Dashboard({ navigate }) {
                   {adsPer.spend === null && !adsPer.loading ? ' (sin publicidad: no se pudo traer de Meta)' : ''}
                 </div>
               </div>
-              <div className="chart-box" style={{ height: integrado ? 220 : 170 }}>
+              <div className="chart-box" style={{ height: integrado ? 150 : 170 }}>
                 <ResponsiveContainer>
                   <BarChart data={netoDiario} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
                     <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={netoDiario.length > 10 ? 4 : 0} />
