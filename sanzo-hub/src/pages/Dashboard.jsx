@@ -864,6 +864,19 @@ function HomeEditor({ open, onClose, hidden, colors }) {
   const { state, updateSettings } = useApp()
   const user = state.settings.currentUser
   const [picking, setPicking] = useState(null)
+  // Copiar todo mi orden (menú, Inicio, gráficos) al otro socio (pedido de Santino, 5 dic 2026).
+  const otro = user === 'santino' ? 'renzo' : 'santino'
+  const otroNombre = state.partners?.[otro]?.name || (otro === 'renzo' ? 'Renzo' : 'Santino')
+  const [copiado, setCopiado] = useState(false)
+  const copiarAlOtro = () => {
+    const st = state.settings
+    const patch = {}
+    for (const k of ['navLayout', 'homeOrder', 'homeHidden', 'homeColors', 'chartsHidden', 'homeCharts']) {
+      if (st[k]?.[user] !== undefined) patch[k] = { ...(st[k] || {}), [otro]: JSON.parse(JSON.stringify(st[k][user])) }
+    }
+    updateSettings(patch)
+    setCopiado(true)
+  }
   const setColor = (key, color) => {
     const next = { ...colors }
     if (color) next[key] = color
@@ -950,7 +963,10 @@ function HomeEditor({ open, onClose, hidden, colors }) {
           ))}
         </div>
       </div>
-      <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
+      <div className="row" style={{ justifyContent: 'space-between', marginTop: 8, gap: 8, flexWrap: 'wrap' }}>
+        <button className="btn btn-ghost btn-sm" onClick={copiarAlOtro} title="Copia el orden y los colores del menú, lo que se ve en el Inicio y Mis gráficos">
+          {copiado ? `✓ Listo, ${otroNombre} ya lo tiene` : `Pasarle este mismo orden a ${otroNombre}`}
+        </button>
         <button className="btn btn-primary" onClick={onClose}>
           <IconCheck /> Listo
         </button>

@@ -5732,3 +5732,11 @@ h2 { letter-spacing: -0.015em; }
 .mp-origen.ml { background: color-mix(in srgb, #ffe600 22%, transparent); color: #c9a800; border-color: color-mix(in srgb, #ffe600 55%, transparent); }
 .mp-origen.organico { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
 .mp-origen.gasto, .mp-origen.mp { color: var(--muted); }
+
+.rachas-mini { display: inline-flex; gap: 6px; align-items: center; }
+.racha-mini { display: inline-flex; align-items: center; gap: 3px; padding: 5px 9px; border-radius: 999px; font-size: 13px; background: color-mix(in srgb, var(--white) 70%, transparent); border: 1px solid var(--line); cursor: default; }
+.racha-mini .racha-fuego { font-size: 14px; display: inline-block; }
+.racha-mini.viva .racha-fuego { animation: racha-late 2.4s ease-in-out infinite; }
+.racha-mini.apagada { opacity: .55; }
+.racha-mini.en-riesgo { border-color: #d9a441; }
+.racha-mini-ico { font-size: 12px; opacity: .85; }
