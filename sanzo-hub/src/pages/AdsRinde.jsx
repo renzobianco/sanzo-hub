@@ -256,14 +256,6 @@ function LineCard({ l, c, pres, hoy, marcadoHoy, onMarcar, onDeshacer }) {
 
       <div className="rinde-limits">
         <div>
-          <span className="muted">Ideal (se puede subir presupuesto): cada venta cuesta hasta</span>
-          <strong className="pos">{fmtARS(Math.max(0, l.margin * 0.7))}</strong>
-        </div>
-        <div>
-          <span className="muted">Techo: lo que te deja cada venta ({l.marginFromSales ? 'promedio real' : 'estimado'}, sin material ni Mercado Pago). Más caro que esto, perdés</span>
-          <strong>{fmtARS(l.margin)}</strong>
-        </div>
-        <div>
           <span className="muted">Al ritmo de gasto de hoy ({fmtARS(l.spendPerWeek)} por semana) necesitás</span>
           <strong>
             {l.salesPerWeekNeeded !== null ? `${fmtDecimal(Math.ceil(l.salesPerWeekNeeded * 10) / 10, 1).replace(/,0$/, '')} ventas por semana` : '—'}

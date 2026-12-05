@@ -5751,3 +5751,20 @@ h2 { letter-spacing: -0.015em; }
 .llama text { font: 800 13px/1 system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.25); stroke-width: 2px; }
 .racha-llama:not(.en-riesgo) .llama:not(.apagada) { animation: racha-late 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
 .racha-llama.en-riesgo .llama { opacity: .6; }
+
+/* Ads: ¿Es rentable? */
+.rentable-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.rentable-linea { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.rentable-estado { font-weight: 700; font-size: 13px; padding: 3px 10px; border-radius: 999px; }
+.rentable-estado.verde { background: rgba(76,175,80,.16); color: var(--green); }
+.rentable-estado.amarillo { background: rgba(230,170,40,.18); color: #c98a12; }
+.rentable-estado.rojo { background: rgba(200,80,60,.16); color: var(--terra); }
+.rentable-estado.gris { background: rgba(140,120,100,.14); color: var(--muted); }
+.rentable-cpa { font-family: var(--font-display, inherit); font-size: 30px; font-weight: 700; margin: 8px 0 10px; }
+.rentable-barra { position: relative; display: flex; height: 8px; border-radius: 6px; overflow: visible; }
+.rentable-barra > span { display: block; height: 100%; }
+.rentable-barra .z-verde { background: #6b8f5e; border-radius: 6px 0 0 6px; }
+.rentable-barra .z-amarillo { background: #d9a53a; }
+.rentable-barra .z-rojo { background: #c0604a; border-radius: 0 6px 6px 0; }
+.rentable-barra > i { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--white, #fff); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+.rentable-limites { display: flex; justify-content: space-between; margin-top: 6px; }
