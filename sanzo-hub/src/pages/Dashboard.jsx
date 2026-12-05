@@ -177,11 +177,72 @@ export default function Dashboard({ navigate }) {
   }, [sales, expenses, products, settings.exchangeRate])
 
   const visibleKpis = KPI_KEYS.filter(show).length
-  const showChart = show('grafico')
+  // Con Neto por combo visible, los gráficos van adentro de esa tarjeta (pedido de Santino).
+  const integrado = show('grafico') && show('lineas')
+  const showChart = show('grafico') && !integrado
   const sideBlocks = show('movimientos') || show('dolar')
 
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Buen día' : hour < 19 ? 'Buenas tardes' : 'Buenas noches'
+
+  // Gráfico de ventas y de neto del período. Integrado = dentro de Neto por combo, uno al lado del otro.
+  const graficosPeriodo = (integrado) => (
+    <div className={integrado ? 'lineas-graficos' : undefined}>
+          <div>
+          {integrado && (
+            <div className="card-sub lineas-graf-titulo">
+              {porHora ? 'Ventas de cada hora' : 'Ventas de cada día'} · total {fmtARS(trendTotal)}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('graficos')}>Ver gráficos <IconChevronRight /></button>
+            </div>
+          )}
+          {trendTotal > 0 ? (
+            <div className="chart-box" style={{ height: 220 }}>
+              <ResponsiveContainer>
+                <AreaChart data={trend} margin={{ top: 10, right: 6, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="gCaramel" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#956037" stopOpacity={0.35} />
+                      <stop offset="100%" stopColor="#956037" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={porHora ? 3 : trend.length > 10 ? 4 : 0} />
+                  <YAxis hide />
+                  <Tooltip content={<ChartTooltip formatter={(v) => fmtARS(v)} />} cursor={{ stroke: '#D5B9A2' }} />
+                  <Area type="monotone" dataKey="ventas" name="Ventas" stroke="#956037" strokeWidth={2.2} fill="url(#gCaramel)" dot={false} activeDot={{ r: 5, fill: '#956037', stroke: '#fff', strokeWidth: 2 }} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <EmptyState compact title="Sin ventas en este período" text="Elegí otro período en Neto por combo, o cargá una venta." action={() => navigate('ventas')} actionLabel="Ir a Ventas" />
+          )}
+          </div>
+          {trendTotal > 0 && !porHora && (
+            <div>
+              <div className={integrado ? 'card-sub lineas-graf-titulo' : 'neto30-head'}>
+                <div className="card-sub">
+                  Neto de cada día · ventas − costos − publicidad − otros gastos
+                  {adsPer.spend === null && !adsPer.loading ? ' (sin publicidad: no se pudo traer de Meta)' : ''}
+                </div>
+              </div>
+              <div className="chart-box" style={{ height: integrado ? 220 : 170 }}>
+                <ResponsiveContainer>
+                  <BarChart data={netoDiario} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={netoDiario.length > 10 ? 4 : 0} />
+                    <YAxis hide />
+                    <ReferenceLine y={0} stroke="#D5B9A2" />
+                    <Tooltip content={<ChartTooltip formatter={(v) => fmtARS(v)} />} cursor={{ fill: 'rgba(149,96,55,.08)' }} />
+                    <Bar dataKey="neto" name="Neto" radius={[3, 3, 3, 3]} maxBarSize={14}>
+                      {netoDiario.map((d) => (
+                        <Cell key={d.date} fill={d.neto >= 0 ? '#5f8a4a' : '#B5533C'} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+    </div>
+  )
 
   return (
     <div>
@@ -255,7 +316,7 @@ export default function Dashboard({ navigate }) {
         </div>
       )}
 
-      {show('lineas') && <div style={{ order: orden('lineas') }}><NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} /></div>}
+      {show('lineas') && <div style={{ order: orden('lineas') }}><NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} graficos={integrado ? graficosPeriodo(true) : null} /></div>}
 
       {metricas && <div style={{ order: orden('metricas') }}><MetricasClave dias={metricas.dias} diasAntes={metricas.antes} titulo={per.titulo + ' (se cambia con los botones de Neto por combo)'} sinAds={adsPer.spend === null && !adsPer.loading} tint={tint('metricas')} /></div>}
 
@@ -278,51 +339,7 @@ export default function Dashboard({ navigate }) {
               Ver gráficos <IconChevronRight />
             </button>
           </div>
-          {trendTotal > 0 ? (
-            <div className="chart-box" style={{ height: 220 }}>
-              <ResponsiveContainer>
-                <AreaChart data={trend} margin={{ top: 10, right: 6, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="gCaramel" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#956037" stopOpacity={0.35} />
-                      <stop offset="100%" stopColor="#956037" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={porHora ? 3 : trend.length > 10 ? 4 : 0} />
-                  <YAxis hide />
-                  <Tooltip content={<ChartTooltip formatter={(v) => fmtARS(v)} />} cursor={{ stroke: '#D5B9A2' }} />
-                  <Area type="monotone" dataKey="ventas" name="Ventas" stroke="#956037" strokeWidth={2.2} fill="url(#gCaramel)" dot={false} activeDot={{ r: 5, fill: '#956037', stroke: '#fff', strokeWidth: 2 }} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <EmptyState compact title="Sin ventas en este período" text="Elegí otro período en Neto por combo, o cargá una venta." action={() => navigate('ventas')} actionLabel="Ir a Ventas" />
-          )}
-          {trendTotal > 0 && !porHora && (
-            <>
-              <div className="neto30-head">
-                <div className="card-sub">
-                  Neto de cada día · ventas − costos − publicidad − otros gastos
-                  {adsPer.spend === null && !adsPer.loading ? ' (sin publicidad: no se pudo traer de Meta)' : ''}
-                </div>
-              </div>
-              <div className="chart-box" style={{ height: 170 }}>
-                <ResponsiveContainer>
-                  <BarChart data={netoDiario} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={netoDiario.length > 10 ? 4 : 0} />
-                    <YAxis hide />
-                    <ReferenceLine y={0} stroke="#D5B9A2" />
-                    <Tooltip content={<ChartTooltip formatter={(v) => fmtARS(v)} />} cursor={{ fill: 'rgba(149,96,55,.08)' }} />
-                    <Bar dataKey="neto" name="Neto" radius={[3, 3, 3, 3]} maxBarSize={14}>
-                      {netoDiario.map((d) => (
-                        <Cell key={d.date} fill={d.neto >= 0 ? '#5f8a4a' : '#B5533C'} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </>
-          )}
+          {graficosPeriodo(false)}
           {(base.ventas > 0 || pubPer > 0 || base.gastosOperativos > 0) && (
             <div className="neto30">
               <div>
@@ -1087,7 +1104,7 @@ function periodoDe(mes, vista, today, desde = SANZO_FOUNDED_DATE) {
 /** Publicidad del período: la suma por anuncio (la misma que se reparte por combo), o el total si no vino el detalle. */
 const publicidadDe =(ads) => (ads.spend === null ? 0 : ads.campaigns?.length ? ads.campaigns.reduce((a, c) => a + c.spend, 0) : ads.spend || 0)
 
-function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate }) {
+function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos }) {
   const { updateSettings } = useApp()
   const { mes, setMes, vista, setVista, titulo, curMk, prevMk, solo, setSolo } = periodo
   const [editPack, setEditPack] = useState(false)
@@ -1197,6 +1214,7 @@ function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate }) {
           </tbody>
         </table>
       </div>
+      {graficos}
       {m.envios > 0 && (
         <div className="envios-aparte small" title="Lo que pagaron de envío se le paga al Correo / Fácil Uno: no es venta ni ganancia, por eso no suma arriba.">
           🚚 Envíos cobrados en este período: <b>{fmtARS(m.envios)}</b> · no suman a las ventas ni al neto: se le pagan al Correo / Fácil Uno

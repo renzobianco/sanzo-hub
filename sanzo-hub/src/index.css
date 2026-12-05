@@ -5674,3 +5674,8 @@ h2 { letter-spacing: -0.015em; }
 .mc-card:nth-child(6) { border-bottom-left-radius: 13px; }
 .mc-card:nth-child(10) { border-bottom-right-radius: 13px; }
 .mc-card:nth-child(5n) .mc-tip, .mc-card:nth-child(5n-1) .mc-tip { left: auto; right: 0; }
+
+/* Gráficos del período dentro de Neto por combo: ventas y neto uno al lado del otro */
+.lineas-graficos { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.lineas-graficos > :only-child { grid-column: 1 / -1; }
+.lineas-graf-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin-bottom: 6px; }
