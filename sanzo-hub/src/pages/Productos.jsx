@@ -4,8 +4,9 @@ import { ImageUpload } from '../components/ui/ImageUpload.jsx'
 import { PageHeader, Modal, Field, MoneyInput, ProgressBar, EmptyState } from '../components/ui/Primitives.jsx'
 import { DolarSourceNote } from '../components/ui/ExchangeRate.jsx'
 import { IconEdit, IconAlert, IconPlus, IconMinus, IconBox, IconCoins, IconTrendUp, IconRefresh, IconInfo } from '../components/ui/Icons.jsx'
-import { fmtARS, fmtUSD, fmtNum, fmtPct, fmtDateTime } from '../utils/format.js'
-import { productMargin, inventoryValue } from '../utils/calc.js'
+import { fmtARS, fmtUSD, fmtNum, fmtPct, fmtDateTime, todayISO, addDays } from '../utils/format.js'
+import { productMargin, inventoryValue, packagingPerLine } from '../utils/calc.js'
+import { gananciaPorProducto } from '../lib/rentabilidad.js'
 
 const REASONS = ['Ajuste de inventario', 'Rotura o falla', 'Regalo a influencer', 'Muestra o uso propio', 'Ingreso de mercadería', 'Otro']
 
@@ -67,6 +68,8 @@ export default function Productos() {
           <MiniStat icon={IconTrendUp} label="Ganancia potencial" value={fmtARS(inv.potential)} tone={inv.potential > 0 ? 'pos' : ''} />
         </div>
       </div>
+
+      <GananciaPorProducto />
 
       <div className="grid grid-3">
         {products.map((p) => {
@@ -289,5 +292,131 @@ function AdjustForm({ product, onClose, onSave }) {
         </div>
       </form>
     </Modal>
+  )
+}
+
+// ---------- Ganancia por producto (idea de Escalafy) ----------
+// Cuánto dejó cada producto en el período: lo cobrado menos material, packaging y comisión de MP/ML.
+// Más el ritmo de venta de los últimos 30 días y en cuántos días se queda sin stock a ese ritmo.
+const PERIODOS_GP = [
+  ['7d', '7 días'],
+  ['mes', 'Este mes'],
+  ['mesAnt', 'Mes anterior'],
+  ['todo', 'Todo'],
+]
+function rangoGP(per, today) {
+  const mk = today.slice(0, 7)
+  if (per === '7d') return [addDays(today, -6), today]
+  if (per === 'mes') return [`${mk}-01`, today]
+  if (per === 'mesAnt') {
+    const [y, m] = mk.split('-').map(Number)
+    const pk = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+    return [`${pk}-01`, `${pk}-31`]
+  }
+  return [null, null]
+}
+const ORDENES_GP = [
+  ['ganancia', 'Ganancia'],
+  ['unidades', 'Unidades'],
+  ['margen', 'Margen'],
+  ['diasStock', 'Se agota antes'],
+]
+function GananciaPorProducto() {
+  const { state } = useApp()
+  const { sales, products, settings, webOrders } = state
+  const [per, setPer] = useState('mes')
+  const [orden, setOrden] = useState('ganancia')
+  const today = todayISO()
+  const pack = useMemo(() => packagingPerLine(settings), [settings])
+  const filas = useMemo(() => {
+    const [from, to] = rangoGP(per, today)
+    const rows = gananciaPorProducto({ sales, products, rate: settings.exchangeRate, pack, settings, webOrders: webOrders || [], from, to, today })
+    const val = (r) => (orden === 'diasStock' ? -(r.diasStock ?? Infinity) : r[orden])
+    return rows.sort((a, b) => val(b) - val(a))
+  }, [sales, products, settings, webOrders, per, orden, pack, today])
+  const tot = filas.reduce((a, r) => ({ ventas: a.ventas + r.ventas, ganancia: a.ganancia + r.ganancia, unidades: a.unidades + r.unidades }), { ventas: 0, ganancia: 0, unidades: 0 })
+  const maxG = Math.max(1, ...filas.map((r) => Math.abs(r.ganancia)))
+  const dias = (d) => (d === null ? '—' : d === Infinity ? 'sin ventas' : d < 1 ? 'hoy' : `${Math.round(d)} días`)
+  const tonoDias = (d) => (d !== null && d !== Infinity && d <= 14 ? 'neg' : '')
+  return (
+    <div className="card mt-24 ganancia-producto" style={{ marginBottom: 24 }}>
+      <div className="card-head">
+        <div>
+          <div className="card-title">Ganancia por producto</div>
+          <div className="card-sub">Lo cobrado menos material, packaging y comisión de Mercado Pago / ML. Sin publicidad (eso está en Neto por combo del Inicio).</div>
+        </div>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {PERIODOS_GP.map(([v, l]) => (
+            <button key={v} type="button" className={`chip-toggle ${per === v ? 'on' : ''}`} onClick={() => setPer(v)}>
+              {l}
+            </button>
+          ))}
+          <span style={{ width: 1, alignSelf: 'stretch', background: 'var(--border, #e5ddd3)', margin: '0 4px' }} />
+          <select className="select" value={orden} onChange={(e) => setOrden(e.target.value)} title="Ordenar por">
+            {ORDENES_GP.map(([v, l]) => (
+              <option key={v} value={v}>
+                Ordenar: {l}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {filas.length === 0 ? (
+        <div className="muted small">No hay ventas en este período.</div>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th className="num">Unidades</th>
+                <th className="num">Cobrado</th>
+                <th className="num">Material</th>
+                <th className="num">Packaging</th>
+                <th className="num">Comisión</th>
+                <th className="num">Ganancia</th>
+                <th className="num">Por unidad</th>
+                <th className="num">Margen</th>
+                <th className="num" title="Promedio de los últimos 30 días (los kits también gastan sus piezas)">Se venden por día</th>
+                <th className="num" title="Stock de hoy dividido lo que se vende por día">Se agota en</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((r) => (
+                <tr key={r.id}>
+                  <td className="strong">
+                    {r.nombre}
+                    {r.sinCosto && <span className="small muted" title="Este producto no tiene costo cargado: la ganancia sale inflada"> · sin costo</span>}
+                    <div className="gp-barra">
+                      <span className={r.ganancia >= 0 ? 'pos' : 'neg'} style={{ width: `${(Math.abs(r.ganancia) / maxG) * 100}%` }} />
+                    </div>
+                  </td>
+                  <td className="num">{fmtNum(r.unidades)}</td>
+                  <td className="num">{fmtARS(r.ventas)}</td>
+                  <td className="num neg">{r.costo ? `− ${fmtARS(r.costo)}` : '—'}</td>
+                  <td className="num neg">{r.packaging ? `− ${fmtARS(r.packaging)}` : '—'}</td>
+                  <td className="num neg">{r.comision ? `− ${fmtARS(r.comision)}` : '—'}</td>
+                  <td className={`num strong ${r.ganancia >= 0 ? 'pos' : 'neg'}`}>{fmtARS(r.ganancia)}</td>
+                  <td className="num">{r.unidades ? fmtARS(r.gananciaUnidad) : '—'}</td>
+                  <td className="num">{r.ventas ? fmtPct(r.margen, 0) : '—'}</td>
+                  <td className="num">{r.porDia ? r.porDia.toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '—'}</td>
+                  <td className={`num ${tonoDias(r.diasStock)}`}>{dias(r.diasStock)}</td>
+                </tr>
+              ))}
+              <tr className="lineas-total">
+                <td>Total</td>
+                <td className="num">{fmtNum(tot.unidades)}</td>
+                <td className="num">{fmtARS(tot.ventas)}</td>
+                <td colSpan={3} />
+                <td className={`num ${tot.ganancia >= 0 ? 'pos' : 'neg'}`}>{fmtARS(tot.ganancia)}</td>
+                <td />
+                <td className="num">{tot.ventas ? fmtPct((tot.ganancia / tot.ventas) * 100, 0) : '—'}</td>
+                <td colSpan={2} />
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   )
 }

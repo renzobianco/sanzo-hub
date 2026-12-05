@@ -14,6 +14,7 @@ import { MENU_COLORS } from '../lib/menu.js'
 import { ChartsGrid } from './Graficos.jsx'
 import { comisionPedidoMP } from '../lib/rinde.js'
 import MercadoPagoCard from '../components/MercadoPagoCard.jsx'
+import MetricasClave from '../components/MetricasClave.jsx'
 
 // Compras de stock: ya están dentro del costo de cada producto vendido, así que no se
 // vuelven a restar en la ganancia neta (si no, se descontarían dos veces).
@@ -28,9 +29,12 @@ export default function Dashboard({ navigate }) {
   const show = (key) => !hidden.includes(key)
   // Orden de los bloques del Inicio (Personalizar → flechitas). Cada socio tiene el suyo.
   const ordenGuardado = settings.homeOrder?.[settings.currentUser] || BLOQUES_INICIO.map((b) => b[0])
+  // Un bloque nuevo que el socio todavía no acomodó aparece justo después del que tiene antes en la lista de siempre.
   const orden = (key) => {
     const i = ordenGuardado.indexOf(key)
-    return i === -1 ? BLOQUES_INICIO.findIndex((b) => b[0] === key) + 50 : i
+    if (i !== -1) return i * 2
+    const j = BLOQUES_INICIO.findIndex((b) => b[0] === key)
+    return j > 0 ? orden(BLOQUES_INICIO[j - 1][0]) + 1 : 100
   }
   const homeColors = settings.homeColors?.[settings.currentUser] || {}
   // Color elegido para un bloque: borde de arriba e ícono de ese color.
@@ -144,6 +148,25 @@ export default function Dashboard({ navigate }) {
     [trend, porHora, sales, expenses, products, settings, pack, state.webOrders, adsPer.porDia, solo, parteAds], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
+  // Métricas clave (idea de Escalafy): mismo período que Neto por combo, día por día, contra los mismos días justo antes.
+  const nDias = Math.max(1, daysBetween(per.from, hastaHoy) + 1)
+  const antesHasta = addDays(per.from, -1)
+  const antesDesde = addDays(per.from, -nDias)
+  const conAntes = vista !== 'todo'
+  const adsAntes = useAdSpend(antesDesde, antesHasta, show('metricas') && conAntes)
+  const diaMetricas = (d, porDia) => {
+    const r = rangeData(d, d)
+    return { date: d, ventas: r.ventas, cant: r.cant, aporte: r.ventas - r.costo - r.packaging - r.comision, gastos: r.gastosOperativos, pub: porDia?.[d] || 0 }
+  }
+  const metricas = useMemo(() => {
+    if (!show('metricas')) return null
+    const dias = []
+    for (let d = per.from; d <= hastaHoy; d = addDays(d, 1)) dias.push(diaMetricas(d, adsPer.porDia))
+    const antes = []
+    if (conAntes) for (let d = antesDesde; d <= antesHasta; d = addDays(d, 1)) antes.push(diaMetricas(d, adsAntes.porDia))
+    return { dias, antes }
+  }, [sales, expenses, products, settings, pack, state.webOrders, per.from, hastaHoy, antesDesde, antesHasta, conAntes, adsPer.porDia, adsAntes.porDia]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const movements = useMemo(() => {
     const productName = (id) => products.find((p) => p.id === id)?.name || 'Producto'
     const all = [
@@ -233,6 +256,8 @@ export default function Dashboard({ navigate }) {
       )}
 
       {show('lineas') && <div style={{ order: orden('lineas') }}><NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} /></div>}
+
+      {metricas && <div style={{ order: orden('metricas') }}><MetricasClave dias={metricas.dias} diasAntes={metricas.antes} titulo={per.titulo + ' (se cambia con los botones de Neto por combo)'} sinAds={adsPer.spend === null && !adsPer.loading} tint={tint('metricas')} /></div>}
 
       {show('mp') && <div style={{ order: orden('mp') }}><MercadoPagoCard tint={tint('mp')} /></div>}
 
@@ -633,6 +658,7 @@ const HOME_ITEMS = [
     ['kpi_seguidores', 'Seguidores (Instagram, Facebook y TikTok)'],
   ] },
   { group: 'Bloques', items: [
+    ['metricas', 'Métricas clave (con mini-gráficos)'],
     ['lineas', 'Neto por combo'],
     ['mp', 'Mercado Pago (saldo y liquidaciones)'],
     ['misgraficos', 'Mis gráficos'],
@@ -809,6 +835,7 @@ const KPI_KEYS = HOME_ITEMS[0].items.map(([k]) => k)
 // Bloques que se pueden mover en el Inicio (el gráfico va junto con Últimos movimientos y el dólar).
 const BLOQUES_INICIO = [
   ['kpis', 'Tarjetas de arriba'],
+  ['metricas', 'Métricas clave'],
   ['lineas', 'Neto por combo'],
   ['mp', 'Mercado Pago'],
   ['misgraficos', 'Mis gráficos'],
