@@ -43,10 +43,11 @@ export default function Dashboard({ navigate }) {
   const m = useMemo(() => monthData(today.slice(0, 7)), [sales, expenses, products, settings, pack, state.webOrders, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const ads = useAdSpend(today.slice(0, 8) + '01', today, show('kpi_ads') || show('kpi_netoads') || show('lineas') || show('grafico'))
   const netoAds = ads.spend === null ? null : m.neto - ads.spend
-  // Ventas reales (cargadas en Ventas) vs. lo que Meta atribuye a sus anuncios con el píxel, del mes.
-  const pixelMes = useAdsPixel(today.slice(0, 8) + '01', today, show('ventasads'))
+  // Ventas reales (cargadas en Ventas) vs. lo que Meta atribuye a sus anuncios con el píxel, del mes:
+  // va compactado dentro de la tarjeta "Inversión recuperada".
+  const pixelMes = useAdsPixel(today.slice(0, 8) + '01', today, show('kpi_recupero'))
   const hubSalesMes = useMemo(() => {
-    if (!show('ventasads')) return null
+    if (!show('kpi_recupero')) return null
     const desde = today.slice(0, 8) + '01'
     const inRangeS = sales.filter((s) => s.date >= desde && s.date <= today)
     const key = (s) => `${s.date}|${(s.clientHandle || s.clientName || s.id || '').toLowerCase()}`
@@ -204,55 +205,11 @@ export default function Dashboard({ navigate }) {
           {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos"><VentasHoy hoy={hoy} pub={ads.loading ? undefined : ads.spend === null ? null : ads.porDia?.[today] || 0} /><UnidadesPorProducto sales={sales} products={products} mes={today.slice(0, 7)} /></Kpi>}
           {show('kpi_stock') && <Kpi key="kpi_stock" tint={tint('kpi_stock')} icon={IconCoins} label="Stock de kits" value={fmtNum(kit?.stock || 0)} foot={kit?.initialStock ? `de ${fmtNum(kit.initialStock)} del lote` : 'Cargá el lote en Productos'} tone={kit && kit.stock > 0 && kit.stock < settings.stockThreshold ? 'neg' : ''} />}
           {show('kpi_seguidores') && <SeguidoresCard key="kpi_seguidores" followers={state.followers || []} today={today} tint={tint('kpi_seguidores')} />}
-          {show('kpi_recupero') && <Kpi key="kpi_recupero" tint={tint('kpi_recupero')} icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct} />}
-        </div>
-      )}
-
-      {show('ventasads') && hubSalesMes && (
-        <div className={`card beige mt-24 ${tint('ventasads').className}`} style={{ ...tint('ventasads').style, order: orden('ventasads') }}>
-          <div className="card-head">
-            <div>
-              <div className="card-title">Ventas reales y anuncios</div>
-              <div className="card-sub">
-                Lo cargado en Ventas este mes (1 venta por persona por día), contra lo que Meta atribuye a sus anuncios con el píxel.
-              </div>
-            </div>
-            <button className="btn btn-ghost btn-sm" onClick={() => navigate('ads')}>
-              Ver Ads <IconChevronRight />
-            </button>
-          </div>
-          <div className="grid grid-3">
-            <div>
-              <div className="kpi-label">Ventas del mes</div>
-              <div className="kpi-value sm">{fmtNum(hubSalesMes.all)}</div>
-              <div className="kpi-foot">{fmtARS(hubSalesMes.allARS)} vendidos</div>
-              <div className="row mt-8" style={{ gap: 6, flexWrap: 'wrap' }}>
-                {hubSalesMes.channels.map((c) => (
-                  <span className="chip outline" key={c.name}>
-                    {c.name}: {c.n}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div>
-              <div className="kpi-label">Ventas que vinieron de anuncios</div>
-              <div className="kpi-value sm">{pixelMes.total ? fmtNum(pixelMes.total.purchases) : pixelMes.loading ? '…' : '—'}</div>
-              <div className="kpi-foot">
-                {pixelMes.total?.purchases
-                  ? `${fmtARS(pixelMes.total.costPerPurchase)} de anuncios por cada una`
-                  : pixelMes.loading
-                    ? 'Trayendo de Meta…'
-                    : 'No se pudo traer de Meta'}
-              </div>
-            </div>
-            <div>
-              <div className="kpi-label">Lo invertido en anuncios</div>
-              <div className="kpi-value sm">{ads.spend === null ? '—' : fmtARS(ads.spend)}</div>
-              <div className="kpi-foot">
-                {ads.spend !== null && hubSalesMes.allARS ? `Equivale al ${fmtPct((ads.spend / hubSalesMes.allARS) * 100, 0)} de todo lo vendido` : 'Sin ventas cargadas en el mes'}
-              </div>
-            </div>
-          </div>
+          {show('kpi_recupero') && (
+            <Kpi key="kpi_recupero" tint={tint('kpi_recupero')} icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct}>
+              <VentasAnuncios hubSales={hubSalesMes} pixel={pixelMes} adsSpend={ads.spend} />
+            </Kpi>
+          )}
         </div>
       )}
 
@@ -676,7 +633,6 @@ const HOME_ITEMS = [
     ['kpi_seguidores', 'Seguidores (Instagram, Facebook y TikTok)'],
   ] },
   { group: 'Bloques', items: [
-    ['ventasads', 'Ventas reales y anuncios'],
     ['lineas', 'Neto por combo'],
     ['mp', 'Mercado Pago (saldo y liquidaciones)'],
     ['misgraficos', 'Mis gráficos'],
@@ -789,6 +745,31 @@ function VentasHoy({ hoy, pub }) {
   )
 }
 
+// Debajo de la barra de "Inversión recuperada": ventas reales del mes (cargadas en Ventas) vs. lo que
+// Meta atribuye a sus anuncios con el píxel, compactado en un par de filas.
+function VentasAnuncios({ hubSales, pixel, adsSpend }) {
+  if (!hubSales) return null
+  const pct = adsSpend !== null && hubSales.allARS ? fmtPct((adsSpend / hubSales.allARS) * 100, 0) : null
+  return (
+    <div className="ventas-hoy">
+      <div className="ventas-hoy-fila">
+        <span>Ventas del mes</span>
+        <b>
+          {fmtNum(hubSales.all)} ({hubSales.channels.map((c) => `${c.name} ${c.n}`).join(' · ')})
+        </b>
+      </div>
+      <div className="ventas-hoy-fila">
+        <span title="Las que Meta atribuye a sus anuncios con el píxel">De anuncios</span>
+        <b>{pixel.total ? `${fmtNum(pixel.total.purchases)} · ${fmtARS(pixel.total.costPerPurchase)} c/u` : pixel.loading ? '…' : '—'}</b>
+      </div>
+      <div className="ventas-hoy-fila">
+        <span>Invertido en anuncios</span>
+        <b>{adsSpend === null ? '—' : `${fmtARS(adsSpend)}${pct !== null ? ` · ${pct} de lo vendido` : ''}`}</b>
+      </div>
+    </div>
+  )
+}
+
 function UnidadesPorProducto({ sales, products, mes }) {
   const filas = useMemo(() => {
     const por = new Map()
@@ -818,7 +799,6 @@ const KPI_KEYS = HOME_ITEMS[0].items.map(([k]) => k)
 // Bloques que se pueden mover en el Inicio (el gráfico va junto con Últimos movimientos y el dólar).
 const BLOQUES_INICIO = [
   ['kpis', 'Tarjetas de arriba'],
-  ['ventasads', 'Ventas reales y anuncios'],
   ['lineas', 'Neto por combo'],
   ['mp', 'Mercado Pago'],
   ['misgraficos', 'Mis gráficos'],
