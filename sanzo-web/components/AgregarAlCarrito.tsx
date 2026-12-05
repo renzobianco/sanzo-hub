@@ -117,20 +117,21 @@ export function AgregarAlCarrito({ producto, etiqueta = "Agregar", irAlCheckout,
   const opcion = producto.opcion;
   const conColor = piezasConColor(producto);
 
-  function onAgregar() {
-    if (deshabilitado) return;
+  /** Devuelve si arrancó a agregar (false si falta elegir talle/color). `pers`: el diseño recién guardado. */
+  function onAgregar(pers: Personalizacion | undefined = personalizacion): boolean {
+    if (deshabilitado) return false;
     if (opcion && !seleccion) {
       setAviso(`Elegí un ${opcion.nombre.toLowerCase()}.`);
-      return;
+      return false;
     }
     if (producto.opcionTalle && !talle) {
       setAviso("Elegí un talle.");
-      return;
+      return false;
     }
     const falta = conColor.find((p) => !colores[p.id]);
     if (falta) {
       setAviso(`Falta elegir el color: ${falta.nombre.toLowerCase()}.`);
-      return;
+      return false;
     }
     setAviso("");
     const valor = conColor.length ? armarOpcion(producto, seleccion, colores) : producto.opcionTalle ? `${seleccion} · ${talle}` : seleccion;
@@ -145,21 +146,38 @@ export function AgregarAlCarrito({ producto, etiqueta = "Agregar", irAlCheckout,
           else seguir();
         }, `Chapita ${n} de ${total}`);
       pedir(1);
-      return;
+      return true;
     }
     // Chapita suelta o combo que la trae: primero se elige el grabado, y va en la opción
     // ("Corazón · Coco" en la suelta, "M · Corazón · Coco" en el combo).
     if (llevaChapita(producto)) {
       pedirGrabado((grabado, imagen) => {
-        agregar(producto.id, valor ? `${valor} · ${grabado}` : grabado, { abrir: false, personalizacion, imagen });
+        agregar(producto.id, valor ? `${valor} · ${grabado}` : grabado, { abrir: false, personalizacion: pers, imagen });
         seguir();
       });
-      return;
+      return true;
     }
-    agregar(producto.id, valor || undefined, { abrir: false, personalizacion });
+    agregar(producto.id, valor || undefined, { abrir: false, personalizacion: pers });
     // Si trae collar, antes de seguir (carrito o checkout) le ofrecemos la chapita personalizada.
     if (llevaCollar(producto)) ofrecerChapita(seguir, producto.tipo === "kit");
     else seguir();
+    return true;
+  }
+
+  // Ya eligió todo lo que hace falta: recién ahí el personalizador ofrece "Agregar sin personalizar".
+  // Si todavía falta el talle, sigue diciendo "Continuar sin personalizar" y solo cierra (si no, el aviso
+  // de "Elegí un talle" quedaba abajo de la tarjeta, fuera de la pantalla en el celu).
+  const completo =
+    (!opcion || !!seleccion) && (!producto.opcionTalle || !!talle) && conColor.every((p) => !!colores[p.id]);
+
+  /**
+   * Desde el personalizador ("Agregar sin personalizar" o "Agregar al carrito"): lo agrega con ese diseño.
+   * Si entró, la tarjeta vuelve a quedar sin diseño (ya está en el carrito, se edita ahí): así, si después
+   * abren Personalizar de nuevo, no se agrega dos veces el mismo con el diseño viejo.
+   */
+  function seguirDesdePersonalizar(p: Personalizacion | undefined) {
+    if (onAgregar(p)) setPersonalizacion(undefined);
+    else setPersonalizacion(p);
   }
 
   let texto = etiqueta;
@@ -209,7 +227,7 @@ export function AgregarAlCarrito({ producto, etiqueta = "Agregar", irAlCheckout,
         )}
         <button
           type="button"
-          onClick={onAgregar}
+          onClick={() => onAgregar()}
           disabled={deshabilitado}
           className={
             acento === "fuerte"
@@ -228,7 +246,7 @@ export function AgregarAlCarrito({ producto, etiqueta = "Agregar", irAlCheckout,
         </button>
         {aviso_}
         {esPersonalizable(producto) && (
-          <Personalizar producto={producto} valor={personalizacion} onCambio={setPersonalizacion} grande comoLink abrirAlElegir={seleccion} />
+          <Personalizar producto={producto} valor={personalizacion} onCambio={setPersonalizacion} onSeguir={completo && !deshabilitado ? seguirDesdePersonalizar : undefined} grande comoLink abrirAlElegir={seleccion} />
         )}
       </div>
     );
@@ -305,12 +323,12 @@ export function AgregarAlCarrito({ producto, etiqueta = "Agregar", irAlCheckout,
       ))}
 
       {esPersonalizable(producto) && (
-        <Personalizar producto={producto} valor={personalizacion} onCambio={setPersonalizacion} grande={grande} />
+        <Personalizar producto={producto} valor={personalizacion} onCambio={setPersonalizacion} onSeguir={completo && !deshabilitado ? seguirDesdePersonalizar : undefined} grande={grande} />
       )}
 
       <button
         type="button"
-        onClick={onAgregar}
+        onClick={() => onAgregar()}
         disabled={deshabilitado}
         className={
           grande
