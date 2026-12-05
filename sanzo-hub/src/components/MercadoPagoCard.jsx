@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { fmtARS, fmtDate, fmtNum, fmtDecimal, todayISO, addDays } from '../utils/format.js'
 import { useApp } from '../context/AppContext.jsx'
 import { saleTotal, expenseARS } from '../utils/calc.js'
-import { isPaid } from '../lib/rinde.js'
+import { isPaid, isAdOrder } from '../lib/rinde.js'
 
 // Medio de pago legible a partir del id que da Mercado Pago (payment_method_id).
 const MARCAS = { visa: 'Visa', master: 'Mastercard', amex: 'Amex', naranja: 'Naranja', cabal: 'Cabal', maestro: 'Maestro', tarshop: 'Tarjeta Shopping', cencosud: 'Cencosud', argencard: 'Argencard', cmr: 'CMR', diners: 'Diners' }
@@ -19,6 +19,23 @@ export function medioLegible(m) {
   if (/prepa/.test(id)) return `Prepaga ${marca}`
   return `${deb ? 'Débito' : 'Crédito'} ${marca}`
 }
+// De dónde vino la venta, para el circulito de cada movimiento (pedido de Santino).
+const ORIGEN_MOV = {
+  ad: { icono: '📣', texto: 'Vino por un anuncio', clase: 'ad' },
+  ml: { icono: '🟡', texto: 'Mercado Libre', clase: 'ml' },
+  organico: { icono: '🌱', texto: 'Orgánico (Instagram, TikTok, recomendación…)', clase: 'organico' },
+  gasto: { icono: '🧾', texto: 'Gasto', clase: 'gasto' },
+  mp: { icono: '💳', texto: 'Cobro de Mercado Pago sin pedido en el Hub', clase: 'mp' },
+}
+const DETALLE_ORGANICO = { instagram: 'Instagram', tiktok: 'TikTok', recomendacion: 'Recomendación', otro: 'Otro' }
+function origenVenta(origen, sinEtiquetaEsAd) {
+  // Sin dato: como en el semáforo de Ads, mientras lo orgánico sea poco se cuenta como anuncio (settings.adsSinEtiqueta).
+  if (!origen) return sinEtiquetaEsAd ? ['ad', 'sin etiqueta: se cuenta como anuncio'] : ['organico', 'sin dato']
+  if (origen === 'anuncio') return ['ad', '']
+  if (origen === 'mercadolibre') return ['ml', '']
+  return ['organico', DETALLE_ORGANICO[origen] || '']
+}
+
 const queCompro = (items) =>
   (items || []).map((it) => `${Number(it.cantidad) > 1 ? `${it.cantidad} × ` : ''}${it.nombre}${it.opcion ? ` (${String(it.opcion).split(' · ')[0]})` : ''}`).join(' + ')
 
@@ -60,6 +77,8 @@ export default function MercadoPagoCard({ tint }) {
   const { state } = useApp()
   const movimientos = useMemo(() => {
     const { sales = [], expenses = [], products = [], webOrders = [], settings = {} } = state
+    const sinEtiquetaEsAd = (settings.adsSinEtiqueta || 'anuncios') === 'anuncios'
+    const origenPorPedido = new Map(sales.filter((x) => x.webOrderId && x.origen).map((x) => [x.webOrderId, x.origen]))
     const pagosPorId = new Map((d?.pagos || []).map((p) => [String(p.id), p]))
     const usados = new Set()
     const out = []
@@ -73,10 +92,12 @@ export default function MercadoPagoCard({ tint }) {
       const transf = o.medioPago === 'transferencia' || o.estado === 'transferencia' || o.pago?.manual
       const medio = ml ? `Mercado Libre${mp?.medio && mp.medio !== 'mercadolibre' ? ` · ${medioLegible(mp.medio)}` : ''}` : transf ? 'Transferencia' : medioLegible(mp?.medio || o.pago?.medio) || 'Mercado Pago'
       const c = o.cliente || {}
+      const [origen, origenDet] = ml ? ['ml', ''] : isAdOrder(o) ? ['ad', o.meta?.utm?.utm_content || ''] : origenVenta(origenPorPedido.get(o.id) || c.comoNosConociste || '', sinEtiquetaEsAd)
       out.push({
         id: `o${o.id}`,
         cuando: o.pago?.fecha || mp?.fecha || o.createdAt,
-        icono: ml ? '🟡' : '🛍',
+        origen,
+        origenDet,
         quien: [c.nombre, c.apellido].filter(Boolean).join(' ') || 'Cliente web',
         que: queCompro(o.items) || 'Compra',
         donde: ml ? 'Mercado Libre' : `Web · ${o.numero || ''}`,
@@ -90,7 +111,9 @@ export default function MercadoPagoCard({ tint }) {
       out.push({
         id: `s${sv.id}`,
         cuando: sv.createdAt && sv.createdAt.slice(0, 10) === sv.date ? sv.createdAt : `${sv.date}T12:00:00`,
-        icono: '🤝',
+        // Venta cargada a mano sin origen: no vino por la web, así que no se la cuenta como anuncio.
+        origen: sv.origen ? origenVenta(sv.origen)[0] : 'organico',
+        origenDet: sv.origen ? origenVenta(sv.origen)[1] : 'venta a mano sin origen',
         quien: sv.clientName || (sv.clientHandle ? `@${String(sv.clientHandle).replace(/^@/, '')}` : 'Sin nombre'),
         que: `${Number(sv.qty) > 1 ? `${fmtNum(sv.qty)} × ` : ''}${nombre(sv.productId)}`,
         donde: sv.channel || 'A mano',
@@ -102,7 +125,7 @@ export default function MercadoPagoCard({ tint }) {
       out.push({
         id: `e${e.id}`,
         cuando: e.createdAt && e.createdAt.slice(0, 10) === e.date ? e.createdAt : `${e.date}T12:00:00`,
-        icono: '🧾',
+        origen: 'gasto',
         quien: e.category || 'Gasto',
         que: e.description || e.category || 'Gasto',
         donde: 'Gasto',
@@ -112,7 +135,7 @@ export default function MercadoPagoCard({ tint }) {
     }
     for (const p of cobros) {
       if (usados.has(String(p.id)) || !(p.monto > 0)) continue
-      out.push({ id: `p${p.id}`, cuando: p.fecha, icono: '💳', quien: 'Cobro en Mercado Pago', que: p.detalle || `Operación ${p.id}`, donde: p.pedido ? `Ref. ${p.pedido}` : 'Sin pedido en el Hub', medio: medioLegible(p.medio), monto: p.monto })
+      out.push({ id: `p${p.id}`, cuando: p.fecha, origen: 'mp', quien: 'Cobro en Mercado Pago', que: p.detalle || `Operación ${p.id}`, donde: p.pedido ? `Ref. ${p.pedido}` : 'Sin pedido en el Hub', medio: medioLegible(p.medio), monto: p.monto })
     }
     return out.filter((x) => x.cuando).sort((a, b) => String(b.cuando).localeCompare(String(a.cuando))).slice(0, 8)
   }, [state, d]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -188,7 +211,10 @@ export default function MercadoPagoCard({ tint }) {
                 {fmtDate(String(x.cuando).slice(0, 10)).slice(0, 5)}
                 {String(x.cuando).length > 10 && !String(x.cuando).includes('T12:00:00') && <span className="muted small" style={{ display: 'block' }}>{new Date(x.cuando).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>}
               </span>
-              <span className="mp-act-icono" aria-hidden="true">{x.icono}</span>
+              <span className={`mp-origen ${ORIGEN_MOV[x.origen].clase}`} title={`${ORIGEN_MOV[x.origen].texto}${x.origenDet ? ` · ${x.origenDet}` : ''}`}>
+                <span aria-hidden="true">{ORIGEN_MOV[x.origen].icono}</span>
+                <span className="mp-origen-txt">{x.origen === 'ad' ? 'Ad' : x.origen === 'ml' ? 'ML' : x.origen === 'organico' ? 'Orgánico' : x.origen === 'gasto' ? 'Gasto' : 'MP'}</span>
+              </span>
               <span className="mp-act-texto">
                 <b>{x.quien}</b>
                 <span className="small" title={x.que}>{x.que}</span>

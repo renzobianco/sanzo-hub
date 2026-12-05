@@ -5723,3 +5723,12 @@ h2 { letter-spacing: -0.015em; }
 .racha-chip.viva .racha-fuego { animation: racha-late 2.4s ease-in-out infinite; }
 .racha-chip.apagada { opacity: .65; }
 .racha-chip.en-riesgo { box-shadow: inset 0 0 0 1.5px #d9a441; }
+
+/* Mercado Pago: de dónde vino cada movimiento */
+.mp-mov { grid-template-columns: 52px 44px minmax(0, 1fr) minmax(150px, auto) auto; }
+.mp-origen { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 0; font-size: 15px; line-height: 1; border: 1px solid var(--line); }
+.mp-origen-txt { font-size: 9px; font-weight: 700; letter-spacing: .02em; margin-top: 2px; }
+.mp-origen.ad { background: color-mix(in srgb, #c0622d 22%, transparent); color: #e08a55; border-color: color-mix(in srgb, #c0622d 50%, transparent); }
+.mp-origen.ml { background: color-mix(in srgb, #ffe600 22%, transparent); color: #c9a800; border-color: color-mix(in srgb, #ffe600 55%, transparent); }
+.mp-origen.organico { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
+.mp-origen.gasto, .mp-origen.mp { color: var(--muted); }
