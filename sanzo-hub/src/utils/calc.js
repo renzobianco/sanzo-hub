@@ -110,6 +110,38 @@ export function withKitFromPieces(products) {
   return products.map((p) => (p.isKit ? { ...p, stock, initialStock, costUSD } : p))
 }
 
+// ---------- Costo con fecha (idea de Escalafy) ----------
+// Cada producto puede tener costHistory: [{ desde: 'AAAA-MM-DD', costUSD }]. Una venta usa el costo vigente el día
+// que se hizo; así, si cambia el costo, las ganancias de meses pasados no se mueven. Sin historial, el costo de hoy.
+// El kit es la suma de sus piezas en esa fecha.
+export function costoUSDEn(p, date, products) {
+  if (!p) return 0
+  if (p.isKit && products) {
+    const piezas = KIT_PIECES.map((id) => products.find((x) => x.id === id)).filter(Boolean)
+    if (piezas.length === KIT_PIECES.length) return piezas.reduce((a, x) => a + costoUSDEn(x, date, null), 0)
+  }
+  const h = Array.isArray(p.costHistory) ? p.costHistory : []
+  if (date && h.length) {
+    let v = null
+    for (const e of h) if (e.desde <= date && (v === null || e.desde >= v.desde)) v = e
+    if (v) return num(v.costUSD)
+  }
+  return num(p.costUSD)
+}
+// Como un Map de costos en pesos: .get(productId, fecha). Sin fecha, el costo de hoy.
+export function costosPorFecha(products, rate) {
+  const byId = new Map(products.map((p) => [p.id, p]))
+  return { get: (id, date) => costoUSDEn(byId.get(id), date, products) * num(rate) }
+}
+// Al cambiar el costo: guarda desde cuándo vale el nuevo (lo anterior queda para las ventas viejas).
+export function conCostoNuevo(p, nuevoUSD, desde) {
+  const viejo = num(p.costUSD)
+  if (num(nuevoUSD) === viejo) return {}
+  const h = Array.isArray(p.costHistory) && p.costHistory.length ? [...p.costHistory] : [{ desde: '2000-01-01', costUSD: viejo }]
+  const sinHoy = h.filter((e) => e.desde !== desde)
+  return { costUSD: num(nuevoUSD), costHistory: [...sinHoy, { desde, costUSD: num(nuevoUSD) }].sort((a, b) => a.desde.localeCompare(b.desde)) }
+}
+
 export function productMargin(p, rate) {
   const cost = num(p.costUSD) * num(rate)
   const price = num(p.priceARS)
@@ -136,8 +168,8 @@ export function inventoryValue(products, rate) {
 
 // Ganancia bruta real de las ventas: precio cobrado - costo del producto (al tipo de cambio actual)
 export function grossProfit(sales, products, rate) {
-  const cost = new Map(products.map((p) => [p.id, num(p.costUSD) * num(rate)]))
-  return sales.reduce((a, s) => a + num(s.qty) * (num(s.unitPrice) - (cost.get(s.productId) || 0)), 0)
+  const cost = costosPorFecha(products, rate)
+  return sales.reduce((a, s) => a + num(s.qty) * (num(s.unitPrice) - (cost.get(s.productId, s.date) || 0)), 0)
 }
 
 // ---------- Recupero de inversión ----------
@@ -192,7 +224,7 @@ export function packagingPerLine(settings) {
 // neto = ventas - costo de lo vendido - gastos (sin compra de stock, que ya va en el costo).
 // Sin `products` no se conoce el costo y queda como antes: ventas - gastos.
 export function monthlySeries(sales, expenses, rate, products, pack) {
-  const cost = products ? new Map(products.map((p) => [p.id, num(p.costUSD) * num(rate)])) : null
+  const cost = products ? costosPorFecha(products, rate) : null
   const excluded = pack ? [...STOCK_EXPENSE_CATEGORIES, 'Packaging'] : STOCK_EXPENSE_CATEGORIES
   const map = new Map()
   const ensure = (k) => {
@@ -203,7 +235,7 @@ export function monthlySeries(sales, expenses, rate, products, pack) {
     const m = ensure(monthKey(s.date))
     m.ventas += saleRevenue(s)
     m.unidades += num(s.qty)
-    if (cost) m.costo += num(s.qty) * (cost.get(s.productId) || 0)
+    if (cost) m.costo += num(s.qty) * (cost.get(s.productId, s.date) || 0)
     if (pack) m.costo += num(s.qty) * num(pack[lineOfProduct(s.productId)])
   }
   for (const e of expenses) {
@@ -294,10 +326,10 @@ export function recoveryCurve(state) {
   const { sales, products, settings } = state
   const rate = num(settings.exchangeRate)
   const investment = num(settings.initialInvestmentUSD) * rate
-  const cost = new Map(products.map((p) => [p.id, num(p.costUSD) * rate]))
+  const cost = costosPorFecha(products, rate)
   const byDay = new Map()
   for (const s of sortedByDate(sales)) {
-    const profit = num(s.qty) * (num(s.unitPrice) - (cost.get(s.productId) || 0))
+    const profit = num(s.qty) * (num(s.unitPrice) - (cost.get(s.productId, s.date) || 0))
     byDay.set(s.date, (byDay.get(s.date) || 0) + profit)
   }
   let acc = 0

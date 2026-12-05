@@ -7,7 +7,7 @@ import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } fr
 import { ExchangeRate, DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
 import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff, IconX, IconChevronDown, IconUsers } from '../components/ui/Icons.jsx'
 import { fmtARS, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween, addDays } from '../utils/format.js'
-import { sumExpenses, sumUnits, inRange, recovery, countPurchases, currentPhase, saleTotal, saleRevenue, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey } from '../utils/calc.js'
+import { sumExpenses, sumUnits, inRange, recovery, countPurchases, currentPhase, saleTotal, saleRevenue, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey, costosPorFecha } from '../utils/calc.js'
 import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
 import { fetchMeta, summarize } from '../lib/meta.js'
 import { MENU_COLORS } from '../lib/menu.js'
@@ -1009,7 +1009,7 @@ function computeRange({ sales, expenses, products, rate, pack, from, to, webOrde
   const gastos = sumExpenses(me, rate)
   const gastosOperativos = sumExpenses(me.filter((e) => !STOCK_CATEGORIES.includes(e.category)), rate)
   const gastosPackaging = sumExpenses(me.filter((e) => e.category === 'Packaging'), rate)
-  const costUnit = new Map(products.map((p) => [p.id, (Number(p.costUSD) || 0) * (Number(rate) || 0)]))
+  const costUnit = costosPorFecha(products, rate)
   const porLinea = {}
   // Chapitas por compra, para saber cuáles entraron en el 3x2.
   const chapitasDe = new Map()
@@ -1020,7 +1020,7 @@ function computeRange({ sales, expenses, products, rate, pack, from, to, webOrde
     const l = (porLinea[key] ||= { ventas: 0, costo: 0, packaging: 0, comision: 0, unidades: 0 })
     const q = Number(s.qty) || 0
     l.ventas += saleRevenue(s)
-    l.costo += q * (costUnit.get(s.productId) || 0)
+    l.costo += q * (costUnit.get(s.productId, s.date) || 0)
     l.packaging += q * (Number(pack[PACK_DE(key)]) || 0)
     l.unidades += q
     if (s.webOrderId) {
