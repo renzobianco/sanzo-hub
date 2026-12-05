@@ -49,6 +49,8 @@ export interface MetaPedido {
   url?: string;
   /** utm_* y fbclid con los que llegó la persona (cookie sz_utm). */
   utm?: Record<string, string>;
+  /** Recorrido del cliente: [segundos, fuente, detalle?] de cada entrada a la web (lib/visitas.ts). */
+  visitas?: [number, string, string?][];
   /** Productos (sin envío), con promos ya restadas. */
   valor: number;
   /** Lo que se cobra de envío (0 si es gratis, retiro o a cotizar). */

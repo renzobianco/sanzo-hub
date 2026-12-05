@@ -5694,3 +5694,13 @@ h2 { letter-spacing: -0.015em; }
 /* Neto por combo: comparación con el período anterior */
 .lineas-compara { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--beige-soft) 70%, transparent); }
 .lineas-compara-item { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Recorrido del cliente */
+.recorrido-linea { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.recorrido-paso { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
+.recorrido-paso + .recorrido-paso::before { content: '→'; margin: 0 4px 0 -2px; color: var(--muted); border: 0; }
+.recorrido-paso.compra { background: color-mix(in srgb, var(--green) 15%, transparent); color: var(--green); font-weight: 600; }
+.recorrido-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.recorrido-fila:last-child { border-bottom: 0; }
+.recorrido-barra { display: grid; grid-template-columns: minmax(140px, 1fr) 2fr auto; align-items: center; gap: 10px; font-size: 13px; padding: 3px 0; }
+.venta-recorrido { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }

@@ -1,3 +1,4 @@
+import { COOKIE_VISITAS, leerVisitas, type Visita } from "@/lib/visitas";
 import { getProducto } from "@/data/products";
 import type { Totales } from "@/lib/carrito";
 import { leerPedidoEnHub, urlSitio, type PedidoGuardado } from "@/lib/hub";
@@ -130,6 +131,8 @@ export interface DatosNavegador {
   userAgent?: string;
   externalId?: string;
   utm?: Record<string, string>;
+  /** Recorrido del cliente: cada entrada a la web antes de comprar (lib/visitas.ts). No va a Meta. */
+  visitas?: Visita[];
 }
 
 export function datosDelRequest(req: Request): DatosNavegador {
@@ -153,6 +156,7 @@ export function datosDelRequest(req: Request): DatosNavegador {
     userAgent: req.headers.get("user-agent")?.slice(0, 500) || undefined,
     externalId: cookieUid(c.sz_uid),
     utm,
+    ...(c[COOKIE_VISITAS] ? { visitas: leerVisitas(c[COOKIE_VISITAS]) } : {}),
   };
 }
 

@@ -1,3 +1,5 @@
+import { RecorridoLinea } from '../components/RecorridoCliente.jsx'
+import { recorridoDe } from '../lib/recorrido.js'
 import { useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { PageHeader, Modal, ConfirmDialog, EmptyState, Field, MoneyInput, Segmented } from '../components/ui/Primitives.jsx'
@@ -587,6 +589,7 @@ function tipoEntrega(pedido, destino) {
 function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, productName, neto, verEnvio, onEtiqueta }) {
   const [editandoNota, setEditandoNota] = useState(false)
   const [textoNota, setTextoNota] = useState('')
+  const recorrido = g.pedido ? recorridoDe(g.pedido) : null
   const abrirNota = () => {
     setTextoNota(g.nota)
     setEditandoNota(true)
@@ -804,6 +807,12 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
           <div className="stat-line"><span className="muted">Packaging</span><span className="v neg">{neto.packaging ? `− ${fmtARS(neto.packaging)}` : '—'}</span></div>
           <div className="stat-line"><span className="muted">{g.destino?.ml ? 'Comisión de Mercado Libre' : 'Comisión de Mercado Pago'}</span><span className="v neg">{neto.comision ? `− ${fmtARS(neto.comision)}` : g.pedido ? '— (transferencia)' : '— (venta a mano)'}</span></div>
           <div className="stat-line venta-desglose-total"><span>Neto · margen {Math.round(neto.margen)}%</span><span className={`v ${neto.neto >= 0 ? 'pos' : 'neg'}`}>{fmtARS(neto.neto)}</span></div>
+          {recorrido && (
+            <div className="venta-recorrido">
+              <div className="venta-desglose-titulo">Recorrido · {recorrido.n} {recorrido.n === 1 ? 'visita' : 'visitas'}{recorrido.dias ? ` en ${recorrido.dias} ${recorrido.dias === 1 ? 'día' : 'días'}` : ''}</div>
+              <RecorridoLinea r={recorrido} />
+            </div>
+          )}
         </div>
       )}
 
