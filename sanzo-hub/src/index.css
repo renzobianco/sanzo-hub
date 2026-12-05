@@ -5740,3 +5740,14 @@ h2 { letter-spacing: -0.015em; }
 .racha-mini.apagada { opacity: .55; }
 .racha-mini.en-riesgo { border-color: #d9a441; }
 .racha-mini-ico { font-size: 12px; opacity: .85; }
+
+/* Fueguitos del encabezado: número adentro de la llama */
+.racha-llama { display: inline-flex; cursor: default; }
+.llama { width: 30px; height: 38px; overflow: visible; }
+.llama path { stroke: rgba(0,0,0,.15); stroke-width: .8; }
+.llama.naranja path { fill: #f08a24; }
+.llama.verde path { fill: #4caf50; }
+.llama.apagada path { fill: #8a7d72; opacity: .5; }
+.llama text { font: 800 13px/1 system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.25); stroke-width: 2px; }
+.racha-llama:not(.en-riesgo) .llama:not(.apagada) { animation: racha-late 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+.racha-llama.en-riesgo .llama { opacity: .6; }
