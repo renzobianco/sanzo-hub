@@ -462,13 +462,26 @@ function FotoResena({ g, onCambio }) {
     onCambio(g, { fotoRecibidaAt: todayISO() })
     notify(`Código ${cuponDe(g)} activado: 10% en su próxima compra`)
   }
+  // Por si quedó marcado por error (o de una prueba): solo mientras no haya usado el cupón.
+  const deshacer = () => {
+    updateItem('webOrders', g.pedido.id, { cuponActivo: false })
+    onCambio(g, { fotoRecibidaAt: '' })
+    notify(`Deshecho: el código ${cuponDe(g)} ya no está activo`)
+  }
   return (
     <div className="foto-resena">
       {g.fotoRecibidaAt ? (
-        <span className="aviso-pill si" title="Ya tiene su código de 10%">
-          📸 Mandó foto {dia(g.fotoRecibidaAt)} · código {cuponDe(g)}
-          {g.pedido?.cuponUsadoEn ? ` · usado en ${g.pedido.cuponUsadoEn}` : ''}
-        </span>
+        <>
+          <span className="aviso-pill si" title="Ya tiene su código de 10%">
+            📸 Mandó foto {dia(g.fotoRecibidaAt)} · código {cuponDe(g)}
+            {g.pedido?.cuponUsadoEn ? ` · usado en ${g.pedido.cuponUsadoEn}` : ''}
+          </span>
+          {!g.pedido?.cuponUsadoEn && (
+            <button className="btn btn-sm btn-ghost" onClick={deshacer} title="No mandó la foto / fue un error: vaciar esta marca y desactivar el cupón">
+              Deshacer
+            </button>
+          )}
+        </>
       ) : (
         <>
           {pedir && (
