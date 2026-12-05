@@ -4,7 +4,8 @@ import { PageHeader, Modal, ConfirmDialog, EmptyState, Field, MoneyInput, Segmen
 import { IconPlus, IconEdit, IconTrash, IconSearch, IconAlert, IconX, IconCheck, IconShip, IconChevronDown, IconPin, IconPrinter } from '../components/ui/Icons.jsx'
 import { CHANNELS, PAYMENT_METHODS, SALE_STATUSES } from '../data/defaults.js'
 import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../utils/format.js'
-import { saleTotal, sumSales, inRange, normalizeHandle, countPurchases, purchaseKey } from '../utils/calc.js'
+import { saleTotal, sumSales, inRange, normalizeHandle, countPurchases, purchaseKey, packagingPerLine } from '../utils/calc.js'
+import { desgloseCompra } from '../lib/rentabilidad.js'
 import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
@@ -212,6 +213,8 @@ export default function Ventas() {
   const [marcarTodas, setMarcarTodas] = useState(false)
 
   const productName = (id) => products.find((p) => p.id === id)?.name || '—'
+  // Cuánto nos queda de cada compra (idea de Escalafy): cobrado − material − packaging − comisión MP/ML.
+  const ctxNeto = useMemo(() => ({ products, rate: state.settings.exchangeRate, pack: packagingPerLine(state.settings), settings: state.settings }), [products, state.settings])
 
   // Fechas a mano (Más filtros) pisan el atajo.
   const [desde, hasta] = filters.from || filters.to ? [filters.from || null, filters.to || null] : rangoPeriodo(periodo)
@@ -500,6 +503,7 @@ export default function Ventas() {
                       setToDelete(s)
                     }}
                     productName={productName}
+                    neto={desgloseCompra(g.lineas, g.pedido, ctxNeto)}
                     verEnvio={despacho === 'pendiente'}
                     onEtiqueta={g.destino?.retira ? () => imprimirEtiquetas([g]) : null}
                   />
@@ -573,7 +577,7 @@ function tipoEntrega(pedido, destino) {
   return pedido.cliente?.entrega === 'sucursal' ? 'sucursal' : 'domicilio'
 }
 
-function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, productName, verEnvio, onEtiqueta }) {
+function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, productName, neto, verEnvio, onEtiqueta }) {
   const [editandoNota, setEditandoNota] = useState(false)
   const [textoNota, setTextoNota] = useState('')
   const abrirNota = () => {
@@ -672,6 +676,11 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
       <div className="venta-total">
         <div className="strong">{fmtARS(g.total)}</div>
         <div className="cell-sub">{g.pago}</div>
+        {neto && neto.cobrado > 0 && (
+          <button type="button" className={`venta-neto ${neto.neto >= 0 ? 'pos' : 'neg'}`} onClick={onToggle} title="Lo que nos queda: cobrado − material − packaging − comisión. Tocá para ver el detalle.">
+            Nos queda {fmtARS(neto.neto)} · {Math.round(neto.margen)}%
+          </button>
+        )}
         {g.envio && (
           <div className={`venta-envio ${g.envio === 'Envío gratis' ? 'gratis' : ''}`} title="Lo que pagó por el envío">
             🚚 {g.envio}
@@ -768,6 +777,17 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
       {g.pedido && !g.destino?.retira && !g.destino?.ml && (verEnvio || abierta) && !g.despachada && <DatosEnvio pedido={g.pedido} g={g} />}
 
       {g.despachada && !g.destino?.retira && <Seguimiento g={g} onCambio={onSeguimiento} />}
+
+      {abierta && neto && neto.cobrado > 0 && (
+        <div className="venta-desglose">
+          <div className="venta-desglose-titulo">Cuánto nos queda de esta venta</div>
+          <div className="stat-line"><span className="muted">Cobrado (sin envío)</span><span className="v">{fmtARS(neto.cobrado)}</span></div>
+          <div className="stat-line"><span className="muted">Material{neto.sinCosto ? ' (hay productos sin costo cargado)' : ''}</span><span className="v neg">− {fmtARS(neto.costo)}</span></div>
+          <div className="stat-line"><span className="muted">Packaging</span><span className="v neg">{neto.packaging ? `− ${fmtARS(neto.packaging)}` : '—'}</span></div>
+          <div className="stat-line"><span className="muted">{g.destino?.ml ? 'Comisión de Mercado Libre' : 'Comisión de Mercado Pago'}</span><span className="v neg">{neto.comision ? `− ${fmtARS(neto.comision)}` : g.pedido ? '— (transferencia)' : '— (venta a mano)'}</span></div>
+          <div className="stat-line venta-desglose-total"><span>Neto · margen {Math.round(neto.margen)}%</span><span className={`v ${neto.neto >= 0 ? 'pos' : 'neg'}`}>{fmtARS(neto.neto)}</span></div>
+        </div>
+      )}
 
       {abierta && (
         <div className="venta-lineas">
