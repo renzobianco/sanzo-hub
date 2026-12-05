@@ -24,23 +24,69 @@ function totales(dias) {
     trueRoas: div(aporte, pub),
     equilibrio: aporte > 0 ? ventas / aporte : null,
     cpa: div(pub, cant),
+    aporte,
+    pubPct: ventas ? (pub / ventas) * 100 : null,
+    aporteVenta: div(aporte, cant),
   }
+}
+
+// Nivel de cada métrica según rangos de referencia para una tienda online chica.
+// Devuelve [texto, tono] con tono 'top' | 'ok' | 'meh' | 'mal'.
+const escala = (v, cortes, altoEsMejor = true) => {
+  // cortes = [mal→meh, meh→ok, ok→top] en orden creciente
+  if (v === null || !Number.isFinite(v)) return null
+  const [a, b, c] = cortes
+  const n = v < a ? 0 : v < b ? 1 : v < c ? 2 : 3
+  const i = altoEsMejor ? n : 3 - n
+  return [['Flojo', 'Mejorable', 'Bueno', 'Excepcional'][i], ['mal', 'meh', 'ok', 'top'][i]]
+}
+const NIVEL = {
+  ganancia: (t) => (t.ganancia === null ? null : t.ganancia > 0 ? ['Ganando', 'ok'] : ['Perdiendo', 'mal']),
+  margen: (t) => escala(t.margen, [0, 10, 20]),
+  pub: (t) => (t.pubPct === null ? null : escala(t.pubPct, [10, 20, 30], false)),
+  roas: (t) => (t.roas === null || !t.equilibrio ? null : t.roas >= t.equilibrio * 1.5 ? ['Excepcional', 'top'] : t.roas >= t.equilibrio * 1.15 ? ['Bueno', 'ok'] : t.roas >= t.equilibrio ? ['Justo', 'meh'] : ['Abajo del equilibrio', 'mal']),
+  trueRoas: (t) => escala(t.trueRoas, [1, 1.5, 2]),
+  equilibrio: (t) => escala(t.equilibrio, [2.5, 3.5, 5], false),
+  cpa: (t) => (t.cpa === null || !t.aporteVenta ? null : escala((t.cpa / t.aporteVenta) * 100, [50, 70, 100], false)),
 }
 
 // Valor de cada métrica en un día (para el mini-gráfico).
 const delDia = (d) => totales([d])
 
 const METRICAS = [
-  { k: 'ventas', label: 'Facturación', fmt: (v) => fmtARS(v), ayuda: 'Lo cobrado, sin envíos' },
-  { k: 'ganancia', label: 'Ganancia', fmt: (v) => fmtARS(v), ayuda: 'Ventas − material, packaging, comisión MP/ML, gastos y publicidad', signo: true },
-  { k: 'margen', label: 'Margen de ganancia', fmt: (v) => `${fmtDecimal(v, 1)} %`, ayuda: 'Ganancia ÷ facturación', signo: true },
-  { k: 'pub', label: 'Inversión publicitaria', fmt: (v) => fmtARS(v), ayuda: 'Gastado en Meta Ads', menosEsMejor: true },
-  { k: 'cant', label: 'Ventas', fmt: (v) => fmtNum(v), ayuda: 'Compras (un combo o un 3x2 cuenta 1)' },
-  { k: 'ticket', label: 'Ticket promedio', fmt: (v) => fmtARS(v), ayuda: 'Facturación ÷ ventas' },
-  { k: 'roas', label: 'ROAS', fmt: (v) => fmtDecimal(v, 2), ayuda: 'Facturación ÷ publicidad (lo que mira Meta)' },
-  { k: 'trueRoas', label: 'True ROAS', fmt: (v) => fmtDecimal(v, 2), ayuda: 'Lo que deja cada $1 de publicidad después de material, packaging y comisión. Más de 1 = ganás' },
-  { k: 'equilibrio', label: 'ROAS de equilibrio', fmt: (v) => fmtDecimal(v, 2), ayuda: 'El ROAS mínimo para no perder plata con la publicidad. Si el ROAS está arriba de este número, ganás', menosEsMejor: true },
-  { k: 'cpa', label: 'Costo por venta (CPA)', fmt: (v) => fmtARS(v), ayuda: 'Publicidad ÷ ventas', menosEsMejor: true },
+  { k: 'ventas', label: 'Facturación', fmt: (v) => fmtARS(v),
+    que: 'Todo lo cobrado en el período, sin contar envíos.',
+    apuntar: 'No hay un número ideal: que crezca contra el período anterior (la flechita verde).' },
+  { k: 'ganancia', label: 'Ganancia', fmt: (v) => fmtARS(v), signo: true,
+    que: 'Lo que queda limpio: ventas − material − packaging − comisión MP/ML − gastos − publicidad.',
+    apuntar: 'Siempre positiva y creciendo. Es la que importa más que la facturación.' },
+  { k: 'margen', label: 'Margen de ganancia', fmt: (v) => `${fmtDecimal(v, 1)} %`, signo: true,
+    que: 'De cada $100 vendidos, cuántos quedan de ganancia.',
+    apuntar: 'Menos de 0 % = perdés · 0-10 % mejorable · 10-20 % bueno · más de 20 % excepcional.' },
+  { k: 'pub', label: 'Inversión publicitaria', fmt: (v) => fmtARS(v), menosEsMejor: true,
+    que: 'Lo gastado en Meta Ads en el período.',
+    apuntar: 'Medido contra lo vendido: menos de 10 % excepcional · 10-20 % bueno · 20-30 % mejorable · más de 30 % flojo.',
+    extra: (t) => (t.pubPct === null ? null : `Hoy es el ${fmtDecimal(t.pubPct, 0)} % de lo vendido.`) },
+  { k: 'cant', label: 'Ventas', fmt: (v) => fmtNum(v),
+    que: 'Cantidad de compras (un combo o un 3x2 cuenta como 1).',
+    apuntar: 'Que crezca. Si sube la inversión y esto no sube, el anuncio se está gastando.' },
+  { k: 'ticket', label: 'Ticket promedio', fmt: (v) => fmtARS(v),
+    que: 'Cuánto gasta en promedio cada compra.',
+    apuntar: 'Más alto = cada venta rinde más. Se sube con combos, 3x2 y sumando chapita al kit.' },
+  { k: 'roas', label: 'ROAS', fmt: (v) => fmtDecimal(v, 2),
+    que: 'Cuántos pesos se venden por cada $1 de publicidad (lo que mira Meta).',
+    apuntar: 'Tiene que estar ARRIBA de tu ROAS de equilibrio. 50 % arriba = excepcional. En tiendas en general 3-4 es bueno y 5+ excepcional, pero depende del margen.',
+    extra: (t) => (t.equilibrio ? `Tu equilibrio es ${fmtDecimal(t.equilibrio, 2)}.` : null) },
+  { k: 'trueRoas', label: 'True ROAS', fmt: (v) => fmtDecimal(v, 2),
+    que: 'Lo que deja cada $1 de publicidad después de pagar material, packaging y comisión.',
+    apuntar: 'Menos de 1 = la publicidad pierde plata · 1-1,5 mejorable · 1,5-2 bueno · más de 2 excepcional.' },
+  { k: 'equilibrio', label: 'ROAS de equilibrio', fmt: (v) => fmtDecimal(v, 2), menosEsMejor: true,
+    que: 'El ROAS mínimo para no perder plata con la publicidad. Depende del margen de los productos.',
+    apuntar: 'Cuanto más bajo, más fácil ganar con anuncios: menos de 2,5 excepcional · 2,5-3,5 bueno · 3,5-5 mejorable · más de 5 flojo (margen fino). Se baja subiendo precio, combos o bajando costo.' },
+  { k: 'cpa', label: 'Costo por venta (CPA)', fmt: (v) => fmtARS(v), menosEsMejor: true,
+    que: 'Cuánta publicidad se gasta para conseguir una venta.',
+    apuntar: 'Comparado con lo que deja cada venta (antes de publicidad): menos de 50 % excepcional · 50-70 % bueno · 70-100 % mejorable · más de 100 % perdés.',
+    extra: (t) => (t.aporteVenta ? `Cada venta deja ${fmtARS(t.aporteVenta)} antes de publicidad.` : null) },
 ]
 
 function Sparkline({ valores, color }) {
@@ -100,9 +146,20 @@ export default function MetricasClave({ dias, diasAntes, titulo, sinAds, tint })
           const cambio = v !== null && antes ? ((v - antes) / Math.abs(antes)) * 100 : null
           const mejor = cambio === null ? null : m.menosEsMejor ? cambio < 0 : cambio > 0
           const color = m.signo && v !== null && v < 0 ? '#c0614d' : '#b5835a'
+          const nivel = NIVEL[m.k]?.(t)
+          const extra = m.extra?.(t)
           return (
-            <div className="mc-card" key={m.k} title={m.ayuda}>
-              <div className="mc-label">{m.label}</div>
+            <div className="mc-card" key={m.k} tabIndex={0}>
+              <div className="mc-label">
+                {m.label} <span className="mc-info">?</span>
+                {nivel && <span className={`mc-nivel ${nivel[1]}`}>{nivel[0]}</span>}
+              </div>
+              <div className="mc-tip" role="tooltip">
+                <div className="mc-tip-titulo">{m.label}</div>
+                <div>{m.que}</div>
+                <div className="mc-tip-apuntar"><b>A qué apuntar:</b> {m.apuntar}</div>
+                {extra && <div className="mc-tip-extra">{extra}</div>}
+              </div>
               <div className="mc-row">
                 <div className={`mc-value ${m.signo && v < 0 ? 'neg' : ''}`}>{v === null ? '—' : m.fmt(v)}</div>
                 {cambio !== null && Math.abs(cambio) >= 0.05 && (
