@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useApp } from './context/AppContext.jsx'
 import { Sidebar, BottomNav, TopBar, BackupBanner, UserPicker, useDocumentTitle } from './components/layout/Layout.jsx'
 import { Toast } from './components/ui/Primitives.jsx'
-import { IconHome, IconTag, IconReceipt, IconBox, IconChart, IconShip, IconTarget, IconUsers, IconCalendar, IconSettings, IconNote, IconSend, IconTrendUp } from './components/ui/Icons.jsx'
+import { IconHome, IconTag, IconReceipt, IconBox, IconChart, IconShip, IconTarget, IconUsers, IconCalendar, IconSettings, IconNote, IconSend, IconTrendUp, IconInstagramGlyph } from './components/ui/Icons.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import { applyMenuLayout } from './lib/menu.js'
 import { MenuEditor } from './components/layout/MenuEditor.jsx'
@@ -20,6 +20,7 @@ const Ajustes = lazy(() => import('./pages/Ajustes.jsx'))
 const Notas = lazy(() => import('./pages/Notas.jsx'))
 const PedidosWeb = lazy(() => import('./pages/PedidosWeb.jsx'))
 const Ads = lazy(() => import('./pages/Ads.jsx'))
+const Contenido = lazy(() => import('./pages/Contenido.jsx'))
 const MercadoLibre = lazy(() => import('./pages/MercadoLibre.jsx'))
 
 const NAV = [
@@ -31,7 +32,8 @@ const NAV = [
   { key: 'productos', label: 'Productos y stock', short: 'Stock', icon: IconBox, page: Productos },
   { key: 'calendario', label: 'Calendario', icon: IconCalendar, page: Calendario },
   { key: 'notas', label: 'Notas', icon: IconNote, page: Notas },
-  { key: 'ads', label: 'Ads y estadísticas', short: 'Ads', icon: IconTrendUp, page: Ads },
+  { key: 'ads', label: 'Ads', icon: IconTrendUp, page: Ads },
+  { key: 'contenido', label: 'Contenido', icon: IconInstagramGlyph, page: Contenido },
   { key: 'graficos', label: 'Gráficos', icon: IconChart, page: Graficos },
   { key: 'pedidos', label: 'Pedidos a China', short: 'Pedidos', icon: IconShip, page: Pedidos },
   { key: 'objetivos', label: 'Objetivos y fases', short: 'Objetivos', icon: IconTarget, page: Objetivos },
