@@ -9,6 +9,7 @@ import { saleTotal } from '../utils/calc.js'
 import AdsRinde from './AdsRinde.jsx'
 import AdsHistorial from './AdsHistorial.jsx'
 import MetaVsReal from '../components/MetaVsReal.jsx'
+import RecorridoCliente from '../components/RecorridoCliente.jsx'
 
 const axisTick = { fontSize: 11, fill: '#8a7a6d' }
 const gridProps = { stroke: '#EFE6DB', vertical: false }
@@ -203,6 +204,7 @@ function AdsTab() {
           )}
 
           <MetaVsReal data={data} />
+          <RecorridoCliente />
 
           <AdsRinde ads={ads} range={data.range} />
           <AdsHistorial />

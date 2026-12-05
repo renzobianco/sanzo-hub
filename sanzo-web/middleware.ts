@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { COOKIE_ULTIMA, COOKIE_VISITAS, anotarVisita, leerVisitas } from "@/lib/visitas";
 
 // Cookies propias para la API de Conversiones de Meta, puestas desde el servidor en la primera visita
 // (así existen aunque un bloqueador frene el Pixel). Solo si está NEXT_PUBLIC_META_PIXEL_ID.
@@ -12,8 +13,6 @@ const DIA = 24 * 60 * 60;
 
 export function middleware(req: NextRequest) {
   const res = NextResponse.next();
-  if (!process.env.NEXT_PUBLIC_META_PIXEL_ID) return res;
-
   const url = req.nextUrl;
   const opciones = (dias: number) => ({
     path: "/",
@@ -23,6 +22,18 @@ export function middleware(req: NextRequest) {
     httpOnly: false, // el Pixel las lee
   });
   const ahora = Date.now();
+
+  // Recorrido del cliente (lib/visitas.ts). Los prefetch de Next no son visitas.
+  const prefetch = req.headers.get("next-router-prefetch") || req.headers.get("purpose") === "prefetch" || req.headers.get("sec-purpose")?.includes("prefetch");
+  if (!prefetch) {
+    const ahoraSeg = Math.floor(ahora / 1000);
+    const ultima = Number(req.cookies.get(COOKIE_ULTIMA)?.value) || null;
+    const visitas = anotarVisita(leerVisitas(req.cookies.get(COOKIE_VISITAS)?.value), ultima, ahoraSeg, url, req.headers.get("referer"));
+    if (visitas) res.cookies.set(COOKIE_VISITAS, JSON.stringify(visitas), { ...opciones(90), httpOnly: true });
+    res.cookies.set(COOKIE_ULTIMA, String(ahoraSeg), { ...opciones(90), httpOnly: true });
+  }
+
+  if (!process.env.NEXT_PUBLIC_META_PIXEL_ID) return res;
 
   if (!req.cookies.get("sz_uid")) res.cookies.set("sz_uid", crypto.randomUUID(), opciones(365));
 
