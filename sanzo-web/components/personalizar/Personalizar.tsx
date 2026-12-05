@@ -46,6 +46,13 @@ interface Props {
    * personalizador. Si no quieren personalizar nada, cierran y siguen; no se vuelve a abrir solo.
    */
   abrirAlElegir?: string;
+  /**
+   * Al comprar (tarjeta o ficha): "Continuar sin personalizar" y "Listo" no solo cierran, también
+   * agregan al carrito. Antes cerraban nada más y había que tocar "Agregar" de nuevo: Santi (5 dic 2026)
+   * eligió talle, abrió Personalizar, tocó "Continuar sin personalizar" y el combo nunca llegó al carrito.
+   * Recibe el diseño recién guardado (o nada si va sin personalizar). La X sigue cerrando sin agregar.
+   */
+  onSeguir?: (p: Personalizacion | undefined) => void;
 }
 
 type EstadoSubida = "nada" | "subiendo" | "ok" | "error";
@@ -252,7 +259,7 @@ function Medida({ etiqueta, valor, min, max, onCambio }: { etiqueta: string; val
  */
 const PASOS = ["Qué grabamos", "Forma y color", "Medida", "Lugar"];
 
-export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCarrito, abrirAlElegir }: Props) {
+export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCarrito, abrirAlElegir, onSeguir }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const liberar = useRef<(() => void) | null>(null);
   useEffect(() => () => liberar.current?.(), []);
@@ -318,6 +325,13 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
   const piezaVista = vista ? config.piezas[vista] : undefined;
   const marco = piezaVista ? piezaVista.recorte ?? [0, 0, piezaVista.tam.ancho, piezaVista.tam.alto] : [0, 0, 1, 1];
   const proporcionVista = marco[2] / marco[3];
+
+  /** "Continuar sin personalizar": cierra y, si es al comprar, lo agrega al carrito sin parche. */
+  function seguirSin() {
+    ref.current?.close();
+    onSeguir?.(undefined);
+  }
+  const textoSin = onSeguir ? "Agregar sin personalizar" : "Continuar sin personalizar";
 
   function abrir() {
     setComun(disenoDesde(valor));
@@ -502,6 +516,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
     setErrores({});
     onCambio(p);
     ref.current?.close();
+    onSeguir?.(p);
   }
 
   // Su imagen se sube tal cual, en alta calidad, y la pasamos a grabado nosotros: en la vista previa va un
@@ -626,8 +641,8 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
               {/* Como ahora el modal se puede abrir solo (abrirAlElegir), dejamos explícito que no
                   hace falta personalizar nada: no todos van a leer la X como "seguir sin esto". */}
               {!valor && (
-                <button type="button" onClick={() => ref.current?.close()} className="hidden text-xs text-tinta/60 underline underline-offset-4 sm:inline">
-                  Continuar sin personalizar
+                <button type="button" onClick={seguirSin} className="hidden text-xs text-tinta/60 underline underline-offset-4 sm:inline">
+                  {textoSin}
                 </button>
               )}
               <button type="button" onClick={() => ref.current?.close()} aria-label="Cerrar" className="-mr-2 p-2">
@@ -638,10 +653,10 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
           {!valor && (
             <button
               type="button"
-              onClick={() => ref.current?.close()}
+              onClick={seguirSin}
               className="border-b border-tinta/10 px-4 py-2 text-center text-xs text-tinta/60 underline underline-offset-4 sm:hidden"
             >
-              Continuar sin personalizar
+              {textoSin}
             </button>
           )}
 
@@ -1301,8 +1316,8 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                     Seguir con {getProducto(siguientePieza)?.nombre ?? siguientePieza}
                   </button>
                 ) : (
-                  <button type="button" onClick={() => ref.current?.close()} className="btn-primario flex-1 py-4">
-                    Continuar sin personalizar
+                  <button type="button" onClick={seguirSin} className="btn-primario flex-1 py-4">
+                    {textoSin}
                   </button>
                 )
               ) : (
@@ -1323,7 +1338,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                     </button>
                   ) : (
                     <button type="button" onClick={listo} disabled={guardando || procesando} className="btn-primario flex-1 py-4 disabled:opacity-70">
-                      {guardando ? "Guardando imagen…" : `Listo${extra ? ` · ${extra}` : ""}`}
+                      {guardando ? "Guardando imagen…" : `${onSeguir ? "Agregar al carrito" : "Listo"}${extra ? ` · ${extra}` : ""}`}
                     </button>
                   )}
                 </>
