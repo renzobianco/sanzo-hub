@@ -5704,3 +5704,15 @@ h2 { letter-spacing: -0.015em; }
 .recorrido-fila:last-child { border-bottom: 0; }
 .recorrido-barra { display: grid; grid-template-columns: minmax(140px, 1fr) 2fr auto; align-items: center; gap: 10px; font-size: 13px; padding: 3px 0; }
 .venta-recorrido { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+
+/* Rachas 🔥 del Inicio */
+.rachas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.racha { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--white); border: 1px solid var(--line); }
+.racha-fuego { font-size: 26px; line-height: 1; }
+.racha.viva .racha-fuego { animation: racha-late 2.4s ease-in-out infinite; }
+.racha.apagada .racha-fuego { filter: grayscale(1); opacity: .6; }
+.racha-num { font: 700 26px/1 var(--font-display, inherit); color: var(--terra); min-width: 1.2em; }
+.racha.apagada .racha-num { color: var(--muted); }
+.racha-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.racha.en-riesgo { border-color: color-mix(in srgb, #d9a441 60%, transparent); }
+@keyframes racha-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12) rotate(-4deg); } }

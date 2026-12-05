@@ -14,6 +14,7 @@ import { MENU_COLORS } from '../lib/menu.js'
 import { ChartsGrid } from './Graficos.jsx'
 import { comisionPedidoMP } from '../lib/rinde.js'
 import MercadoPagoCard from '../components/MercadoPagoCard.jsx'
+import Rachas from '../components/Rachas.jsx'
 import MetricasClave from '../components/MetricasClave.jsx'
 
 // Compras de stock: ya están dentro del costo de cada producto vendido, así que no se
@@ -326,6 +327,8 @@ export default function Dashboard({ navigate }) {
       )}
 
       {show('lineas') && <div style={{ order: orden('lineas') }}><NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} graficos={integrado ? graficosPeriodo(true) : null} antes={antesNeto} ahora={{ ventas: mPer.ventas, neto: mPer.ventas - mPer.costo - mPer.packaging - mPer.comision - mPer.gastosOperativos - pubTotal, cant: mPer.cant }} /></div>}
+
+      {show('rachas') && <div style={{ order: orden('rachas') }}><Rachas tint={tint('rachas')} /></div>}
 
       {metricas && <div style={{ order: orden('metricas') }}><MetricasClave dias={metricas.dias} diasAntes={metricas.antes} titulo={per.titulo + ' (se cambia con los botones de Neto por combo)'} sinAds={adsPer.spend === null && !adsPer.loading} tint={tint('metricas')} /></div>}
 
@@ -684,6 +687,7 @@ const HOME_ITEMS = [
     ['kpi_seguidores', 'Seguidores (Instagram, Facebook y TikTok)'],
   ] },
   { group: 'Bloques', items: [
+    ['rachas', 'Rachas 🔥 (contenido y ventas)'],
     ['metricas', 'Métricas clave (con mini-gráficos)'],
     ['lineas', 'Neto por combo'],
     ['mp', 'Mercado Pago (saldo y liquidaciones)'],
@@ -861,6 +865,7 @@ const KPI_KEYS = HOME_ITEMS[0].items.map(([k]) => k)
 // Bloques que se pueden mover en el Inicio (el gráfico va junto con Últimos movimientos y el dólar).
 const BLOQUES_INICIO = [
   ['kpis', 'Tarjetas de arriba'],
+  ['rachas', 'Rachas 🔥'],
   ['metricas', 'Métricas clave'],
   ['lineas', 'Neto por combo'],
   ['mp', 'Mercado Pago'],
