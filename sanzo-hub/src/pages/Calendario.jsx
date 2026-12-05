@@ -145,7 +145,7 @@ function useBufferScheduling({ updateItem, notify, navigate }) {
 }
 
 export default function Calendario({ navigate }) {
-  const { state, addItem, updateItem, removeItem, notify } = useApp()
+  const { state, addItem, updateItem, removeItem, notify, updateSettings } = useApp()
   const { contentPosts, settings } = state
   const pillars = settings.contentPillars || []
   const cadence = settings.contentCadence || {}
@@ -263,6 +263,10 @@ export default function Calendario({ navigate }) {
             { value: 'list', label: 'Lista' },
           ]}
         />
+        <label className="row small" style={{ gap: 6, cursor: 'pointer' }} title="Lo que esté «Listo para publicar» con archivo se carga solo en Buffer desde 2 días antes, mientras el Hub esté abierto en una compu con la clave de Buffer.">
+          <input type="checkbox" checked={settings.bufferAuto === true} onChange={(e) => updateSettings({ bufferAuto: e.target.checked })} />
+          Programar solo en Buffer
+        </label>
         <button className="btn btn-soft" onClick={() => buf.scheduleWeek(contentPosts, today)} disabled={buf.weekScheduling}>
           <IconSend className={buf.weekScheduling ? 'spin' : ''} /> {buf.weekScheduling ? 'Programando…' : 'Programar semana en Buffer'}
         </button>
