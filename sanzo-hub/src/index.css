@@ -5690,3 +5690,7 @@ h2 { letter-spacing: -0.015em; }
 .mini-stat { background: color-mix(in srgb, var(--white) 60%, transparent); border-radius: 14px; padding: 12px 14px; }
 .mini-stat-label { color: var(--caramel-dark); }
 :root[data-theme='dark'] .mini-stat { background: color-mix(in srgb, var(--white) 75%, transparent); border: 1px solid var(--line); }
+
+/* Neto por combo: comparación con el período anterior */
+.lineas-compara { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--beige-soft) 70%, transparent); }
+.lineas-compara-item { display: inline-flex; align-items: center; gap: 6px; }

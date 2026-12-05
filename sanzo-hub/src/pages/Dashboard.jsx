@@ -85,7 +85,7 @@ export default function Dashboard({ navigate }) {
   const adsOtro = useAdSpend(per.from, hastaHoy, !usaActual && (show('lineas') || show('grafico')))
   const adsPer = usaActual ? ads : adsOtro
   const mPer = useMemo(() => rangeData(per.from, per.to), [sales, expenses, products, settings, pack, state.webOrders, per.from, per.to]) // eslint-disable-line react-hooks/exhaustive-deps
-  const porHora = vista === 'hoy'
+  const porHora = vista === 'hoy' || vista === 'ayer'
   // Alerta: combos que en los últimos 7 días perdieron plata (lo que dejó no alcanzó para su publicidad).
   const desde7 = addDays(today, -6)
   const ads7 = useAdSpend(desde7, today, show('lineas'))
@@ -114,7 +114,7 @@ export default function Dashboard({ navigate }) {
   const trend = useMemo(() => {
     if (porHora) {
       const horas = Array.from({ length: 24 }, (_, h) => ({ date: `${h}`, label: `${String(h).padStart(2, '0')} h`, ventas: 0 }))
-      for (const s of sales) if (s.date === today && delCombo(s)) horas[s.createdAt ? new Date(s.createdAt).getHours() : 12].ventas += saleRevenue(s)
+      for (const s of sales) if (s.date === per.from && delCombo(s)) horas[s.createdAt ? new Date(s.createdAt).getHours() : 12].ventas += saleRevenue(s)
       return horas
     }
     const dias = []
@@ -122,7 +122,7 @@ export default function Dashboard({ navigate }) {
     const idx = new Map(dias.map((x) => [x.date, x]))
     for (const s of sales) if (idx.has(s.date) && delCombo(s)) idx.get(s.date).ventas += saleRevenue(s)
     return dias
-  }, [sales, porHora, per.from, hastaHoy, today, solo, lineaDe]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sales, porHora, per.from, hastaHoy, solo, lineaDe]) // eslint-disable-line react-hooks/exhaustive-deps
   const trendTotal = trend.reduce((a, d) => a + d.ventas, 0)
   // Neto final del período: lo mismo que el Total de Neto por combo (o, con «Solo …», la fila de ese combo).
   const adsLineas = adsPer.spend === null ? {} : adsPorLinea(adsPer.campaigns, mPer.porLinea)
@@ -153,7 +153,14 @@ export default function Dashboard({ navigate }) {
   const antesHasta = addDays(per.from, -1)
   const antesDesde = addDays(per.from, -nDias)
   const conAntes = vista !== 'todo'
-  const adsAntes = useAdSpend(antesDesde, antesHasta, show('metricas') && conAntes)
+  const adsAntes = useAdSpend(antesDesde, antesHasta, (show('metricas') || show('lineas')) && conAntes)
+  // Mismo cálculo que el Total de Neto por combo, para los mismos días justo antes (flechita de comparación).
+  const antesNeto = useMemo(() => {
+    if (!conAntes) return null
+    const r = rangeData(antesDesde, antesHasta)
+    const pub = adsAntes.spend === null ? 0 : publicidadDe(adsAntes)
+    return { desde: antesDesde, hasta: antesHasta, ventas: r.ventas, neto: r.ventas - r.costo - r.packaging - r.comision - r.gastosOperativos - pub, cant: r.cant, sinAds: adsAntes.spend === null }
+  }, [sales, expenses, products, settings, pack, state.webOrders, antesDesde, antesHasta, conAntes, adsAntes]) // eslint-disable-line react-hooks/exhaustive-deps
   const diaMetricas = (d, porDia) => {
     const r = rangeData(d, d)
     return { date: d, ventas: r.ventas, cant: r.cant, aporte: r.ventas - r.costo - r.packaging - r.comision, gastos: r.gastosOperativos, pub: porDia?.[d] || 0 }
@@ -318,7 +325,7 @@ export default function Dashboard({ navigate }) {
         </div>
       )}
 
-      {show('lineas') && <div style={{ order: orden('lineas') }}><NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} graficos={integrado ? graficosPeriodo(true) : null} /></div>}
+      {show('lineas') && <div style={{ order: orden('lineas') }}><NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} graficos={integrado ? graficosPeriodo(true) : null} antes={antesNeto} ahora={{ ventas: mPer.ventas, neto: mPer.ventas - mPer.costo - mPer.packaging - mPer.comision - mPer.gastosOperativos - pubTotal, cant: mPer.cant }} /></div>}
 
       {metricas && <div style={{ order: orden('metricas') }}><MetricasClave dias={metricas.dias} diasAntes={metricas.antes} titulo={per.titulo + ' (se cambia con los botones de Neto por combo)'} sinAds={adsPer.spend === null && !adsPer.loading} tint={tint('metricas')} /></div>}
 
@@ -1095,8 +1102,11 @@ const mesNombre = (k) => MONTHS_ES[Number(k.slice(5, 7)) - 1]
 function periodoDe(mes, vista, today, desde = SANZO_FOUNDED_DATE) {
   const prevMk = prevMonthKey(today)
   const curMk = today.slice(0, 7)
-  const mk = vista === 'hoy' || vista === 'todo' ? curMk : mes === 'actual' ? curMk : prevMk
+  const mk = vista === 'mes' || typeof vista === 'number' ? (mes === 'actual' ? curMk : prevMk) : curMk
   if (vista === 'hoy') return { from: today, to: today, titulo: 'Hoy', mk, curMk, prevMk }
+  if (vista === 'ayer') { const ay = addDays(today, -1); return { from: ay, to: ay, titulo: `Ayer (${fmtDate(ay).slice(0, 5)})`, mk, curMk, prevMk } }
+  const ultimos = { u7: 7, u14: 14, u30: 30 }[vista]
+  if (ultimos) return { from: addDays(today, -(ultimos - 1)), to: today, titulo: `Últimos ${ultimos} días`, mk, curMk, prevMk }
   if (vista === 'todo') return { from: desde, to: today, titulo: `Histórico (desde el ${fmtDate(desde)})`, mk, curMk, prevMk }
   if (vista === 'mes') return { from: `${mk}-01`, to: `${mk}-${dd(lastDayOf(mk))}`, titulo: mk === curMk ? 'Este mes' : `Mes anterior (${mesNombre(mk)})`, mk, curMk, prevMk }
   const w = weekRange(mk, vista)
@@ -1106,12 +1116,23 @@ function periodoDe(mes, vista, today, desde = SANZO_FOUNDED_DATE) {
 /** Publicidad del período: la suma por anuncio (la misma que se reparte por combo), o el total si no vino el detalle. */
 const publicidadDe =(ads) => (ads.spend === null ? 0 : ads.campaigns?.length ? ads.campaigns.reduce((a, c) => a + c.spend, 0) : ads.spend || 0)
 
-function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos }) {
+function Compara({ label, ahora, antes, num }) {
+  const cambio = antes ? ((ahora - antes) / Math.abs(antes)) * 100 : null
+  return (
+    <span className="lineas-compara-item">
+      {label}: <b>{num ? fmtNum(antes) : fmtARS(antes)}</b> → <b>{num ? fmtNum(ahora) : fmtARS(ahora)}</b>
+      {cambio !== null && Math.abs(cambio) >= 0.5 && <span className={`mc-delta ${cambio > 0 ? 'up' : 'down'}`}>{cambio > 0 ? '+' : ''}{fmtDecimal(cambio, 0)}%</span>}
+    </span>
+  )
+}
+
+function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos, antes, ahora }) {
   const { updateSettings } = useApp()
   const { mes, setMes, vista, setVista, titulo, curMk, prevMk, solo, setSolo } = periodo
   const [editPack, setEditPack] = useState(false)
   const mesCap = (k) => mesNombre(k).replace(/^./, (c) => c.toUpperCase())
   const semanaFutura = (i) => mes === 'actual' && weekRange(curMk, i).from > today
+  const mesOSemana = vista === 'mes' || typeof vista === 'number'
 
   const sinAds = ads.spend === null
   const adsByLine = sinAds ? {} : adsPorLinea(ads.campaigns, m.porLinea)
@@ -1152,12 +1173,16 @@ function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos }
             ))}
           </select>
           {chip(vista === 'hoy', () => setVista('hoy'), 'Hoy')}
-          {chip(vista !== 'hoy' && vista !== 'todo' && mes === 'actual', () => { setMes('actual'); if (vista === 'hoy' || vista === 'todo' || semanaFutura(vista)) setVista('mes') }, 'Este mes')}
-          {chip(vista !== 'hoy' && vista !== 'todo' && mes === 'anterior', () => { setMes('anterior'); if (vista === 'hoy' || vista === 'todo') setVista('mes') }, mesCap(prevMk))}
+          {chip(vista === 'ayer', () => setVista('ayer'), 'Ayer')}
+          {chip(vista === 'u7', () => setVista('u7'), '7 días')}
+          {chip(vista === 'u14', () => setVista('u14'), '14 días')}
+          {chip(vista === 'u30', () => setVista('u30'), '30 días')}
+          {chip(mesOSemana && mes === 'actual', () => { setMes('actual'); if (!mesOSemana || semanaFutura(vista)) setVista('mes') }, 'Este mes')}
+          {chip(mesOSemana && mes === 'anterior', () => { setMes('anterior'); if (!mesOSemana) setVista('mes') }, mesCap(prevMk))}
           {chip(vista === 'todo', () => setVista('todo'), 'Histórico')}
           <span style={{ width: 1, alignSelf: 'stretch', background: 'var(--border, #e5ddd3)', margin: '0 4px' }} />
           {ROMANOS.map((r, i) =>
-            chip(vista === i, () => setVista(vista === i ? 'mes' : i), `Sem ${r}`, vista !== 'hoy' && semanaFutura(i)),
+            chip(vista === i, () => { if (!mesOSemana) setMes('actual'); setVista(vista === i ? 'mes' : i) }, `Sem ${r}`, (mesOSemana ? mes === 'actual' : true) && weekRange(curMk, i).from > today),
           )}
           <button className="btn btn-ghost btn-sm" onClick={() => navigate('ads')}>
             Ver Ads <IconChevronRight />
@@ -1197,7 +1222,7 @@ function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos }
             )}
             {!solo && (
             <tr className="lineas-sub">
-              <td>{vista === 'hoy' ? 'Otros gastos de hoy' : vista === 'mes' ? 'Otros gastos del mes' : vista === 'todo' ? 'Otros gastos (todos)' : 'Otros gastos de la semana'}</td>
+              <td>{vista === 'hoy' ? 'Otros gastos de hoy' : vista === 'ayer' ? 'Otros gastos de ayer' : vista === 'mes' ? 'Otros gastos del mes' : vista === 'todo' ? 'Otros gastos (todos)' : typeof vista === 'number' ? 'Otros gastos de la semana' : 'Otros gastos del período'}</td>
               <td colSpan={5} className="small muted">Envíos, apps, comisiones, etc. (sin stock ni packaging, que ya van arriba)</td>
               <td className="num neg">{money(m.gastosOperativos, true)}</td>
             </tr>
@@ -1216,6 +1241,15 @@ function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos }
           </tbody>
         </table>
       </div>
+      {antes && !solo && (antes.ventas > 0 || ahora.ventas > 0) && (
+        <div className="lineas-compara small">
+          <span className="muted">Contra los {fmtDate(antes.desde).slice(0, 5) === fmtDate(antes.hasta).slice(0, 5) ? `del ${fmtDate(antes.desde).slice(0, 5)}` : `días del ${fmtDate(antes.desde).slice(0, 5)} al ${fmtDate(antes.hasta).slice(0, 5)}`}:</span>
+          <Compara label="Ventas" ahora={ahora.ventas} antes={antes.ventas} />
+          <Compara label="Compras" ahora={ahora.cant} antes={antes.cant} num />
+          <Compara label="Neto final" ahora={ahora.neto} antes={antes.neto} />
+          {antes.sinAds && <span className="muted">(sin publicidad del período anterior)</span>}
+        </div>
+      )}
       {graficos}
       {m.envios > 0 && (
         <div className="envios-aparte small" title="Lo que pagaron de envío se le paga al Correo / Fácil Uno: no es venta ni ganancia, por eso no suma arriba.">
