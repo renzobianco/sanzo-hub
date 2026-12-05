@@ -47,7 +47,7 @@ export function Sidebar({ items, current, onNavigate, onEditMenu }) {
 
 // ---------- Estado de sincronización con la base compartida ----------
 function SyncStatus() {
-  const { online, activePartners, currentUser } = useApp()
+  const { state, online, activePartners, currentUser } = useApp()
   const others = activePartners.filter((p) => p !== currentUser)
   return (
     <div className="row" style={{ justifyContent: 'center', gap: 6, padding: '2px 0 8px' }}>
@@ -59,7 +59,22 @@ function SyncStatus() {
         <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'currentColor', display: 'inline-block' }} />
         {online ? 'En vivo' : 'Sin conexión'}
       </span>
-      {online && others.length > 0 && <span className="small muted">· {others.map((o) => (o === 'santino' ? 'Santino' : 'Renzo')).join(', ')} también está</span>}
+      {online && others.length > 0 && (
+        <span className="small muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          ·
+          {others.map((o) => {
+            const p = state.partners[o]
+            const nombre = p?.name || (o === 'santino' ? 'Santino' : 'Renzo')
+            return (
+              <span key={o} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }} title={`${nombre} también está en el Hub`}>
+                <Avatar src={p?.photo} name={nombre} size={20} />
+                {nombre}
+              </span>
+            )
+          })}
+          también está
+        </span>
+      )}
     </div>
   )
 }
@@ -194,7 +209,7 @@ export function TopBar({ title, accent }) {
       <Modal open={menu} onClose={() => setMenu(false)} title={partner ? `Hola, ${partner.name}` : 'Sanzo Hub'} subtitle="Tu perfil, backups y ajustes generales" size="narrow">
         {partner && (
           <div className="row" style={{ gap: 16, marginBottom: 18 }}>
-            <ImageUpload value={partner.photo} onChange={(v) => setPartnerPhoto(user, v)} shape="round" size={84} text="Tu foto" maxSize={400} />
+            <ImageUpload value={partner.photo} onChange={(v) => setPartnerPhoto(user, v)} shape="round" size={84} text="Tu foto" maxSize={400} canClear={false} />
             <div>
               <div className="strong" style={{ fontSize: 17 }}>
                 {partner.name}
@@ -323,7 +338,7 @@ export function UserPicker() {
         <div className="options">
           {Object.entries(state.partners).map(([key, p]) => (
             <div key={key} className="user-option" onClick={() => setCurrentUser(key)}>
-              <ImageUpload value={p.photo} onChange={(v) => setPartnerPhoto(key, v)} shape="round" size={110} text="Subí tu foto" maxSize={400} />
+              <ImageUpload value={p.photo} onChange={(v) => setPartnerPhoto(key, v)} shape="round" size={110} text="Subí tu foto" maxSize={400} canClear={false} />
               <div className="name">{p.name}</div>
               <button className="btn btn-primary btn-sm">Entrar</button>
             </div>
