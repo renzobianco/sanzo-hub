@@ -19,7 +19,8 @@ async function saldo() {
     const b = await mp(`/users/${yo.id}/mercadopago_account/balance`)
     const n = (v) => (v === undefined || v === null ? null : Number(v))
     return { disponible: n(b.available_balance), noDisponible: n(b.unavailable_balance), total: n(b.total_amount) }
-  } catch {
+  } catch (e) {
+    console.error('mp saldo() falló:', e.message)
     return null
   }
 }
