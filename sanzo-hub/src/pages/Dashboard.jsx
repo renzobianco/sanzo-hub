@@ -818,10 +818,11 @@ function ComentariosIG() {
     const min = Math.round((Date.now() - Date.parse(f)) / 60000)
     return min < 60 ? `hace ${Math.max(1, min)} min` : min < 1440 ? `hace ${Math.round(min / 60)} h` : `hace ${Math.round(min / 1440)} d`
   }
+  // Avisos cortos: el detalle técnico queda en el title.
   const avisos = [
-    meta?.error && `Instagram y Facebook: ${meta.error}`,
-    meta?.errorFacebook && `Facebook: ${meta.errorFacebook}`,
-    ml?.error && `Mercado Libre: ${ml.error}`,
+    meta?.error && ['Instagram y Facebook: no se pudieron leer', meta.error],
+    meta?.errorFacebook && [/permission|permiso/i.test(meta.errorFacebook) ? 'Facebook: falta un permiso de Meta para leer comentarios' : 'Facebook: no se pudo leer', meta.errorFacebook],
+    ml?.error && [/configurar/i.test(ml.error) ? 'Mercado Libre: todavía no está conectado' : 'Mercado Libre: no se pudo leer', ml.error],
   ].filter(Boolean)
   return (
     <div className="seg-coments">
@@ -857,8 +858,8 @@ function ComentariosIG() {
         <a href="https://www.tiktok.com/messages" target="_blank" rel="noreferrer">Ver TikTok ↗</a>
         <span> (TikTok no deja traer comentarios al hub)</span>
       </div>
-      {avisos.map((a) => (
-        <span key={a} className="muted small">No se pudo leer {a}</span>
+      {avisos.map(([txt, det]) => (
+        <span key={txt} className="muted small" title={det}>{txt}</span>
       ))}
     </div>
   )
