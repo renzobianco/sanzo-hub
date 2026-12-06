@@ -912,7 +912,13 @@ export const transferencia = {
 export const efectivo = {
   activo: true,
   titulo: "Efectivo al retirar",
-  bajada: "Pagás cuando lo retirás",
+  /** Santino (2026-12-06): la opción se ve siempre (no solo después de elegir retiro); al tocarla, la entrega pasa a retiro. */
+  bajada: "Lo retirás gratis en CABA y pagás ahí",
+  /** Aviso en la ficha y el cartel de la chapita (Santino, 2026-12-06: "que se pueda pagar con efectivo las chapitas y su promoción"). */
+  chapita: {
+    titulo: "También en efectivo",
+    texto: "Retirala gratis en CABA y pagás ahí. El 3x2 vale igual.",
+  },
 };
 
 export const ofertaChapita = {

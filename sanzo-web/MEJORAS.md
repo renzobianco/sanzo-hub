@@ -512,3 +512,10 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - Al elegir el talle del kit, el personalizador se abre solo (antes dependía de que vieran ese link). Si no quieren personalizar nada, "Continuar sin personalizar" bien visible al lado de la X (y como primera línea completa en el celu). No se vuelve a abrir solo si lo cierran y cambian de talle de nuevo.
 - Ninguna pieza viene tildada de entrada (antes el arnés arrancaba elegido solo): las eligen ellos tocando el chip de cada una. Si no tocan ninguna, el botón de abajo pasa a decir "Continuar sin personalizar" en vez de "Siguiente" (que antes quedaba dando vueltas sin avanzar a nada).
 - Probado a 390px y con build (`npm run build`) limpio; el resto del flujo (chapita al comprar, carrito, checkout) sin cambios.
+
+## 2026-12-06 — Efectivo siempre a la vista, también para chapitas (Santino)
+
+- "Efectivo al retirar" aparece en "Elegí tu medio de pago" desde el principio (antes solo después de elegir "Retiro en persona", más abajo, y no se veía). Se ofrece si se puede retirar (zona AMBA o todavía sin zona).
+- Al tocarlo, la entrega pasa sola a "Retiro gratis en CABA"; si después elige envío por Correo, vuelve a Mercado Pago. El monto de la opción va sin envío.
+- Sigue sin ofrecerse si hay algo con parche personalizado (kits, combos). Las chapitas grabadas sí se pueden pagar en efectivo, con su 3x2 (Santino: "en chapitas nos lo podemos permitir").
+- Ficha y cartel de la chapita: recuadro "También en efectivo" debajo de la garantía (`efectivo.chapita` en data/products.ts).
