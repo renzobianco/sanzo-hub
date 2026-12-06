@@ -188,6 +188,7 @@ const FUENTES = {
 const LS_GENERO = 'sanzo_musica_genero'
 const LS_ESCUCHAR = 'sanzo_musica_escuchar_otro'
 const LS_VOLUMEN = 'sanzo_musica_volumen'
+const LS_MUTE = 'sanzo_musica_mute'
 const volGuardado = Number(localStorage.getItem(LS_VOLUMEN))
 
 // ---------- Estado compartido del reproductor (uno solo para toda la app) ----------
@@ -200,6 +201,7 @@ let st = {
   de: null, // nombre del socio que lo puso, si vino de la otra compu
   escuchar: localStorage.getItem(LS_ESCUCHAR) !== '0',
   volumen: Number.isFinite(volGuardado) && localStorage.getItem(LS_VOLUMEN) !== null ? volGuardado : 70, // 0 a 100, por compu
+  mute: localStorage.getItem(LS_MUTE) === '1', // silenciado con el parlantito, por compu
 }
 const oyentes = new Set()
 const set = (patch) => {
@@ -212,20 +214,54 @@ const suscribir = (fn) => {
 }
 const useMusica = () => useSyncExternalStore(suscribir, () => st)
 
-let publicar = () => {} // lo engancha MusicaSync: guarda en la base para el otro socio
+let publicarAhora = () => {} // lo engancha MusicaSync: guarda en la base para el otro socio
+// Se guarda un toque después, así el botón responde al instante y la base no frena la pantalla.
+let publicarTimer = null
+const publicar = (x) => {
+  clearTimeout(publicarTimer)
+  publicarTimer = setTimeout(() => publicarAhora(x), 250)
+}
 let player = null
 let playerListo = null
 let tituloTimer = null
 let bloqueoTimer = null
 
 let volTimer = null
+let volFrame = 0
+let volChequeo = null
 
-// En 0 se silencia del todo (mute), no solo volumen 0.
+// La barrita va de 0 a 100 como la oye el oído: YouTube es muy fuerte abajo, así que se usa una curva.
+const volumenYoutube = () => (st.mute || st.volumen === 0 ? 0 : Math.max(1, Math.round((st.volumen / 100) ** 2 * 100)))
+
+// Silenciado o en 0 = mute de verdad. Se vuelve a aplicar cada vez que YouTube cambia de estado
+// (al cargar o arrancar un video YouTube a veces ignora lo que se le dijo antes) y se verifica al ratito.
 function aplicarVolumen() {
   if (!player?.setVolume) return
-  player.setVolume(st.volumen)
-  if (st.volumen === 0) player.mute()
-  else player.unMute()
+  const v = volumenYoutube()
+  try {
+    if (v === 0) {
+      player.mute()
+      player.setVolume(0)
+    } else {
+      player.setVolume(v)
+      player.unMute()
+    }
+  } catch {
+    return
+  }
+  clearTimeout(volChequeo)
+  volChequeo = setTimeout(() => {
+    const quiereMute = volumenYoutube() === 0
+    if (player?.isMuted && player.isMuted() !== quiereMute) aplicarVolumen()
+  }, 400)
+}
+// Mientras se arrastra la barrita se manda como mucho un cambio por cuadro (no se traba).
+function aplicarVolumenPronto() {
+  if (volFrame) return
+  volFrame = requestAnimationFrame(() => {
+    volFrame = 0
+    aplicarVolumen()
+  })
 }
 
 const setsDe = (g) => FUENTES[g].sets
@@ -271,6 +307,7 @@ function conPlayer() {
               },
               onStateChange: (e) => {
                 const S = window.YT.PlayerState
+                aplicarVolumen()
                 if (e.data === S.PLAYING) {
                   clearTimeout(bloqueoTimer)
                   set({ estado: 'sonando' })
@@ -352,8 +389,9 @@ const acciones = {
       return
     }
     if (st.setId && setActual() && player && st.estado !== 'bloqueado') {
+      set({ estado: 'sonando', de: null }) // se ve al instante; YouTube confirma enseguida
+      aplicarVolumen()
       player.playVideo()
-      set({ de: null })
       publicar({ sonando: true, genero: st.genero, setId: st.setId, t: posicion() })
       return
     }
@@ -381,12 +419,21 @@ const acciones = {
   siguiente: () => siguiente({ compartir: true }),
   volumen(v) {
     const vol = Math.max(0, Math.min(100, Math.round(v)))
-    if (vol === st.volumen) return
-    set({ volumen: vol })
-    aplicarVolumen()
+    if (vol === st.volumen && !st.mute) return
+    if (st.mute) localStorage.setItem(LS_MUTE, '0')
+    set({ volumen: vol, mute: false })
+    aplicarVolumenPronto()
     // Se guarda un ratito después de soltar, no en cada movimiento de la barrita.
     clearTimeout(volTimer)
     volTimer = setTimeout(() => localStorage.setItem(LS_VOLUMEN, String(vol)), 300)
+  },
+  silenciar() {
+    const mute = !(st.mute || st.volumen === 0)
+    localStorage.setItem(LS_MUTE, mute ? '1' : '0')
+    // Si estaba en 0 y se toca el parlantito, vuelve a un volumen que se oiga.
+    if (!mute && st.volumen === 0) set({ volumen: 50 })
+    set({ mute })
+    aplicarVolumen()
   },
   escuchar(on) {
     localStorage.setItem(LS_ESCUCHAR, on ? '1' : '0')
@@ -402,9 +449,9 @@ export function MusicaSync() {
   const visto = useRef(m?.at || null) // lo que ya estaba al abrir el hub no se reproduce solo
 
   useEffect(() => {
-    publicar = (x) => updateSettings({ musica: { ...x, por: currentUser, at: new Date().toISOString() } })
+    publicarAhora = (x) => updateSettings({ musica: { ...x, por: currentUser, at: new Date().toISOString() } })
     return () => {
-      publicar = () => {}
+      publicarAhora = () => {}
     }
   }, [updateSettings, currentUser])
 
@@ -490,6 +537,12 @@ export default function Musica() {
   const [menu, setMenu] = useState(null) // null | 'generos' | 'sets'
   const cajaRef = useRef(null)
 
+  // El reproductor de YouTube se prepara apenas se abre el Inicio, así el primer play es inmediato.
+  useEffect(() => {
+    const id = (window.requestIdleCallback || setTimeout)(() => conPlayer(), 1500)
+    return () => (window.cancelIdleCallback || clearTimeout)(id)
+  }, [])
+
   useEffect(() => {
     if (!menu) return
     const cerrar = (e) => !cajaRef.current?.contains(e.target) && setMenu(null)
@@ -498,6 +551,7 @@ export default function Musica() {
   }, [menu])
 
   const sonando = m.estado === 'sonando' || m.estado === 'cargando'
+  const silenciado = m.mute || m.volumen === 0
   const actual = FUENTES[m.genero].sets.find((x) => x.id === m.setId)
   const sub =
     m.estado === 'error'
@@ -530,16 +584,28 @@ export default function Musica() {
           {sub}
         </div>
       </div>
-      <button
-        type="button"
-        className="musica-sig"
-        onClick={() => setMenu((x) => (x === 'volumen' ? null : 'volumen'))}
-        onWheel={(e) => acciones.volumen(m.volumen + (e.deltaY < 0 ? 5 : -5))}
-        title={`Volumen ${m.volumen}% (también con la ruedita)`}
-        aria-label="Volumen"
-      >
-        <IconVolumen nivel={m.volumen} width={16} height={16} />
-      </button>
+      <div className="musica-vol" onWheel={(e) => acciones.volumen((m.mute ? 0 : m.volumen) + (e.deltaY < 0 ? 5 : -5))}>
+        <button
+          type="button"
+          className="musica-sig"
+          onClick={acciones.silenciar}
+          title={silenciado ? 'Activar sonido' : `Silenciar (volumen ${m.volumen}%)`}
+          aria-label={silenciado ? 'Activar sonido' : 'Silenciar'}
+        >
+          <IconVolumen nivel={silenciado ? 0 : m.volumen} width={16} height={16} />
+        </button>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value={silenciado ? 0 : m.volumen}
+          onChange={(e) => acciones.volumen(Number(e.target.value))}
+          title={`Volumen ${silenciado ? 0 : m.volumen}%`}
+          aria-label="Volumen"
+          style={{ '--vol': `${silenciado ? 0 : m.volumen}%` }}
+        />
+      </div>
       <button type="button" className="musica-sig" onClick={() => setMenu((x) => (x === 'sets' ? null : 'sets'))} title="Elegir set" aria-label="Elegir set">
         <IconLista width={15} height={15} />
       </button>
@@ -547,12 +613,6 @@ export default function Musica() {
         <button type="button" className="musica-sig" onClick={acciones.siguiente} title="Otro set" aria-label="Otro set">
           <IconSiguiente width={14} height={14} />
         </button>
-      )}
-      {menu === 'volumen' && (
-        <div className="musica-lista musica-volumen">
-          <div className="musica-lista-titulo">Volumen · {m.volumen}%</div>
-          <input type="range" min="0" max="100" step="1" value={m.volumen} onChange={(e) => acciones.volumen(Number(e.target.value))} aria-label="Volumen" />
-        </div>
       )}
       {menu === 'generos' && (
         <div className="musica-lista">
