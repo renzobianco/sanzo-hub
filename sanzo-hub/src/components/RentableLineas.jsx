@@ -37,6 +37,34 @@ export default function RentableLineas({ ads, range, compacto = false }) {
                 ? ['Justo', 'amarillo', 'Gana, pero poco por venta. Mantener.']
                 : ['Pierde plata', 'rojo', 'Cada compra cuesta más de lo que deja.']
         const pos = l.cpa === null ? 0 : Math.min(100, (l.cpa / (techo * 1.5 || 1)) * 100)
+        const barra = (
+          <div className="rentable-barra" title="Verde: ideal · Amarillo: justo · Rojo: pierde">
+            <span style={{ width: `${(0.7 / 1.5) * 100}%` }} className="z-verde" />
+            <span style={{ width: `${(0.3 / 1.5) * 100}%` }} className="z-amarillo" />
+            <span style={{ width: `${(0.5 / 1.5) * 100}%` }} className="z-rojo" />
+            {l.cpa !== null && <i style={{ left: `${pos}%` }} />}
+          </div>
+        )
+        // Versión chica para el Inicio: 3 renglones, el resto en el globito.
+        if (compacto)
+          return (
+            <div
+              key={l.key}
+              className="rentable-mini"
+              title={`${fmtNum(l.sales)} ${l.sales === 1 ? 'compra' : 'compras'} · ${plata(l.spend)} gastado. ${estado[2]}${l.sales > 0 ? ` ${ganancia >= 0 ? 'Ganancia' : 'Pérdida'} del período: ${plata(Math.abs(ganancia))}` : ''}`}
+            >
+              <div className="rentable-mini-fila">
+                <span className="strong">{l.label}</span>
+                <span className="rentable-mini-cpa">{l.cpa === null ? '—' : plata(l.cpa)}<span className="muted"> c/compra</span></span>
+                <span className={`rentable-estado ${estado[1]}`}>{estado[0]}</span>
+              </div>
+              {barra}
+              <div className="rentable-mini-lim muted">
+                <span>Ideal {plata(ideal)}</span>
+                <span>Máx {plata(techo)}</span>
+              </div>
+            </div>
+          )
         return (
           <div key={l.key} className={`rentable-linea ${estado[1]}`}>
             <div className="row between">
@@ -47,12 +75,7 @@ export default function RentableLineas({ ads, range, compacto = false }) {
               {l.cpa === null ? '—' : plata(l.cpa)}
               <span className="muted small"> por compra · {fmtNum(l.sales)} {l.sales === 1 ? 'compra' : 'compras'} · {plata(l.spend)} gastado</span>
             </div>
-            <div className="rentable-barra" title="Verde: ideal · Amarillo: justo · Rojo: pierde">
-              <span style={{ width: `${(0.7 / 1.5) * 100}%` }} className="z-verde" />
-              <span style={{ width: `${(0.3 / 1.5) * 100}%` }} className="z-amarillo" />
-              <span style={{ width: `${(0.5 / 1.5) * 100}%` }} className="z-rojo" />
-              {l.cpa !== null && <i style={{ left: `${pos}%` }} />}
-            </div>
+            {barra}
             <div className="rentable-limites small">
               <span>Ideal: hasta <b>{plata(ideal)}</b></span>
               <span>Máximo: <b>{plata(techo)}</b></span>

@@ -813,7 +813,7 @@ function ComentariosIG() {
   }, [meta, ml])
   const cargando = meta === null || ml === null
   const pendientes = lista.filter((c) => !c.respondido).length
-  const ver = todos ? lista : lista.slice(0, 4)
+  const ver = todos ? lista : lista.slice(0, 2)
   const hace = (f) => {
     const min = Math.round((Date.now() - Date.parse(f)) / 60000)
     return min < 60 ? `hace ${Math.max(1, min)} min` : min < 1440 ? `hace ${Math.round(min / 60)} h` : `hace ${Math.round(min / 1440)} d`
@@ -849,18 +849,15 @@ function ComentariosIG() {
           </span>
         </a>
       ))}
-      {lista.length > 4 && (
+      {lista.length > 2 && (
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTodos(!todos)}>
           {todos ? 'Ver menos' : `Ver los ${lista.length}`}
         </button>
       )}
-      <div className="seg-coment-pie small muted">
-        <a href="https://www.tiktok.com/messages" target="_blank" rel="noreferrer">Ver TikTok ↗</a>
-        <span> (TikTok no deja traer comentarios al hub)</span>
+      <div className="seg-coment-pie small muted" title={avisos.map(([, det]) => det).join('\n')}>
+        {avisos.length > 0 && <span>Sin conectar: {avisos.map(([txt]) => txt.split(':')[0]).join(', ')} · </span>}
+        <a href="https://www.tiktok.com/messages" target="_blank" rel="noreferrer">TikTok ↗</a>
       </div>
-      {avisos.map(([txt, det]) => (
-        <span key={txt} className="muted small" title={det}>{txt}</span>
-      ))}
     </div>
   )
 }
