@@ -6110,3 +6110,294 @@ h2 { letter-spacing: -0.015em; }
 .seg-coments { margin-top: 10px; padding-top: 10px; gap: 6px; }
 /* Marcador de la barra de ¿Es rentable?: siempre blanco con borde oscuro, se ve en claro y en oscuro */
 .rentable-barra > i { background: #fff; box-shadow: 0 0 0 2px #2a201a, 0 1px 4px rgba(0,0,0,.5); width: 5px; margin-left: -2.5px; }
+
+/* ==========================================================================
+   Llamada (sala de voz tipo Discord)
+   ========================================================================== */
+.llamada-mini {
+  /* Pegado abajo del menú aunque el menú sea largo (como el panel de voz de Discord). */
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--beige-soft);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.llamada-mini-info {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.llamada-mini-titulo {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.llamada-mini-titulo.ok {
+  color: var(--green);
+}
+.llamada-mini-cabezas {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.llamada-mini-cabeza {
+  position: relative;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px transparent;
+  transition: box-shadow 0.15s;
+}
+.llamada-mini-cabeza.hablando {
+  box-shadow: 0 0 0 2px var(--green);
+}
+.llamada-mini-mute {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 14px;
+  height: 14px;
+  padding: 1px;
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--terra);
+}
+.llamada-mini-botones {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.llamada-btn {
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  border-radius: 10px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  font: inherit;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.llamada-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.llamada-btn:hover {
+  border-color: var(--caramel);
+}
+.llamada-btn.apagado {
+  color: var(--terra);
+  background: var(--terra-soft);
+  border-color: transparent;
+}
+.llamada-btn.activo {
+  color: #fff;
+  background: var(--green);
+  border-color: transparent;
+}
+.llamada-btn.colgar {
+  color: #fff;
+  background: var(--terra);
+  border-color: transparent;
+}
+.llamada-btn.colgar:hover {
+  filter: brightness(1.08);
+}
+.llamada-btn.grande {
+  height: 46px;
+  padding: 0 18px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.llamada-sala {
+  padding: 22px;
+}
+.llamada-sala-titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 700;
+  font-size: 16px;
+  margin-bottom: 18px;
+}
+.llamada-vacia {
+  padding: 40px 0;
+  text-align: center;
+}
+.llamada-personas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+}
+.llamada-persona {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--cream);
+  padding: 20px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.llamada-persona-foto {
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px transparent;
+  transition: box-shadow 0.12s;
+}
+.llamada-persona.hablando {
+  border-color: var(--green);
+}
+.llamada-persona.hablando .llamada-persona-foto {
+  box-shadow: 0 0 0 3px var(--green), 0 0 18px rgba(107, 143, 94, 0.55);
+}
+.llamada-persona-nombre {
+  font-weight: 700;
+}
+.llamada-persona-estado {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  color: var(--ink-soft);
+}
+.llamada-persona-estado svg {
+  width: 17px;
+  height: 17px;
+}
+.llamada-persona-estado .rojo {
+  color: var(--terra);
+}
+.llamada-chip {
+  background: var(--terra);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.llamada-volumen {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  color: var(--muted);
+}
+.llamada-volumen svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.llamada-volumen input {
+  width: 100%;
+  accent-color: var(--caramel);
+}
+.llamada-afuera {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.llamada-afuera-quien {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.llamada-error {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--terra-soft);
+  color: var(--terra);
+}
+.llamada-controles {
+  margin-top: 22px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.llamada-entrar {
+  height: 46px;
+  padding: 0 26px;
+  font-size: 15px;
+}
+.llamada-pie {
+  margin-top: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.llamada-mic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.llamada-mic select {
+  max-width: 280px;
+}
+.llamada-pantallas {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.llamada-pantallas.dos {
+  grid-template-columns: 1fr 1fr;
+}
+.llamada-pantalla {
+  position: relative;
+  background: #111;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+.llamada-pantalla-video {
+  display: block;
+  width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+  background: #111;
+}
+.llamada-pantalla:fullscreen .llamada-pantalla-video {
+  max-height: none;
+  height: 100%;
+}
+.llamada-pantalla-barra {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.llamada-pantalla-barra span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.llamada-pantalla-barra svg {
+  width: 16px;
+  height: 16px;
+}
+.llamada-pantalla:fullscreen .llamada-pantalla-barra {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}

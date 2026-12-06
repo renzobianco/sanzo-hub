@@ -364,3 +364,45 @@ export function BrandMark({ size = 44, ...props }) {
     </svg>
   )
 }
+
+// ---------- Llamada ----------
+export const IconMic = make(
+  <>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+  </>,
+)
+export const IconMicOff = make(
+  <>
+    <path d="M15 9.5V6a3 3 0 0 0-5.8-1" />
+    <path d="M9 9v2a3 3 0 0 0 4.6 2.5" />
+    <path d="M5 11a7 7 0 0 0 11.3 5.5M19 11a7 7 0 0 1-.6 2.8M12 18v3M4 4l16 16" />
+  </>,
+)
+export const IconHeadphones = make(
+  <>
+    <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+    <rect x="3" y="14" width="5" height="7" rx="2" />
+    <rect x="16" y="14" width="5" height="7" rx="2" />
+  </>,
+)
+export const IconHeadphonesOff = make(
+  <>
+    <path d="M4 15v-3a8 8 0 0 1 12.5-6.6M19.4 9A8 8 0 0 1 20 12v3" />
+    <rect x="3" y="14" width="5" height="7" rx="2" />
+    <rect x="16" y="14" width="5" height="7" rx="2" />
+    <path d="M3 3l18 18" />
+  </>,
+)
+export const IconScreen = make(
+  <>
+    <rect x="3" y="4" width="18" height="12" rx="2" />
+    <path d="M8 20h8M12 16v4" />
+  </>,
+)
+export const IconPhoneOff = make(
+  <>
+    <path d="M3 13.5c5-4.5 13-4.5 18 0l-2 3-3.5-1.2V13a10 10 0 0 0-7 0v2.3L5 16.5Z" />
+  </>,
+)
+export const IconExpand = make(<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />)

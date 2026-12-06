@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import { AppProvider } from './context/AppContext.jsx'
+import { LlamadaProvider } from './components/Llamada.jsx'
 import './index.css'
 import { iniciarTema } from './lib/tema.js'
 
@@ -10,7 +11,9 @@ iniciarTema()
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <AppProvider>
-      <App />
+      <LlamadaProvider>
+        <App />
+      </LlamadaProvider>
     </AppProvider>
   </React.StrictMode>,
 )
