@@ -6401,3 +6401,83 @@ h2 { letter-spacing: -0.015em; }
   right: 0;
   bottom: 0;
 }
+
+/* Controles flotantes sobre la transmisión (estilo Discord) */
+.llamada-flotante {
+  position: absolute;
+  left: 50%;
+  bottom: 52px;
+  transform: translate(-50%, 8px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s, transform 0.18s;
+  z-index: 2;
+}
+.llamada-pantalla:hover .llamada-flotante,
+.llamada-pantalla:focus-within .llamada-flotante {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.llamada-pantalla.quieto .llamada-flotante,
+.llamada-pantalla.quieto .llamada-pantalla-barra {
+  opacity: 0;
+  pointer-events: none;
+}
+.llamada-pantalla.quieto {
+  cursor: none;
+}
+.llamada-pantalla-barra {
+  transition: opacity 0.18s;
+}
+.llamada-pantalla:fullscreen .llamada-flotante {
+  bottom: 64px;
+}
+.llamada-flotante-grupo {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  background: rgba(20, 20, 22, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  backdrop-filter: blur(6px);
+}
+.llamada-flotante-btn {
+  width: 44px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.llamada-flotante-btn svg {
+  width: 20px;
+  height: 20px;
+}
+.llamada-flotante-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.llamada-flotante-btn.apagado {
+  color: #ff6b6b;
+}
+.llamada-flotante-btn.activo {
+  background: rgba(46, 160, 67, 0.25);
+  color: #4ade80;
+}
+.llamada-flotante-btn.colgar {
+  width: 60px;
+  height: 52px;
+  border-radius: 14px;
+  background: #da373c;
+}
+.llamada-flotante-btn.colgar:hover {
+  background: #c22f34;
+}

@@ -14,8 +14,68 @@ function Video({ stream, className }) {
   return <video ref={ref} className={className} autoPlay playsInline muted />
 }
 
+// Controles de la llamada encima de la transmisión (como en Discord): aparecen al mover el mouse.
+function ControlesTransmision({ enCompleta, onCompleta }) {
+  const { enLlamada, muteado, ensordecido, alternarMute, alternarEnsordecer, compartirPantalla, compartiendo, salir } = useLlamada()
+  const parar = (fn) => (e) => {
+    e.stopPropagation()
+    fn()
+  }
+  return (
+    <div className="llamada-flotante" onDoubleClick={(e) => e.stopPropagation()}>
+      {enLlamada && (
+        <>
+          <div className="llamada-flotante-grupo">
+            <button type="button" className={`llamada-flotante-btn ${muteado ? 'apagado' : ''}`} onClick={parar(alternarMute)} title={muteado ? 'Activar micrófono (Ctrl+Shift+M)' : 'Mutearte (Ctrl+Shift+M)'}>
+              {muteado ? <IconMicOff /> : <IconMic />}
+            </button>
+            <button type="button" className={`llamada-flotante-btn ${ensordecido ? 'apagado' : ''}`} onClick={parar(alternarEnsordecer)} title={ensordecido ? 'Volver a escuchar' : 'Ensordecer'}>
+              {ensordecido ? <IconHeadphonesOff /> : <IconHeadphones />}
+            </button>
+          </div>
+          <div className="llamada-flotante-grupo">
+            <button type="button" className={`llamada-flotante-btn ${compartiendo ? 'activo' : ''}`} onClick={parar(compartirPantalla)} title={compartiendo ? 'Dejar de compartir' : 'Compartir pantalla'}>
+              <IconScreen />
+            </button>
+            <button type="button" className="llamada-flotante-btn" onClick={parar(onCompleta)} title={enCompleta ? 'Salir de pantalla completa' : 'Pantalla completa'}>
+              <IconExpand />
+            </button>
+          </div>
+          <button type="button" className="llamada-flotante-btn colgar" onClick={parar(salir)} title="Salir de la llamada">
+            <IconPhoneOff />
+          </button>
+        </>
+      )}
+      {!enLlamada && (
+        <div className="llamada-flotante-grupo">
+          <button type="button" className="llamada-flotante-btn" onClick={parar(onCompleta)} title={enCompleta ? 'Salir de pantalla completa' : 'Pantalla completa'}>
+            <IconExpand />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Pantalla({ p }) {
   const caja = useRef(null)
+  const [enCompleta, setEnCompleta] = useState(false)
+  const [quieto, setQuieto] = useState(false)
+  const timer = useRef(null)
+  useEffect(() => {
+    const cambio = () => setEnCompleta(document.fullscreenElement === caja.current)
+    document.addEventListener('fullscreenchange', cambio)
+    return () => {
+      document.removeEventListener('fullscreenchange', cambio)
+      clearTimeout(timer.current)
+    }
+  }, [])
+  // En pantalla completa los controles se esconden si el mouse queda quieto.
+  const mover = () => {
+    setQuieto(false)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setQuieto(true), 2500)
+  }
   const completa = () => {
     const el = caja.current
     if (!el) return
@@ -23,8 +83,9 @@ function Pantalla({ p }) {
     else el.requestFullscreen?.()
   }
   return (
-    <div className="llamada-pantalla" ref={caja} onDoubleClick={completa}>
+    <div className={`llamada-pantalla ${quieto && enCompleta ? 'quieto' : ''}`} ref={caja} onDoubleClick={completa} onMouseMove={mover}>
       <Video stream={p.pantalla} className="llamada-pantalla-video" />
+      <ControlesTransmision enCompleta={enCompleta} onCompleta={completa} />
       <div className="llamada-pantalla-barra">
         <span>
           <IconScreen /> {p.yo ? 'Estás compartiendo tu pantalla' : `Pantalla de ${p.nombre}`}
