@@ -539,8 +539,8 @@ export default function Musica() {
 
   // El reproductor de YouTube se prepara apenas se abre el Inicio, así el primer play es inmediato.
   useEffect(() => {
-    const id = (window.requestIdleCallback || setTimeout)(() => conPlayer(), 1500)
-    return () => (window.cancelIdleCallback || clearTimeout)(id)
+    const id = setTimeout(() => conPlayer(), 1500)
+    return () => clearTimeout(id)
   }, [])
 
   useEffect(() => {
