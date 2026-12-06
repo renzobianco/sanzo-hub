@@ -6,7 +6,7 @@ import { ImageUpload } from '../components/ui/ImageUpload.jsx'
 import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } from '../components/ui/Primitives.jsx'
 import { ExchangeRate, DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
 import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff, IconX, IconChevronDown, IconUsers } from '../components/ui/Icons.jsx'
-import { fmtARS, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween, addDays } from '../utils/format.js'
+import { fmtARS, fmtAxis, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween, addDays } from '../utils/format.js'
 import { sumExpenses, sumUnits, inRange, recovery, countPurchases, saleTotal, saleRevenue, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey, costosPorFecha } from '../utils/calc.js'
 import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
 import { fetchMeta, summarize } from '../lib/meta.js'
@@ -136,6 +136,9 @@ export default function Dashboard({ navigate }) {
   }, [sales, porHora, per.from, hastaHoy, solo, lineaDe]) // eslint-disable-line react-hooks/exhaustive-deps
   const trendTotal = trend.reduce((a, d) => a + d.ventas, 0)
   const trendCantidad = trend.reduce((a, d) => a + d.cantidad, 0)
+  const cantMax = Math.max(0, ...trend.map((d) => d.cantidad))
+  const cantPaso = Math.max(1, Math.ceil(cantMax / 3))
+  const cantTicks = Array.from({ length: Math.floor(cantMax / cantPaso) + 1 }, (_, i) => i * cantPaso)
   // Neto final del período: lo mismo que el Total de Neto por combo (o, con «Solo …», la fila de ese combo).
   const adsLineas = adsPer.spend === null ? {} : adsPorLinea(adsPer.campaigns, mPer.porLinea)
   const pubTotal = publicidadDe(adsPer)
@@ -227,9 +230,10 @@ export default function Dashboard({ navigate }) {
                     </linearGradient>
                   </defs>
                   <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={porHora ? 3 : trend.length > 10 ? 4 : 0} />
-                  <YAxis yAxisId="plata" hide />
-                  {/* Cantidad de ventas en otro eje: barritas abajo, que no tapan la curva de plata. */}
-                  <YAxis yAxisId="cant" hide allowDecimals={false} domain={[0, (max) => Math.max(1, max) * 2.2]} />
+                  <YAxis yAxisId="plata" width={62} tickFormatter={fmtAxis} tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} tickCount={4} />
+                  {/* Cantidad de ventas en otro eje (a la derecha): barritas abajo, que no tapan la curva de plata.
+                      El eje llega hasta 2,2 veces el máximo para que las barras queden bajas; los números solo van hasta el máximo. */}
+                  <YAxis yAxisId="cant" orientation="right" width={34} allowDecimals={false} domain={[0, Math.max(1, cantMax) * 2.2]} ticks={cantTicks} tickFormatter={(v) => `${v} v`} tick={{ fontSize: 11, fill: '#6fa8dc' }} axisLine={false} tickLine={false} />
                   <Tooltip content={<ChartTooltip formatter={(v, name) => (name === 'Cantidad' ? `${v} ${v === 1 ? 'venta' : 'ventas'}` : fmtARS(v))} />} cursor={{ stroke: '#D5B9A2' }} />
                   <Bar yAxisId="cant" dataKey="cantidad" name="Cantidad" fill="#6fa8dc" fillOpacity={0.55} radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false} />
                   <Area yAxisId="plata" type="monotone" dataKey="ventas" name="Ventas" stroke="#956037" strokeWidth={2.2} fill="url(#gCaramel)" dot={false} activeDot={{ r: 5, fill: '#956037', stroke: '#fff', strokeWidth: 2 }} />
@@ -252,7 +256,7 @@ export default function Dashboard({ navigate }) {
                 <ResponsiveContainer>
                   <BarChart data={netoDiario} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
                     <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={netoDiario.length > 10 ? 4 : 0} />
-                    <YAxis hide />
+                    <YAxis width={62} tickFormatter={fmtAxis} tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} tickCount={4} />
                     <ReferenceLine y={0} stroke="#D5B9A2" />
                     <Tooltip content={<ChartTooltip formatter={(v) => fmtARS(v)} />} cursor={{ fill: 'rgba(149,96,55,.08)' }} />
                     <Bar dataKey="neto" name="Neto" radius={[3, 3, 3, 3]} maxBarSize={14}>
