@@ -17,6 +17,12 @@ function metaApiDev(env) {
         req.url = '/api/meta' + (req.url === '/' ? '' : req.url)
         await handler(req, res)
       })
+      // Recomendados de música para el reproductor (api/youtube.js).
+      server.middlewares.use('/api/youtube', async (req, res) => {
+        const { default: handler } = await server.ssrLoadModule('/api/youtube.js')
+        req.url = '/api/youtube' + (req.url === '/' ? '' : req.url)
+        await handler(req, res)
+      })
       // Estado de los envíos de Fácil Uno (api/seguimiento.js).
       server.middlewares.use('/api/seguimiento', async (req, res) => {
         const { default: handler } = await server.ssrLoadModule('/api/seguimiento.js')

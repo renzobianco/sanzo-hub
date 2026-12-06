@@ -8,6 +8,22 @@ import { useApp } from '../context/AppContext.jsx'
 // Sets de 2026, del más nuevo al más viejo (revisados el 6 dic 2026: todos se pueden reproducir fuera de YouTube).
 // Si alguno deja de andar, se saltea solo y pasa al siguiente. Ojo: la radio de Lofi Girl NO deja (error 150).
 const FUENTES = {
+  // Se renueva sola con lo más visto del mes en YouTube (api/youtube.js). Estos son los de arranque,
+  // sacados de lo que le recomienda YouTube a Santino (dic 2026), por si la búsqueda no responde.
+  recomendados: {
+    label: 'Recomendados',
+    sets: [
+      { id: '5gJZyE07sNw', nombre: "you're closer than you think. don't quit. · on a mission!" },
+      { id: '0kH0nncGubE', nombre: 'Hyperfocus · LOCK IN 2 horas · Work With Paul' },
+      { id: 'EcBhzv_ZQY0', nombre: 'Late Night Vibes R&B Vol. 2 · kung kung' },
+      { id: 'yhk0rmHktv4', nombre: 'House Music Sunset Mix in the Desert · Maldo' },
+      { id: 'uBnXyKl-e-M', nombre: 'RetroReverb Mid-century Lounge · Neo Soul · CraftCozy Room' },
+      { id: '2WrI996a5HE', nombre: 'Tame Impala night ride POV · Rosunawa' },
+      { id: 'gzrsqKB9NBk', nombre: 'Mac Miller · Divine Feminine · Vinyl lo-fi session' },
+      { id: 'Rkw0rIWakSA', nombre: 'Vinyl Jazz Hiphop · TOKYO · Nujabes / MF Doom / Madlib' },
+      { id: 'QMVFje2NSfA', nombre: 'Relaxed Hip Hop & Jazz Rap · Vinyl Selection' },
+    ],
+  },
   lofi: {
     label: 'Lofi',
     sets: [
@@ -213,6 +229,23 @@ const suscribir = (fn) => {
   return () => oyentes.delete(fn)
 }
 const useMusica = () => useSyncExternalStore(suscribir, () => st)
+
+// Trae los recomendados del momento una vez por sesión y pone los nuevos arriba (sin repetir).
+let recomendadosPedidos = false
+function cargarRecomendados() {
+  if (recomendadosPedidos) return
+  recomendadosPedidos = true
+  fetch('/api/youtube')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      const nuevos = (d?.sets || []).filter((x) => x?.id && x?.nombre)
+      if (nuevos.length < 5) return
+      const ids = new Set(nuevos.map((x) => x.id))
+      FUENTES.recomendados.sets = [...nuevos, ...FUENTES.recomendados.sets.filter((x) => !ids.has(x.id))]
+      set({}) // re-dibuja la lista
+    })
+    .catch(() => {})
+}
 
 let publicarAhora = () => {} // lo engancha MusicaSync: guarda en la base para el otro socio
 // Se guarda un toque después, así el botón responde al instante y la base no frena la pantalla.
@@ -582,6 +615,8 @@ export default function Musica() {
   const m = useMusica()
   const [menu, setMenu] = useState(null) // null | 'generos' | 'sets'
   const cajaRef = useRef(null)
+
+  useEffect(cargarRecomendados, [])
 
   // El reproductor de YouTube se prepara apenas se abre el Inicio, así el primer play es inmediato.
   useEffect(() => {
