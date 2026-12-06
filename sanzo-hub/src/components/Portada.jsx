@@ -2,6 +2,7 @@
 // Cada socio tiene su propia lista en settings.portada[socio] = { slides, seg, segVideo }.
 // La foto del equipo de siempre (settings.coverImage) sigue siendo un fondo más de la lista.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useApp } from '../context/AppContext.jsx'
 import { Modal } from './ui/Primitives.jsx'
 import { IconChevronLeft, IconChevronRight, IconPlus, IconTrash, IconSettings, IconUpload, IconSparkle } from './ui/Icons.jsx'
@@ -99,6 +100,7 @@ export default function Portada({ titulo }) {
   const [pausa, setPausa] = useState(false)
   const [sonido, setSonido] = useState(false)
   const [editando, setEditando] = useState(false)
+  const [grande, setGrande] = useState(null)
   const actual = slides[i % Math.max(slides.length, 1)]
 
   useEffect(() => {
@@ -108,17 +110,17 @@ export default function Portada({ titulo }) {
   const pasar = (d = 1) => slides.length && setI((x) => (x + d + slides.length) % slides.length)
 
   useEffect(() => {
-    if (pausa || slides.length < 2 || !actual) return
+    if (pausa || grande || slides.length < 2 || !actual) return
     // Los videos subidos pasan al terminar (como mucho segVideo); el resto por tiempo.
     const ms = (actual.type === 'image' ? seg : segVideo) * 1000
     const t = setTimeout(() => pasar(1), ms)
     return () => clearTimeout(t)
-  }, [i, pausa, slides.length, seg, segVideo, actual?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [i, pausa, grande, slides.length, seg, segVideo, actual?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const esVideo = actual && actual.type !== 'image'
 
   return (
-    <div className="cover portada">
+    <div className="cover portada" onClick={(e) => actual && !e.target.closest('button, .modal-backdrop') && setGrande(actual)} style={{ cursor: actual ? 'pointer' : undefined }} title={actual ? 'Ver en pantalla completa' : undefined}>
       {slides.length === 0 ? (
         <button className="portada-vacia" onClick={() => setEditando(true)}>
           <IconSparkle /> Elegí fondos para la portada (fotos, videos, Rocky, Naruto…)
@@ -170,8 +172,39 @@ export default function Portada({ titulo }) {
           ))}
         </div>
       )}
+      {grande && <PantallaCompleta slide={grande} onClose={() => setGrande(null)} />}
       <EditorFondos open={editando} onClose={() => setEditando(false)} slides={slides} seg={seg} segVideo={segVideo} guardar={guardar} coverImage={settings.coverImage} />
     </div>
+  )
+}
+
+// Al tocar el banner: el fondo en pantalla completa, con sonido y controles.
+function PantallaCompleta({ slide, onClose }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const el = ref.current
+    el?.requestFullscreen?.().catch(() => {})
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    // Si sale del modo pantalla completa del navegador (Esc), se cierra todo.
+    const onFs = () => !document.fullscreenElement && onClose()
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('fullscreenchange', onFs)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('fullscreenchange', onFs)
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {})
+    }
+  }, [onClose])
+  return createPortal(
+    <div ref={ref} className="portada-grande" onClick={(e) => e.stopPropagation()}>
+      {slide.type === 'youtube' && <iframe src={`https://www.youtube.com/embed/${slide.ytId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`} title={slide.titulo || 'Video'} allow="autoplay; encrypted-media; fullscreen" allowFullScreen />}
+      {slide.type === 'video' && <video src={slide.url} controls autoPlay playsInline />}
+      {slide.type === 'image' && <img src={slide.url} alt="" />}
+      <button className="portada-grande-cerrar" onClick={onClose} title="Cerrar (Esc)">
+        ✕
+      </button>
+    </div>,
+    document.body,
   )
 }
 
