@@ -223,6 +223,8 @@ const publicar = (x, { aunqueApagado = false } = {}) => {
   clearTimeout(publicarTimer)
   publicarTimer = setTimeout(() => publicarAhora(x), 250)
 }
+// Lo último que puso el otro socio (lo llena MusicaSync), para sumarse al prender el 🎧.
+let remoto = null // { genero, setId, t, at, de }
 let player = null
 let playerListo = null
 let tituloTimer = null
@@ -443,8 +445,16 @@ const acciones = {
     if (!on && st.de && (sonandoAca || st.estado === 'bloqueado')) pausar()
     else if (!on && sonandoAca) publicar({ sonando: false, genero: st.genero, setId: st.setId, t: posicion() }, { aunqueApagado: true })
     set({ escuchar: on })
-    // Al prenderlo de nuevo con música propia sonando, el otro la vuelve a escuchar.
-    if (on && sonandoAca && !st.de) publicar({ sonando: true, genero: st.genero, setId: st.setId, t: posicion() })
+    if (!on) return
+    // Al prenderlo: si el otro está escuchando algo, te sumás a lo suyo en el mismo segundo.
+    const fresco = remoto && Date.now() - new Date(remoto.at).getTime() < 6 * 3600 * 1000
+    if (fresco && FUENTES[remoto.genero]) {
+      const pasaron = (Date.now() - new Date(remoto.at).getTime()) / 1000
+      sonar(remoto.genero, remoto.setId, { desde: (remoto.t || 0) + Math.max(0, pasaron), de: remoto.de })
+    } else if (sonandoAca && !st.de) {
+      // Si el otro no escucha nada y vos sí, ahora le llega lo tuyo.
+      publicar({ sonando: true, genero: st.genero, setId: st.setId, t: posicion() })
+    }
   },
 }
 
@@ -460,6 +470,14 @@ export function MusicaSync() {
       publicarAhora = () => {}
     }
   }, [updateSettings, currentUser])
+
+  // Se guarda siempre lo que está sonando en la otra compu (aunque tengas el 🎧 apagado).
+  useEffect(() => {
+    remoto =
+      m?.sonando && m.por && m.por !== currentUser && m.at
+        ? { genero: m.genero, setId: m.setId, t: m.t, at: m.at, de: state.partners?.[m.por]?.name || 'tu socio' }
+        : null
+  }, [m, currentUser, state.partners])
 
   useEffect(() => {
     if (!m?.at || m.at === visto.current) return
