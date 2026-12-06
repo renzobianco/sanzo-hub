@@ -57,7 +57,41 @@ function ControlesTransmision({ enCompleta, onCompleta }) {
   )
 }
 
-function Pantalla({ p }) {
+// Caritas arriba de la transmisión (verde si habla), como Discord. Se pueden ocultar.
+function Carita({ p }) {
+  const hablando = useHablando(p.audio, !p.muteado)
+  return (
+    <div className={`llamada-carita ${hablando ? 'hablando' : ''}`} title={p.nombre}>
+      <Avatar src={p.foto} name={p.nombre} size={44} />
+      <span className="llamada-carita-nombre">
+        {p.muteado && <IconMicOff />}
+        {p.nombre}
+      </span>
+      {p.compartiendo && <span className="llamada-chip">EN VIVO</span>}
+    </div>
+  )
+}
+
+function CaritasArriba({ participantes }) {
+  const [ver, setVer] = useState(true)
+  if (!participantes.length) return null
+  return (
+    <div className="llamada-pantalla-arriba" onDoubleClick={(e) => e.stopPropagation()}>
+      {ver && (
+        <div className="llamada-caritas">
+          {participantes.map((x) => (
+            <Carita key={x.id} p={x} />
+          ))}
+        </div>
+      )}
+      <button type="button" className="llamada-caritas-toggle" onClick={() => setVer((v) => !v)} title={ver ? 'Ocultar participantes' : 'Mostrar participantes'}>
+        {ver ? '︿' : '﹀'} 👥
+      </button>
+    </div>
+  )
+}
+
+function Pantalla({ p, participantes = [] }) {
   const caja = useRef(null)
   const [enCompleta, setEnCompleta] = useState(false)
   const [quieto, setQuieto] = useState(false)
@@ -85,6 +119,7 @@ function Pantalla({ p }) {
   return (
     <div className={`llamada-pantalla ${quieto && enCompleta ? 'quieto' : ''}`} ref={caja} onDoubleClick={completa} onMouseMove={mover}>
       <Video stream={p.pantalla} className="llamada-pantalla-video" />
+      <CaritasArriba participantes={participantes} />
       <ControlesTransmision enCompleta={enCompleta} onCompleta={completa} />
       <div className="llamada-pantalla-barra">
         <span>
@@ -169,7 +204,7 @@ export default function Llamada() {
       {pantallas.length > 0 && (
         <div className={`llamada-pantallas ${pantallas.length > 1 ? 'dos' : ''}`}>
           {pantallas.map((p) => (
-            <Pantalla key={p.id} p={p} />
+            <Pantalla key={p.id} p={p} participantes={participantes} />
           ))}
         </div>
       )}

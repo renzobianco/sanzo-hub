@@ -6481,3 +6481,77 @@ h2 { letter-spacing: -0.015em; }
 .llamada-flotante-btn.colgar:hover {
   background: #c22f34;
 }
+
+/* Caritas de los que están en la llamada, arriba de la transmisión */
+.llamada-pantalla-arriba {
+  position: absolute;
+  top: 12px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.llamada-pantalla-arriba > * {
+  pointer-events: auto;
+}
+.llamada-pantalla:hover .llamada-pantalla-arriba {
+  opacity: 1;
+}
+.llamada-pantalla.quieto .llamada-pantalla-arriba {
+  opacity: 0;
+}
+.llamada-caritas {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.llamada-carita {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px 8px;
+  min-width: 110px;
+  border-radius: 12px;
+  background: rgba(20, 16, 13, 0.82);
+  border: 2px solid transparent;
+  color: #fff;
+  transition: border-color 0.12s;
+}
+.llamada-carita.hablando {
+  border-color: var(--green);
+}
+.llamada-carita-nombre {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.llamada-carita-nombre svg {
+  width: 13px;
+  height: 13px;
+  color: #ff8a73;
+}
+.llamada-carita .llamada-chip {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.llamada-caritas-toggle {
+  border: none;
+  border-radius: 99px;
+  padding: 4px 12px;
+  background: rgba(20, 16, 13, 0.82);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
