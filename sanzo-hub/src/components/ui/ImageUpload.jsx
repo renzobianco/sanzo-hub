@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { IconPaw, IconCamera, IconTrash } from './Icons.jsx'
 
 // Lee la imagen, la reduce (máx. 900px) y devuelve base64 para guardar en localStorage.
-function fileToDataUrl(file, maxSize = 900) {
+export function fileToDataUrl(file, maxSize = 900) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => {
