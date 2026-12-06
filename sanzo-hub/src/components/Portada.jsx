@@ -14,17 +14,18 @@ const ytImg = (id, titulo) => ({ type: 'image', url: `https://i.ytimg.com/vi/${i
 // Pack motivacional: videos e imágenes tomadas de los videos (miniaturas de YouTube).
 export const PACK_MOTIVACION = [
   { ...yt('TNeIwjhjJrc'), titulo: 'Rocky · todos los entrenamientos' },
-  { ...ytImg('_YYmfM2TfUA'), titulo: 'Rocky · entrenamiento (1976)' },
-  { ...yt('3SdSa6IDRks'), titulo: 'Naruto · mi camino ninja' },
-  { ...ytImg('TuTOzEYtgzQ'), titulo: 'Rocky Balboa (2006)' },
+  { ...ytImg('_YYmfM2TfUA'), titulo: 'Rocky · en la escalinata' },
+  { ...yt('WlVxhQAgXro'), titulo: 'Naruto · el chico que llegó a Hokage' },
+  { ...ytImg('uqKedIzviNc'), titulo: 'Rocky IV · el gimnasio' },
   { ...yt('vMo4YG42qNk'), titulo: 'Rocky II · entrenamiento' },
-  { ...ytImg('WlVxhQAgXro'), titulo: 'Naruto · el chico que llegó a Hokage' },
+  { ...ytImg('Nhuk4NxsIbo'), titulo: 'Naruto' },
   { ...yt('wn4Hmy3rzQ4'), titulo: 'Rock Lee · perseverancia' },
-  { ...ytImg('uqKedIzviNc'), titulo: 'Rocky IV' },
+  { ...ytImg('TuTOzEYtgzQ'), titulo: 'Rocky Balboa (2006)' },
   { ...yt('azhzBF--Gw4'), titulo: 'Naruto · el poder de un fracasado' },
-  { ...ytImg('chih136xTCA'), titulo: 'Naruto · créelo' },
+  { ...ytImg('NfVUrG2wNG0'), titulo: 'Rocky y Apollo' },
   { ...yt('4WDb2NkcZBg'), titulo: 'Rocky III · con Apollo' },
-  { ...ytImg('YQN54LovAI0'), titulo: 'Rock Lee' },
+  { ...ytImg('hZ8S8vb0_5M'), titulo: 'Naruto · manga' },
+  { ...ytImg('A_hLdPRsssE'), titulo: 'Rocky IV · Rusia' },
 ]
 
 const uid = () => Math.random().toString(36).slice(2, 10)
