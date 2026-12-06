@@ -5769,3 +5769,11 @@ h2 { letter-spacing: -0.015em; }
 .rentable-barra .z-rojo { background: #c0604a; border-radius: 0 6px 6px 0; }
 .rentable-barra > i { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--white, #fff); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
 .rentable-limites { display: flex; justify-content: space-between; margin-top: 6px; }
+
+/* Globitos del cumplemes de Sanzo (components/Globitos.jsx) */
+.globitos { position: fixed; inset: 0; z-index: 9999; overflow: hidden; cursor: pointer; }
+.globitos-texto { position: absolute; z-index: 2; top: 38%; left: 50%; transform: translateX(-50%); font: 800 34px/1.2 system-ui, sans-serif; color: #fff; background: rgba(40, 28, 20, .82); padding: 18px 30px; border-radius: 18px; box-shadow: 0 10px 40px rgba(0,0,0,.35); animation: globitos-texto 9s ease forwards; white-space: nowrap; }
+.globito { position: absolute; bottom: -120px; border-radius: 50% 50% 48% 48%; opacity: .92; box-shadow: inset -6px -8px 0 rgba(0,0,0,.12), inset 6px 6px 0 rgba(255,255,255,.25); animation-name: globito-sube; animation-timing-function: ease-in; animation-fill-mode: forwards; }
+.globito::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 60px; background: currentColor; opacity: .55; }
+@keyframes globito-sube { 0% { transform: translate(0, 0); } 50% { transform: translate(var(--sway), -60vh); } 100% { transform: translate(0, -125vh); } }
+@keyframes globitos-texto { 0% { opacity: 0; transform: translateX(-50%) scale(.7); } 8% { opacity: 1; transform: translateX(-50%) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }

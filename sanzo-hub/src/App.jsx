@@ -8,6 +8,7 @@ import { applyMenuLayout } from './lib/menu.js'
 import { MenuEditor } from './components/layout/MenuEditor.jsx'
 import Buscador, { abrirBuscador } from './components/Buscador.jsx'
 import AutoBuffer from './components/AutoBuffer.jsx'
+import Globitos from './components/Globitos.jsx'
 
 // Las demás pestañas se cargan recién cuando se abren: el Inicio arranca más rápido.
 const Ventas = lazy(() => import('./pages/Ventas.jsx'))
@@ -105,6 +106,7 @@ export default function App() {
   const Page = item.page
   return (
     <div className="app-shell">
+      <Globitos user={state.settings.currentUser} />
       <Sidebar items={navVisible} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} />
       <div className="main">
         <TopBar title={item.label} accent={item.color} />
