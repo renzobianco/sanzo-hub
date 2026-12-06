@@ -52,7 +52,7 @@ export default function Dashboard({ navigate }) {
   // va compactado dentro de la tarjeta "Inversión recuperada".
   const pixelMes = useAdsPixel(today.slice(0, 8) + '01', today, show('kpi_recupero'))
   const hubSalesMes = useMemo(() => {
-    if (!show('kpi_recupero')) return null
+    if (!show('kpi_recupero') && !show('kpi_unidades')) return null
     const desde = today.slice(0, 8) + '01'
     const inRangeS = sales.filter((s) => s.date >= desde && s.date <= today)
     const key = (s) => `${s.date}|${(s.clientHandle || s.clientName || s.id || '').toLowerCase()}`
@@ -316,12 +316,12 @@ export default function Dashboard({ navigate }) {
           {show('kpi_neto') && <Kpi key="kpi_neto" tint={tint('kpi_neto')} icon={IconTrendUp} label="Ganancia neta del mes" value={fmtARS(m.neto)} foot="Ventas − costo, packaging y comisión MP/ML − gastos" tone={m.neto > 0 ? 'pos' : m.neto < 0 ? 'neg' : ''} />}
           {show('kpi_ads') && <Kpi key="kpi_ads" tint={tint('kpi_ads')} icon={IconFlame} label="Publicidad del mes" value={ads.spend === null ? '—' : fmtARS(ads.spend)} foot={ads.loading ? 'Trayendo lo gastado en Meta…' : ads.spend === null ? 'No se pudo traer de Meta Ads' : 'Gastado en Meta Ads desde el 1°'} tone={ads.spend > 0 ? 'neg' : ''} />}
           {show('kpi_netoads') && <Kpi key="kpi_netoads" tint={tint('kpi_netoads')} icon={IconWallet} label="Neto después de publicidad" value={netoAds === null ? '—' : fmtARS(netoAds)} foot="Ganancia neta − publicidad" tone={netoAds > 0 ? 'pos' : netoAds < 0 ? 'neg' : ''} />}
-          {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos"><VentasHoy hoy={hoy} pub={ads.loading ? undefined : ads.spend === null ? null : ads.porDia?.[today] || 0} /><UnidadesPorProducto sales={sales} products={products} mes={today.slice(0, 7)} /></Kpi>}
+          {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos"><VentasHoy hoy={hoy} pub={ads.loading ? undefined : ads.spend === null ? null : ads.porDia?.[today] || 0} /><UnidadesPorProducto sales={sales} products={products} mes={today.slice(0, 7)} /><VentasPorCanal hubSales={hubSalesMes} /></Kpi>}
           {show('kpi_stock') && <Kpi key="kpi_stock" tint={tint('kpi_stock')} icon={IconCoins} label="Stock de kits" value={fmtNum(kit?.stock || 0)} foot={kit?.initialStock ? `de ${fmtNum(kit.initialStock)} del lote` : 'Cargá el lote en Productos'} tone={kit && kit.stock > 0 && kit.stock < settings.stockThreshold ? 'neg' : ''} />}
           {show('kpi_seguidores') && <SeguidoresCard key="kpi_seguidores" followers={state.followers || []} today={today} tint={tint('kpi_seguidores')} />}
           {show('kpi_recupero') && (
             <Kpi key="kpi_recupero" tint={tint('kpi_recupero')} icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct}>
-              <VentasAnuncios hubSales={hubSalesMes} pixel={pixelMes} adsSpend={ads.spend} />
+              <VentasAnuncios hubSales={hubSalesMes} pixel={pixelMes} adsSpend={ads.spend} conVentas={!show('kpi_unidades')} />
             </Kpi>
           )}
         </div>
@@ -789,38 +789,62 @@ function VentasHoy({ hoy, pub }) {
   )
 }
 
-// Debajo de la barra de "Inversión recuperada": ventas reales del mes (cargadas en Ventas) vs. lo que
-// Meta atribuye a sus anuncios con el píxel, compactado en un par de filas.
-function VentasAnuncios({ hubSales, pixel, adsSpend }) {
-  if (!hubSales) return null
-  const pct = adsSpend !== null && hubSales.allARS ? fmtPct((adsSpend / hubSales.allARS) * 100, 0) : null
+// Ventas del mes (cantidad de compras) con una barra partida por canal: Tienda online, Mercado Libre, etc.
+// Va dentro de "Unidades vendidas" (pedido de Santino); si esa tarjeta está oculta, en "Inversión recuperada".
+function VentasPorCanal({ hubSales }) {
+  if (!hubSales || !hubSales.all) return null
+  const total = hubSales.channels.reduce((a, c) => a + c.n, 0) || 1
   return (
     <div className="recupero-ventas">
       <div className="recupero-ventas-head">
         <span className="kpi-label" style={{ margin: 0 }}>Ventas del mes</span>
         <span className="recupero-ventas-num">{fmtNum(hubSales.all)}</span>
       </div>
-      {hubSales.channels.length > 0 && (
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          {hubSales.channels.map((c) => (
-            <span className="chip outline" key={c.name}>
-              {c.name}: {c.n}
-            </span>
-          ))}
+      <div className="canal-barra" role="img" aria-label={hubSales.channels.map((c) => `${c.name}: ${c.n}`).join(', ')}>
+        {hubSales.channels.map((c, i) => (
+          <span key={c.name} className={`canal-seg c${i % 4}`} style={{ width: `${(c.n / total) * 100}%` }} title={`${c.name}: ${c.n} · ${fmtARS(c.ars)}`} />
+        ))}
+      </div>
+      <div className="canal-leyenda">
+        {hubSales.channels.map((c, i) => (
+          <span key={c.name} title={fmtARS(c.ars)}>
+            <i className={`canal-punto c${i % 4}`} /> {c.name}: <b>{c.n}</b>
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// Debajo de la barra de "Inversión recuperada": lo invertido en anuncios este mes con su barrita
+// (qué parte de lo vendido se fue en publicidad) y lo que Meta atribuye a sus anuncios con el píxel.
+function VentasAnuncios({ hubSales, pixel, adsSpend, conVentas }) {
+  if (!hubSales) return null
+  const pctNum = adsSpend !== null && hubSales.allARS ? (adsSpend / hubSales.allARS) * 100 : null
+  return (
+    <>
+      {conVentas && <VentasPorCanal hubSales={hubSales} />}
+      <div className="recupero-ventas">
+        <div className="recupero-ventas-head">
+          <span className="kpi-label" style={{ margin: 0 }}>Invertido en anuncios</span>
+          <span className="recupero-ventas-num">{adsSpend === null ? '—' : fmtARS(adsSpend)}</span>
         </div>
-      )}
-      <div className="recupero-ventas-filas">
+        {pctNum !== null && (
+          <>
+            <div className={`progress thin ${pctNum > 30 ? 'red' : ''}`} title="Qué parte de todo lo vendido este mes se fue en anuncios">
+              <div style={{ width: `${Math.max(0, Math.min(100, pctNum))}%` }} />
+            </div>
+            <div className="recupero-ventas-nota">
+              Es el {fmtPct(pctNum, 0)} de lo vendido este mes ({fmtARS(hubSales.allARS, { compact: true })})
+            </div>
+          </>
+        )}
         <div className="recupero-ventas-fila">
-          <span title="Las que Meta atribuye a sus anuncios con el píxel">De anuncios</span>
+          <span title="Las que Meta atribuye a sus anuncios con el píxel">Compras que Meta atribuye a anuncios</span>
           <strong>{pixel.total ? `${fmtNum(pixel.total.purchases)} · ${fmtARS(pixel.total.costPerPurchase)} c/u` : pixel.loading ? '…' : '—'}</strong>
         </div>
-        <div className="recupero-ventas-fila">
-          <span>Invertido en anuncios</span>
-          <strong>{adsSpend === null ? '—' : fmtARS(adsSpend)}</strong>
-        </div>
       </div>
-      {pct !== null && <div className="recupero-ventas-nota">Lo invertido en anuncios equivale al {pct} de todo lo vendido este mes</div>}
-    </div>
+    </>
   )
 }
 

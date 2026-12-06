@@ -5425,6 +5425,45 @@ h2 { letter-spacing: -0.015em; }
   color: var(--muted);
 }
 
+.progress.red > div {
+  background: var(--terra);
+}
+/* Ventas del mes partidas por canal (dentro de Unidades vendidas) */
+.canal-barra {
+  display: flex;
+  height: 8px;
+  border-radius: 99px;
+  overflow: hidden;
+  gap: 2px;
+  background: var(--beige-soft);
+}
+.canal-seg {
+  height: 100%;
+  min-width: 4px;
+}
+.canal-seg.c0, .canal-punto.c0 { background: var(--caramel); }
+.canal-seg.c1, .canal-punto.c1 { background: #f2d14a; }
+.canal-seg.c2, .canal-punto.c2 { background: var(--green); }
+.canal-seg.c3, .canal-punto.c3 { background: var(--terra); }
+.canal-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.canal-leyenda b {
+  color: var(--white, inherit);
+  font-weight: 600;
+}
+.canal-punto {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 2px;
+}
+
 /* ---------- Rentabilidad (ideas de Escalafy) ---------- */
 .venta-neto {
   display: inline-block;

@@ -8,6 +8,7 @@ import { fetchMeta, summarize, suggestionsFor, biggestDrop, pctChange } from '..
 import AdsRinde from './AdsRinde.jsx'
 import AdsHistorial from './AdsHistorial.jsx'
 import { analyzeAds } from '../lib/rinde.js'
+import { saleRevenue } from '../utils/calc.js'
 import RecorridoCliente from '../components/RecorridoCliente.jsx'
 
 const axisTick = { fontSize: 11, fill: '#8a7a6d' }
@@ -16,6 +17,7 @@ const PERIODS = [
   { value: '7', label: '7 días' },
   { value: '14', label: '14 días' },
   { value: '30', label: '30 días' },
+  { value: 'mes', label: 'Este mes' },
 ]
 // Bloques de la pestaña Ads: cada socio elige cuáles ve y en qué orden (settings.adsOrder / adsHidden por socio).
 const BLOQUES_ADS = [
@@ -219,7 +221,8 @@ function Kpi({ label, value, foot, tone = '', delta = null, upIsGood = true }) {
 // ---------- Anuncios ----------
 function AdsTab() {
   const [period, setPeriod] = useState('7')
-  const params = useMemo(() => ({ desde: isoDaysAgo(Number(period) - 1), hasta: isoDaysAgo(0) }), [period])
+  // "Este mes" = mismo período que Métricas clave del Inicio (ahí el ROAS tiene que dar igual).
+  const params = useMemo(() => ({ desde: period === 'mes' ? isoDaysAgo(0).slice(0, 8) + '01' : isoDaysAgo(Number(period) - 1), hasta: isoDaysAgo(0) }), [period])
   const { loading, data, error, reload } = useMeta('ads', params)
   const [selected, setSelected] = useState(null)
 
@@ -230,6 +233,19 @@ function AdsTab() {
   const total = useMemo(() => summarize(data?.total), [data])
   const prev = useMemo(() => summarize(data?.previous), [data])
   const d = (k) => (total && prev ? pctChange(total[k], prev[k]) : null)
+  // ROAS con las ventas reales del hub (sin envíos), igual que en Métricas clave del Inicio: así no se contradicen.
+  // El de Meta (lo que el píxel le atribuye a los anuncios) queda abajo como dato aparte.
+  const vendidoHub = useCallback(
+    (r) => (r ? (state.sales || []).filter((s) => s.date >= r.since && s.date <= r.until).reduce((a, s) => a + saleRevenue(s), 0) : 0),
+    [state.sales],
+  )
+  const roasReal = useMemo(() => {
+    if (!data?.range || !total?.spend) return null
+    const ventas = vendidoHub(data.range)
+    const antes = prev?.spend ? vendidoHub(data.previousRange) / prev.spend : null
+    const roas = ventas / total.spend
+    return { ventas, roas, delta: antes ? pctChange(roas, antes) : null }
+  }, [data, total, prev, vendidoHub])
   const placements = useMemo(
     () =>
       (data?.placements || [])
@@ -296,7 +312,13 @@ function AdsTab() {
             <Kpi label="Gastado" value={`$ ${fmtNum(total?.spend)}`} foot={`${fmtDate(data.range.since)} al ${fmtDate(data.range.until)}`} delta={d('spend')} upIsGood={false} />
             <Kpi label="Clics al enlace" value={fmtNum(total?.linkClicks)} foot={`CTR ${fmtPct(total?.ctr, 2)} · ${fmtARS(total?.cpc)} por clic`} delta={d('linkClicks')} />
             <Kpi label="Compras (píxel)" value={fmtNum(total?.purchases)} foot={total?.purchases ? `${fmtARS(total.costPerPurchase)} cada una` : 'Las que Meta atribuye al anuncio'} tone={total?.purchases ? 'pos' : ''} delta={d('purchases')} />
-            <Kpi label="ROAS" value={total?.purchases ? fmtDecimal(total.roas, 2) : '—'} foot={total?.revenue ? `Vendido ${fmtARS(total.revenue)}` : `CPM ${fmtARS(total?.cpm)}`} tone={total?.roas >= 1 ? 'pos' : ''} />
+            <Kpi
+              label="ROAS"
+              value={roasReal ? fmtDecimal(roasReal.roas, 2) : '—'}
+              foot={roasReal ? `Vendido ${fmtARS(roasReal.ventas)} (ventas del hub) ÷ gastado${total?.purchases ? ` · Meta dice ${fmtDecimal(total.roas, 2)}` : ''}` : 'Sin gasto en el período'}
+              tone={roasReal?.roas >= 1 ? 'pos' : ''}
+              delta={roasReal?.delta ?? null}
+            />
           </div>
           {prev && prev.spend > 0 && (
             <div className="muted small mt-8">Las flechitas comparan con {fmtDate(data.previousRange.since)} al {fmtDate(data.previousRange.until)}.</div>

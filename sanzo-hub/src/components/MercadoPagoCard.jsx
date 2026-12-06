@@ -74,7 +74,28 @@ export default function MercadoPagoCard({ tint }) {
   const cuando = (dia) => (dia === hoy ? 'Hoy' : dia === addDays(hoy, 1) ? 'Mañana' : fmtDate(dia).slice(0, 5))
   // Últimos movimientos (pedido de Santino): quién, qué compró, cuándo, cuánto y con qué pagó.
   // Pedidos web y de ML pagados + ventas cargadas a mano + gastos + cobros de MP que no son de ningún pedido.
-  const { state } = useApp()
+  const { state, updateSettings } = useApp()
+  // Saldo: Mercado Pago no le da el saldo exacto a esta clave. Se estima desde el último saldo real que cargó
+  // un socio (settings.mpSaldoManual = { monto, fecha }) + lo que se liberó después − lo que pagamos con la cuenta.
+  const ancla = state.settings?.mpSaldoManual || null
+  const [cargando, setCargando] = useState(false)
+  const [valor, setValor] = useState('')
+  const estimado = useMemo(() => {
+    if (!ancla || !d || d.error) return null
+    const t0 = Date.parse(ancla.fecha)
+    const ahora = Date.now()
+    const liberados = cobros.filter((p) => p.liberaEl && Date.parse(p.liberaEl) > t0 && Date.parse(p.liberaEl) <= ahora)
+    const entro = liberados.reduce((a, p) => a + p.neto, 0)
+    const salio = (d.egresos || []).filter((e) => Date.parse(e.fecha) > t0).reduce((a, e) => a + e.monto, 0)
+    return { monto: Number(ancla.monto) + entro - salio, entro, salio, n: liberados.length }
+  }, [ancla, d]) // eslint-disable-line react-hooks/exhaustive-deps
+  const guardarSaldo = () => {
+    const n = Number(String(valor).replace(/\./g, '').replace(',', '.').replace(/[^0-9.-]/g, ''))
+    if (!Number.isFinite(n) || valor === '') return
+    updateSettings({ mpSaldoManual: { monto: n, fecha: new Date().toISOString() } })
+    setCargando(false)
+    setValor('')
+  }
   const movimientos = useMemo(() => {
     const { sales = [], expenses = [], products = [], webOrders = [], settings = {} } = state
     const sinEtiquetaEsAd = (settings.adsSinEtiqueta || 'anuncios') === 'anuncios'
@@ -169,6 +190,34 @@ export default function MercadoPagoCard({ tint }) {
               <div>
                 <span className="kpi-label">Disponible ahora</span>
                 <b className="pos">{fmtARS(d.saldo.disponible)}</b>
+              </div>
+            )}
+            {(d.saldo?.disponible === null || d.saldo?.disponible === undefined) && (
+              <div>
+                <span className="kpi-label" title="Mercado Pago no deja leer el saldo exacto. Se calcula desde el último saldo real que cargaste + lo que se liberó después − lo que se pagó con la cuenta. Las transferencias que hagas a tu banco no se ven: si sacaste plata, corregilo.">
+                  Disponible (estimado)
+                </span>
+                {cargando ? (
+                  <span className="row" style={{ gap: 6 }}>
+                    <input className="input" style={{ maxWidth: 140 }} autoFocus inputMode="decimal" placeholder="Saldo real" value={valor} onChange={(e) => setValor(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && guardarSaldo()} />
+                    <button className="btn btn-sm" onClick={guardarSaldo}>Guardar</button>
+                  </span>
+                ) : estimado ? (
+                  <>
+                    <b className="pos">≈ {fmtARS(estimado.monto)}</b>
+                    <span className="muted small">
+                      Saldo real {fmtARS(ancla.monto, { compact: true })} el {fmtDate(ancla.fecha.slice(0, 10)).slice(0, 5)}
+                      {estimado.entro ? ` + ${fmtARS(estimado.entro, { compact: true })} liberado` : ''}
+                      {estimado.salio ? ` − ${fmtARS(estimado.salio, { compact: true })} pagado` : ''} ·{' '}
+                      <a href="#" onClick={(e) => { e.preventDefault(); setCargando(true) }}>corregir</a>
+                    </span>
+                  </>
+                ) : (
+                  <span className="small">
+                    <a href="#" onClick={(e) => { e.preventDefault(); setCargando(true) }}>Cargá el saldo que ves en MP</a>
+                    <span className="muted" style={{ display: 'block' }}>Una vez: después se actualiza solo</span>
+                  </span>
+                )}
               </div>
             )}
             <div>
