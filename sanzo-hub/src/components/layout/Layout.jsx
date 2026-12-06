@@ -101,10 +101,17 @@ function SyncStatus() {
 
 function BackupStatus() {
   const { state } = useApp()
-  const last = state.settings.lastBackupExport
+  // El más nuevo entre el exportado a mano y el automático semanal (antes mostraba solo el manual).
+  const manual = state.settings.lastBackupExport
+  const auto = state.settings.lastBackupAuto
+  const last = [manual, auto].filter(Boolean).sort().pop()
+  const esAuto = last && last === auto
   return (
     <div className="small muted" style={{ textAlign: 'center', padding: '4px 0' }}>
-      {last ? `Último backup: ${fmtDateTime(last)}` : 'Todavía no exportaste un backup'}
+      {last ? `Último backup: ${fmtDateTime(last)}${esAuto ? ' (automático)' : ''}` : 'Todavía no hay backups'}
+      <div className="hub-version" title={`Publicada el ${fmtDateTime(__HUB_BUILD__)}`}>
+        Versión {__HUB_VERSION__}
+      </div>
     </div>
   )
 }

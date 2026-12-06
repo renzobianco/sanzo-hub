@@ -1,5 +1,9 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
+import { readFileSync } from 'node:fs'
+
+// Versión del hub: sube de a una en cada actualización publicada (ver CLAUDE.md).
+const VERSION = JSON.parse(readFileSync(new URL('./version.json', import.meta.url), 'utf8')).version
 
 // https://vite.dev/config/
 // En desarrollo sirve /api/meta con la misma función que usa Vercel
@@ -29,6 +33,10 @@ function metaApiDev(env) {
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), metaApiDev(loadEnv(mode, process.cwd(), ''))],
+  define: {
+    __HUB_VERSION__: JSON.stringify(VERSION),
+    __HUB_BUILD__: JSON.stringify(new Date().toISOString()),
+  },
   server: {
     proxy: {
       // La API de Buffer bloquea CORS y además pide explícitamente no

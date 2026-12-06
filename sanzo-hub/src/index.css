@@ -6740,3 +6740,8 @@ h2 { letter-spacing: -0.015em; }
   font-size: 13px;
   margin: 0;
 }
+.hub-version {
+  margin-top: 2px;
+  font-size: 11px;
+  opacity: 0.75;
+}
