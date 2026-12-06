@@ -1193,7 +1193,7 @@ select.select.lineas-solo {
   flex: 1 1 260px;
   display: flex;
   justify-content: center;
-  align-self: center;
+  align-self: flex-end;
 }
 
 .musica {

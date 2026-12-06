@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 // Reproductor de música del encabezado del Inicio: play + elegir Lofi o Cachengue.
 // Usa el reproductor oficial de YouTube escondido (solo se escucha). Lo elegido se recuerda en este navegador.
 const FUENTES = {
-  lofi: { label: 'Lofi', video: 'jfKfPfyJRdk' }, // Lofi Girl, radio 24/7
+  // Radios 24/7 de lofi. Varias porque algunas (como la de Lofi Girl) no dejan reproducirse fuera de YouTube: si una falla, prueba la siguiente.
+  lofi: { label: 'Lofi', videos: ['7NOSDKb0HlU', '4xDzrJKXOOY'] },
   cachengue: { label: 'Cachengue', playlist: 'PLxY_NhSE-YAr_984_p1kxHOWH8mG8Zu06', largo: 15 }, // sets en vivo de Fer Palacio
 }
 const LS_KEY = 'sanzo_musica_genero'
@@ -57,6 +58,7 @@ export default function Musica() {
   const hostRef = useRef(null)
   const playerRef = useRef(null)
   const cargadoRef = useRef(null) // qué género tiene cargado el reproductor
+  const intentoRef = useRef(0) // qué radio de lofi se está probando
 
   useEffect(() => () => playerRef.current?.destroy?.(), [])
 
@@ -64,7 +66,8 @@ export default function Musica() {
     const f = FUENTES[g]
     cargadoRef.current = g
     setTitulo('')
-    if (f.video) p.loadVideoById(f.video)
+    intentoRef.current = 0
+    if (f.videos) p.loadVideoById(f.videos[0])
     else p.loadPlaylist({ list: f.playlist, listType: 'playlist', index: Math.floor(Math.random() * f.largo) })
   }
 
@@ -90,8 +93,11 @@ export default function Musica() {
           else if (e.data === S.BUFFERING) setEstado((x) => (x === 'sonando' ? x : 'cargando'))
         },
         onError: () => {
-          // Si un video de la lista no se puede reproducir, pasa al siguiente; si es el lofi, avisa.
-          if (cargadoRef.current === 'cachengue') playerRef.current?.nextVideo()
+          // Si un video no se puede reproducir, pasa al siguiente; si ya no quedan radios de lofi, avisa.
+          const p = playerRef.current
+          if (cargadoRef.current === 'cachengue') return p?.nextVideo()
+          const sig = FUENTES.lofi.videos[++intentoRef.current]
+          if (sig) p?.loadVideoById(sig)
           else setEstado('error')
         },
       },
