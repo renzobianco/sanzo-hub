@@ -294,6 +294,39 @@ async function readInstagram(q) {
   return { profile, account, media: media.map((m, i) => ({ ...m, insights: insights[i] })) }
 }
 
+// Últimos comentarios de la cuenta (pedido de Santino, 6 dic 2026): para verlos en el Inicio e ir a responder.
+// Mira los últimos 15 posteos con comentarios y marca si ya contestamos (respuesta de nuestra cuenta).
+async function readComentarios() {
+  const igId = await findInstagramAccount()
+  const [perfil, mediaPage] = await Promise.all([
+    graph(igId, { fields: 'username' }),
+    graph(`${igId}/media`, { fields: 'id,caption,permalink,thumbnail_url,media_url,media_type,timestamp,comments_count', limit: 25 }),
+  ])
+  const yo = String(perfil.username || '').toLowerCase()
+  const conComentarios = (mediaPage.data || []).filter((m) => m.comments_count > 0).slice(0, 15)
+  const listas = await Promise.all(
+    conComentarios.map((m) =>
+      graph(`${m.id}/comments`, { fields: 'id,text,username,timestamp,like_count,replies{username,timestamp}', limit: 25 })
+        .then((r) => (r.data || []).map((c) => ({ c, m })))
+        .catch(() => []),
+    ),
+  )
+  const comentarios = listas
+    .flat()
+    .filter(({ c }) => String(c.username || '').toLowerCase() !== yo)
+    .map(({ c, m }) => ({
+      id: c.id,
+      texto: c.text || '',
+      usuario: c.username || '',
+      fecha: c.timestamp,
+      respondido: (c.replies?.data || []).some((r) => String(r.username || '').toLowerCase() === yo),
+      post: { link: m.permalink, foto: m.thumbnail_url || (m.media_type === 'VIDEO' ? null : m.media_url) || null, texto: String(m.caption || '').slice(0, 60) },
+    }))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
+    .slice(0, 20)
+  return { usuario: perfil.username, comentarios }
+}
+
 // ---------- Competencia (Instagram de otras marcas) ----------
 // business_discovery deja ver el perfil público y los últimos posts de otras
 // cuentas de empresa o creador: seguidores, likes, comentarios, tipo de post.
@@ -346,6 +379,7 @@ export default async function handler(req, res) {
     if (tipo === 'presupuestos') return send(200, await readPresupuestos(), 'public, s-maxage=600, stale-while-revalidate=3600')
     if (tipo === 'instagram') return send(200, await readInstagram(q))
     if (tipo === 'seguidores') return send(200, await readSeguidores(), 'private, max-age=600')
+    if (tipo === 'comentarios') return send(200, await readComentarios(), 'private, max-age=120')
     if (tipo === 'competencia') return send(200, await readCompetencia(q), 'public, s-maxage=21600, stale-while-revalidate=86400')
     return send(400, { error: 'tipo tiene que ser ads, historial, presupuestos, instagram o competencia' })
   } catch (e) {

@@ -5816,3 +5816,28 @@ h2 { letter-spacing: -0.015em; }
 .globito::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 60px; background: currentColor; opacity: .55; }
 @keyframes globito-sube { 0% { transform: translate(0, 0); } 50% { transform: translate(var(--sway), -60vh); } 100% { transform: translate(0, -125vh); } }
 @keyframes globitos-texto { 0% { opacity: 0; transform: translateX(-50%) scale(.7); } 8% { opacity: 1; transform: translateX(-50%) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ¿Es rentable? compacto, dentro de Inversión recuperada (Inicio) */
+.rentable-compacto { display: grid; gap: 10px; }
+.rentable-compacto .rentable-linea { padding: 10px 12px; border-radius: 12px; }
+.rentable-compacto .rentable-estado { font-size: 11.5px; padding: 2px 8px; }
+.rentable-compacto .rentable-cpa { font-size: 19px; margin: 4px 0 8px; }
+.rentable-compacto .rentable-cpa .small { display: block; font-size: 11.5px; font-weight: 500; margin-top: 2px; }
+.rentable-compacto .rentable-limites { font-size: 11.5px; }
+.rentable-compacto .mt-8 { margin-top: 6px; font-size: 11.5px; }
+
+/* Unidades vendidas: la barra vive en su propia pista para que el número y el nombre no la corten */
+.unid-cols { height: 112px; }
+.unid-pista { flex: 1 1 auto; width: 100%; min-height: 0; display: flex; align-items: flex-end; justify-content: center; }
+.unid-pista .unid-barra { height: var(--h); }
+.unid-nombre { white-space: normal; text-align: center; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.3em; word-break: break-word; }
+
+/* Seguidores: últimos comentarios de Instagram */
+.seg-coments { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); display: grid; gap: 8px; position: relative; z-index: 1; }
+.seg-coment { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px; align-items: start; color: inherit; text-decoration: none; padding: 4px; border-radius: 8px; }
+.seg-coment:hover { background: var(--beige-soft); }
+.seg-coment img, .seg-coment .seg-coment-sinfoto { width: 34px; height: 34px; border-radius: 6px; object-fit: cover; background: var(--beige-soft); }
+.seg-coment-txt { font-size: 12.5px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.seg-coment-meta { font-size: 11px; color: var(--muted); }
+.seg-coment-pend { color: var(--terra); font-weight: 600; }
+.seg-coment-meta { display: block; }

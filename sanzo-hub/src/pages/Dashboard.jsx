@@ -16,6 +16,7 @@ import { comisionPedidoMP } from '../lib/rinde.js'
 import MercadoPagoCard from '../components/MercadoPagoCard.jsx'
 import { RachasChips } from '../components/Rachas.jsx'
 import MetricasClave from '../components/MetricasClave.jsx'
+import RentableLineas, { adsDesdeMeta } from '../components/RentableLineas.jsx'
 
 // Compras de stock: ya están dentro del costo de cada producto vendido, así que no se
 // vuelven a restar en la ganancia neta (si no, se descontarían dos veces).
@@ -321,7 +322,7 @@ export default function Dashboard({ navigate }) {
           {show('kpi_seguidores') && <SeguidoresCard key="kpi_seguidores" followers={state.followers || []} today={today} tint={tint('kpi_seguidores')} />}
           {show('kpi_recupero') && (
             <Kpi key="kpi_recupero" tint={tint('kpi_recupero')} icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct}>
-              <VentasAnuncios hubSales={hubSalesMes} pixel={pixelMes} adsSpend={ads.spend} conVentas={!show('kpi_unidades')} />
+              <VentasAnuncios hubSales={hubSalesMes} pixel={pixelMes} conVentas={!show('kpi_unidades')} />
             </Kpi>
           )}
         </div>
@@ -652,7 +653,7 @@ function useAdsPixel(desde, hasta, enabled) {
     if (!enabled) return
     let cancel = false
     fetchMeta('ads', { desde, hasta })
-      .then((data) => !cancel && setSt({ loading: false, total: summarize(data?.total), key }))
+      .then((data) => !cancel && setSt({ loading: false, total: summarize(data?.total), ads: adsDesdeMeta(data), range: data?.range || null, key }))
       .catch(() => !cancel && setSt({ loading: false, total: null, key }))
     return () => {
       cancel = true
@@ -763,6 +764,59 @@ function SeguidoresCard({ followers, today, tint }) {
           </div>
         </>
       )}
+      <ComentariosIG />
+    </div>
+  )
+}
+
+// Últimos comentarios de Instagram (pedido de Santino, 6 dic 2026): para tenerlos a mano e ir a responder.
+// Tocar uno abre el posteo en Instagram. "Sin responder" = todavía no hay respuesta de nuestra cuenta.
+function ComentariosIG() {
+  const [d, setD] = useState(null)
+  const [todos, setTodos] = useState(false)
+  useEffect(() => {
+    let cancel = false
+    fetchMeta('comentarios')
+      .then((x) => !cancel && setD(x))
+      .catch((e) => !cancel && setD({ error: e.message }))
+    return () => {
+      cancel = true
+    }
+  }, [])
+  if (d === null) return <div className="seg-coments"><span className="kpi-label" style={{ margin: 0 }}>Últimos comentarios</span><span className="muted small">Trayendo de Instagram…</span></div>
+  if (d.error) return <div className="seg-coments"><span className="kpi-label" style={{ margin: 0 }}>Últimos comentarios</span><span className="muted small">No se pudieron traer: {d.error}</span></div>
+  const lista = d.comentarios || []
+  const pendientes = lista.filter((c) => !c.respondido).length
+  const ver = todos ? lista : lista.slice(0, 4)
+  const hace = (f) => {
+    const min = Math.round((Date.now() - Date.parse(f)) / 60000)
+    return min < 60 ? `hace ${Math.max(1, min)} min` : min < 1440 ? `hace ${Math.round(min / 60)} h` : `hace ${Math.round(min / 1440)} d`
+  }
+  return (
+    <div className="seg-coments">
+      <div className="row between" style={{ gap: 8 }}>
+        <span className="kpi-label" style={{ margin: 0 }}>Últimos comentarios</span>
+        {pendientes > 0 && <span className="small seg-coment-pend">{pendientes} sin responder</span>}
+      </div>
+      {!lista.length && <span className="muted small">No hay comentarios nuevos.</span>}
+      {ver.map((c) => (
+        <a key={c.id} className="seg-coment" href={c.post.link} target="_blank" rel="noreferrer" title={`Abrir el posteo en Instagram${c.post.texto ? `: ${c.post.texto}` : ''}`}>
+          {c.post.foto ? <img src={c.post.foto} alt="" loading="lazy" /> : <span className="seg-coment-sinfoto" />}
+          <span style={{ minWidth: 0 }}>
+            <span className="seg-coment-txt">
+              <b>@{c.usuario}</b> {c.texto}
+            </span>
+            <span className="seg-coment-meta">
+              {hace(c.fecha)} · {c.respondido ? 'respondido' : <span className="seg-coment-pend">sin responder</span>}
+            </span>
+          </span>
+        </a>
+      ))}
+      {lista.length > 4 && (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTodos(!todos)}>
+          {todos ? 'Ver menos' : `Ver los ${lista.length}`}
+        </button>
+      )}
     </div>
   )
 }
@@ -816,31 +870,18 @@ function VentasPorCanal({ hubSales }) {
   )
 }
 
-// Debajo de la barra de "Inversión recuperada": lo invertido en anuncios este mes con su barrita
-// (qué parte de lo vendido se fue en publicidad) y lo que Meta atribuye a sus anuncios con el píxel.
-function VentasAnuncios({ hubSales, pixel, adsSpend, conVentas }) {
+// Debajo de la barra de "Inversión recuperada" (pedido de Santino, 6 dic 2026): las barras de ¿Es rentable?
+// de este mes (Chapitas y Kit) y abajo lo que Meta atribuye a sus anuncios con el píxel.
+function VentasAnuncios({ hubSales, pixel, conVentas }) {
   if (!hubSales) return null
-  const pctNum = adsSpend !== null && hubSales.allARS ? (adsSpend / hubSales.allARS) * 100 : null
   return (
     <>
       {conVentas && <VentasPorCanal hubSales={hubSales} />}
       <div className="recupero-ventas">
-        <div className="recupero-ventas-head">
-          <span className="kpi-label" style={{ margin: 0 }}>Invertido en anuncios</span>
-          <span className="recupero-ventas-num">{adsSpend === null ? '—' : fmtARS(adsSpend)}</span>
-        </div>
-        {pctNum !== null && (
-          <>
-            <div className={`progress thin ${pctNum > 30 ? 'red' : ''}`} title="Qué parte de todo lo vendido este mes se fue en anuncios">
-              <div style={{ width: `${Math.max(0, Math.min(100, pctNum))}%` }} />
-            </div>
-            <div className="recupero-ventas-nota">
-              Es el {fmtPct(pctNum, 0)} de lo vendido este mes ({fmtARS(hubSales.allARS, { compact: true })})
-            </div>
-          </>
-        )}
+        <span className="kpi-label" style={{ margin: 0 }}>¿Es rentable? · este mes</span>
+        {pixel.loading ? <span className="muted small">Trayendo los anuncios…</span> : pixel.ads?.length && pixel.range ? <RentableLineas ads={pixel.ads} range={pixel.range} compacto /> : <span className="muted small">No se pudo traer de Meta.</span>}
         <div className="recupero-ventas-fila">
-          <span title="Las compras que Meta atribuye a sus anuncios con el píxel">Según Meta (píxel)</span>
+          <span title="Las compras que Meta atribuye a sus anuncios con el píxel">Compras que Meta atribuye a anuncios</span>
           <strong>{pixel.total ? `${fmtNum(pixel.total.purchases)} · ${fmtARS(pixel.total.costPerPurchase)} c/u` : pixel.loading ? '…' : '—'}</strong>
         </div>
       </div>
@@ -865,7 +906,9 @@ function UnidadesPorProducto({ sales, products, mes }) {
       {filas.map((f) => (
         <div key={f.id} className="unid-col" title={`${f.nombre}: ${f.q}`}>
           <span className="unid-num">{f.q}</span>
-          <span className="unid-barra" style={{ height: `${Math.max(6, (f.q / max) * 100)}%` }} />
+          <span className="unid-pista">
+            <span className="unid-barra" style={{ '--h': `${Math.max(6, (f.q / max) * 100)}%` }} />
+          </span>
           <span className="unid-nombre">{f.nombre}</span>
         </div>
       ))}
