@@ -1371,15 +1371,27 @@ select.select.lineas-solo {
   font-weight: 600;
 }
 
-.musica-volumen {
-  min-width: 220px;
-  padding: 6px 12px 12px;
+.musica-vol {
+  display: flex;
+  align-items: center;
+  flex: none;
 }
 
-.musica-volumen input[type='range'] {
-  width: 100%;
+/* La barrita de volumen se abre al pasar el mouse por el parlantito, sin ocupar lugar el resto del tiempo. */
+.musica-vol input[type='range'] {
+  width: 0;
+  opacity: 0;
+  margin: 0;
   accent-color: var(--caramel);
   cursor: pointer;
+  transition: width 0.15s ease, opacity 0.15s ease, margin 0.15s ease;
+}
+
+.musica-vol:hover input[type='range'],
+.musica-vol:focus-within input[type='range'] {
+  width: 84px;
+  opacity: 1;
+  margin: 0 6px 0 2px;
 }
 
 .boton-musica.apagado {
