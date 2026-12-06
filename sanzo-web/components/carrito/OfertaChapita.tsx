@@ -10,7 +10,7 @@ import { imagenParaSubir } from "@/lib/laser";
 import { formatearPrecio } from "@/lib/formato";
 
 import { IconoCerrar } from "../Iconos";
-import { GarantiaChapita } from "../GarantiaChapita";
+import { EfectivoChapita, GarantiaChapita } from "../GarantiaChapita";
 
 const TAM_LETRA_CHAPITA = 1.2;
 
@@ -188,6 +188,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
               )}
             </div>
             <GarantiaChapita className="mt-3" />
+            <EfectivoChapita className="mt-2" />
             {oferta.comparacion && <p className="mt-3 text-center text-[12px] text-tinta/55">{oferta.comparacion}</p>}
 
             <button type="button" onClick={() => setPaso("personalizar")} className="btn-primario mt-5 w-full py-4 text-sm">

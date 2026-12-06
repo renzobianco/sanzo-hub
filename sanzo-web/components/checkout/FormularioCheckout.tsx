@@ -163,6 +163,13 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
     }
   }
 
+  // Efectivo solo se cobra retirando en persona: al elegirlo, la entrega pasa a retiro; si después elige
+  // envío por Correo, vuelve a Mercado Pago.
+  function elegirMedio(m: MedioPago) {
+    setMedio(m);
+    if (m === "efectivo" && d.entrega !== "retiro") set("entrega", "retiro");
+  }
+
   const tocar = (c: Campo) => () => setTocados((t) => ({ ...t, [c]: true }));
 
   async function onSubmit(e: React.FormEvent) {
@@ -331,8 +338,11 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
   // Efectivo: solo retirando en persona (no hay forma de cobrarlo si se manda por Correo) y solo si nada
   // del pedido quedó personalizado (una vez que se manda a fabricar algo a medida, se necesita el pago
   // asegurado). Sin descuento.
-  const ofreceEfectivo = efectivo.activo && d.entrega === "retiro" && !algoPersonalizado(lineas);
-  const porEfectivo = ofreceEfectivo && medio === "efectivo";
+  // Se ofrece siempre que se pueda retirar (zona AMBA o todavía sin zona), no solo después de elegir retiro
+  // (Santino, 2026-12-06: no se veía). Al elegirla, la entrega pasa sola a "Retiro en persona".
+  const puedeRetirar = retiro.activo && (!zona || zona.id === 1 || d.entrega === "retiro");
+  const ofreceEfectivo = efectivo.activo && puedeRetirar && !algoPersonalizado(lineas);
+  const porEfectivo = ofreceEfectivo && medio === "efectivo" && d.entrega === "retiro";
   const dosBotones = pagaAhora && !!clavePublica && !porTransferencia && !porEfectivo;
 
   return (
@@ -358,12 +368,12 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                 [
                   ...(ofreceTransferencia ? ([["transferencia", transferencia.titulo, transferencia.bajada, totalTransferencia(totales)]] as const) : []),
                   ["mp", "Mercado Pago", "Tarjeta de crédito, débito o dinero en cuenta", total],
-                  // Solo retirando en persona: no hay forma de cobrarlo si se manda por Correo.
-                  ...(ofreceEfectivo ? ([["efectivo", efectivo.titulo, efectivo.bajada, total]] as const) : []),
+                  // Solo retirando en persona (no hay forma de cobrarlo por Correo): el monto va sin envío, el retiro es gratis.
+                  ...(ofreceEfectivo ? ([["efectivo", efectivo.titulo, efectivo.bajada, total - (envio.tipo === "precio" ? envio.monto : 0)]] as const) : []),
                 ] as const
               ).map(([valor, titulo, bajada, monto]) => (
                 <label key={valor} className="cursor-pointer">
-                  <input type="radio" name="medioPago" value={valor} checked={medio === valor} onChange={() => setMedio(valor)} className="peer sr-only" />
+                  <input type="radio" name="medioPago" value={valor} checked={medio === valor} onChange={() => elegirMedio(valor)} className="peer sr-only" />
                   <span className="flex items-center gap-3 rounded-lg border border-tinta/30 px-4 py-4 text-[15px] transition-colors peer-checked:border-tinta peer-checked:bg-lino/60 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marron">
                     <span
                       aria-hidden="true"
@@ -462,7 +472,10 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                   name="entrega"
                   value={valor}
                   checked={d.entrega === valor}
-                  onChange={() => set("entrega", valor)}
+                  onChange={() => {
+                    set("entrega", valor);
+                    if (valor !== "retiro" && medio === "efectivo") setMedio("mp");
+                  }}
                   className="peer sr-only"
                 />
                 <span className="flex h-full items-center gap-3 rounded-lg border border-tinta/30 px-4 py-4 text-[15px] transition-colors peer-checked:border-tinta peer-checked:bg-lino/60 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marron">
