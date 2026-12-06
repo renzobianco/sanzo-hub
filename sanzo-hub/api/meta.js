@@ -33,7 +33,8 @@ async function graph(path, params = {}) {
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null) url.searchParams.set(k, typeof v === 'string' ? v : JSON.stringify(v))
   }
-  url.searchParams.set('access_token', token)
+  // Para leer la página de Facebook se puede pasar el token de la página (access_token en params).
+  if (!url.searchParams.has('access_token')) url.searchParams.set('access_token', token)
   const r = await fetch(url)
   const body = await r.json().catch(() => ({}))
   if (!r.ok || body.error) {
@@ -294,6 +295,75 @@ async function readInstagram(q) {
   return { profile, account, media: media.map((m, i) => ({ ...m, insights: insights[i] })) }
 }
 
+// Últimos comentarios de la cuenta (pedido de Santino, 6 dic 2026): para verlos en el Inicio e ir a responder.
+// Mira los últimos 15 posteos con comentarios y marca si ya contestamos (respuesta de nuestra cuenta).
+// Comentarios de la página de Facebook (últimos posteos). Si Meta no deja leerlos, devuelve el error.
+async function comentariosFacebook() {
+  try {
+    const pages = await graphAll('me/accounts', { fields: 'id,name,access_token', limit: 50 }, 2)
+    const pagina = pages[0]
+    if (!pagina) return { error: 'No hay página de Facebook conectada', comentarios: [] }
+    const feed = await graph(`${pagina.id}/posts`, {
+      fields: 'permalink_url,message,full_picture,created_time,comments.limit(25){id,message,from{id,name},created_time,comments.limit(10){from{id}}}',
+      limit: 15,
+      access_token: pagina.access_token,
+    })
+    const comentarios = []
+    for (const post of feed.data || []) {
+      for (const c of post.comments?.data || []) {
+        if (c.from?.id === pagina.id) continue
+        comentarios.push({
+          id: `fb${c.id}`,
+          red: 'facebook',
+          texto: c.message || '',
+          usuario: c.from?.name || '',
+          fecha: c.created_time,
+          respondido: (c.comments?.data || []).some((r) => r.from?.id === pagina.id),
+          post: { link: post.permalink_url, foto: post.full_picture || null, texto: String(post.message || '').slice(0, 60) },
+        })
+      }
+    }
+    return { comentarios }
+  } catch (e) {
+    return { error: e.message, comentarios: [] }
+  }
+}
+
+async function readComentarios() {
+  const fbP = comentariosFacebook()
+  const igId = await findInstagramAccount()
+  const [perfil, mediaPage] = await Promise.all([
+    graph(igId, { fields: 'username' }),
+    graph(`${igId}/media`, { fields: 'id,caption,permalink,thumbnail_url,media_url,media_type,timestamp,comments_count', limit: 25 }),
+  ])
+  const yo = String(perfil.username || '').toLowerCase()
+  const conComentarios = (mediaPage.data || []).filter((m) => m.comments_count > 0).slice(0, 15)
+  const listas = await Promise.all(
+    conComentarios.map((m) =>
+      graph(`${m.id}/comments`, { fields: 'id,text,username,from{id,username},timestamp,like_count,replies{username,from{id,username},timestamp}', limit: 25 })
+        .then((r) => (r.data || []).map((c) => ({ c, m })))
+        .catch(() => []),
+    ),
+  )
+  const comentarios = listas
+    .flat()
+    .map(({ c, m }) => ({ c: { ...c, username: c.username || c.from?.username || '' }, m }))
+    .filter(({ c }) => String(c.username || '').toLowerCase() !== yo)
+    .map(({ c, m }) => ({
+      id: c.id,
+      red: 'instagram',
+      texto: c.text || '',
+      usuario: c.username || '',
+      fecha: c.timestamp,
+      respondido: (c.replies?.data || []).some((r) => String(r.username || r.from?.username || '').toLowerCase() === yo),
+      post: { link: m.permalink, foto: m.thumbnail_url || (m.media_type === 'VIDEO' ? null : m.media_url) || null, texto: String(m.caption || '').slice(0, 60) },
+    }))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
+    .slice(0, 20)
+  const fb = await fbP
+  return { usuario: perfil.username, comentarios, facebook: fb.comentarios, errorFacebook: fb.error || null }
+}
+
 // ---------- Competencia (Instagram de otras marcas) ----------
 // business_discovery deja ver el perfil público y los últimos posts de otras
 // cuentas de empresa o creador: seguidores, likes, comentarios, tipo de post.
@@ -346,6 +416,7 @@ export default async function handler(req, res) {
     if (tipo === 'presupuestos') return send(200, await readPresupuestos(), 'public, s-maxage=600, stale-while-revalidate=3600')
     if (tipo === 'instagram') return send(200, await readInstagram(q))
     if (tipo === 'seguidores') return send(200, await readSeguidores(), 'private, max-age=600')
+    if (tipo === 'comentarios') return send(200, await readComentarios(), 'private, max-age=120')
     if (tipo === 'competencia') return send(200, await readCompetencia(q), 'public, s-maxage=21600, stale-while-revalidate=86400')
     return send(400, { error: 'tipo tiene que ser ads, historial, presupuestos, instagram o competencia' })
   } catch (e) {
