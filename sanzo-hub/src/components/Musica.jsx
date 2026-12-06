@@ -217,7 +217,9 @@ const useMusica = () => useSyncExternalStore(suscribir, () => st)
 let publicarAhora = () => {} // lo engancha MusicaSync: guarda en la base para el otro socio
 // Se guarda un toque después, así el botón responde al instante y la base no frena la pantalla.
 let publicarTimer = null
-const publicar = (x) => {
+// Con el 🎧 apagado la música es privada para los dos lados: no escuchás la del otro y el otro no escucha la tuya.
+const publicar = (x, { aunqueApagado = false } = {}) => {
+  if (!st.escuchar && !aunqueApagado) return
   clearTimeout(publicarTimer)
   publicarTimer = setTimeout(() => publicarAhora(x), 250)
 }
@@ -437,8 +439,12 @@ const acciones = {
   },
   escuchar(on) {
     localStorage.setItem(LS_ESCUCHAR, on ? '1' : '0')
+    const sonandoAca = st.estado === 'sonando' || st.estado === 'cargando'
+    if (!on && st.de && (sonandoAca || st.estado === 'bloqueado')) pausar()
+    else if (!on && sonandoAca) publicar({ sonando: false, genero: st.genero, setId: st.setId, t: posicion() }, { aunqueApagado: true })
     set({ escuchar: on })
-    if (!on && st.de && (st.estado === 'sonando' || st.estado === 'cargando' || st.estado === 'bloqueado')) pausar()
+    // Al prenderlo de nuevo con música propia sonando, el otro la vuelve a escuchar.
+    if (on && sonandoAca && !st.de) publicar({ sonando: true, genero: st.genero, setId: st.setId, t: posicion() })
   },
 }
 
@@ -498,7 +504,7 @@ export function BotonMusicaCompartida() {
     <button
       type="button"
       className={`btn btn-ghost btn-sm boton-musica ${escuchar ? '' : 'apagado'}`}
-      title={escuchar ? 'Escuchás la música que pone tu socio (tocá para no escucharla)' : 'No escuchás la música de tu socio (tocá para escucharla)'}
+      title={escuchar ? 'Música compartida con tu socio: él escucha lo tuyo y vos lo suyo (tocá para que sea solo tuya)' : 'Música solo tuya: ni vos escuchás la de tu socio ni él la tuya (tocá para compartir)'}
       aria-label={escuchar ? 'Dejar de escuchar la música de tu socio' : 'Escuchar la música de tu socio'}
       onClick={() => acciones.escuchar(!escuchar)}
     >
