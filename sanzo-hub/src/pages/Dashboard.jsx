@@ -840,7 +840,7 @@ function VentasAnuncios({ hubSales, pixel, adsSpend, conVentas }) {
           </>
         )}
         <div className="recupero-ventas-fila">
-          <span title="Las que Meta atribuye a sus anuncios con el píxel">Compras que Meta atribuye a anuncios</span>
+          <span title="Las compras que Meta atribuye a sus anuncios con el píxel">Según Meta (píxel)</span>
           <strong>{pixel.total ? `${fmtNum(pixel.total.purchases)} · ${fmtARS(pixel.total.costPerPurchase)} c/u` : pixel.loading ? '…' : '—'}</strong>
         </div>
       </div>

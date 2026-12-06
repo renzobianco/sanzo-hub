@@ -5453,7 +5453,7 @@ h2 { letter-spacing: -0.015em; }
   color: var(--muted);
 }
 .canal-leyenda b {
-  color: var(--white, inherit);
+  color: var(--ink);
   font-weight: 600;
 }
 .canal-punto {
