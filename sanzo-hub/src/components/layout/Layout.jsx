@@ -6,7 +6,7 @@ import { BrandMark, IconDownload, IconUpload, IconMore, IconX, IconLogout, IconA
 import { fmtDateTime, fmtNum } from '../../utils/format.js'
 import { supabase, MEDIA_BUCKET } from '../../lib/supabase.js'
 import { TEMAS, temaGuardado, elegirTema } from '../../lib/tema.js'
-import { MusicaSync, BotonMusicaCompartida } from '../Musica.jsx'
+import { MusicaSync, BotonMusicaCompartida, useEscuchandoSocio, OndasMusica } from '../Musica.jsx'
 import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
 
 // ---------- Sidebar (desktop) ----------
@@ -50,8 +50,10 @@ export function Sidebar({ items, current, onNavigate, onEditMenu }) {
 function SyncStatus() {
   const { state, online, activePartners, currentUser } = useApp()
   const others = activePartners.filter((p) => p !== currentUser)
+  const escuchando = useEscuchandoSocio()
+  const conMusica = online && escuchando && others.includes(escuchando.por)
   return (
-    <div className="row" style={{ justifyContent: 'center', gap: 6, padding: '2px 0 8px' }}>
+    <div className="row" style={{ justifyContent: 'center', gap: 6, padding: '2px 0 8px', flexWrap: 'wrap' }}>
       <span
         className="small"
         style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: online ? 'var(--green)' : 'var(--terra)', fontWeight: 600 }}
@@ -60,7 +62,22 @@ function SyncStatus() {
         <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'currentColor', display: 'inline-block' }} />
         {online ? 'En vivo' : 'Sin conexión'}
       </span>
-      {online && others.length > 0 && (
+      {conMusica && (() => {
+        const p = state.partners[escuchando.por]
+        const nombre = p?.name || (escuchando.por === 'santino' ? 'Santino' : 'Renzo')
+        return (
+          <span className="musica-quien" title={escuchando.set ? `${escuchando.genero}: ${escuchando.set}` : undefined}>
+            <Avatar src={p?.photo} name={nombre} size={20} />
+            <span className="musica-quien-texto">
+              <span>
+                <OndasMusica /> {nombre} está escuchando <b>{escuchando.genero}</b>
+              </span>
+              {escuchando.set && <span className="musica-quien-set">{escuchando.set}</span>}
+            </span>
+          </span>
+        )
+      })()}
+      {online && others.length > 0 && !conMusica && (
         <span className="small muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
           ·
           {others.map((o) => {

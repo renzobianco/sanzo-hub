@@ -469,6 +469,28 @@ export function MusicaSync() {
   return null
 }
 
+// Qué está escuchando el otro socio (como Spotify). Devuelve null si no puso nada o ya quedó viejo.
+export function useEscuchandoSocio() {
+  const { state, currentUser } = useApp()
+  const m = state.settings.musica
+  if (!m?.sonando || !m.por || m.por === currentUser || !FUENTES[m.genero]) return null
+  // Si hace más de 6 horas que lo puso, ya no se muestra (seguro quedó viejo).
+  if (m.at && Date.now() - new Date(m.at).getTime() > 6 * 3600 * 1000) return null
+  const set = FUENTES[m.genero].sets.find((x) => x.id === m.setId)
+  return { por: m.por, genero: FUENTES[m.genero].label, set: set?.nombre || null }
+}
+
+// Ondas animadas chiquitas (las mismas del reproductor).
+export function OndasMusica() {
+  return (
+    <span className="musica-ondas" aria-hidden>
+      <i />
+      <i />
+      <i />
+    </span>
+  )
+}
+
 // 🎧 en la barra de arriba: escuchar (o no) la música que pone el otro socio en su compu.
 export function BotonMusicaCompartida() {
   const { escuchar } = useMusica()
