@@ -50,7 +50,7 @@ const FUENTES = {
     ],
   },
   rock: {
-    label: 'Rock',
+    label: 'Rock nacional',
     sets: [
       { id: '3xNUFMzZGOM', nombre: 'Previa rock nacional (2 h)' },
       { id: '5U4bHftmuxI', nombre: 'Leo Lencina · La 25, Redondos, Soda y más' },
@@ -60,6 +60,117 @@ const FUENTES = {
       { id: 'eto69CSDYNE', nombre: 'Esteban Otranto · Rock nacional 2026' },
       { id: 'NN33nb8tRhA', nombre: 'Rock para el asado 2026 (Callejeros, La 25…)' },
       { id: 'fhzqhY5vXuE', nombre: 'Rock alternativo · RHCP, Green Day, Audioslave' },
+    ],
+  },
+  rkt: {
+    label: 'RKT',
+    sets: [
+      { id: 'Gay-LPa7mZs', nombre: 'Alta Previa · Mix diciembre 2026' },
+      { id: 'Jq-7kN6PAkA', nombre: 'Alta Previa · RKT 2026 lo más escuchado' },
+      { id: 'phwB7ivobDQ', nombre: 'Alta Previa · RKT 2026 (noviembre)' },
+      { id: 'om1NdN8YIT4', nombre: 'Alta Previa · RKT 2026 (octubre)' },
+    ],
+  },
+  cumbia: {
+    label: 'Cumbia',
+    sets: [
+      { id: 'ygDki0DkOGE', nombre: 'Cumbia argentina 2026 · Valen Vargas, The La Planta' },
+      { id: 'KAHbZLc2C8I', nombre: 'LaMagia DJ · La juntada de los artistas #4' },
+      { id: 'GCf3NbSRnS4', nombre: 'Cumbias inolvidables · Primavera 2026' },
+      { id: 'HXA7yOLXX38', nombre: 'Cumbia moderna 2026' },
+      { id: 'nYk0l6YiCNY', nombre: 'Fer Palacio · Mix cumbia 2026' },
+    ],
+  },
+  villera: {
+    label: 'Cumbia villera',
+    sets: [
+      { id: '6jKrDzePWB0', nombre: 'Damas Gratis, Pibes Chorros, Néstor en Bloque' },
+      { id: 'hnoJb5j5bUM', nombre: 'Néstor en Bloque, El Polaco, Banda Uno' },
+      { id: '7sD5BgzTPNQ', nombre: 'Matías Crow DJ · Mix villero' },
+      { id: 'F6LMEsD9Xh8', nombre: 'Yerba Brava, El Empuje, La Liga' },
+    ],
+  },
+  cuarteto: {
+    label: 'Cuarteto',
+    sets: [
+      { id: 'djsxPYsM6C4', nombre: 'Enganchados verano 2027' },
+      { id: 'Txv6qrTw-HM', nombre: "Q' Lokura, Desakta2, Simón Aguirre 2026-27" },
+      { id: 'mNlG-BGTQDM', nombre: 'Novedades noviembre 2026' },
+      { id: 'NncCHXH33D8', nombre: 'Cuarteto actual 2026' },
+      { id: 'bYRLMN-zqOY', nombre: 'Mix cuarteto 2026' },
+    ],
+  },
+  trap: {
+    label: 'Trap argentino',
+    sets: [
+      { id: 'HyiGYP3e3DY', nombre: 'DJ Fabri · Duki, YSY A, Trueno, Milo J' },
+      { id: 'JwqIm6veCSw', nombre: 'Trap argentino 2026 · Duki, Zell, Cluster' },
+      { id: '2t5kBd62D18', nombre: 'DJ Fabri · Duki, Trueno, Paulo Londra' },
+      { id: '-gOVsKjw5Wk', nombre: 'Trap latino 2026' },
+    ],
+  },
+  rockClasico: {
+    label: 'Rock clásico',
+    sets: [
+      { id: 'lZp2B08ODGw', nombre: '70s classic rock' },
+      { id: 'erfv9QasZAw', nombre: "Guns N' Roses, Metallica y más (70-90)" },
+      { id: 'sy2srTFFbhQ', nombre: 'Metallica, AC/DC, Guns N Roses' },
+      { id: 'HJvQ6LXPEZs', nombre: 'Kiss, Bon Jovi, Metallica' },
+    ],
+  },
+  pop: {
+    label: 'Pop',
+    sets: [
+      { id: 'byxzJaw-djg', nombre: 'Pop hits estilo Bresh · Lali, Miranda!, Tan Biónica' },
+      { id: 'QS1xI7XWG3I', nombre: 'Top 40 2026 · Ed Sheeran, Bruno Mars' },
+      { id: 'XBSTRHkWAvg', nombre: 'Top hits 2026 · Taylor Swift, Lady Gaga' },
+      { id: 'JR6ULwdStA0', nombre: 'Covers virales 2026' },
+    ],
+  },
+  popLatino: {
+    label: 'Pop latino 90/2000',
+    sets: [
+      { id: '6yZtICU6TJY', nombre: 'Juanes, Shakira, Julieta Venegas #3' },
+      { id: 'KsFMl6E7dVo', nombre: 'Shakira, OV7, Paulina Rubio' },
+      { id: 'H56vrtmI0DE', nombre: 'Ricky Martin, Elvis Crespo, JLo' },
+      { id: 'mGXGTGpJ01g', nombre: 'Pop latino 2000-2026' },
+    ],
+  },
+  electronica: {
+    label: 'Electrónica',
+    sets: [
+      { id: 'Qc1EjeBxpqA', nombre: 'Afro house 2026' },
+      { id: 'RRpgu7qhAO4', nombre: 'Deep house 2026' },
+      { id: 'J0IwQR6e2zc', nombre: 'Ibiza summer mix 2026' },
+      { id: 'JJ8MeQhQ2Ms', nombre: 'Tech house 2026' },
+      { id: '80FsAsLDcos', nombre: 'House desde Milán' },
+    ],
+  },
+  chill: {
+    label: 'Chill house',
+    sets: [
+      { id: 'FPWd0To4WWY', nombre: 'Chill house 2026' },
+      { id: 'sPk2viKd0cE', nombre: 'Deep house · Night drive' },
+      { id: 'yhj-sWIuT44', nombre: 'Hawaii deep house (5 h)' },
+      { id: 'UE_eF2-bKjQ', nombre: 'Tropical deep house' },
+    ],
+  },
+  jazz: {
+    label: 'Jazz y bossa',
+    sets: [
+      { id: '8bexazVOuRM', nombre: 'Jazz de café de París' },
+      { id: 'T2HdICk7_6M', nombre: 'Jazz positivo · Bossa nova' },
+      { id: 'YTpDlQvvT3Q', nombre: 'Happy jazz' },
+      { id: '7vy0H3ERRiA', nombre: 'Jazz noir (3 h)' },
+    ],
+  },
+  ochentas: {
+    label: 'Años 80',
+    sets: [
+      { id: 'NB2FmzHFuHw', nombre: 'Pop rock 80s · Queen, Rick Astley' },
+      { id: 'Z-jfTgcylFs', nombre: 'A-Ha, The Police, Queen' },
+      { id: 'q_QyaPhykuI', nombre: '80s que todos conocen' },
+      { id: 'jk70HYNWlUU', nombre: '80s greatest hits' },
     ],
   },
 }
@@ -307,15 +418,15 @@ function IconLista(props) {
 // ---------- El reproductor del encabezado del Inicio ----------
 export default function Musica() {
   const m = useMusica()
-  const [lista, setLista] = useState(false)
+  const [menu, setMenu] = useState(null) // null | 'generos' | 'sets'
   const cajaRef = useRef(null)
 
   useEffect(() => {
-    if (!lista) return
-    const cerrar = (e) => !cajaRef.current?.contains(e.target) && setLista(false)
+    if (!menu) return
+    const cerrar = (e) => !cajaRef.current?.contains(e.target) && setMenu(null)
     document.addEventListener('mousedown', cerrar)
     return () => document.removeEventListener('mousedown', cerrar)
-  }, [lista])
+  }, [menu])
 
   const sonando = m.estado === 'sonando' || m.estado === 'cargando'
   const actual = FUENTES[m.genero].sets.find((x) => x.id === m.setId)
@@ -336,13 +447,9 @@ export default function Musica() {
         {sonando ? <IconPausa width={16} height={16} /> : <IconPlay width={16} height={16} />}
       </button>
       <div className="musica-info">
-        <div className="musica-generos">
-          {Object.entries(FUENTES).map(([k, f]) => (
-            <button key={k} type="button" className={m.genero === k ? 'active' : ''} onClick={() => acciones.genero(k)}>
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <button type="button" className="musica-genero" onClick={() => setMenu((x) => (x === 'generos' ? null : 'generos'))} title="Elegir género">
+          {FUENTES[m.genero].label} <span aria-hidden>▾</span>
+        </button>
         <div className="musica-titulo" title={m.titulo || sub}>
           {sonando && (
             <span className="musica-ondas" aria-hidden>
@@ -354,7 +461,7 @@ export default function Musica() {
           {sub}
         </div>
       </div>
-      <button type="button" className="musica-sig" onClick={() => setLista((x) => !x)} title="Elegir set" aria-label="Elegir set">
+      <button type="button" className="musica-sig" onClick={() => setMenu((x) => (x === 'sets' ? null : 'sets'))} title="Elegir set" aria-label="Elegir set">
         <IconLista width={15} height={15} />
       </button>
       {m.setId && m.estado !== 'parado' && (
@@ -362,23 +469,45 @@ export default function Musica() {
           <IconSiguiente width={14} height={14} />
         </button>
       )}
-      {lista && (
+      {menu === 'generos' && (
+        <div className="musica-lista">
+          <div className="musica-lista-titulo">Género</div>
+          <div className="musica-lista-scroll">
+            {Object.entries(FUENTES).map(([k, f]) => (
+              <button
+                key={k}
+                type="button"
+                className={k === m.genero ? 'active' : ''}
+                onClick={() => {
+                  setMenu(null)
+                  acciones.genero(k)
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {menu === 'sets' && (
         <div className="musica-lista">
           <div className="musica-lista-titulo">{FUENTES[m.genero].label}</div>
-          {FUENTES[m.genero].sets.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              className={x.id === m.setId ? 'active' : ''}
-              onClick={() => {
-                setLista(false)
-                acciones.elegirSet(x.id)
-              }}
-            >
-              {x.id === m.setId && sonando ? '♪ ' : ''}
-              {x.nombre}
-            </button>
-          ))}
+          <div className="musica-lista-scroll">
+            {FUENTES[m.genero].sets.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                className={x.id === m.setId ? 'active' : ''}
+                onClick={() => {
+                  setMenu(null)
+                  acciones.elegirSet(x.id)
+                }}
+              >
+                {x.id === m.setId && sonando ? '♪ ' : ''}
+                {x.nombre}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
