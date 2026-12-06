@@ -49,6 +49,19 @@ const FUENTES = {
       { id: '_di-Q2hmFws', nombre: 'Fer Palacio · Reggaetón 2026 y clásicos' },
     ],
   },
+  rock: {
+    label: 'Rock',
+    sets: [
+      { id: '3xNUFMzZGOM', nombre: 'Previa rock nacional (2 h)' },
+      { id: '5U4bHftmuxI', nombre: 'Leo Lencina · La 25, Redondos, Soda y más' },
+      { id: 'iTs23DfkwKA', nombre: 'Maikelrmx · Rock nacional que todos cantamos' },
+      { id: 'R3mkxGH-iP0', nombre: 'Mates y rock · Enganchados' },
+      { id: 'Iyll9AE10Ag', nombre: 'The Power Mix · Soda, Enanitos, Calamaro' },
+      { id: 'eto69CSDYNE', nombre: 'Esteban Otranto · Rock nacional 2026' },
+      { id: 'NN33nb8tRhA', nombre: 'Rock para el asado 2026 (Callejeros, La 25…)' },
+      { id: 'fhzqhY5vXuE', nombre: 'Rock alternativo · RHCP, Green Day, Audioslave' },
+    ],
+  },
 }
 
 const LS_GENERO = 'sanzo_musica_genero'
