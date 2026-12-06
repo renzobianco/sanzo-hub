@@ -804,7 +804,7 @@ function ComentariosIG() {
           {c.post.foto ? <img src={c.post.foto} alt="" loading="lazy" /> : <span className="seg-coment-sinfoto" />}
           <span style={{ minWidth: 0 }}>
             <span className="seg-coment-txt">
-              <b>@{c.usuario}</b> {c.texto}
+              {c.usuario ? <b>@{c.usuario} </b> : null}{c.texto}
             </span>
             <span className="seg-coment-meta">
               {hace(c.fecha)} · {c.respondido ? 'respondido' : <span className="seg-coment-pend">sin responder</span>}

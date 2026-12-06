@@ -306,20 +306,21 @@ async function readComentarios() {
   const conComentarios = (mediaPage.data || []).filter((m) => m.comments_count > 0).slice(0, 15)
   const listas = await Promise.all(
     conComentarios.map((m) =>
-      graph(`${m.id}/comments`, { fields: 'id,text,username,timestamp,like_count,replies{username,timestamp}', limit: 25 })
+      graph(`${m.id}/comments`, { fields: 'id,text,username,from{id,username},timestamp,like_count,replies{username,from{id,username},timestamp}', limit: 25 })
         .then((r) => (r.data || []).map((c) => ({ c, m })))
         .catch(() => []),
     ),
   )
   const comentarios = listas
     .flat()
+    .map(({ c, m }) => ({ c: { ...c, username: c.username || c.from?.username || '' }, m }))
     .filter(({ c }) => String(c.username || '').toLowerCase() !== yo)
     .map(({ c, m }) => ({
       id: c.id,
       texto: c.text || '',
       usuario: c.username || '',
       fecha: c.timestamp,
-      respondido: (c.replies?.data || []).some((r) => String(r.username || '').toLowerCase() === yo),
+      respondido: (c.replies?.data || []).some((r) => String(r.username || r.from?.username || '').toLowerCase() === yo),
       post: { link: m.permalink, foto: m.thumbnail_url || (m.media_type === 'VIDEO' ? null : m.media_url) || null, texto: String(m.caption || '').slice(0, 60) },
     }))
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
