@@ -7,6 +7,7 @@ import { fmtDateTime, fmtNum } from '../../utils/format.js'
 import { supabase, MEDIA_BUCKET } from '../../lib/supabase.js'
 import { TEMAS, temaGuardado, elegirTema } from '../../lib/tema.js'
 import { MusicaSync, BotonMusicaCompartida, useEscuchandoSocio, OndasMusica } from '../Musica.jsx'
+import { LlamadaMini } from '../Llamada.jsx'
 import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
 
 // ---------- Sidebar (desktop) ----------
@@ -42,6 +43,7 @@ export function Sidebar({ items, current, onNavigate, onEditMenu }) {
         </button>
         <BackupStatus />
       </div>
+      <LlamadaMini onAbrir={() => onNavigate('llamada')} />
     </aside>
   )
 }
