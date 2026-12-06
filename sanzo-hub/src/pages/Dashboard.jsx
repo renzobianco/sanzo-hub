@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Modal } from '../components/ui/Primitives.jsx'
-import { AreaChart, Area, ComposedChart, BarChart, Bar, Cell, ReferenceLine, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
+import { AreaChart, Area, ComposedChart, BarChart, Bar, Cell, ReferenceLine, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { useApp } from '../context/AppContext.jsx'
 import { ImageUpload } from '../components/ui/ImageUpload.jsx'
 import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } from '../components/ui/Primitives.jsx'
@@ -230,6 +230,7 @@ export default function Dashboard({ navigate }) {
                     </linearGradient>
                   </defs>
                   <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={porHora ? 3 : trend.length > 10 ? 4 : 0} />
+                  <CartesianGrid yAxisId="plata" vertical={false} strokeDasharray="3 4" stroke="rgba(213,185,162,.22)" />
                   <YAxis yAxisId="plata" width={62} tickFormatter={fmtAxis} tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} tickCount={4} />
                   {/* Cantidad de ventas en otro eje (a la derecha): barritas abajo, que no tapan la curva de plata.
                       El eje llega hasta 2,2 veces el máximo para que las barras queden bajas; los números solo van hasta el máximo. */}
@@ -256,6 +257,7 @@ export default function Dashboard({ navigate }) {
                 <ResponsiveContainer>
                   <BarChart data={netoDiario} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
                     <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={netoDiario.length > 10 ? 4 : 0} />
+                    <CartesianGrid vertical={false} strokeDasharray="3 4" stroke="rgba(213,185,162,.22)" />
                     <YAxis width={62} tickFormatter={fmtAxis} tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} tickCount={4} />
                     <ReferenceLine y={0} stroke="#D5B9A2" />
                     <Tooltip content={<ChartTooltip formatter={(v) => fmtARS(v)} />} cursor={{ fill: 'rgba(149,96,55,.08)' }} />
@@ -325,24 +327,6 @@ export default function Dashboard({ navigate }) {
         </div>
       )}
 
-      {show('lineas') && pierden.length > 0 && (
-        <div className="banner warn mt-24 alerta-combos" style={{ order: orden('lineas') }}>
-          <IconAlert />
-          <span>
-            <b>Ojo, en los últimos 7 días:</b>{' '}
-            {pierden.map((x, i) => (
-              <span key={x.k}>
-                {i > 0 ? ' · ' : ''}
-                <b>{nombreLinea(x.k)}</b> perdió {fmtARS(-x.neto)} (gastaste {fmtARS(x.pub)} en sus anuncios)
-              </span>
-            ))}
-            . Revisá esos anuncios en Ads.
-          </span>
-          <button className="btn btn-ghost btn-sm" onClick={() => navigate('ads')}>
-            Ver Ads <IconChevronRight />
-          </button>
-        </div>
-      )}
 
       {show('lineas') && <div style={{ order: orden('lineas') }}><NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} graficos={integrado ? graficosPeriodo(true) : null} antes={antesNeto} ahora={{ ventas: mPer.ventas, neto: mPer.ventas - mPer.costo - mPer.packaging - mPer.comision - mPer.gastosOperativos - pubTotal, cant: mPer.cant }} /></div>}
 
