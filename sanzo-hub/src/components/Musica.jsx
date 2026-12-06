@@ -300,12 +300,16 @@ function pausar({ de = null } = {}) {
 
 const posicion = () => player?.getCurrentTime?.() || 0
 
-function siguiente({ porError = false } = {}) {
+// Pasa al set siguiente del género. Solo se le avisa al otro socio cuando lo tocó la persona (botón ⏭);
+// los saltos automáticos (terminó el set o uno no anda) no se comparten, así no se pisan entre las dos compus.
+function siguiente({ porError = false, compartir = false } = {}) {
   const sets = setsDe(st.genero)
   const i = sets.findIndex((x) => x.id === st.setId)
-  const sig = sets[(i + 1) % sets.length]
   if (porError && i === sets.length - 1) return set({ estado: 'error' })
-  sonar(st.genero, sig.id).then(() => publicar({ sonando: true, genero: st.genero, setId: sig.id, t: 0 }))
+  const sig = sets[(i + 1) % sets.length]
+  sonar(st.genero, sig.id, { de: compartir ? null : st.de }).then(() => {
+    if (compartir) publicar({ sonando: true, genero: st.genero, setId: sig.id, t: 0 })
+  })
 }
 
 // ---------- Acciones de la persona que tiene el hub abierto ----------
@@ -343,7 +347,7 @@ const acciones = {
     await sonar(st.genero, id)
     publicar({ sonando: true, genero: st.genero, setId: id, t: 0 })
   },
-  siguiente: () => siguiente(),
+  siguiente: () => siguiente({ compartir: true }),
   escuchar(on) {
     localStorage.setItem(LS_ESCUCHAR, on ? '1' : '0')
     set({ escuchar: on })
