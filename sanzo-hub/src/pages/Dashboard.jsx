@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Modal } from '../components/ui/Primitives.jsx'
 import { AreaChart, Area, ComposedChart, BarChart, Bar, Cell, ReferenceLine, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { useApp } from '../context/AppContext.jsx'
-import { ImageUpload } from '../components/ui/ImageUpload.jsx'
+import Portada from '../components/Portada.jsx'
 import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } from '../components/ui/Primitives.jsx'
 import { DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
 import Musica from '../components/Musica.jsx'
@@ -278,16 +278,7 @@ export default function Dashboard({ navigate }) {
 
   return (
     <div>
-      <div className="cover">
-        <ImageUpload value={settings.coverImage} onChange={(v) => updateSettings({ coverImage: v })} shape="rounded" size={{ width: '100%', height: '100%' }} text="Subí una foto de portada" maxSize={1400} />
-        {settings.coverImage && (
-          <div className="cover-overlay">
-            <h2>
-              {greeting}, {partner?.name}
-            </h2>
-          </div>
-        )}
-      </div>
+      <Portada titulo={`${greeting}, ${partner?.name || ''}`} />
 
       <div className="page-header">
         <div>
