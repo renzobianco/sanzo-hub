@@ -6,6 +6,7 @@ import { BrandMark, IconDownload, IconUpload, IconMore, IconX, IconLogout, IconA
 import { fmtDateTime, fmtNum } from '../../utils/format.js'
 import { supabase, MEDIA_BUCKET } from '../../lib/supabase.js'
 import { TEMAS, temaGuardado, elegirTema } from '../../lib/tema.js'
+import { MusicaSync, BotonMusicaCompartida } from '../Musica.jsx'
 import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
 
 // ---------- Sidebar (desktop) ----------
@@ -201,6 +202,8 @@ export function TopBar({ title, accent }) {
           </span>
         )}
         <BotonAviso />
+        <BotonMusicaCompartida />
+        <MusicaSync />
         <AvisoVentas />
         <BotonTema />
         <Avatar src={partner?.photo} name={partner?.name || '?'} onClick={() => setMenu(true)} />

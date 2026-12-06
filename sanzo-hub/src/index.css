@@ -1204,7 +1204,7 @@ select.select.lineas-solo {
   padding: 6px 12px 6px 6px;
   border-radius: 999px;
   background: var(--beige-soft);
-  max-width: 340px;
+  max-width: 470px;
 }
 
 .musica-play {
@@ -1317,9 +1317,56 @@ select.select.lineas-solo {
   background: var(--white);
 }
 
+.musica-lista {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  min-width: 280px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md, 14px);
+  box-shadow: var(--shadow-md, var(--shadow-sm));
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+}
+
+.musica-lista-titulo {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--caramel);
+  font-weight: 600;
+  padding: 6px 10px 4px;
+}
+
+.musica-lista button {
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.musica-lista button:hover {
+  background: var(--beige-soft);
+}
+
+.musica-lista button.active {
+  color: var(--caramel-dark);
+  font-weight: 600;
+}
+
+.boton-musica.apagado {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+
 /* El video no se ve: solo se escucha. */
 .musica-yt {
-  position: absolute;
+  position: fixed;
   width: 1px;
   height: 1px;
   overflow: hidden;
