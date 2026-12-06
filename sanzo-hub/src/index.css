@@ -5844,3 +5844,17 @@ h2 { letter-spacing: -0.015em; }
 .seg-coment-foto { position: relative; width: 34px; height: 34px; }
 .seg-coment-foto > i { position: absolute; right: -4px; bottom: -4px; font-style: normal; font-size: 8.5px; font-weight: 700; color: #fff; border-radius: 4px; padding: 1px 3px; line-height: 1.2; }
 .seg-coment-pie a { color: inherit; text-decoration: underline; }
+
+/* ¿Es rentable? mini (Inicio): 3 renglones por línea para no estirar la fila de tarjetas */
+.rentable-compacto { gap: 12px; }
+.rentable-mini { display: grid; gap: 5px; }
+.rentable-mini-fila { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.rentable-mini-fila .strong { flex: 1 1 auto; min-width: 0; }
+.rentable-mini-cpa { font-weight: 700; white-space: nowrap; }
+.rentable-mini-cpa .muted { font-weight: 400; font-size: 11.5px; }
+.rentable-mini .rentable-estado { font-size: 11px; padding: 1px 8px; }
+.rentable-mini .rentable-barra { height: 6px; }
+.rentable-mini .rentable-barra > i { top: -3px; height: 12px; }
+.rentable-mini-lim { display: flex; justify-content: space-between; font-size: 11px; }
+.recupero-ventas { margin-top: 12px; padding-top: 10px; gap: 8px; }
+.seg-coments { margin-top: 10px; padding-top: 10px; gap: 6px; }
