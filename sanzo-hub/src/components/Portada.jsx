@@ -1,7 +1,7 @@
 // Portada del Inicio: fondos que se van pasando (fotos, videos subidos y videos de YouTube).
 // Cada socio tiene su propia lista en settings.portada[socio] = { slides, seg, segVideo }.
 // La foto del equipo de siempre (settings.coverImage) sigue siendo un fondo más de la lista.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useApp } from '../context/AppContext.jsx'
 import { Modal } from './ui/Primitives.jsx'
@@ -49,31 +49,74 @@ function slideDeLink(link) {
 
 const miniatura = (s) => (s.type === 'youtube' ? `https://i.ytimg.com/vi/${s.ytId}/mqdefault.jpg` : s.type === 'image' ? s.url : null)
 
+// Escucha el segundo en que va un iframe de YouTube (enablejsapi=1 + "listening").
+function useTiempoYouTube(ref, onTiempo) {
+  useEffect(() => {
+    const onMsg = (e) => {
+      if (!ref.current || e.source !== ref.current.contentWindow) return
+      try {
+        const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data
+        const t = d?.info?.currentTime
+        if (typeof t === 'number') onTiempo?.(t)
+      } catch {
+        /* mensajes que no son de YouTube */
+      }
+    }
+    window.addEventListener('message', onMsg)
+    return () => window.removeEventListener('message', onMsg)
+  }, [ref, onTiempo])
+}
+const ytCmd = (ref, func, args = []) => ref.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), '*')
+const ytEscuchar = (ref) => ref.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 'portada', channel: 'widget' }), '*')
+
 // Video de YouTube de fondo: sin sonido, sin controles, en loop, recortado para llenar el banner.
-function FondoYouTube({ ytId, conSonido }) {
+function FondoYouTube({ ytId, conSonido, pausado, salto, onTiempo }) {
   const ref = useRef(null)
   // El primer src respeta el sonido elegido (así un video nuevo arranca ya con sonido si estaba prendido);
   // después se prende y apaga por mensajes, sin recargar el video.
   const [muteInicial] = useState(conSonido ? 0 : 1)
   const src = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=${muteInicial}&controls=0&loop=1&playlist=${ytId}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1&enablejsapi=1`
+  useTiempoYouTube(ref, onTiempo)
   const aplicar = () => {
-    const w = ref.current?.contentWindow
-    if (!w) return
-    const cmd = (func, args = []) => w.postMessage(JSON.stringify({ event: 'command', func, args }), '*')
     if (conSonido) {
-      cmd('unMute')
-      cmd('setVolume', [70])
-    } else cmd('mute')
+      ytCmd(ref, 'unMute')
+      ytCmd(ref, 'setVolume', [70])
+    } else ytCmd(ref, 'mute')
   }
   useEffect(() => {
     aplicar()
     const t = setTimeout(aplicar, 400)
     return () => clearTimeout(t)
   }, [conSonido]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <iframe ref={ref} className="portada-yt" src={src} title="Fondo" allow="autoplay; encrypted-media" tabIndex={-1} onLoad={() => setTimeout(aplicar, 300)} />
+  // Mientras está en pantalla completa, el de atrás se pausa; al volver sigue desde donde quedó el grande.
+  useEffect(() => {
+    ytCmd(ref, pausado ? 'pauseVideo' : 'playVideo')
+  }, [pausado])
+  useEffect(() => {
+    if (salto) {
+      ytCmd(ref, 'seekTo', [salto.t, true])
+      ytCmd(ref, 'playVideo')
+    }
+  }, [salto])
+  return (
+    <iframe
+      ref={ref}
+      className="portada-yt"
+      src={src}
+      title="Fondo"
+      allow="autoplay; encrypted-media"
+      tabIndex={-1}
+      onLoad={() =>
+        setTimeout(() => {
+          ytEscuchar(ref)
+          aplicar()
+        }, 300)
+      }
+    />
+  )
 }
 
-function Fondo({ slide, activo, conSonido, onTermino }) {
+function Fondo({ slide, activo, conSonido, onTermino, pausado, salto, onTiempo }) {
   const vref = useRef(null)
   useEffect(() => {
     const v = vref.current
@@ -86,8 +129,18 @@ function Fondo({ slide, activo, conSonido, onTermino }) {
   useEffect(() => {
     if (vref.current) vref.current.muted = !conSonido
   }, [conSonido])
-  if (slide.type === 'youtube') return activo ? <FondoYouTube ytId={slide.ytId} conSonido={conSonido} /> : <img src={miniatura(slide)} alt="" draggable={false} />
-  if (slide.type === 'video') return <video ref={vref} src={slide.url} muted playsInline onEnded={onTermino} />
+  useEffect(() => {
+    const v = vref.current
+    if (!v || !activo) return
+    if (pausado) v.pause()
+    else v.play().catch(() => {})
+  }, [pausado]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (salto && vref.current && activo) vref.current.currentTime = salto.t
+  }, [salto]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (slide.type === 'youtube')
+    return activo ? <FondoYouTube ytId={slide.ytId} conSonido={conSonido} pausado={pausado} salto={salto} onTiempo={onTiempo} /> : <img src={miniatura(slide)} alt="" draggable={false} />
+  if (slide.type === 'video') return <video ref={vref} src={slide.url} muted playsInline onEnded={onTermino} onTimeUpdate={(e) => activo && onTiempo?.(e.currentTarget.currentTime)} />
   return <img src={slide.url} alt="" draggable={false} />
 }
 
@@ -111,11 +164,25 @@ export default function Portada({ titulo }) {
   const [sonido, setSonido] = useState(false)
   const [editando, setEditando] = useState(false)
   const [grande, setGrande] = useState(null)
+  // Segundo en que va el video del banner, para que la pantalla completa siga desde ahí (y al revés al cerrar).
+  const tiempo = useRef(0)
+  const onTiempo = useCallback((t) => (tiempo.current = t), [])
+  const [salto, setSalto] = useState(null)
+  const abrirGrande = () => actual && setGrande({ slide: actual, t: actual.type === 'image' ? 0 : tiempo.current })
+  const cerrarGrande = useCallback((t) => {
+    setGrande(null)
+    if (typeof t === 'number') setSalto({ t })
+  }, [])
   const actual = slides[i % Math.max(slides.length, 1)]
 
   useEffect(() => {
     if (i >= slides.length && slides.length) setI(0)
   }, [slides.length, i])
+
+  useEffect(() => {
+    tiempo.current = 0
+    setSalto(null)
+  }, [i])
 
   const pasar = (d = 1) => slides.length && setI((x) => (x + d + slides.length) % slides.length)
 
@@ -165,7 +232,7 @@ export default function Portada({ titulo }) {
       gesto.current.movio = false
       return
     }
-    if (actual && !e.target.closest('button, .modal-backdrop')) setGrande(actual)
+    if (actual && !e.target.closest('button, .modal-backdrop')) abrirGrande()
   }
 
   return (
@@ -177,7 +244,7 @@ export default function Portada({ titulo }) {
       ) : (
         slides.map((s, k) => (
           <div key={s.id} className={`portada-capa ${k === i ? 'on' : ''}`}>
-            {(k === i || k === (i + 1) % slides.length) && <Fondo slide={s} activo={k === i} conSonido={sonido && k === i} onTermino={() => pasar(1)} />}
+            {(k === i || k === (i + 1) % slides.length) && <Fondo slide={s} activo={k === i} conSonido={sonido && k === i} onTermino={() => pasar(1)} pausado={!!grande} salto={k === i ? salto : null} onTiempo={k === i ? onTiempo : undefined} />}
           </div>
         ))
       )}
@@ -221,21 +288,27 @@ export default function Portada({ titulo }) {
           ))}
         </div>
       )}
-      {grande && <PantallaCompleta slide={grande} onClose={() => setGrande(null)} />}
+      {grande && <PantallaCompleta slide={grande.slide} inicio={grande.t} onClose={cerrarGrande} />}
       <EditorFondos open={editando} onClose={() => setEditando(false)} slides={slides} seg={seg} segVideo={segVideo} guardar={guardar} coverImage={settings.coverImage} />
     </div>
   )
 }
 
 // Al tocar el banner: el fondo en pantalla completa, con sonido y controles.
-function PantallaCompleta({ slide, onClose }) {
+function PantallaCompleta({ slide, inicio = 0, onClose }) {
   const ref = useRef(null)
+  const yref = useRef(null)
+  const vref = useRef(null)
+  const t = useRef(inicio)
+  const onTiempo = useCallback((x) => (t.current = x), [])
+  useTiempoYouTube(yref, onTiempo)
+  const cerrar = useCallback(() => onClose(slide.type === 'image' ? undefined : vref.current ? vref.current.currentTime : t.current), [onClose, slide.type])
   useEffect(() => {
     const el = ref.current
     el?.requestFullscreen?.().catch(() => {})
-    const onKey = (e) => e.key === 'Escape' && onClose()
+    const onKey = (e) => e.key === 'Escape' && cerrar()
     // Si sale del modo pantalla completa del navegador (Esc), se cierra todo.
-    const onFs = () => !document.fullscreenElement && onClose()
+    const onFs = () => !document.fullscreenElement && cerrar()
     document.addEventListener('keydown', onKey)
     document.addEventListener('fullscreenchange', onFs)
     return () => {
@@ -243,13 +316,23 @@ function PantallaCompleta({ slide, onClose }) {
       document.removeEventListener('fullscreenchange', onFs)
       if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {})
     }
-  }, [onClose])
+  }, [cerrar])
+  const desde = Math.max(0, Math.floor(inicio))
   return createPortal(
     <div ref={ref} className="portada-grande" onClick={(e) => e.stopPropagation()}>
-      {slide.type === 'youtube' && <iframe src={`https://www.youtube.com/embed/${slide.ytId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`} title={slide.titulo || 'Video'} allow="autoplay; encrypted-media; fullscreen" allowFullScreen />}
-      {slide.type === 'video' && <video src={slide.url} controls autoPlay playsInline />}
+      {slide.type === 'youtube' && (
+        <iframe
+          ref={yref}
+          src={`https://www.youtube.com/embed/${slide.ytId}?autoplay=1&start=${desde}&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`}
+          title={slide.titulo || 'Video'}
+          allow="autoplay; encrypted-media; fullscreen"
+          allowFullScreen
+          onLoad={() => setTimeout(() => ytEscuchar(yref), 300)}
+        />
+      )}
+      {slide.type === 'video' && <video ref={vref} src={slide.url} controls autoPlay playsInline onLoadedMetadata={(e) => (e.currentTarget.currentTime = inicio)} />}
       {slide.type === 'image' && <img src={slide.url} alt="" />}
-      <button className="portada-grande-cerrar" onClick={onClose} title="Cerrar (Esc)">
+      <button className="portada-grande-cerrar" onClick={cerrar} title="Cerrar (Esc)">
         ✕
       </button>
     </div>,
