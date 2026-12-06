@@ -29,6 +29,7 @@ export default function Rachas({ tint }) {
 
 const MINI = [
   { key: 'dias', color: 'verde', nombre: 'Días seguidos con al menos una venta', unidad: ['día', 'días'] },
+  { key: 'ventas', color: 'azul', nombre: 'Semanas seguidas con al menos una venta', unidad: ['semana', 'semanas'] },
   { key: 'contenido', color: 'naranja', nombre: 'Semanas seguidas publicando', unidad: ['semana', 'semanas'] },
 ]
 
@@ -42,7 +43,7 @@ function Llama({ n, color, apagada }) {
   )
 }
 
-/** Encabezado del Inicio: dos fueguitos sin texto. Verde = días seguidos con venta, naranja = semanas publicando. */
+/** Encabezado del Inicio: tres fueguitos sin texto. Verde = días seguidos con venta, azul = semanas seguidas con venta, naranja = semanas publicando. */
 export function RachasChips() {
   const { state } = useApp()
   const today = todayISO()
@@ -52,7 +53,7 @@ export function RachasChips() {
       {MINI.map((m) => {
         const r = rachas.find((x) => x.key === m.key)
         return (
-          <span key={m.key} className={`racha-llama ${r.n > 0 && !r.hechaAhora ? 'en-riesgo' : ''}`} title={`${m.nombre}: ${r.n}. ${r.hechaAhora ? `Hoy/esta semana ya está.` : r.falta + '.'} Récord: ${r.record} ${m.unidad[r.record === 1 ? 0 : 1]}.`}>
+          <span key={m.key} className={`racha-llama ${r.n > 0 && !r.hechaAhora ? 'en-riesgo' : ''}`} title={`${m.nombre}: ${r.n}. ${r.hechaAhora ? `${r.unidad === 'día' ? 'Hoy' : 'Esta semana'} ya está.` : r.falta + '.'} Récord: ${r.record} ${m.unidad[r.record === 1 ? 0 : 1]}.`}>
             <Llama n={r.n} color={m.color} apagada={r.n === 0} />
           </span>
         )
