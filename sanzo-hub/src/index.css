@@ -1188,6 +1188,147 @@ select.select.lineas-solo {
   text-transform: none;
 }
 
+/* ---------- Música del encabezado (Inicio) ---------- */
+.page-header-musica {
+  flex: 1 1 260px;
+  display: flex;
+  justify-content: center;
+  align-self: center;
+}
+
+.musica {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 999px;
+  background: var(--beige-soft);
+  max-width: 340px;
+}
+
+.musica-play {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--caramel);
+  color: var(--white);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease), background 0.2s var(--ease);
+}
+
+.musica-play:hover {
+  transform: scale(1.06);
+}
+
+.musica-play svg {
+  margin-left: 1px;
+}
+
+.musica.sonando .musica-play svg {
+  margin-left: 0;
+}
+
+.musica-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.musica-generos {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.musica-generos button {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.2s var(--ease);
+}
+
+.musica-generos button.active {
+  background: var(--white);
+  color: var(--caramel-dark);
+  box-shadow: var(--shadow-sm);
+}
+
+.musica-titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  padding-left: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 230px;
+}
+
+.musica-ondas {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+  flex: none;
+}
+
+.musica-ondas i {
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--caramel);
+  animation: musicaOnda 0.9s ease-in-out infinite;
+}
+
+.musica-ondas i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.musica-ondas i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes musicaOnda {
+  0%, 100% { transform: scaleY(0.3); transform-origin: bottom; }
+  50% { transform: scaleY(1); transform-origin: bottom; }
+}
+
+.musica-sig {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--caramel-dark);
+  cursor: pointer;
+}
+
+.musica-sig:hover {
+  background: var(--white);
+}
+
+/* El video no se ve: solo se escucha. */
+.musica-yt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  left: 0;
+  top: 0;
+}
+
 /* ---------- Tabla ---------- */
 .table-wrap {
   overflow-x: auto;
