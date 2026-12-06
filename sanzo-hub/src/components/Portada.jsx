@@ -52,15 +52,25 @@ const miniatura = (s) => (s.type === 'youtube' ? `https://i.ytimg.com/vi/${s.ytI
 // Video de YouTube de fondo: sin sonido, sin controles, en loop, recortado para llenar el banner.
 function FondoYouTube({ ytId, conSonido }) {
   const ref = useRef(null)
-  const src = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${ytId}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1&enablejsapi=1`
-  useEffect(() => {
+  // El primer src respeta el sonido elegido (así un video nuevo arranca ya con sonido si estaba prendido);
+  // después se prende y apaga por mensajes, sin recargar el video.
+  const [muteInicial] = useState(conSonido ? 0 : 1)
+  const src = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=${muteInicial}&controls=0&loop=1&playlist=${ytId}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1&enablejsapi=1`
+  const aplicar = () => {
     const w = ref.current?.contentWindow
     if (!w) return
     const cmd = (func, args = []) => w.postMessage(JSON.stringify({ event: 'command', func, args }), '*')
-    const t = setTimeout(() => (conSonido ? (cmd('unMute'), cmd('setVolume', [60])) : cmd('mute')), 300)
+    if (conSonido) {
+      cmd('unMute')
+      cmd('setVolume', [70])
+    } else cmd('mute')
+  }
+  useEffect(() => {
+    aplicar()
+    const t = setTimeout(aplicar, 400)
     return () => clearTimeout(t)
-  }, [conSonido])
-  return <iframe ref={ref} className="portada-yt" src={src} title="Fondo" allow="autoplay; encrypted-media" tabIndex={-1} />
+  }, [conSonido]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <iframe ref={ref} className="portada-yt" src={src} title="Fondo" allow="autoplay; encrypted-media" tabIndex={-1} onLoad={() => setTimeout(aplicar, 300)} />
 }
 
 function Fondo({ slide, activo, conSonido, onTermino }) {
@@ -76,9 +86,9 @@ function Fondo({ slide, activo, conSonido, onTermino }) {
   useEffect(() => {
     if (vref.current) vref.current.muted = !conSonido
   }, [conSonido])
-  if (slide.type === 'youtube') return activo ? <FondoYouTube ytId={slide.ytId} conSonido={conSonido} /> : <img src={miniatura(slide)} alt="" />
+  if (slide.type === 'youtube') return activo ? <FondoYouTube ytId={slide.ytId} conSonido={conSonido} /> : <img src={miniatura(slide)} alt="" draggable={false} />
   if (slide.type === 'video') return <video ref={vref} src={slide.url} muted playsInline onEnded={onTermino} />
-  return <img src={slide.url} alt="" />
+  return <img src={slide.url} alt="" draggable={false} />
 }
 
 export default function Portada({ titulo }) {
@@ -119,8 +129,47 @@ export default function Portada({ titulo }) {
 
   const esVideo = actual && actual.type !== 'image'
 
+  // Deslizar: arrastrar con el mouse o pasar dos dedos de costado en el touchpad. No abre la pantalla completa.
+  const gesto = useRef({ x: null, movio: false, rueda: 0, ultimo: 0 })
+  const onPointerDown = (e) => {
+    if (e.target.closest('button')) return
+    gesto.current.x = e.clientX
+    gesto.current.movio = false
+  }
+  const onPointerMove = (e) => {
+    const g = gesto.current
+    if (g.x == null) return
+    if (Math.abs(e.clientX - g.x) > 12) g.movio = true
+  }
+  const onPointerUp = (e) => {
+    const g = gesto.current
+    if (g.x == null) return
+    const dx = e.clientX - g.x
+    g.x = null
+    if (Math.abs(dx) > 50) pasar(dx < 0 ? 1 : -1)
+  }
+  const onWheel = (e) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
+    const g = gesto.current
+    const ahora = Date.now()
+    if (ahora - g.ultimo < 700) return
+    g.rueda += e.deltaX
+    if (Math.abs(g.rueda) > 60) {
+      pasar(g.rueda > 0 ? 1 : -1)
+      g.rueda = 0
+      g.ultimo = ahora
+    }
+  }
+  const onClickPortada = (e) => {
+    if (gesto.current.movio) {
+      gesto.current.movio = false
+      return
+    }
+    if (actual && !e.target.closest('button, .modal-backdrop')) setGrande(actual)
+  }
+
   return (
-    <div className="cover portada" onClick={(e) => actual && !e.target.closest('button, .modal-backdrop') && setGrande(actual)} style={{ cursor: actual ? 'pointer' : undefined }} title={actual ? 'Ver en pantalla completa' : undefined}>
+    <div className="cover portada" onClick={onClickPortada} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => (gesto.current.x = null)} onWheel={onWheel} style={{ cursor: actual ? 'pointer' : undefined }} title={actual ? 'Ver en pantalla completa' : undefined}>
       {slides.length === 0 ? (
         <button className="portada-vacia" onClick={() => setEditando(true)}>
           <IconSparkle /> Elegí fondos para la portada (fotos, videos, Rocky, Naruto…)
@@ -138,26 +187,26 @@ export default function Portada({ titulo }) {
           <h2>{titulo}</h2>
         </div>
       )}
+      {slides.length > 1 && (
+        <>
+          <button className="portada-lado izq" onClick={() => pasar(-1)} aria-label="Anterior" title="Anterior">
+            <IconChevronLeft />
+          </button>
+          <button className="portada-lado der" onClick={() => pasar(1)} aria-label="Siguiente" title="Siguiente">
+            <IconChevronRight />
+          </button>
+        </>
+      )}
+      {esVideo && (
+        <button className={`portada-sonido ${sonido ? 'on' : ''}`} onClick={() => setSonido((x) => !x)} title={sonido ? 'Sacarle el sonido' : 'Escuchar este video'}>
+          {sonido ? '🔊' : '🔇'}
+        </button>
+      )}
       {slides.length > 0 && (
         <div className="portada-controles">
           {slides.length > 1 && (
-            <button onClick={() => pasar(-1)} aria-label="Anterior" title="Anterior">
-              <IconChevronLeft />
-            </button>
-          )}
-          {slides.length > 1 && (
             <button onClick={() => setPausa((p) => !p)} title={pausa ? 'Seguir pasando' : 'Dejar este fijo'} className="txt">
               {pausa ? '▶' : '❚❚'}
-            </button>
-          )}
-          {slides.length > 1 && (
-            <button onClick={() => pasar(1)} aria-label="Siguiente" title="Siguiente">
-              <IconChevronRight />
-            </button>
-          )}
-          {esVideo && (
-            <button onClick={() => setSonido((x) => !x)} title={sonido ? 'Sacarle el sonido' : 'Escuchar este video'} className="txt">
-              {sonido ? '🔊' : '🔇'}
             </button>
           )}
           <button onClick={() => setEditando(true)} title="Elegir fondos" className="txt ancho">
