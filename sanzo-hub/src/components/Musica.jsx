@@ -29,7 +29,17 @@ const FUENTES = {
   },
   techengue: {
     label: 'Techengue',
+    // Cele Arrabal primero: es el que más escuchan (Santino, 6 dic 2026).
     sets: [
+      { id: 'FpyRpKyc9HI', nombre: 'Cele Arrabal · Latin house DJ set' },
+      { id: 'dELq13sco58', nombre: 'Cele Arrabal · Latin house y techengue 2026' },
+      { id: '76pK5z_XA6Y', nombre: 'Cele Arrabal · Interlude Berlín' },
+      { id: 'iADYVgPXywk', nombre: 'Cele Arrabal · Las Rocas, Tenerife (1 h 47)' },
+      { id: 'co2nvm7xCNk', nombre: 'Cele Arrabal · Latin y afro house, lo nuevo' },
+      { id: 'xgsHVi89p1s', nombre: 'Cele Arrabal · Latin y afro house DJ set' },
+      { id: '_-uG0uuIGKw', nombre: 'Cele Arrabal · En el Obelisco' },
+      { id: 'pkqHgo-3lpA', nombre: 'Cele Arrabal · Latin house y techengue, previa' },
+      { id: 'YXjmBM1bdBc', nombre: 'Cele Arrabal x Celebre · Techengue' },
       { id: '81wrLArStp0', nombre: 'SammProd · Latin tech house' },
       { id: '2zb0h-Grfh4', nombre: 'Ruben Guzman · Primavera 2026' },
       { id: 'ExigxyhNhNQ', nombre: 'Fede Conforti · Set de previa 2026' },

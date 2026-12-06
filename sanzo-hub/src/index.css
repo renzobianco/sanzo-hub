@@ -1319,7 +1319,7 @@ select.select.lineas-solo {
 .musica-lista {
   position: absolute;
   top: calc(100% + 8px);
-  left: 0;
+  right: 0;
   z-index: 40;
   min-width: 280px;
   background: var(--white);
