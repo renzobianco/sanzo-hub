@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Modal } from '../components/ui/Primitives.jsx'
-import { AreaChart, Area, BarChart, Bar, Cell, ReferenceLine, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
+import { AreaChart, Area, ComposedChart, BarChart, Bar, Cell, ReferenceLine, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { useApp } from '../context/AppContext.jsx'
 import { ImageUpload } from '../components/ui/ImageUpload.jsx'
 import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } from '../components/ui/Primitives.jsx'
@@ -114,17 +114,28 @@ export default function Dashboard({ navigate }) {
   // Ventas del gráfico: día por día del período (hasta hoy) o, si es Hoy, hora por hora.
   const trend = useMemo(() => {
     if (porHora) {
-      const horas = Array.from({ length: 24 }, (_, h) => ({ date: `${h}`, label: `${String(h).padStart(2, '0')} h`, ventas: 0 }))
-      for (const s of sales) if (s.date === per.from && delCombo(s)) horas[s.createdAt ? new Date(s.createdAt).getHours() : 12].ventas += saleRevenue(s)
-      return horas
+      const horas = Array.from({ length: 24 }, (_, h) => ({ date: `${h}`, label: `${String(h).padStart(2, '0')} h`, ventas: 0, claves: new Set() }))
+      for (const s of sales) {
+        if (s.date !== per.from || !delCombo(s)) continue
+        const h = horas[s.createdAt ? new Date(s.createdAt).getHours() : 12]
+        h.ventas += saleRevenue(s)
+        h.claves.add(purchaseKey(s))
+      }
+      return horas.map(({ claves, ...h }) => ({ ...h, cantidad: claves.size }))
     }
+    // Cantidad = compras distintas (regla del hub: 1 venta por persona por día, un combo = 1 venta).
     const dias = []
-    for (let d = per.from; d <= hastaHoy; d = addDays(d, 1)) dias.push({ date: d, label: fmtDate(d).slice(0, 5), ventas: 0 })
+    for (let d = per.from; d <= hastaHoy; d = addDays(d, 1)) dias.push({ date: d, label: fmtDate(d).slice(0, 5), ventas: 0, claves: new Set() })
     const idx = new Map(dias.map((x) => [x.date, x]))
-    for (const s of sales) if (idx.has(s.date) && delCombo(s)) idx.get(s.date).ventas += saleRevenue(s)
-    return dias
+    for (const s of sales) {
+      if (!idx.has(s.date) || !delCombo(s)) continue
+      idx.get(s.date).ventas += saleRevenue(s)
+      idx.get(s.date).claves.add(purchaseKey(s))
+    }
+    return dias.map(({ claves, ...d }) => ({ ...d, cantidad: claves.size }))
   }, [sales, porHora, per.from, hastaHoy, solo, lineaDe]) // eslint-disable-line react-hooks/exhaustive-deps
   const trendTotal = trend.reduce((a, d) => a + d.ventas, 0)
+  const trendCantidad = trend.reduce((a, d) => a + d.cantidad, 0)
   // Neto final del período: lo mismo que el Total de Neto por combo (o, con «Solo …», la fila de ese combo).
   const adsLineas = adsPer.spend === null ? {} : adsPorLinea(adsPer.campaigns, mPer.porLinea)
   const pubTotal = publicidadDe(adsPer)
@@ -201,14 +212,14 @@ export default function Dashboard({ navigate }) {
           <div>
           {integrado && (
             <div className="card-sub lineas-graf-titulo">
-              {porHora ? 'Ventas de cada hora' : 'Ventas de cada día'} · total {fmtARS(trendTotal)}
+              {porHora ? 'Ventas de cada hora' : 'Ventas de cada día'} · total {fmtARS(trendTotal)} · {trendCantidad} {trendCantidad === 1 ? 'venta' : 'ventas'}
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('graficos')}>Ver gráficos <IconChevronRight /></button>
             </div>
           )}
           {trendTotal > 0 ? (
             <div className="chart-box" style={{ height: integrado ? 150 : 220 }}>
               <ResponsiveContainer>
-                <AreaChart data={trend} margin={{ top: 10, right: 6, left: 0, bottom: 0 }}>
+                <ComposedChart data={trend} margin={{ top: 10, right: 6, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="gCaramel" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#956037" stopOpacity={0.35} />
@@ -216,10 +227,13 @@ export default function Dashboard({ navigate }) {
                     </linearGradient>
                   </defs>
                   <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8a7a6d' }} axisLine={false} tickLine={false} interval={porHora ? 3 : trend.length > 10 ? 4 : 0} />
-                  <YAxis hide />
-                  <Tooltip content={<ChartTooltip formatter={(v) => fmtARS(v)} />} cursor={{ stroke: '#D5B9A2' }} />
-                  <Area type="monotone" dataKey="ventas" name="Ventas" stroke="#956037" strokeWidth={2.2} fill="url(#gCaramel)" dot={false} activeDot={{ r: 5, fill: '#956037', stroke: '#fff', strokeWidth: 2 }} />
-                </AreaChart>
+                  <YAxis yAxisId="plata" hide />
+                  {/* Cantidad de ventas en otro eje: barritas abajo, que no tapan la curva de plata. */}
+                  <YAxis yAxisId="cant" hide allowDecimals={false} domain={[0, (max) => Math.max(1, max) * 2.2]} />
+                  <Tooltip content={<ChartTooltip formatter={(v, name) => (name === 'Cantidad' ? `${v} ${v === 1 ? 'venta' : 'ventas'}` : fmtARS(v))} />} cursor={{ stroke: '#D5B9A2' }} />
+                  <Bar yAxisId="cant" dataKey="cantidad" name="Cantidad" fill="#6fa8dc" fillOpacity={0.55} radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+                  <Area yAxisId="plata" type="monotone" dataKey="ventas" name="Ventas" stroke="#956037" strokeWidth={2.2} fill="url(#gCaramel)" dot={false} activeDot={{ r: 5, fill: '#956037', stroke: '#fff', strokeWidth: 2 }} />
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
           ) : (
@@ -342,7 +356,7 @@ export default function Dashboard({ navigate }) {
             <div>
               <div className="card-title">{per.titulo}{solo ? ` · solo ${nombreLinea(solo)}` : ''}</div>
               <div className="card-sub">
-                {porHora ? 'Ventas de cada hora' : 'Ventas de cada día'} · total {fmtARS(trendTotal)}
+                {porHora ? 'Ventas de cada hora' : 'Ventas de cada día'} · total {fmtARS(trendTotal)} · {trendCantidad} {trendCantidad === 1 ? 'venta' : 'ventas'}
               </div>
             </div>
             <button className="btn btn-ghost btn-sm" onClick={() => navigate('graficos')}>
@@ -1257,11 +1271,6 @@ function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos, 
         </div>
       )}
       {graficos}
-      {m.envios > 0 && (
-        <div className="envios-aparte small" title="Lo que pagaron de envío se le paga al Correo / Fácil Uno: no es venta ni ganancia, por eso no suma arriba.">
-          🚚 Envíos cobrados en este período: <b>{fmtARS(m.envios)}</b> · no suman a las ventas ni al neto: se le pagan al Correo / Fácil Uno
-        </div>
-      )}
       <div className="row small muted" style={{ marginTop: 10, gap: 8, flexWrap: 'wrap' }}>
         <span>
           Packaging por unidad: chapita {fmtARS(pack.chapitas)} · kit {fmtARS(pack.kits)} · resto {fmtARS(pack.resto)}
