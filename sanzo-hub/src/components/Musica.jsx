@@ -62,6 +62,15 @@ export default function Musica() {
 
   useEffect(() => () => playerRef.current?.destroy?.(), [])
 
+  // El nombre del tema/set: YouTube a veces lo da recién un rato después de arrancar (o al pasar al siguiente de la lista).
+  useEffect(() => {
+    if (estado !== 'sonando') return
+    const leer = () => setTitulo(playerRef.current?.getVideoData?.().title || '')
+    leer()
+    const id = setInterval(leer, 3000)
+    return () => clearInterval(id)
+  }, [estado])
+
   const cargar = (p, g) => {
     const f = FUENTES[g]
     cargadoRef.current = g
@@ -87,7 +96,6 @@ export default function Musica() {
           const S = window.YT.PlayerState
           if (e.data === S.PLAYING) {
             setEstado('sonando')
-            setTitulo(e.target.getVideoData?.().title || '')
             if (cargadoRef.current === 'cachengue') e.target.setShuffle?.(true)
           } else if (e.data === S.PAUSED) setEstado('pausado')
           else if (e.data === S.BUFFERING) setEstado((x) => (x === 'sonando' ? x : 'cargando'))
