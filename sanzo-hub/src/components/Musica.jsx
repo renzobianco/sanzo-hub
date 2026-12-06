@@ -218,6 +218,16 @@ let playerListo = null
 let tituloTimer = null
 let bloqueoTimer = null
 
+let volTimer = null
+
+// En 0 se silencia del todo (mute), no solo volumen 0.
+function aplicarVolumen() {
+  if (!player?.setVolume) return
+  player.setVolume(st.volumen)
+  if (st.volumen === 0) player.mute()
+  else player.unMute()
+}
+
 const setsDe = (g) => FUENTES[g].sets
 const setActual = () => setsDe(st.genero).find((x) => x.id === st.setId)
 
@@ -242,6 +252,8 @@ function conPlayer() {
     playerListo = cargarApi().then(
       (YT) =>
         new Promise((resolve) => {
+          // Si quedó un reproductor viejo en la página (por ejemplo tras actualizar el código), se saca.
+          document.querySelectorAll('.musica-yt').forEach((n) => n.remove())
           const host = document.createElement('div')
           host.className = 'musica-yt'
           host.setAttribute('aria-hidden', 'true')
@@ -254,7 +266,7 @@ function conPlayer() {
             playerVars: { autoplay: 1, controls: 0, playsinline: 1 },
             events: {
               onReady: () => {
-                player.setVolume(st.volumen)
+                aplicarVolumen()
                 resolve(player)
               },
               onStateChange: (e) => {
@@ -291,6 +303,7 @@ async function sonar(genero, setId, { desde = 0, de = null } = {}) {
   set({ genero, setId, estado: 'cargando', titulo: '', de })
   const p = await conPlayer()
   p.loadVideoById({ videoId: setId, startSeconds: Math.max(0, Math.floor(desde)) })
+  aplicarVolumen()
   // Si el navegador no deja sonar solo (pasa cuando lo puso el otro y no tocaste la página), avisamos.
   clearTimeout(bloqueoTimer)
   bloqueoTimer = setTimeout(() => {
@@ -315,6 +328,18 @@ function siguiente({ porError = false, compartir = false } = {}) {
   const sig = sets[(i + 1) % sets.length]
   sonar(st.genero, sig.id, { de: compartir ? null : st.de }).then(() => {
     if (compartir) publicar({ sonando: true, genero: st.genero, setId: sig.id, t: 0 })
+  })
+}
+
+// En desarrollo, al recargar este archivo se apaga el reproductor viejo para que no quede sonando solo.
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    try {
+      player?.destroy?.()
+    } catch {
+      /* nada */
+    }
+    document.querySelectorAll('.musica-yt').forEach((n) => n.remove())
   })
 }
 
@@ -356,10 +381,12 @@ const acciones = {
   siguiente: () => siguiente({ compartir: true }),
   volumen(v) {
     const vol = Math.max(0, Math.min(100, Math.round(v)))
-    localStorage.setItem(LS_VOLUMEN, String(vol))
+    if (vol === st.volumen) return
     set({ volumen: vol })
-    player?.setVolume?.(vol)
-    if (vol > 0) player?.unMute?.()
+    aplicarVolumen()
+    // Se guarda un ratito después de soltar, no en cada movimiento de la barrita.
+    clearTimeout(volTimer)
+    volTimer = setTimeout(() => localStorage.setItem(LS_VOLUMEN, String(vol)), 300)
   },
   escuchar(on) {
     localStorage.setItem(LS_ESCUCHAR, on ? '1' : '0')
