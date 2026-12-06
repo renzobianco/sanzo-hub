@@ -5841,3 +5841,6 @@ h2 { letter-spacing: -0.015em; }
 .seg-coment-meta { font-size: 11px; color: var(--muted); }
 .seg-coment-pend { color: var(--terra); font-weight: 600; }
 .seg-coment-meta { display: block; }
+.seg-coment-foto { position: relative; width: 34px; height: 34px; }
+.seg-coment-foto > i { position: absolute; right: -4px; bottom: -4px; font-style: normal; font-size: 8.5px; font-weight: 700; color: #fff; border-radius: 4px; padding: 1px 3px; line-height: 1.2; }
+.seg-coment-pie a { color: inherit; text-decoration: underline; }

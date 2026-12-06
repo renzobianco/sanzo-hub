@@ -769,42 +769,78 @@ function SeguidoresCard({ followers, today, tint }) {
   )
 }
 
-// Últimos comentarios de Instagram (pedido de Santino, 6 dic 2026): para tenerlos a mano e ir a responder.
-// Tocar uno abre el posteo en Instagram. "Sin responder" = todavía no hay respuesta de nuestra cuenta.
+// Últimos comentarios de todas las redes (pedido de Santino, 6 dic 2026): Instagram y Facebook (api/meta
+// tipo=comentarios) y preguntas de Mercado Libre (sanzo-web /api/ml/preguntas), para tenerlos a mano e ir a
+// responder. TikTok no tiene conexión con el hub: queda un link para abrir la bandeja.
+// Tocar uno abre el posteo / la publicación. "Sin responder" = todavía no contestamos.
+const WEB_URL = (import.meta.env.VITE_WEB_URL || 'https://sanzo-web.vercel.app').replace(/\/+$/, '')
+const RED_COM = {
+  instagram: { txt: 'IG', color: '#d6249f' },
+  facebook: { txt: 'FB', color: '#1877f2' },
+  mercadolibre: { txt: 'ML', color: '#f2c94c' },
+}
 function ComentariosIG() {
-  const [d, setD] = useState(null)
+  const [meta, setMeta] = useState(null)
+  const [ml, setMl] = useState(null)
   const [todos, setTodos] = useState(false)
   useEffect(() => {
     let cancel = false
     fetchMeta('comentarios')
-      .then((x) => !cancel && setD(x))
-      .catch((e) => !cancel && setD({ error: e.message }))
+      .then((x) => !cancel && setMeta(x))
+      .catch((e) => !cancel && setMeta({ error: e.message }))
+    fetch(`${WEB_URL}/api/ml/preguntas`)
+      .then((r) => r.json())
+      .then((x) => !cancel && setMl(x.ok === false ? { error: x.error } : x))
+      .catch((e) => !cancel && setMl({ error: e.message }))
     return () => {
       cancel = true
     }
   }, [])
-  if (d === null) return <div className="seg-coments"><span className="kpi-label" style={{ margin: 0 }}>Últimos comentarios</span><span className="muted small">Trayendo de Instagram…</span></div>
-  if (d.error) return <div className="seg-coments"><span className="kpi-label" style={{ margin: 0 }}>Últimos comentarios</span><span className="muted small">No se pudieron traer: {d.error}</span></div>
-  const lista = d.comentarios || []
+  const lista = useMemo(() => {
+    const out = [...(meta?.comentarios || []).map((c) => ({ red: 'instagram', ...c })), ...(meta?.facebook || [])]
+    for (const q of ml?.preguntas || []) {
+      out.push({
+        id: `ml${q.id}`,
+        red: 'mercadolibre',
+        texto: q.texto,
+        usuario: '',
+        fecha: q.fecha,
+        respondido: q.estado !== 'UNANSWERED',
+        post: { link: '#mercadolibre', foto: q.foto || null, texto: q.publicacion || '' },
+      })
+    }
+    return out.filter((c) => c.fecha).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 25)
+  }, [meta, ml])
+  const cargando = meta === null || ml === null
   const pendientes = lista.filter((c) => !c.respondido).length
   const ver = todos ? lista : lista.slice(0, 4)
   const hace = (f) => {
     const min = Math.round((Date.now() - Date.parse(f)) / 60000)
     return min < 60 ? `hace ${Math.max(1, min)} min` : min < 1440 ? `hace ${Math.round(min / 60)} h` : `hace ${Math.round(min / 1440)} d`
   }
+  const avisos = [
+    meta?.error && `Instagram y Facebook: ${meta.error}`,
+    meta?.errorFacebook && `Facebook: ${meta.errorFacebook}`,
+    ml?.error && `Mercado Libre: ${ml.error}`,
+  ].filter(Boolean)
   return (
     <div className="seg-coments">
       <div className="row between" style={{ gap: 8 }}>
         <span className="kpi-label" style={{ margin: 0 }}>Últimos comentarios</span>
         {pendientes > 0 && <span className="small seg-coment-pend">{pendientes} sin responder</span>}
       </div>
-      {!lista.length && <span className="muted small">No hay comentarios nuevos.</span>}
+      {cargando && !lista.length && <span className="muted small">Trayendo comentarios…</span>}
+      {!cargando && !lista.length && <span className="muted small">No hay comentarios nuevos.</span>}
       {ver.map((c) => (
-        <a key={c.id} className="seg-coment" href={c.post.link} target="_blank" rel="noreferrer" title={`Abrir el posteo en Instagram${c.post.texto ? `: ${c.post.texto}` : ''}`}>
-          {c.post.foto ? <img src={c.post.foto} alt="" loading="lazy" /> : <span className="seg-coment-sinfoto" />}
+        <a key={c.id} className="seg-coment" href={c.post.link} target={c.post.link.startsWith('#') ? undefined : '_blank'} rel="noreferrer" title={`Abrir para responder${c.post.texto ? `: ${c.post.texto}` : ''}`}>
+          <span className="seg-coment-foto">
+            {c.post.foto ? <img src={c.post.foto} alt="" loading="lazy" /> : <span className="seg-coment-sinfoto" />}
+            <i style={{ background: RED_COM[c.red].color }}>{RED_COM[c.red].txt}</i>
+          </span>
           <span style={{ minWidth: 0 }}>
             <span className="seg-coment-txt">
-              {c.usuario ? <b>@{c.usuario} </b> : null}{c.texto}
+              {c.usuario ? <b>{c.red === 'facebook' ? c.usuario : `@${c.usuario}`} </b> : null}
+              {c.texto}
             </span>
             <span className="seg-coment-meta">
               {hace(c.fecha)} · {c.respondido ? 'respondido' : <span className="seg-coment-pend">sin responder</span>}
@@ -817,6 +853,13 @@ function ComentariosIG() {
           {todos ? 'Ver menos' : `Ver los ${lista.length}`}
         </button>
       )}
+      <div className="seg-coment-pie small muted">
+        <a href="https://www.tiktok.com/messages" target="_blank" rel="noreferrer">Ver TikTok ↗</a>
+        <span> (TikTok no deja traer comentarios al hub)</span>
+      </div>
+      {avisos.map((a) => (
+        <span key={a} className="muted small">No se pudo leer {a}</span>
+      ))}
     </div>
   )
 }

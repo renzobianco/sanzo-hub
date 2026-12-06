@@ -33,7 +33,8 @@ async function graph(path, params = {}) {
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null) url.searchParams.set(k, typeof v === 'string' ? v : JSON.stringify(v))
   }
-  url.searchParams.set('access_token', token)
+  // Para leer la página de Facebook se puede pasar el token de la página (access_token en params).
+  if (!url.searchParams.has('access_token')) url.searchParams.set('access_token', token)
   const r = await fetch(url)
   const body = await r.json().catch(() => ({}))
   if (!r.ok || body.error) {
@@ -296,7 +297,40 @@ async function readInstagram(q) {
 
 // Últimos comentarios de la cuenta (pedido de Santino, 6 dic 2026): para verlos en el Inicio e ir a responder.
 // Mira los últimos 15 posteos con comentarios y marca si ya contestamos (respuesta de nuestra cuenta).
+// Comentarios de la página de Facebook (últimos posteos). Si Meta no deja leerlos, devuelve el error.
+async function comentariosFacebook() {
+  try {
+    const pages = await graphAll('me/accounts', { fields: 'id,name,access_token', limit: 50 }, 2)
+    const pagina = pages[0]
+    if (!pagina) return { error: 'No hay página de Facebook conectada', comentarios: [] }
+    const feed = await graph(`${pagina.id}/posts`, {
+      fields: 'permalink_url,message,full_picture,created_time,comments.limit(25){id,message,from{id,name},created_time,comments.limit(10){from{id}}}',
+      limit: 15,
+      access_token: pagina.access_token,
+    })
+    const comentarios = []
+    for (const post of feed.data || []) {
+      for (const c of post.comments?.data || []) {
+        if (c.from?.id === pagina.id) continue
+        comentarios.push({
+          id: `fb${c.id}`,
+          red: 'facebook',
+          texto: c.message || '',
+          usuario: c.from?.name || '',
+          fecha: c.created_time,
+          respondido: (c.comments?.data || []).some((r) => r.from?.id === pagina.id),
+          post: { link: post.permalink_url, foto: post.full_picture || null, texto: String(post.message || '').slice(0, 60) },
+        })
+      }
+    }
+    return { comentarios }
+  } catch (e) {
+    return { error: e.message, comentarios: [] }
+  }
+}
+
 async function readComentarios() {
+  const fbP = comentariosFacebook()
   const igId = await findInstagramAccount()
   const [perfil, mediaPage] = await Promise.all([
     graph(igId, { fields: 'username' }),
@@ -317,6 +351,7 @@ async function readComentarios() {
     .filter(({ c }) => String(c.username || '').toLowerCase() !== yo)
     .map(({ c, m }) => ({
       id: c.id,
+      red: 'instagram',
       texto: c.text || '',
       usuario: c.username || '',
       fecha: c.timestamp,
@@ -325,7 +360,8 @@ async function readComentarios() {
     }))
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
     .slice(0, 20)
-  return { usuario: perfil.username, comentarios }
+  const fb = await fbP
+  return { usuario: perfil.username, comentarios, facebook: fb.comentarios, errorFacebook: fb.error || null }
 }
 
 // ---------- Competencia (Instagram de otras marcas) ----------
