@@ -5858,3 +5858,5 @@ h2 { letter-spacing: -0.015em; }
 .rentable-mini-lim { display: flex; justify-content: space-between; font-size: 11px; }
 .recupero-ventas { margin-top: 12px; padding-top: 10px; gap: 8px; }
 .seg-coments { margin-top: 10px; padding-top: 10px; gap: 6px; }
+/* Marcador de la barra de ¿Es rentable?: siempre blanco con borde oscuro, se ve en claro y en oscuro */
+.rentable-barra > i { background: #fff; box-shadow: 0 0 0 2px #2a201a, 0 1px 4px rgba(0,0,0,.5); width: 5px; margin-left: -2.5px; }
