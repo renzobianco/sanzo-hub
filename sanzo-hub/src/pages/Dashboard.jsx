@@ -4,7 +4,8 @@ import { AreaChart, Area, ComposedChart, BarChart, Bar, Cell, ReferenceLine, Car
 import { useApp } from '../context/AppContext.jsx'
 import { ImageUpload } from '../components/ui/ImageUpload.jsx'
 import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } from '../components/ui/Primitives.jsx'
-import { ExchangeRate, DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
+import { DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
+import Musica from '../components/Musica.jsx'
 import { IconPaw, IconTag, IconReceipt, IconTrendUp, IconBox, IconCoins, IconWallet, IconCalendar, IconChevronRight, IconAlert, IconCheck, IconFlame, IconEye, IconEyeOff, IconX, IconChevronDown, IconUsers } from '../components/ui/Icons.jsx'
 import { fmtARS, fmtAxis, fmtNum, fmtPct, fmtDate, todayISO, fmtMonthLong, fmtDecimal, daysBetween, addDays } from '../utils/format.js'
 import { sumExpenses, sumUnits, inRange, recovery, countPurchases, saleTotal, saleRevenue, expenseARS, contentTodayAlert, contentCode, sortNotes, noteProgress, STOCK_EXPENSE_CATEGORIES, packagingPerLine, purchaseKey, costosPorFecha } from '../utils/calc.js'
@@ -298,10 +299,12 @@ export default function Dashboard({ navigate }) {
           </h1>
           <p className="subtitle">Así está Sanzo hoy, de un vistazo.</p>
         </div>
+        <div className="page-header-musica">
+          <Musica />
+        </div>
         <div className="page-header-actions">
           <SanzoAgeChip today={today} />
           <RachasChips />
-          <ExchangeRate />
           <button className="btn btn-soft btn-sm" onClick={() => setEditing(true)} title="Elegir qué se ve en el Inicio">
             <IconEye /> Personalizar
           </button>

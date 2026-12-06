@@ -1,0 +1,573 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useApp } from '../context/AppContext.jsx'
+
+// Música del hub: play + género + set, con el reproductor oficial de YouTube escondido (solo se escucha).
+// El reproductor vive afuera de las páginas (no se corta al cambiar de sección) y se comparte entre los socios:
+// lo que pone uno se guarda en settings.musica y suena también en la compu del otro, salvo que ese apague
+// "Escuchar lo que pone el otro" (🎧 en la barra de arriba, se guarda por compu).
+// Sets de 2026, del más nuevo al más viejo (revisados el 6 dic 2026: todos se pueden reproducir fuera de YouTube).
+// Si alguno deja de andar, se saltea solo y pasa al siguiente. Ojo: la radio de Lofi Girl NO deja (error 150).
+const FUENTES = {
+  lofi: {
+    label: 'Lofi',
+    sets: [
+      { id: '7NOSDKb0HlU', nombre: 'Radio lofi 24/7' },
+      { id: '4xDzrJKXOOY', nombre: 'Radio synthwave 24/7' },
+    ],
+  },
+  cachengue: {
+    label: 'Cachengue',
+    sets: [
+      { id: 'BF4IG-h65x4', nombre: 'Fer Palacio · Lo nuevo 2026 (Cruzapolo)' },
+      { id: 'UoQs30L2pCY', nombre: 'LukkasRmx · Pre verano 2026' },
+      { id: 'rHIVdl_NNZo', nombre: 'Fer Palacio · Mix previa 2026 (2 h)' },
+      { id: 'aA380ybD6So', nombre: 'Lukitas DJ · Cachengue 2026 parte 2' },
+      { id: '0-dXnymO1ZY', nombre: 'Fer Palacio · Lo nuevo 2026' },
+      { id: 'WvbgcUiJDGI', nombre: 'Luc14no Antileo · Cachengue #02' },
+      { id: 'cOfhpymYrqA', nombre: 'Lukitas DJ · Lo más escuchado 2026' },
+    ],
+  },
+  techengue: {
+    label: 'Techengue',
+    // Cele Arrabal primero: es el que más escuchan (Santino, 6 dic 2026).
+    sets: [
+      { id: 'FpyRpKyc9HI', nombre: 'Cele Arrabal · Latin house DJ set' },
+      { id: 'dELq13sco58', nombre: 'Cele Arrabal · Latin house y techengue 2026' },
+      { id: '76pK5z_XA6Y', nombre: 'Cele Arrabal · Interlude Berlín' },
+      { id: 'iADYVgPXywk', nombre: 'Cele Arrabal · Las Rocas, Tenerife (1 h 47)' },
+      { id: 'co2nvm7xCNk', nombre: 'Cele Arrabal · Latin y afro house, lo nuevo' },
+      { id: 'xgsHVi89p1s', nombre: 'Cele Arrabal · Latin y afro house DJ set' },
+      { id: '_-uG0uuIGKw', nombre: 'Cele Arrabal · En el Obelisco' },
+      { id: 'pkqHgo-3lpA', nombre: 'Cele Arrabal · Latin house y techengue, previa' },
+      { id: 'YXjmBM1bdBc', nombre: 'Cele Arrabal x Celebre · Techengue' },
+      { id: '81wrLArStp0', nombre: 'SammProd · Latin tech house' },
+      { id: '2zb0h-Grfh4', nombre: 'Ruben Guzman · Primavera 2026' },
+      { id: 'ExigxyhNhNQ', nombre: 'Fede Conforti · Set de previa 2026' },
+      { id: 'TQfd0G_DV9I', nombre: 'Ciro Deejay · Techengue / guaratech' },
+      { id: '0qLFxZexFow', nombre: 'Dr. Monkey · After mix 2026' },
+      { id: 'fMt8xNLBVrc', nombre: 'Valen Murgia · Spring session' },
+      { id: 'PqC0TJKlK04', nombre: 'Lolo Amitrano · Techengue #9 2026' },
+    ],
+  },
+  reggaeton: {
+    label: 'Reggaetón',
+    sets: [
+      { id: 'iVpnbFpIlho', nombre: 'Lo más nuevo del reggaetón 2026' },
+      { id: 'nNNKC7ViE_Y', nombre: 'Nuevos éxitos 2026' },
+      { id: 'Jcge7WGRviA', nombre: 'Lauce · Live set (Wasabi Fest)' },
+      { id: 'QAtetywy1y4', nombre: 'Ramapal · Live set (Wasabi Fest)' },
+      { id: '_di-Q2hmFws', nombre: 'Fer Palacio · Reggaetón 2026 y clásicos' },
+    ],
+  },
+  rock: {
+    label: 'Rock nacional',
+    sets: [
+      { id: '3xNUFMzZGOM', nombre: 'Previa rock nacional (2 h)' },
+      { id: '5U4bHftmuxI', nombre: 'Leo Lencina · La 25, Redondos, Soda y más' },
+      { id: 'iTs23DfkwKA', nombre: 'Maikelrmx · Rock nacional que todos cantamos' },
+      { id: 'R3mkxGH-iP0', nombre: 'Mates y rock · Enganchados' },
+      { id: 'Iyll9AE10Ag', nombre: 'The Power Mix · Soda, Enanitos, Calamaro' },
+      { id: 'eto69CSDYNE', nombre: 'Esteban Otranto · Rock nacional 2026' },
+      { id: 'NN33nb8tRhA', nombre: 'Rock para el asado 2026 (Callejeros, La 25…)' },
+      { id: 'fhzqhY5vXuE', nombre: 'Rock alternativo · RHCP, Green Day, Audioslave' },
+    ],
+  },
+  rkt: {
+    label: 'RKT',
+    sets: [
+      { id: 'Gay-LPa7mZs', nombre: 'Alta Previa · Mix diciembre 2026' },
+      { id: 'Jq-7kN6PAkA', nombre: 'Alta Previa · RKT 2026 lo más escuchado' },
+      { id: 'phwB7ivobDQ', nombre: 'Alta Previa · RKT 2026 (noviembre)' },
+      { id: 'om1NdN8YIT4', nombre: 'Alta Previa · RKT 2026 (octubre)' },
+    ],
+  },
+  cumbia: {
+    label: 'Cumbia',
+    sets: [
+      { id: 'ygDki0DkOGE', nombre: 'Cumbia argentina 2026 · Valen Vargas, The La Planta' },
+      { id: 'KAHbZLc2C8I', nombre: 'LaMagia DJ · La juntada de los artistas #4' },
+      { id: 'GCf3NbSRnS4', nombre: 'Cumbias inolvidables · Primavera 2026' },
+      { id: 'HXA7yOLXX38', nombre: 'Cumbia moderna 2026' },
+      { id: 'nYk0l6YiCNY', nombre: 'Fer Palacio · Mix cumbia 2026' },
+    ],
+  },
+  villera: {
+    label: 'Cumbia villera',
+    sets: [
+      { id: '6jKrDzePWB0', nombre: 'Damas Gratis, Pibes Chorros, Néstor en Bloque' },
+      { id: 'hnoJb5j5bUM', nombre: 'Néstor en Bloque, El Polaco, Banda Uno' },
+      { id: '7sD5BgzTPNQ', nombre: 'Matías Crow DJ · Mix villero' },
+      { id: 'F6LMEsD9Xh8', nombre: 'Yerba Brava, El Empuje, La Liga' },
+    ],
+  },
+  cuarteto: {
+    label: 'Cuarteto',
+    sets: [
+      { id: 'djsxPYsM6C4', nombre: 'Enganchados verano 2027' },
+      { id: 'Txv6qrTw-HM', nombre: "Q' Lokura, Desakta2, Simón Aguirre 2026-27" },
+      { id: 'mNlG-BGTQDM', nombre: 'Novedades noviembre 2026' },
+      { id: 'NncCHXH33D8', nombre: 'Cuarteto actual 2026' },
+      { id: 'bYRLMN-zqOY', nombre: 'Mix cuarteto 2026' },
+    ],
+  },
+  trap: {
+    label: 'Trap argentino',
+    sets: [
+      { id: 'HyiGYP3e3DY', nombre: 'DJ Fabri · Duki, YSY A, Trueno, Milo J' },
+      { id: 'JwqIm6veCSw', nombre: 'Trap argentino 2026 · Duki, Zell, Cluster' },
+      { id: '2t5kBd62D18', nombre: 'DJ Fabri · Duki, Trueno, Paulo Londra' },
+      { id: '-gOVsKjw5Wk', nombre: 'Trap latino 2026' },
+    ],
+  },
+  rockClasico: {
+    label: 'Rock clásico',
+    sets: [
+      { id: 'lZp2B08ODGw', nombre: '70s classic rock' },
+      { id: 'erfv9QasZAw', nombre: "Guns N' Roses, Metallica y más (70-90)" },
+      { id: 'sy2srTFFbhQ', nombre: 'Metallica, AC/DC, Guns N Roses' },
+      { id: 'HJvQ6LXPEZs', nombre: 'Kiss, Bon Jovi, Metallica' },
+    ],
+  },
+  pop: {
+    label: 'Pop',
+    sets: [
+      { id: 'byxzJaw-djg', nombre: 'Pop hits estilo Bresh · Lali, Miranda!, Tan Biónica' },
+      { id: 'QS1xI7XWG3I', nombre: 'Top 40 2026 · Ed Sheeran, Bruno Mars' },
+      { id: 'XBSTRHkWAvg', nombre: 'Top hits 2026 · Taylor Swift, Lady Gaga' },
+      { id: 'JR6ULwdStA0', nombre: 'Covers virales 2026' },
+    ],
+  },
+  popLatino: {
+    label: 'Pop latino 90/2000',
+    sets: [
+      { id: '6yZtICU6TJY', nombre: 'Juanes, Shakira, Julieta Venegas #3' },
+      { id: 'KsFMl6E7dVo', nombre: 'Shakira, OV7, Paulina Rubio' },
+      { id: 'H56vrtmI0DE', nombre: 'Ricky Martin, Elvis Crespo, JLo' },
+      { id: 'mGXGTGpJ01g', nombre: 'Pop latino 2000-2026' },
+    ],
+  },
+  electronica: {
+    label: 'Electrónica',
+    sets: [
+      { id: 'Qc1EjeBxpqA', nombre: 'Afro house 2026' },
+      { id: 'RRpgu7qhAO4', nombre: 'Deep house 2026' },
+      { id: 'J0IwQR6e2zc', nombre: 'Ibiza summer mix 2026' },
+      { id: 'JJ8MeQhQ2Ms', nombre: 'Tech house 2026' },
+      { id: '80FsAsLDcos', nombre: 'House desde Milán' },
+    ],
+  },
+  chill: {
+    label: 'Chill house',
+    sets: [
+      { id: 'FPWd0To4WWY', nombre: 'Chill house 2026' },
+      { id: 'sPk2viKd0cE', nombre: 'Deep house · Night drive' },
+      { id: 'yhj-sWIuT44', nombre: 'Hawaii deep house (5 h)' },
+      { id: 'UE_eF2-bKjQ', nombre: 'Tropical deep house' },
+    ],
+  },
+  jazz: {
+    label: 'Jazz y bossa',
+    sets: [
+      { id: '8bexazVOuRM', nombre: 'Jazz de café de París' },
+      { id: 'T2HdICk7_6M', nombre: 'Jazz positivo · Bossa nova' },
+      { id: 'YTpDlQvvT3Q', nombre: 'Happy jazz' },
+      { id: '7vy0H3ERRiA', nombre: 'Jazz noir (3 h)' },
+    ],
+  },
+  ochentas: {
+    label: 'Años 80',
+    sets: [
+      { id: 'NB2FmzHFuHw', nombre: 'Pop rock 80s · Queen, Rick Astley' },
+      { id: 'Z-jfTgcylFs', nombre: 'A-Ha, The Police, Queen' },
+      { id: 'q_QyaPhykuI', nombre: '80s que todos conocen' },
+      { id: 'jk70HYNWlUU', nombre: '80s greatest hits' },
+    ],
+  },
+}
+
+const LS_GENERO = 'sanzo_musica_genero'
+const LS_ESCUCHAR = 'sanzo_musica_escuchar_otro'
+const LS_VOLUMEN = 'sanzo_musica_volumen'
+const volGuardado = Number(localStorage.getItem(LS_VOLUMEN))
+
+// ---------- Estado compartido del reproductor (uno solo para toda la app) ----------
+const generoGuardado = localStorage.getItem(LS_GENERO)
+let st = {
+  genero: FUENTES[generoGuardado] ? generoGuardado : 'lofi',
+  setId: null, // set cargado en el reproductor
+  estado: 'parado', // parado | cargando | sonando | pausado | bloqueado | error
+  titulo: '',
+  de: null, // nombre del socio que lo puso, si vino de la otra compu
+  escuchar: localStorage.getItem(LS_ESCUCHAR) !== '0',
+  volumen: Number.isFinite(volGuardado) && localStorage.getItem(LS_VOLUMEN) !== null ? volGuardado : 70, // 0 a 100, por compu
+}
+const oyentes = new Set()
+const set = (patch) => {
+  st = { ...st, ...patch }
+  oyentes.forEach((fn) => fn())
+}
+const suscribir = (fn) => {
+  oyentes.add(fn)
+  return () => oyentes.delete(fn)
+}
+const useMusica = () => useSyncExternalStore(suscribir, () => st)
+
+let publicar = () => {} // lo engancha MusicaSync: guarda en la base para el otro socio
+let player = null
+let playerListo = null
+let tituloTimer = null
+let bloqueoTimer = null
+
+const setsDe = (g) => FUENTES[g].sets
+const setActual = () => setsDe(st.genero).find((x) => x.id === st.setId)
+
+function cargarApi() {
+  if (window.YT?.Player) return Promise.resolve(window.YT)
+  return new Promise((resolve) => {
+    const previo = window.onYouTubeIframeAPIReady
+    window.onYouTubeIframeAPIReady = () => {
+      previo?.()
+      resolve(window.YT)
+    }
+    if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+      const s = document.createElement('script')
+      s.src = 'https://www.youtube.com/iframe_api'
+      document.head.appendChild(s)
+    }
+  })
+}
+
+function conPlayer() {
+  if (!playerListo) {
+    playerListo = cargarApi().then(
+      (YT) =>
+        new Promise((resolve) => {
+          const host = document.createElement('div')
+          host.className = 'musica-yt'
+          host.setAttribute('aria-hidden', 'true')
+          const div = document.createElement('div')
+          host.appendChild(div)
+          document.body.appendChild(host)
+          player = new YT.Player(div, {
+            width: 200,
+            height: 200,
+            playerVars: { autoplay: 1, controls: 0, playsinline: 1 },
+            events: {
+              onReady: () => {
+                player.setVolume(st.volumen)
+                resolve(player)
+              },
+              onStateChange: (e) => {
+                const S = window.YT.PlayerState
+                if (e.data === S.PLAYING) {
+                  clearTimeout(bloqueoTimer)
+                  set({ estado: 'sonando' })
+                  leerTitulo()
+                } else if (e.data === S.PAUSED) set({ estado: 'pausado' })
+                else if (e.data === S.ENDED) siguiente()
+                else if (e.data === S.BUFFERING && st.estado !== 'sonando') set({ estado: 'cargando' })
+              },
+              onError: () => siguiente({ porError: true }),
+            },
+          })
+        }),
+    )
+  }
+  return playerListo
+}
+
+function leerTitulo() {
+  clearInterval(tituloTimer)
+  const leer = () => {
+    const t = player?.getVideoData?.().title
+    if (t && t !== st.titulo) set({ titulo: t })
+  }
+  leer()
+  tituloTimer = setInterval(leer, 3000)
+}
+
+// Carga un set y lo pone a sonar. `desde` = segundo donde arrancar (para ir a la par del otro).
+async function sonar(genero, setId, { desde = 0, de = null } = {}) {
+  set({ genero, setId, estado: 'cargando', titulo: '', de })
+  const p = await conPlayer()
+  p.loadVideoById({ videoId: setId, startSeconds: Math.max(0, Math.floor(desde)) })
+  // Si el navegador no deja sonar solo (pasa cuando lo puso el otro y no tocaste la página), avisamos.
+  clearTimeout(bloqueoTimer)
+  bloqueoTimer = setTimeout(() => {
+    if (st.estado === 'cargando' || st.estado === 'pausado') set({ estado: 'bloqueado' })
+  }, 6000)
+}
+
+function pausar({ de = null } = {}) {
+  player?.pauseVideo()
+  clearInterval(tituloTimer)
+  set({ estado: 'pausado', de })
+}
+
+const posicion = () => player?.getCurrentTime?.() || 0
+
+// Pasa al set siguiente del género. Solo se le avisa al otro socio cuando lo tocó la persona (botón ⏭);
+// los saltos automáticos (terminó el set o uno no anda) no se comparten, así no se pisan entre las dos compus.
+function siguiente({ porError = false, compartir = false } = {}) {
+  const sets = setsDe(st.genero)
+  const i = sets.findIndex((x) => x.id === st.setId)
+  if (porError && i === sets.length - 1) return set({ estado: 'error' })
+  const sig = sets[(i + 1) % sets.length]
+  sonar(st.genero, sig.id, { de: compartir ? null : st.de }).then(() => {
+    if (compartir) publicar({ sonando: true, genero: st.genero, setId: sig.id, t: 0 })
+  })
+}
+
+// ---------- Acciones de la persona que tiene el hub abierto ----------
+const acciones = {
+  async play() {
+    if (st.estado === 'sonando' || st.estado === 'cargando') {
+      pausar()
+      publicar({ sonando: false, genero: st.genero, setId: st.setId, t: posicion() })
+      return
+    }
+    if (st.setId && setActual() && player && st.estado !== 'bloqueado') {
+      player.playVideo()
+      set({ de: null })
+      publicar({ sonando: true, genero: st.genero, setId: st.setId, t: posicion() })
+      return
+    }
+    if (st.estado === 'bloqueado' && st.setId) {
+      player.playVideo()
+      return
+    }
+    const id = setsDe(st.genero)[0].id
+    await sonar(st.genero, id)
+    publicar({ sonando: true, genero: st.genero, setId: id, t: 0 })
+  },
+  async genero(g) {
+    if (g === st.genero) return
+    localStorage.setItem(LS_GENERO, g)
+    if (st.estado === 'sonando' || st.estado === 'cargando') {
+      const id = setsDe(g)[0].id
+      await sonar(g, id)
+      publicar({ sonando: true, genero: g, setId: id, t: 0 })
+    } else set({ genero: g })
+  },
+  async elegirSet(id) {
+    await sonar(st.genero, id)
+    publicar({ sonando: true, genero: st.genero, setId: id, t: 0 })
+  },
+  siguiente: () => siguiente({ compartir: true }),
+  volumen(v) {
+    const vol = Math.max(0, Math.min(100, Math.round(v)))
+    localStorage.setItem(LS_VOLUMEN, String(vol))
+    set({ volumen: vol })
+    player?.setVolume?.(vol)
+    if (vol > 0) player?.unMute?.()
+  },
+  escuchar(on) {
+    localStorage.setItem(LS_ESCUCHAR, on ? '1' : '0')
+    set({ escuchar: on })
+    if (!on && st.de && (st.estado === 'sonando' || st.estado === 'cargando' || st.estado === 'bloqueado')) pausar()
+  },
+}
+
+// ---------- Sincroniza con el otro socio (va en el Layout, siempre montado) ----------
+export function MusicaSync() {
+  const { state, updateSettings, currentUser } = useApp()
+  const m = state.settings.musica
+  const visto = useRef(m?.at || null) // lo que ya estaba al abrir el hub no se reproduce solo
+
+  useEffect(() => {
+    publicar = (x) => updateSettings({ musica: { ...x, por: currentUser, at: new Date().toISOString() } })
+    return () => {
+      publicar = () => {}
+    }
+  }, [updateSettings, currentUser])
+
+  useEffect(() => {
+    if (!m?.at || m.at === visto.current) return
+    visto.current = m.at
+    if (m.por === currentUser || !st.escuchar || !FUENTES[m.genero]) return
+    const de = state.partners?.[m.por]?.name || 'tu socio'
+    if (m.sonando) {
+      const pasaron = (Date.now() - new Date(m.at).getTime()) / 1000
+      sonar(m.genero, m.setId, { desde: (m.t || 0) + Math.max(0, pasaron), de })
+    } else if (st.estado === 'sonando' || st.estado === 'cargando') pausar({ de })
+  }, [m, currentUser, state.partners])
+
+  return null
+}
+
+// 🎧 en la barra de arriba: escuchar (o no) la música que pone el otro socio en su compu.
+export function BotonMusicaCompartida() {
+  const { escuchar } = useMusica()
+  return (
+    <button
+      type="button"
+      className={`btn btn-ghost btn-sm boton-musica ${escuchar ? '' : 'apagado'}`}
+      title={escuchar ? 'Escuchás la música que pone tu socio (tocá para no escucharla)' : 'No escuchás la música de tu socio (tocá para escucharla)'}
+      aria-label={escuchar ? 'Dejar de escuchar la música de tu socio' : 'Escuchar la música de tu socio'}
+      onClick={() => acciones.escuchar(!escuchar)}
+    >
+      🎧
+    </button>
+  )
+}
+
+function IconPlay(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
+    </svg>
+  )
+}
+function IconPausa(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      <rect x="6" y="5" width="4" height="14" rx="1.2" />
+      <rect x="14" y="5" width="4" height="14" rx="1.2" />
+    </svg>
+  )
+}
+function IconSiguiente(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      <path d="M5 6.2v11.6a.8.8 0 0 0 1.2.7l8.6-5.8a.8.8 0 0 0 0-1.4L6.2 5.5a.8.8 0 0 0-1.2.7z" />
+      <rect x="16.5" y="5.5" width="2.6" height="13" rx="1" />
+    </svg>
+  )
+}
+function IconVolumen({ nivel, ...props }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
+      {nivel === 0 ? (
+        <path d="M16 9.5l5 5M21 9.5l-5 5" />
+      ) : (
+        <>
+          <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5" />
+          {nivel > 50 && <path d="M18 7a7 7 0 0 1 0 10" />}
+        </>
+      )}
+    </svg>
+  )
+}
+function IconLista(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" {...props}>
+      <path d="M4 7h16M4 12h16M4 17h10" />
+    </svg>
+  )
+}
+
+// ---------- El reproductor del encabezado del Inicio ----------
+export default function Musica() {
+  const m = useMusica()
+  const [menu, setMenu] = useState(null) // null | 'generos' | 'sets'
+  const cajaRef = useRef(null)
+
+  useEffect(() => {
+    if (!menu) return
+    const cerrar = (e) => !cajaRef.current?.contains(e.target) && setMenu(null)
+    document.addEventListener('mousedown', cerrar)
+    return () => document.removeEventListener('mousedown', cerrar)
+  }, [menu])
+
+  const sonando = m.estado === 'sonando' || m.estado === 'cargando'
+  const actual = FUENTES[m.genero].sets.find((x) => x.id === m.setId)
+  const sub =
+    m.estado === 'error'
+      ? 'No se pudo reproducir'
+      : m.estado === 'bloqueado'
+        ? `${m.de ? `${m.de} puso música. ` : ''}Tocá play para escuchar`
+        : m.estado === 'cargando'
+          ? 'Cargando…'
+          : m.estado !== 'parado' && (actual?.nombre || m.titulo)
+            ? `${m.de ? `Puso ${m.de}: ` : ''}${actual?.nombre || m.titulo}`
+            : 'Música para laburar'
+
+  return (
+    <div className={`musica ${sonando ? 'sonando' : ''}`} ref={cajaRef}>
+      <button type="button" className="musica-play" onClick={acciones.play} title={sonando ? 'Pausar' : 'Reproducir'} aria-label={sonando ? 'Pausar' : 'Reproducir'}>
+        {sonando ? <IconPausa width={16} height={16} /> : <IconPlay width={16} height={16} />}
+      </button>
+      <div className="musica-info">
+        <button type="button" className="musica-genero" onClick={() => setMenu((x) => (x === 'generos' ? null : 'generos'))} title="Elegir género">
+          {FUENTES[m.genero].label} <span aria-hidden>▾</span>
+        </button>
+        <div className="musica-titulo" title={m.titulo || sub}>
+          {sonando && (
+            <span className="musica-ondas" aria-hidden>
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
+          {sub}
+        </div>
+      </div>
+      <button
+        type="button"
+        className="musica-sig"
+        onClick={() => setMenu((x) => (x === 'volumen' ? null : 'volumen'))}
+        onWheel={(e) => acciones.volumen(m.volumen + (e.deltaY < 0 ? 5 : -5))}
+        title={`Volumen ${m.volumen}% (también con la ruedita)`}
+        aria-label="Volumen"
+      >
+        <IconVolumen nivel={m.volumen} width={16} height={16} />
+      </button>
+      <button type="button" className="musica-sig" onClick={() => setMenu((x) => (x === 'sets' ? null : 'sets'))} title="Elegir set" aria-label="Elegir set">
+        <IconLista width={15} height={15} />
+      </button>
+      {m.setId && m.estado !== 'parado' && (
+        <button type="button" className="musica-sig" onClick={acciones.siguiente} title="Otro set" aria-label="Otro set">
+          <IconSiguiente width={14} height={14} />
+        </button>
+      )}
+      {menu === 'volumen' && (
+        <div className="musica-lista musica-volumen">
+          <div className="musica-lista-titulo">Volumen · {m.volumen}%</div>
+          <input type="range" min="0" max="100" step="1" value={m.volumen} onChange={(e) => acciones.volumen(Number(e.target.value))} aria-label="Volumen" />
+        </div>
+      )}
+      {menu === 'generos' && (
+        <div className="musica-lista">
+          <div className="musica-lista-titulo">Género</div>
+          <div className="musica-lista-scroll">
+            {Object.entries(FUENTES).map(([k, f]) => (
+              <button
+                key={k}
+                type="button"
+                className={k === m.genero ? 'active' : ''}
+                onClick={() => {
+                  setMenu(null)
+                  acciones.genero(k)
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {menu === 'sets' && (
+        <div className="musica-lista">
+          <div className="musica-lista-titulo">{FUENTES[m.genero].label}</div>
+          <div className="musica-lista-scroll">
+            {FUENTES[m.genero].sets.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                className={x.id === m.setId ? 'active' : ''}
+                onClick={() => {
+                  setMenu(null)
+                  acciones.elegirSet(x.id)
+                }}
+              >
+                {x.id === m.setId && sonando ? '♪ ' : ''}
+                {x.nombre}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
