@@ -1371,6 +1371,17 @@ select.select.lineas-solo {
   font-weight: 600;
 }
 
+.musica-volumen {
+  min-width: 220px;
+  padding: 6px 12px 12px;
+}
+
+.musica-volumen input[type='range'] {
+  width: 100%;
+  accent-color: var(--caramel);
+  cursor: pointer;
+}
+
 .boton-musica.apagado {
   opacity: 0.4;
   filter: grayscale(1);

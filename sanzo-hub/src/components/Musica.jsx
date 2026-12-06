@@ -187,6 +187,8 @@ const FUENTES = {
 
 const LS_GENERO = 'sanzo_musica_genero'
 const LS_ESCUCHAR = 'sanzo_musica_escuchar_otro'
+const LS_VOLUMEN = 'sanzo_musica_volumen'
+const volGuardado = Number(localStorage.getItem(LS_VOLUMEN))
 
 // ---------- Estado compartido del reproductor (uno solo para toda la app) ----------
 const generoGuardado = localStorage.getItem(LS_GENERO)
@@ -197,6 +199,7 @@ let st = {
   titulo: '',
   de: null, // nombre del socio que lo puso, si vino de la otra compu
   escuchar: localStorage.getItem(LS_ESCUCHAR) !== '0',
+  volumen: Number.isFinite(volGuardado) && localStorage.getItem(LS_VOLUMEN) !== null ? volGuardado : 70, // 0 a 100, por compu
 }
 const oyentes = new Set()
 const set = (patch) => {
@@ -250,7 +253,10 @@ function conPlayer() {
             height: 200,
             playerVars: { autoplay: 1, controls: 0, playsinline: 1 },
             events: {
-              onReady: () => resolve(player),
+              onReady: () => {
+                player.setVolume(st.volumen)
+                resolve(player)
+              },
               onStateChange: (e) => {
                 const S = window.YT.PlayerState
                 if (e.data === S.PLAYING) {
@@ -348,6 +354,13 @@ const acciones = {
     publicar({ sonando: true, genero: st.genero, setId: id, t: 0 })
   },
   siguiente: () => siguiente({ compartir: true }),
+  volumen(v) {
+    const vol = Math.max(0, Math.min(100, Math.round(v)))
+    localStorage.setItem(LS_VOLUMEN, String(vol))
+    set({ volumen: vol })
+    player?.setVolume?.(vol)
+    if (vol > 0) player?.unMute?.()
+  },
   escuchar(on) {
     localStorage.setItem(LS_ESCUCHAR, on ? '1' : '0')
     set({ escuchar: on })
@@ -421,6 +434,21 @@ function IconSiguiente(props) {
     </svg>
   )
 }
+function IconVolumen({ nivel, ...props }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
+      {nivel === 0 ? (
+        <path d="M16 9.5l5 5M21 9.5l-5 5" />
+      ) : (
+        <>
+          <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5" />
+          {nivel > 50 && <path d="M18 7a7 7 0 0 1 0 10" />}
+        </>
+      )}
+    </svg>
+  )
+}
 function IconLista(props) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" {...props}>
@@ -475,6 +503,16 @@ export default function Musica() {
           {sub}
         </div>
       </div>
+      <button
+        type="button"
+        className="musica-sig"
+        onClick={() => setMenu((x) => (x === 'volumen' ? null : 'volumen'))}
+        onWheel={(e) => acciones.volumen(m.volumen + (e.deltaY < 0 ? 5 : -5))}
+        title={`Volumen ${m.volumen}% (también con la ruedita)`}
+        aria-label="Volumen"
+      >
+        <IconVolumen nivel={m.volumen} width={16} height={16} />
+      </button>
       <button type="button" className="musica-sig" onClick={() => setMenu((x) => (x === 'sets' ? null : 'sets'))} title="Elegir set" aria-label="Elegir set">
         <IconLista width={15} height={15} />
       </button>
@@ -482,6 +520,12 @@ export default function Musica() {
         <button type="button" className="musica-sig" onClick={acciones.siguiente} title="Otro set" aria-label="Otro set">
           <IconSiguiente width={14} height={14} />
         </button>
+      )}
+      {menu === 'volumen' && (
+        <div className="musica-lista musica-volumen">
+          <div className="musica-lista-titulo">Volumen · {m.volumen}%</div>
+          <input type="range" min="0" max="100" step="1" value={m.volumen} onChange={(e) => acciones.volumen(Number(e.target.value))} aria-label="Volumen" />
+        </div>
       )}
       {menu === 'generos' && (
         <div className="musica-lista">
