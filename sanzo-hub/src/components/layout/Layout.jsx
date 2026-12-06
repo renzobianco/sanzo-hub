@@ -6,7 +6,7 @@ import { BrandMark, IconDownload, IconUpload, IconMore, IconX, IconLogout, IconA
 import { fmtDateTime, fmtNum } from '../../utils/format.js'
 import { supabase, MEDIA_BUCKET } from '../../lib/supabase.js'
 import { TEMAS, temaGuardado, elegirTema } from '../../lib/tema.js'
-import { MusicaSync, BotonMusicaCompartida } from '../Musica.jsx'
+import { MusicaSync, BotonMusicaCompartida, QuienPusoMusica } from '../Musica.jsx'
 import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
 
 // ---------- Sidebar (desktop) ----------
@@ -51,7 +51,7 @@ function SyncStatus() {
   const { state, online, activePartners, currentUser } = useApp()
   const others = activePartners.filter((p) => p !== currentUser)
   return (
-    <div className="row" style={{ justifyContent: 'center', gap: 6, padding: '2px 0 8px' }}>
+    <div className="row" style={{ justifyContent: 'center', gap: 6, padding: '2px 0 8px', flexWrap: 'wrap' }}>
       <span
         className="small"
         style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: online ? 'var(--green)' : 'var(--terra)', fontWeight: 600 }}
@@ -76,6 +76,7 @@ function SyncStatus() {
           también está
         </span>
       )}
+      <QuienPusoMusica />
     </div>
   )
 }
