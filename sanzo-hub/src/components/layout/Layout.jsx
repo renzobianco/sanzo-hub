@@ -8,7 +8,7 @@ import { supabase, MEDIA_BUCKET } from '../../lib/supabase.js'
 import { TEMAS, temaGuardado, elegirTema } from '../../lib/tema.js'
 import { MusicaSync, BotonMusicaCompartida, useEscuchandoSocio, OndasMusica } from '../Musica.jsx'
 import { LlamadaMini } from '../Llamada.jsx'
-import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
+import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, sonarCaja, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
 
 // ---------- Sidebar (desktop) ----------
 export function Sidebar({ items, current, onNavigate, onEditMenu }) {
@@ -387,33 +387,37 @@ export function useDocumentTitle(title) {
   }, [title])
 }
 
-/** Mira los pedidos de la web en vivo: si entra uno nuevo o se paga, suena y avisa en la compu. */
+/**
+ * Mira los pedidos de la web en vivo y avisa en la compu:
+ * pedido nuevo -> tres notitas; pedido que pasa a venta (pagado o confirmado en el hub) -> "cash" de caja.
+ */
 function AvisoVentas() {
   const { state } = useApp()
-  const visto = useRef(null) // Map id → estado; null hasta la primera carga
+  const visto = useRef(null) // Map id -> ¿ya era venta?; null hasta la primera carga
   useEffect(() => {
     habilitarSonido()
   }, [])
   useEffect(() => {
     const pedidos = state.webOrders || []
+    const esVenta = (o) => !!(o.aplicado || o.estado === 'pagado')
     if (visto.current === null) {
-      if (pedidos.length) visto.current = new Map(pedidos.map((o) => [o.id, o.estado]))
+      if (pedidos.length) visto.current = new Map(pedidos.map((o) => [o.id, esVenta(o)]))
       return
     }
     for (const o of pedidos) {
       const antes = visto.current.get(o.id)
-      visto.current.set(o.id, o.estado)
+      const ahora = esVenta(o)
+      visto.current.set(o.id, ahora)
       if (!avisoPrendido()) continue
       const quien = o.cliente?.nombre ? ` de ${o.cliente.nombre}` : ''
       const monto = o.total ? ` · $${Math.round(o.total).toLocaleString('es-AR')}` : ''
       const texto = `${o.numero || ''}${quien}${monto}`
-      if (antes === undefined) {
-        const pagado = o.estado === 'pagado'
-        sonarVenta(pagado)
-        notificar(pagado ? '¡Venta pagada en la web!' : 'Nuevo pedido en la web', texto)
-      } else if (antes !== 'pagado' && o.estado === 'pagado') {
-        sonarVenta(true)
-        notificar('¡Venta pagada en la web!', texto)
+      if (antes === undefined && !ahora) {
+        sonarVenta()
+        notificar('Nuevo pedido en la web', texto)
+      } else if (!antes && ahora) {
+        sonarCaja()
+        notificar('¡Nueva venta!', texto)
       }
     }
   }, [state.webOrders])
