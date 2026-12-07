@@ -417,6 +417,21 @@ if (import.meta.hot) {
   })
 }
 
+// La portada del Inicio pausa la música mientras se escucha un video del banner, y la retoma al mutearlo.
+// Es solo en esta compu: no se le avisa al otro socio.
+let pausadaPorBanner = false
+export function bannerConSonido(on) {
+  if (on) {
+    if (st.estado === 'sonando' && player) {
+      pausadaPorBanner = true
+      player.pauseVideo()
+    }
+  } else if (pausadaPorBanner) {
+    pausadaPorBanner = false
+    if (st.estado === 'pausado') player?.playVideo()
+  }
+}
+
 // ---------- Acciones de la persona que tiene el hub abierto ----------
 const acciones = {
   async play() {
