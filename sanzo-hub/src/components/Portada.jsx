@@ -364,13 +364,20 @@ export default function Portada({ titulo }) {
     let quieto = 0
     let y = window.scrollY || 0
     let arribaDesde = y <= 4 ? Date.now() : 0
+    let revisar = null
     const onScroll = (e) => {
       y = e.target === document || e.target === window ? window.scrollY : e.target.scrollTop || 0
       if (y <= 4) {
         if (!arribaDesde) arribaDesde = Date.now()
         fijo.current = false
       } else arribaDesde = 0
-      if (Date.now() < quieto || fijo.current) return
+      if (fijo.current) return
+      // Si bajó mientras el banner terminaba de cambiar de tamaño, se revisa apenas termina.
+      if (Date.now() < quieto) {
+        clearTimeout(revisar)
+        revisar = setTimeout(() => onScroll({ target: window }), quieto - Date.now() + 20)
+        return
+      }
       if (y >= 60)
         setAbierto((a) => {
           if (a) quieto = Date.now() + 650
@@ -404,6 +411,7 @@ export default function Portada({ titulo }) {
       window.removeEventListener('touchstart', onTouchStart)
       window.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('keydown', onKey)
+      clearTimeout(revisar)
     }
   }, [])
   // Grande: el alto se acomoda a la forma de lo que se ve (video 16:9, o la foto/captura tal cual es).
