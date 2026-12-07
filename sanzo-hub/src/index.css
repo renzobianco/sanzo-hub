@@ -1204,7 +1204,7 @@ select.select.lineas-solo {
   padding: 6px 12px 6px 6px;
   border-radius: 999px;
   background: var(--beige-soft);
-  max-width: 400px;
+  max-width: 470px;
 }
 
 .musica-genero {
@@ -1377,21 +1377,53 @@ select.select.lineas-solo {
   flex: none;
 }
 
-/* La barrita de volumen se abre al pasar el mouse por el parlantito, sin ocupar lugar el resto del tiempo. */
+/* Barrita de volumen siempre visible, con riel propio para que se vea en claro, oscuro y con los colores del fondo. */
 .musica-vol input[type='range'] {
-  width: 0;
-  opacity: 0;
-  margin: 0;
-  accent-color: var(--caramel);
+  -webkit-appearance: none;
+  appearance: none;
+  width: 72px;
+  height: 16px;
+  margin: 0 6px 0 2px;
+  padding: 0;
+  background: transparent;
   cursor: pointer;
-  transition: width 0.15s ease, opacity 0.15s ease, margin 0.15s ease;
 }
 
-.musica-vol:hover input[type='range'],
-.musica-vol:focus-within input[type='range'] {
-  width: 84px;
-  opacity: 1;
-  margin: 0 6px 0 2px;
+.musica-vol input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--caramel) var(--vol, 70%), color-mix(in srgb, currentColor 25%, transparent) var(--vol, 70%));
+}
+
+.musica-vol input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--caramel);
+  border: 2px solid var(--beige-soft);
+}
+
+.musica-vol input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.musica-vol input[type='range']::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--caramel);
+}
+
+.musica-vol input[type='range']::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--caramel);
+  border: 2px solid var(--beige-soft);
 }
 
 .musica-quien {
