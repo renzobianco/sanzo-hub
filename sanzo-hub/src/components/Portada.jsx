@@ -128,7 +128,33 @@ function FondoYouTube({ ytId, conSonido, pausado, salto, onTiempo }) {
   )
 }
 
-function Fondo({ slide, activo, conSonido, onTermino, pausado, salto, onTiempo }) {
+// Imagen que se acomoda sola: si al recortarla se perdería mucho (por ejemplo una captura muy ancha
+// o muy alta), se muestra entera con la misma imagen borrosa de fondo; si no, llena el banner.
+function FondoImagen({ url, cajaRatio, onRatio }) {
+  const [ratio, setRatio] = useState(0)
+  const visible = ratio && cajaRatio ? Math.min(ratio / cajaRatio, cajaRatio / ratio) : 1
+  const entera = visible < 0.72
+  return (
+    <div className="portada-img">
+      {entera && <img className="borrosa" src={url} alt="" draggable={false} />}
+      <img
+        src={url}
+        alt=""
+        draggable={false}
+        style={{ objectFit: entera ? 'contain' : 'cover' }}
+        onLoad={(e) => {
+          const r = e.currentTarget.naturalWidth / e.currentTarget.naturalHeight
+          if (r) {
+            setRatio(r)
+            onRatio?.(r)
+          }
+        }}
+      />
+    </div>
+  )
+}
+
+function Fondo({ slide, activo, conSonido, onTermino, pausado, salto, onTiempo, cajaRatio, onRatio }) {
   const vref = useRef(null)
   useEffect(() => {
     const v = vref.current
@@ -152,8 +178,19 @@ function Fondo({ slide, activo, conSonido, onTermino, pausado, salto, onTiempo }
   }, [salto]) // eslint-disable-line react-hooks/exhaustive-deps
   if (slide.type === 'youtube')
     return activo ? <FondoYouTube ytId={slide.ytId} conSonido={conSonido} pausado={pausado} salto={salto} onTiempo={onTiempo} /> : <img src={miniatura(slide)} alt="" draggable={false} />
-  if (slide.type === 'video') return <video ref={vref} src={slide.url} muted playsInline onEnded={onTermino} onTimeUpdate={(e) => activo && onTiempo?.(e.currentTarget.currentTime)} />
-  return <img src={slide.url} alt="" draggable={false} />
+  if (slide.type === 'video')
+    return (
+      <video
+        ref={vref}
+        src={slide.url}
+        muted
+        playsInline
+        onEnded={onTermino}
+        onTimeUpdate={(e) => activo && onTiempo?.(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => e.currentTarget.videoWidth && onRatio?.(e.currentTarget.videoWidth / e.currentTarget.videoHeight)}
+      />
+    )
+  return <FondoImagen url={slide.url} cajaRatio={cajaRatio} onRatio={onRatio} />
 }
 
 export default function Portada({ titulo }) {
@@ -234,8 +271,11 @@ export default function Portada({ titulo }) {
     document.addEventListener('scroll', onScroll, { capture: true, passive: true })
     return () => document.removeEventListener('scroll', onScroll, { capture: true })
   }, [])
+  // Grande: el alto se acomoda a la forma de lo que se ve (video 16:9, o la foto/captura tal cual es).
+  const [ratios, setRatios] = useState({})
+  const ratioActual = (actual && ratios[actual.id]) || 16 / 9
   const altoChico = 180
-  const altoGrande = ancho ? Math.max(altoChico, Math.min(Math.round((ancho * 9) / 16), Math.round(window.innerHeight * 0.72))) : altoChico
+  const altoGrande = ancho ? Math.max(altoChico, Math.min(Math.round(ancho / ratioActual), Math.round(window.innerHeight * 0.72))) : altoChico
   const alto = slides.length && abierto ? altoGrande : altoChico
 
   // Deslizar: arrastrar con el mouse o pasar dos dedos de costado en el touchpad. No abre la pantalla completa.
@@ -286,7 +326,7 @@ export default function Portada({ titulo }) {
       ) : (
         slides.map((s, k) => (
           <div key={s.id} className={`portada-capa ${k === i ? 'on' : ''}`}>
-            {(k === i || k === (i + 1) % slides.length) && <Fondo slide={s} activo={k === i} conSonido={sonido && k === i} onTermino={() => pasar(1)} pausado={!!grande} salto={k === i ? salto : null} onTiempo={k === i ? onTiempo : undefined} />}
+            {(k === i || k === (i + 1) % slides.length) && <Fondo slide={s} cajaRatio={ancho ? ancho / alto : 0} onRatio={(r) => setRatios((m) => (Math.abs((m[s.id] || 0) - r) < 0.01 ? m : { ...m, [s.id]: r }))} activo={k === i} conSonido={sonido && k === i} onTermino={() => pasar(1)} pausado={!!grande} salto={k === i ? salto : null} onTiempo={k === i ? onTiempo : undefined} />}
           </div>
         ))
       )}

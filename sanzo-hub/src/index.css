@@ -6847,3 +6847,19 @@ h2 { letter-spacing: -0.015em; }
 .portada.abierta .cover-overlay h2 {
   font-size: 36px;
 }
+.portada-img {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.portada-img img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.portada-img img.borrosa {
+  object-fit: cover;
+  filter: blur(28px) brightness(0.7);
+  transform: scale(1.15);
+}
