@@ -6863,3 +6863,10 @@ h2 { letter-spacing: -0.015em; }
   filter: blur(28px) brightness(0.7);
   transform: scale(1.15);
 }
+.portada-capa .portada-yt-mini {
+  position: absolute;
+  inset: 0;
+}
+.portada-yt {
+  transition: opacity 0.4s;
+}
