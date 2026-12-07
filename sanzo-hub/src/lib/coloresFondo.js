@@ -212,12 +212,16 @@ export function iniciarFondoHub() {
 
 // ---- Sincronizar el video de fondo del hub con el del banner (cuando son el mismo) ----
 let tiempoFondo = null
+let tiempoFondoEn = 0
 window.addEventListener('message', (e) => {
   const fr = document.querySelector(`#${ID_CAPA} iframe`)
   if (!fr || e.source !== fr.contentWindow) return
   try {
     const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data
-    if (typeof d?.info?.currentTime === 'number') tiempoFondo = d.info.currentTime
+    if (typeof d?.info?.currentTime === 'number') {
+      tiempoFondo = d.info.currentTime
+      tiempoFondoEn = performance.now()
+    }
   } catch {
     /* nada */
   }
@@ -229,12 +233,15 @@ export function sincronizarFondoHub(clave, t) {
   if (!capa || capa.dataset.clave !== clave || typeof t !== 'number') return
   const fr = capa.querySelector('iframe')
   if (fr) {
-    if (tiempoFondo == null || Math.abs(tiempoFondo - t) > 0.6) {
+    // El último aviso del fondo puede tener un rato: se estima dónde va ahora para no corregir de más (saltitos).
+    const ahora = tiempoFondo == null ? null : tiempoFondo + Math.min(3, (performance.now() - tiempoFondoEn) / 1000)
+    if (ahora == null || Math.abs(ahora - t) > 1) {
       fr.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [t + 0.25, true] }), '*')
       tiempoFondo = t + 0.25
+      tiempoFondoEn = performance.now()
     }
     return
   }
   const v = capa.querySelector('video')
-  if (v && Math.abs(v.currentTime - t) > 0.6) v.currentTime = t
+  if (v && Math.abs(v.currentTime - t) > 1) v.currentTime = t
 }
