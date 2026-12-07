@@ -549,6 +549,15 @@ export default function Portada({ titulo }) {
               {pausa ? '▶' : '❚❚'}
             </button>
           )}
+          {actual && (
+            <button
+              onClick={() => guardar({ fijo: fijoId ? null : actual.id })}
+              title={fijoId ? 'Volver a pasar todos los fondos' : 'Dejar este fondo fijo para siempre (no se pasa más, ni al recargar)'}
+              className={`txt ancho ${fijoId ? 'on' : ''}`}
+            >
+              📌 {fijoId ? 'Fijado ✓' : 'Fijar'}
+            </button>
+          )}
           {actual && imagenDe(actual) && (
             <button
               onClick={() => guardar({ fondoHub: fondoHubActual ? null : imagenDe(actual) })}

@@ -6877,3 +6877,7 @@ h2 { letter-spacing: -0.015em; }
   font-size: 13px;
   cursor: pointer;
 }
+.portada-controles button.on {
+  background: var(--caramel);
+  color: #fff;
+}
