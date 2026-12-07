@@ -20,6 +20,7 @@ const ytImg = (id, titulo) => ({
   titulo,
 })
 
+// Solo imágenes nítidas: YouTube da como mucho 1280x720; se sacaron las que estaban estiradas de videos de baja calidad.
 // Pack motivacional: videos e imágenes tomadas de los videos (miniaturas de YouTube).
 export const PACK_MOTIVACION = [
   { ...yt('TNeIwjhjJrc'), titulo: 'Rocky · todos los entrenamientos' },
@@ -27,27 +28,17 @@ export const PACK_MOTIVACION = [
   { ...yt('WlVxhQAgXro'), titulo: 'Naruto · el chico que llegó a Hokage' },
   { ...ytImg('uqKedIzviNc'), titulo: 'Rocky IV · el gimnasio' },
   { ...yt('vMo4YG42qNk'), titulo: 'Rocky II · entrenamiento' },
-  { ...ytImg('Nhuk4NxsIbo'), titulo: 'Naruto' },
   { ...yt('wn4Hmy3rzQ4'), titulo: 'Rock Lee · perseverancia' },
   { ...ytImg('TuTOzEYtgzQ'), titulo: 'Rocky Balboa (2006)' },
   { ...yt('azhzBF--Gw4'), titulo: 'Naruto · el poder de un fracasado' },
-  { ...ytImg('NfVUrG2wNG0'), titulo: 'Rocky y Apollo' },
   { ...yt('4WDb2NkcZBg'), titulo: 'Rocky III · con Apollo' },
   { ...ytImg('hZ8S8vb0_5M'), titulo: 'Naruto · manga' },
   { ...ytImg('A_hLdPRsssE'), titulo: 'Rocky IV · Rusia' },
-  { ...ytCuadro('flxZd7EFhSo', 3), titulo: 'Naruto · modo Baryon' },
   { ...ytCuadro('URYMlvuKx8s', 2), titulo: 'Rocky · brazos arriba' },
-  { ...ytCuadro('LbTGR7tHV_k', 2), titulo: 'Naruto · modo Kurama' },
-  { ...ytCuadro('lDl_GDGc8JU', 1), titulo: 'Apollo Creed' },
   { ...ytCuadro('LbTGR7tHV_k', 3), titulo: 'Sasuke' },
-  { ...ytCuadro('JBNOsPP2yhw', 3), titulo: 'Rocky · corriendo con los chicos' },
-  { ...ytCuadro('QczGoCmX-pI', 2), titulo: 'Naruto · rasengan' },
   { ...ytCuadro('URYMlvuKx8s', 1), titulo: 'Rocky · entrenando al amanecer' },
-  { ...ytCuadro('AJp9WW_1V7M', 3), titulo: 'Naruto · séptimo Hokage' },
-  { ...ytCuadro('JBNOsPP2yhw', 2), titulo: 'Rocky · por las calles' },
   { ...ytCuadro('sTC0kIVcgVk', 2), titulo: 'Naruto · modo sabio' },
   { ...ytCuadro('0zNyeQBU1Bs', 2), titulo: 'Minato · rasengan' },
-  { ...ytCuadro('AJp9WW_1V7M', 2), titulo: 'La capa del Hokage' },
   { ...ytCuadro('Ga3C5aGS1W4', 1), titulo: 'Naruto · seis caminos' },
 ]
 
