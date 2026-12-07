@@ -421,9 +421,16 @@ export default function Portada({ titulo }) {
   // Imagen de fondo de todo el hub (la elige con 🖼 en el banner o en Fondos).
   useEffect(() => {
     aplicarFondoHub(confVista.fondoHub || null)
-  }, [confVista.fondoHub])
-  const imagenDe = (s) => (s.type === 'youtube' ? `https://i.ytimg.com/vi/${s.ytId}/maxresdefault.jpg` : s.type === 'image' ? s.url : null)
-  const fondoHubActual = actual && confVista.fondoHub && confVista.fondoHub === imagenDe(actual)
+  }, [JSON.stringify(confVista.fondoHub || null)]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Lo que se guarda como fondo del hub: la imagen, o el video tal cual (queda moviéndose atrás).
+  const fondoDe = (s) =>
+    s.type === 'youtube' ? { type: 'youtube', ytId: s.ytId } : s.type === 'video' ? { type: 'video', url: s.url } : { type: 'image', url: s.url }
+  const mismoFondo = (a, b) => {
+    if (!a || !b) return false
+    const x = typeof a === 'string' ? { type: 'image', url: a } : a
+    return x.type === b.type && (x.ytId || x.url) === (b.ytId || b.url)
+  }
+  const fondoHubActual = actual && mismoFondo(confVista.fondoHub, fondoDe(actual))
 
   // Mientras se escucha el banner (o la pantalla completa), la música del hub se pausa sola y vuelve después.
   const seEscucha = (sonido && esVideo) || (grande && grande.slide.type !== 'image')
@@ -558,10 +565,10 @@ export default function Portada({ titulo }) {
               📌 {fijoId ? 'Fijado ✓' : 'Fijar'}
             </button>
           )}
-          {actual && imagenDe(actual) && (
+          {actual && (
             <button
-              onClick={() => guardar({ fondoHub: fondoHubActual ? null : imagenDe(actual) })}
-              title={fondoHubActual ? 'Sacar el fondo del hub' : 'Dejar esta imagen fija de fondo en todo el hub'}
+              onClick={() => guardar({ fondoHub: fondoHubActual ? null : fondoDe(actual) })}
+              title={fondoHubActual ? 'Sacar el fondo del hub' : 'Dejar este fondo (foto o video) atrás de todo el hub'}
               className={`txt ancho ${fondoHubActual ? 'on' : ''}`}
             >
               🖼 {fondoHubActual ? 'Fondo del hub ✓' : 'Fondo del hub'}

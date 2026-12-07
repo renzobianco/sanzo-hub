@@ -117,10 +117,17 @@ export function iniciarColoresFondo() {
 const CLAVE_FONDO = 'sanzo_fondo_hub'
 const ID_FONDO = 'sanzo-fondo-hub'
 
-export function aplicarFondoHub(url) {
+const ID_CAPA = 'sanzo-fondo-hub-capa'
+
+// f: url de imagen (texto) o { type: 'image'|'video'|'youtube', url?, ytId? }.
+// Los videos quedan moviéndose atrás, sin sonido y en loop.
+export function aplicarFondoHub(f) {
+  const fondo = typeof f === 'string' ? { type: 'image', url: f } : f
   let el = document.getElementById(ID_FONDO)
-  if (!url) {
+  const capaVieja = document.getElementById(ID_CAPA)
+  if (!fondo) {
     el?.remove()
+    capaVieja?.remove()
     try {
       localStorage.removeItem(CLAVE_FONDO)
     } catch {
@@ -134,11 +141,49 @@ export function aplicarFondoHub(url) {
     document.head.appendChild(el)
   }
   const velo = 'color-mix(in srgb, var(--cream) 78%, transparent)'
-  el.textContent = `body {
-  background: linear-gradient(${velo}, ${velo}), url("${String(url).replace(/"/g, '%22')}") center / cover no-repeat fixed !important;
+  if (fondo.type === 'image') {
+    capaVieja?.remove()
+    el.textContent = `body {
+  background: linear-gradient(${velo}, ${velo}), url("${String(fondo.url).replace(/"/g, '%22')}") center / cover no-repeat fixed !important;
 }`
+  } else {
+    const clave = fondo.type === 'youtube' ? `yt:${fondo.ytId}` : `v:${fondo.url}`
+    if (!capaVieja || capaVieja.dataset.clave !== clave) {
+      capaVieja?.remove()
+      const capa = document.createElement('div')
+      capa.id = ID_CAPA
+      capa.dataset.clave = clave
+      capa.setAttribute('aria-hidden', 'true')
+      if (fondo.type === 'youtube') {
+        const id = encodeURIComponent(fondo.ytId)
+        const fr = document.createElement('iframe')
+        fr.src = `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${id}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1`
+        fr.allow = 'autoplay; encrypted-media'
+        fr.tabIndex = -1
+        fr.title = 'Fondo del hub'
+        capa.appendChild(fr)
+      } else {
+        const v = document.createElement('video')
+        v.src = fondo.url
+        v.muted = true
+        v.loop = true
+        v.autoplay = true
+        v.playsInline = true
+        capa.appendChild(v)
+      }
+      document.body.prepend(capa)
+    }
+    el.textContent = `body { background: transparent !important; }
+html { background: var(--cream); }
+#${ID_CAPA} { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+#${ID_CAPA} iframe, #${ID_CAPA} video {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 0;
+  width: max(100vw, 177.78vh); height: max(100vh, 56.25vw); object-fit: cover;
+}
+#${ID_CAPA}::after { content: ''; position: absolute; inset: 0; background: ${velo}; }`
+  }
   try {
-    localStorage.setItem(CLAVE_FONDO, url)
+    localStorage.setItem(CLAVE_FONDO, JSON.stringify(fondo))
   } catch {
     /* nada */
   }
@@ -147,7 +192,16 @@ export function aplicarFondoHub(url) {
 export function iniciarFondoHub() {
   try {
     const u = localStorage.getItem(CLAVE_FONDO)
-    if (u) aplicarFondoHub(u)
+    if (!u) return
+    let f = u
+    try {
+      f = JSON.parse(u)
+    } catch {
+      /* era una url suelta (versión anterior) */
+    }
+    // Esperamos al body para poder poner la capa del video.
+    if (document.body) aplicarFondoHub(f)
+    else document.addEventListener('DOMContentLoaded', () => aplicarFondoHub(f), { once: true })
   } catch {
     /* nada */
   }
