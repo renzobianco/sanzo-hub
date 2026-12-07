@@ -13,7 +13,7 @@ import { NOTE_COLORS, SANZO_FOUNDED_DATE } from '../data/defaults.js'
 import { fetchMeta, summarize } from '../lib/meta.js'
 import { MENU_COLORS } from '../lib/menu.js'
 import { ChartsGrid } from './Graficos.jsx'
-import { comisionPedidoMP } from '../lib/rinde.js'
+import { comisionPedidoMP, ventasPorConjunto } from '../lib/rinde.js'
 import MercadoPagoCard from '../components/MercadoPagoCard.jsx'
 import { RachasChips } from '../components/Rachas.jsx'
 import MetricasClave from '../components/MetricasClave.jsx'
@@ -182,14 +182,35 @@ export default function Dashboard({ navigate }) {
     const r = rangeData(d, d)
     return { date: d, ventas: r.ventas, cant: r.cant, aporte: r.ventas - r.costo - r.packaging - r.comision, gastos: r.gastosOperativos, pub: porDia?.[d] || 0 }
   }
+  // Conjunto de anuncios elegido en Métricas clave ('' = todo junto). Las opciones: los conjuntos que gastaron en el período.
+  const [conjunto, setConjunto] = useState('')
+  const conjuntos = useMemo(() => {
+    const todos = { ...(adsAntes.porConjunto || {}), ...(adsPer.porConjunto || {}) }
+    const lista = Object.entries(todos).map(([id, c]) => ({ id, name: c.name, campaign: c.campaign, spend: adsPer.porConjunto?.[id]?.spend || 0, porDia: { ...(adsAntes.porConjunto?.[id]?.porDia || {}), ...(adsPer.porConjunto?.[id]?.porDia || {}) } }))
+    // Si dos conjuntos se llaman igual (en campañas distintas), se les agrega la campaña.
+    const repetido = (n) => lista.filter((x) => x.name === n).length > 1
+    return lista.map((c) => ({ ...c, label: repetido(c.name) ? `${c.name} (${c.campaign})` : c.name })).sort((a, b) => b.spend - a.spend)
+  }, [adsPer.porConjunto, adsAntes.porConjunto])
+  const conjuntoSel = conjuntos.find((c) => c.id === conjunto) || null
   const metricas = useMemo(() => {
     if (!show('metricas')) return null
     const dias = []
-    for (let d = per.from; d <= hastaHoy; d = addDays(d, 1)) dias.push(diaMetricas(d, adsPer.porDia))
     const antes = []
+    if (conjuntoSel) {
+      // Solo un conjunto: su gasto y las ventas de anuncios que le tocan (sin gastos fijos, como «Solo …» de Neto por combo).
+      const delConjunto = (desde, hasta, ads, lista) => {
+        const v = ventasPorConjunto({ state, desde, hasta, conjuntos })[conjuntoSel.id] || {}
+        const pd = ads.porConjunto?.[conjuntoSel.id]?.porDia || {}
+        for (let d = desde; d <= hasta; d = addDays(d, 1)) lista.push({ date: d, ventas: v[d]?.ventas || 0, cant: v[d]?.cant || 0, aporte: v[d]?.aporte || 0, gastos: 0, pub: pd[d] || 0 })
+      }
+      delConjunto(per.from, hastaHoy, adsPer, dias)
+      if (conAntes) delConjunto(antesDesde, antesHasta, adsAntes, antes)
+      return { dias, antes }
+    }
+    for (let d = per.from; d <= hastaHoy; d = addDays(d, 1)) dias.push(diaMetricas(d, adsPer.porDia))
     if (conAntes) for (let d = antesDesde; d <= antesHasta; d = addDays(d, 1)) antes.push(diaMetricas(d, adsAntes.porDia))
     return { dias, antes }
-  }, [sales, expenses, products, settings, pack, state.webOrders, per.from, hastaHoy, antesDesde, antesHasta, conAntes, adsPer.porDia, adsAntes.porDia]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sales, expenses, products, settings, pack, state.webOrders, per.from, hastaHoy, antesDesde, antesHasta, conAntes, adsPer.porDia, adsAntes.porDia, adsPer.porConjunto, adsAntes.porConjunto, conjuntoSel, conjuntos]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const movements = useMemo(() => {
     const productName = (id) => products.find((p) => p.id === id)?.name || 'Producto'
@@ -325,7 +346,7 @@ export default function Dashboard({ navigate }) {
 
       {show('lineas') && <div style={{ order: orden('lineas') }}><NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} graficos={integrado ? graficosPeriodo(true) : null} antes={antesNeto} ahora={{ ventas: mPer.ventas, neto: mPer.ventas - mPer.costo - mPer.packaging - mPer.comision - mPer.gastosOperativos - pubTotal, cant: mPer.cant }} /></div>}
 
-      {metricas && <div style={{ order: orden('metricas') }}><MetricasClave dias={metricas.dias} diasAntes={metricas.antes} titulo={per.titulo + ' (se cambia con los botones de Neto por combo)'} sinAds={adsPer.spend === null && !adsPer.loading} tint={tint('metricas')} /></div>}
+      {metricas && <div style={{ order: orden('metricas') }}><MetricasClave dias={metricas.dias} diasAntes={metricas.antes} titulo={per.titulo + ' (se cambia con los botones de Neto por combo)'} conjuntos={conjuntos} conjunto={conjuntoSel ? conjunto : ''} setConjunto={setConjunto} sinAds={adsPer.spend === null && !adsPer.loading} tint={tint('metricas')} /></div>}
 
       {show('mp') && <div style={{ order: orden('mp') }}><MercadoPagoCard tint={tint('mp')} /></div>}
 
@@ -573,7 +594,7 @@ function SanzoAgeChip({ today }) {
 
 // Lo gastado en Meta Ads en el mes (mismo endpoint que la pestaña Ads). Se guarda un rato
 // en la sesión para no pedirlo de nuevo cada vez que se vuelve al Inicio.
-const ADS_CACHE_KEY = 'sanzo_ads4_'
+const ADS_CACHE_KEY = 'sanzo_ads5_'
 
 // Gasto de cada anuncio por día desde el principio, en UNA sola consulta liviana (el servidor la guarda 30 min).
 // Todos los bloques del Inicio (mes, período elegido, últimos 7 días) calculan desde acá: antes eran 3 informes enteros de Meta.
@@ -592,7 +613,7 @@ function historialAds() {
 function readAdsCache(desde, hasta) {
   try {
     const c = JSON.parse(sessionStorage.getItem(ADS_CACHE_KEY + desde + '_' + hasta) || 'null')
-    if (c && Array.isArray(c.campaigns) && Date.now() - c.at < 15 * 60 * 1000) return { loading: false, spend: c.spend, campaigns: c.campaigns, porDia: c.porDia || {}, key: desde + hasta }
+    if (c && Array.isArray(c.campaigns) && Date.now() - c.at < 15 * 60 * 1000) return { loading: false, spend: c.spend, campaigns: c.campaigns, porDia: c.porDia || {}, porConjunto: c.porConjunto || {}, key: desde + hasta }
   } catch {
     /* sin caché */
   }
@@ -612,19 +633,24 @@ function useAdSpend(desde, hasta, enabled = true) {
         // Del historial (gasto de cada anuncio por día) sale todo: total, por anuncio y por día.
         const byName = {}
         const porDia = {}
+        // Por conjunto de anuncios (para ver las Métricas clave de uno solo).
+        const porConjunto = {}
         let spend = 0
         for (const r of rows) {
           if (r.d < desde || r.d > today) continue
           const name = [r.c, r.asn, r.n].filter(Boolean).join(' | ') || 'Sin nombre'
           byName[name] = (byName[name] || 0) + r.s
           porDia[r.d] = (porDia[r.d] || 0) + r.s
+          const cj = (porConjunto[r.as || r.asn || 'sin'] ||= { name: r.asn || 'Sin conjunto', campaign: r.c || '', spend: 0, porDia: {} })
+          cj.spend += r.s
+          cj.porDia[r.d] = (cj.porDia[r.d] || 0) + r.s
           spend += r.s
         }
         const campaigns = Object.entries(byName).map(([name, sp]) => ({ name, spend: sp }))
         if (cancel) return
-        setSt({ loading: false, spend, campaigns, porDia, key })
+        setSt({ loading: false, spend, campaigns, porDia, porConjunto, key })
         try {
-          sessionStorage.setItem(ADS_CACHE_KEY + desde + '_' + today, JSON.stringify({ spend, campaigns, porDia, at: Date.now() }))
+          sessionStorage.setItem(ADS_CACHE_KEY + desde + '_' + today, JSON.stringify({ spend, campaigns, porDia, porConjunto, at: Date.now() }))
         } catch {
           /* no pasa nada */
         }
