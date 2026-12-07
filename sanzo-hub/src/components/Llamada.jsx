@@ -5,13 +5,16 @@
 // - El estado vive acá arriba (no en la página), así se puede seguir hablando mientras se
 //   navega por otras secciones del hub.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { supabase, supabaseReady } from '../lib/supabase.js'
+import { supabase, supabaseReady, STATE_TABLE } from '../lib/supabase.js'
 import { useApp } from '../context/AppContext.jsx'
 import { Avatar } from './ui/ImageUpload.jsx'
+import { notificar } from '../lib/avisoVenta.js'
 import { IconMic, IconMicOff, IconHeadphones, IconHeadphonesOff, IconScreen, IconPhoneOff, IconCam, IconCamOff } from './ui/Icons.jsx'
 
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }]
 const PREF_MIC = 'sanzo-llamada-mic'
+const CHAT_ID = 'llamada_chat' // fila de sanzo_state con los últimos mensajes del chat de la sala
+const CHAT_MAX = 200
 export const NOMBRE_SALA = 'REUNIONES HOMOSEXUALES RENZO-MIANI'
 
 const LlamadaCtx = createContext(null)
@@ -45,6 +48,7 @@ function tono(notas) {
 const sonarEntra = () => tono([523, 784])
 const sonarSale = () => tono([784, 523])
 const sonarMute = (muteado) => tono(muteado ? [440] : [660])
+const sonarMensaje = () => tono([880])
 
 // ---------- ¿Está hablando? (círculo verde alrededor de la foto) ----------
 let ctxAnalisis = null
@@ -119,6 +123,7 @@ export function LlamadaProvider({ children }) {
   const camaraRef = useRef(null)
   const camIdsRef = useRef(new Map()) // peerId -> id del stream de su cámara (para no confundirla con su pantalla)
   const enLlamadaRef = useRef(false)
+  const entreAtRef = useRef(null)
 
   const [presentes, setPresentes] = useState([]) // [{ id, user, enLlamada, muteado, ensordecido, compartiendo }]
   const [enLlamada, setEnLlamada] = useState(false)
@@ -133,6 +138,15 @@ export function LlamadaProvider({ children }) {
   const [error, setError] = useState('')
   const [micElegido, setMicElegido] = useState(() => localStorage.getItem(PREF_MIC) || '')
   const [volumenes, setVolumenes] = useState({}) // user -> 0..1
+  const [mensajes, setMensajes] = useState([]) // chat de la sala: [{ id, user, texto, at }]
+  const [noLeidos, setNoLeidos] = useState(0)
+  const [chatVisible, setChatVisibleState] = useState(false)
+  const [avisoChat, setAvisoChat] = useState(null) // último mensaje que llegó sin estar mirando el chat (globito)
+  const chatVisibleRef = useRef(false)
+  const partnersRef = useRef(partners)
+  useEffect(() => {
+    partnersRef.current = partners
+  }, [partners])
 
   const enviar = useCallback(
     (to, data) => {
@@ -152,6 +166,8 @@ export function LlamadaProvider({ children }) {
         ensordecido: extra.ensordecido ?? false,
         compartiendo: extra.compartiendo ?? false,
         camara: extra.camara ?? false,
+        // Cuándo entró a la sala: el timer cuenta desde el primero que entró (como Discord).
+        entroAt: entreAtRef.current,
         desde: Date.now(),
       }).catch(() => {})
     },
@@ -318,6 +334,17 @@ export function LlamadaProvider({ children }) {
         setPresentes(lista)
       })
       .on('broadcast', { event: 'senal' }, (m) => senalRef.current(m))
+      .on('broadcast', { event: 'chat' }, ({ payload }) => {
+        if (!payload?.id) return
+        setMensajes((ms) => (ms.some((x) => x.id === payload.id) ? ms : [...ms, payload].slice(-CHAT_MAX)))
+        if (!chatVisibleRef.current) {
+          setNoLeidos((n) => n + 1)
+          setAvisoChat(payload)
+          sonarMensaje()
+          // Con el hub en otra pestaña o minimizado: notificación del sistema (si las tiene permitidas).
+          if (document.hidden) notificar(`💬 ${nombreDe(partnersRef.current, payload.user)}`, payload.texto)
+        }
+      })
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') publicarEstado(estadoRef.current)
       })
@@ -327,7 +354,69 @@ export function LlamadaProvider({ children }) {
     }
   }, [currentUser, miId, publicarEstado])
 
+  // ---- Chat de la sala: llega al toque por el canal y queda guardado en la base (últimos 200) ----
+  useEffect(() => {
+    if (!supabaseReady || !currentUser) return
+    let cancel = false
+    supabase
+      .from(STATE_TABLE)
+      .select('payload')
+      .eq('id', CHAT_ID)
+      .maybeSingle()
+      .then(({ data }) => {
+        const guardados = Array.isArray(data?.payload?.mensajes) ? data.payload.mensajes : []
+        if (!cancel && guardados.length)
+          setMensajes((ms) => {
+            const porId = new Map([...guardados, ...ms].map((m) => [m.id, m]))
+            return [...porId.values()].sort((a, b) => a.at - b.at).slice(-CHAT_MAX)
+          })
+      })
+    return () => {
+      cancel = true
+    }
+  }, [currentUser])
+
+  const enviarMensaje = useCallback(
+    async (texto) => {
+      const limpio = String(texto || '').trim().slice(0, 2000)
+      if (!limpio || !currentUser) return
+      const msg = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, user: currentUser, texto: limpio, at: Date.now() }
+      setMensajes((ms) => [...ms, msg].slice(-CHAT_MAX))
+      canalRef.current?.send({ type: 'broadcast', event: 'chat', payload: msg })
+      try {
+        // Se relee antes de guardar para no pisar un mensaje que mandó el otro recién.
+        const { data } = await supabase.from(STATE_TABLE).select('payload').eq('id', CHAT_ID).maybeSingle()
+        const previos = Array.isArray(data?.payload?.mensajes) ? data.payload.mensajes : []
+        const todos = [...previos.filter((m) => m.id !== msg.id), msg].sort((a, b) => a.at - b.at).slice(-CHAT_MAX)
+        await supabase.from(STATE_TABLE).upsert({ id: CHAT_ID, payload: { mensajes: todos }, updated_at: new Date().toISOString() })
+      } catch {
+        /* el mensaje igual llegó en vivo; solo no quedó guardado */
+      }
+    },
+    [currentUser],
+  )
+
+  // Cuántos lugares están mostrando el chat ahora (la página y/o el chat flotante).
+  const mirandoRef = useRef(0)
+  const setChatVisible = useCallback((v) => {
+    mirandoRef.current = Math.max(0, mirandoRef.current + (v ? 1 : -1))
+    const visible = mirandoRef.current > 0
+    chatVisibleRef.current = visible
+    setChatVisibleState(visible)
+    if (visible) {
+      setNoLeidos(0)
+      setAvisoChat(null)
+    }
+  }, [])
+
   const enSala = useMemo(() => presentes.filter((p) => p.enLlamada && p.id !== miId), [presentes, miId])
+
+  // Desde cuándo la sala tiene gente: el que entró primero entre los que siguen adentro.
+  const salaDesde = useMemo(() => {
+    const tiempos = enSala.map((p) => p.entroAt).filter(Boolean)
+    if (enLlamada && entreAt) tiempos.push(entreAt)
+    return tiempos.length ? Math.min(...tiempos) : null
+  }, [enSala, enLlamada, entreAt])
 
   // Conectar con los que están en la sala; cortar con los que se fueron. Suena al entrar/salir alguien.
   const antesRef = useRef(new Set())
@@ -364,7 +453,8 @@ export function LlamadaProvider({ children }) {
       for (const t of mic.getAudioTracks()) t.enabled = !muteado
       setMiMic(mic)
       enLlamadaRef.current = true
-      setEntreAt(Date.now())
+      entreAtRef.current = Date.now()
+      setEntreAt(entreAtRef.current)
       setEnLlamada(true)
       sonarEntra()
     } catch (e) {
@@ -440,6 +530,7 @@ export function LlamadaProvider({ children }) {
     micRef.current = null
     setMiMic(null)
     enLlamadaRef.current = false
+    entreAtRef.current = null
     setEntreAt(null)
     setEnLlamada(false)
     setRemotos({})
@@ -561,6 +652,14 @@ export function LlamadaProvider({ children }) {
     cambiarMic,
     compartiendo: Boolean(miPantalla),
     entreAt,
+    salaDesde,
+    mensajes,
+    noLeidos,
+    enviarMensaje,
+    setChatVisible,
+    chatVisible,
+    avisoChat,
+    cerrarAvisoChat: () => setAvisoChat(null),
   }
 
   return (
@@ -626,7 +725,10 @@ export function LlamadaMini({ onAbrir }) {
     return (
       <div className="llamada-mini invitar">
         <button type="button" className="llamada-mini-info" onClick={onAbrir}>
-          <span className="llamada-mini-titulo">🔊 {NOMBRE_SALA}</span>
+          <span className="llamada-mini-titulo">
+            🔊 {NOMBRE_SALA}
+            <TimerLlamada desde={ll.salaDesde} />
+          </span>
           <span className="llamada-mini-cabezas">
             {participantes.map((p) => (
               <CabezaMini key={p.id} p={p} />
@@ -646,7 +748,7 @@ export function LlamadaMini({ onAbrir }) {
       <button type="button" className="llamada-mini-info" onClick={onAbrir} title="Abrir la sala">
         <span className={`llamada-mini-titulo ${conectado || participantes.length === 1 ? 'ok' : ''}`}>
           {participantes.length === 1 ? 'En la sala, esperando' : conectado ? 'Voz conectada' : 'Conectando…'}
-          <TimerLlamada desde={ll.entreAt} />
+          <TimerLlamada desde={ll.salaDesde} />
         </span>
         <span className="llamada-mini-cabezas">
           {participantes.map((p) => (
@@ -671,6 +773,119 @@ export function LlamadaMini({ onAbrir }) {
           <IconPhoneOff />
         </button>
       </div>
+    </div>
+  )
+}
+
+// ---------- Chat flotante (como WhatsApp): te llega el mensaje en cualquier sección y respondés ahí ----------
+const horaChat = (ms) => new Date(ms).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+
+function PanelChat({ onCerrar, onAbrirSala }) {
+  const { state, currentUser } = useApp()
+  const { mensajes, enviarMensaje, setChatVisible } = useLlamada()
+  const [texto, setTexto] = useState('')
+  const lista = useRef(null)
+  const input = useRef(null)
+  useEffect(() => {
+    setChatVisible(true)
+    input.current?.focus()
+    return () => setChatVisible(false)
+  }, [setChatVisible])
+  useEffect(() => {
+    if (lista.current) lista.current.scrollTop = lista.current.scrollHeight
+  }, [mensajes.length])
+  const mandar = (e) => {
+    e.preventDefault()
+    if (!texto.trim()) return
+    enviarMensaje(texto)
+    setTexto('')
+  }
+  return (
+    <div className="chat-flotante-panel">
+      <div className="chat-flotante-cabeza">
+        <button type="button" className="chat-flotante-sala" onClick={onAbrirSala} title="Ir a la sala">
+          💬 {NOMBRE_SALA}
+        </button>
+        <button type="button" className="chat-flotante-x" onClick={onCerrar} title="Cerrar">
+          ✕
+        </button>
+      </div>
+      <div className="chat-flotante-lista" ref={lista}>
+        {mensajes.length === 0 && <div className="muted small" style={{ textAlign: 'center', margin: 'auto' }}>Todavía no hay mensajes.</div>}
+        {mensajes.slice(-60).map((m) => (
+          <div key={m.id} className={`chat-burbuja ${m.user === currentUser ? 'mia' : ''}`}>
+            {m.user !== currentUser && <span className="chat-burbuja-quien">{nombreDe(state.partners, m.user)}</span>}
+            <span className="chat-burbuja-texto">{m.texto}</span>
+            <span className="chat-burbuja-hora">{horaChat(m.at)}</span>
+          </div>
+        ))}
+      </div>
+      <form className="chat-flotante-form" onSubmit={mandar}>
+        <input ref={input} className="input" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribí un mensaje…" maxLength={2000} />
+        <button type="submit" className="btn btn-primary btn-sm" disabled={!texto.trim()}>
+          Enviar
+        </button>
+      </form>
+    </div>
+  )
+}
+
+function AvisoMensaje({ m, onResponder, onCerrar, onAbrir }) {
+  const { state } = useApp()
+  const [texto, setTexto] = useState('')
+  const [ocupado, setOcupado] = useState(false) // mouse encima o escribiendo: no se va solo
+  useEffect(() => {
+    if (ocupado) return
+    const t = setTimeout(onCerrar, 12000)
+    return () => clearTimeout(t)
+  }, [m.id, ocupado, onCerrar])
+  const nombre = nombreDe(state.partners, m.user)
+  const mandar = (e) => {
+    e.preventDefault()
+    if (!texto.trim()) return
+    onResponder(texto)
+    setTexto('')
+    onCerrar()
+  }
+  return (
+    <div className="chat-aviso" onMouseEnter={() => setOcupado(true)} onMouseLeave={() => !texto && setOcupado(false)}>
+      <button type="button" className="chat-aviso-cuerpo" onClick={onAbrir} title="Abrir el chat">
+        <Avatar src={state.partners[m.user]?.photo} name={nombre} size={36} />
+        <span className="chat-aviso-textos">
+          <b>{nombre}</b>
+          <span className="chat-aviso-msg">{m.texto}</span>
+        </span>
+      </button>
+      <button type="button" className="chat-flotante-x" onClick={onCerrar} title="Cerrar">
+        ✕
+      </button>
+      <form className="chat-flotante-form" onSubmit={mandar}>
+        <input className="input" value={texto} onFocus={() => setOcupado(true)} onChange={(e) => setTexto(e.target.value)} placeholder="Responder…" maxLength={2000} />
+        <button type="submit" className="btn btn-primary btn-sm" disabled={!texto.trim()}>
+          Enviar
+        </button>
+      </form>
+    </div>
+  )
+}
+
+export function ChatFlotante({ onAbrirSala, enSala }) {
+  const ll = useLlamada()
+  const [abierto, setAbierto] = useState(false)
+  if (!ll || enSala) return null
+  const { noLeidos, avisoChat, cerrarAvisoChat, enviarMensaje } = ll
+  return (
+    <div className="chat-flotante">
+      {abierto ? (
+        <PanelChat onCerrar={() => setAbierto(false)} onAbrirSala={onAbrirSala} />
+      ) : (
+        avisoChat && <AvisoMensaje key={avisoChat.id} m={avisoChat} onResponder={enviarMensaje} onCerrar={cerrarAvisoChat} onAbrir={() => setAbierto(true)} />
+      )}
+      {!abierto && (
+        <button type="button" className="chat-flotante-boton" onClick={() => setAbierto(true)} title="Chat de la sala">
+          💬{noLeidos > 0 && <span className="chat-flotante-badge">{noLeidos}</span>}
+        </button>
+      )}
     </div>
   )
 }
