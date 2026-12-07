@@ -16,10 +16,10 @@ export const LETRAS_LIGHTBURN = {
 /** "Clásica" → "Playfair Display" (si no la conoce, la deja igual). */
 export const letraLightburn = (web) => LETRAS_LIGHTBURN[web] || web
 
-const LETRA_RE = new RegExp(`\bLetra (${Object.keys(LETRAS_LIGHTBURN).join('|')})(?= ·| al | /|$)`, 'g')
+const LETRA_RE = new RegExp("(^|· |: )Letra (" + Object.keys(LETRAS_LIGHTBURN).join("|") + ")(?= ·| al | /|$)", "g")
 
 /** "… · Letra Clásica al 80 % · Toto" → "… · Letra Playfair Display al 80 % · Toto". */
 export function conLetraLightburn(texto) {
   if (!texto) return texto
-  return String(texto).replace(LETRA_RE, (_, web) => `Letra ${LETRAS_LIGHTBURN[web]}`)
+  return String(texto).replace(LETRA_RE, (_, antes, web) => `${antes}Letra ${LETRAS_LIGHTBURN[web]}`)
 }
