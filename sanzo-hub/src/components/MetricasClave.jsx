@@ -137,12 +137,6 @@ export default function MetricasClave({ dias, diasAntes, titulo, sinAds, tint, c
             {a ? ' · comparado con los mismos días justo antes' : ''}
             {sinAds ? ' · sin la publicidad de Meta (no se pudo traer)' : ''}
           </div>
-          {conjunto && (
-            <div className="card-sub">
-              Solo este conjunto: su gasto en Meta y las ventas de anuncios que le tocan (las que vinieron con el link de ese conjunto; las que llegaron sin
-              etiqueta, por lo que compraron). Sin Mercado Libre, sin otros orígenes y sin gastos fijos.
-            </div>
-          )}
         </div>
         {setConjunto && conjuntos.length > 0 && (
           <select className={`select lineas-solo ${conjunto ? 'on' : ''}`} value={conjunto} onChange={(e) => setConjunto(e.target.value)} title="Ver las métricas de un solo conjunto de anuncios de Meta">
@@ -155,6 +149,12 @@ export default function MetricasClave({ dias, diasAntes, titulo, sinAds, tint, c
           </select>
         )}
       </div>
+      {conjunto && (
+        <div className="card-sub" style={{ marginTop: -6, marginBottom: 12 }}>
+          Solo este conjunto: su gasto en Meta y las ventas de anuncios que le tocan (las que vinieron con el link de ese conjunto; las que llegaron sin
+          etiqueta, por lo que compraron). Sin Mercado Libre, sin otros orígenes y sin gastos fijos.
+        </div>
+      )}
       <div className="mc-grid">
         {METRICAS.map((m) => {
           const v = t[m.k]
