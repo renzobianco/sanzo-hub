@@ -6,7 +6,7 @@ import { IconHome, IconTag, IconReceipt, IconBox, IconChart, IconShip, IconTarge
 import Dashboard from './pages/Dashboard.jsx'
 import { applyMenuLayout } from './lib/menu.js'
 import { MenuEditor } from './components/layout/MenuEditor.jsx'
-import Buscador, { abrirBuscador } from './components/Buscador.jsx'
+import Buscador from './components/Buscador.jsx'
 import AutoBuffer from './components/AutoBuffer.jsx'
 import Globitos from './components/Globitos.jsx'
 import { ChatFlotante } from './components/Llamada.jsx'
@@ -125,7 +125,6 @@ export default function App() {
       <Buscador nav={nav} onNavigate={navigate} />
       <AutoBuffer />
       <ChatFlotante enSala={current === 'llamada'} onAbrirSala={() => navigate('llamada')} />
-      <button type="button" className="buscador-boton" onClick={abrirBuscador} title="Buscar (Ctrl+K)">🔍 Buscar <kbd>Ctrl K</kbd></button>
       <Toast toast={toast} />
     </div>
   )
