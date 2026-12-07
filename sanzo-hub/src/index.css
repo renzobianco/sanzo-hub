@@ -7046,7 +7046,7 @@ h2 { letter-spacing: -0.015em; }
 .chat-flotante {
   position: fixed;
   right: 18px;
-  bottom: 64px;
+  bottom: 18px;
   z-index: 60;
   display: flex;
   flex-direction: column;
