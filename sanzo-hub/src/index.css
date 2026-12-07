@@ -1204,7 +1204,7 @@ select.select.lineas-solo {
   padding: 6px 12px 6px 6px;
   border-radius: 999px;
   background: var(--beige-soft);
-  max-width: 400px;
+  max-width: 470px;
 }
 
 .musica-genero {
@@ -1377,21 +1377,53 @@ select.select.lineas-solo {
   flex: none;
 }
 
-/* La barrita de volumen se abre al pasar el mouse por el parlantito, sin ocupar lugar el resto del tiempo. */
+/* Barrita de volumen siempre visible, con riel propio para que se vea en claro, oscuro y con los colores del fondo. */
 .musica-vol input[type='range'] {
-  width: 0;
-  opacity: 0;
-  margin: 0;
-  accent-color: var(--caramel);
+  -webkit-appearance: none;
+  appearance: none;
+  width: 72px;
+  height: 16px;
+  margin: 0 6px 0 2px;
+  padding: 0;
+  background: transparent;
   cursor: pointer;
-  transition: width 0.15s ease, opacity 0.15s ease, margin 0.15s ease;
 }
 
-.musica-vol:hover input[type='range'],
-.musica-vol:focus-within input[type='range'] {
-  width: 84px;
-  opacity: 1;
-  margin: 0 6px 0 2px;
+.musica-vol input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--caramel) var(--vol, 70%), color-mix(in srgb, currentColor 25%, transparent) var(--vol, 70%));
+}
+
+.musica-vol input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--caramel);
+  border: 2px solid var(--beige-soft);
+}
+
+.musica-vol input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.musica-vol input[type='range']::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--caramel);
+}
+
+.musica-vol input[type='range']::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--caramel);
+  border: 2px solid var(--beige-soft);
 }
 
 .musica-quien {
@@ -6580,7 +6612,7 @@ h2 { letter-spacing: -0.015em; }
   position: absolute;
   left: 50%;
   top: 50%;
-  width: max(100%, calc(180px * 16 / 9));
+  width: max(100%, calc(var(--alto, 180px) * 16 / 9));
   aspect-ratio: 16 / 9;
   transform: translate(-50%, -50%);
   border: 0;
@@ -6822,4 +6854,106 @@ h2 { letter-spacing: -0.015em; }
   object-fit: cover;
   border-radius: 8px;
   background: #111;
+.portada {
+  touch-action: pan-y;
+  user-select: none;
+}
+.portada-lado {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  backdrop-filter: blur(4px);
+  transition: background 0.2s, transform 0.2s;
+}
+.portada-lado:hover {
+  background: rgba(0, 0, 0, 0.6);
+  transform: translateY(-50%) scale(1.08);
+}
+.portada-lado svg {
+  width: 20px;
+  height: 20px;
+}
+.portada-lado.izq {
+  left: 12px;
+}
+.portada-lado.der {
+  right: 12px;
+}
+.portada-sonido {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font-size: 14px;
+  z-index: 3;
+  backdrop-filter: blur(4px);
+}
+.portada-sonido.on {
+  background: rgba(255, 255, 255, 0.92);
+}
+.portada-controles {
+  z-index: 3;
+}
+.portada-puntos {
+  z-index: 3;
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.portada {
+  transition: height 0.45s ease;
+}
+.portada .cover-overlay h2 {
+  color: #fff;
+}
+.portada.abierta .cover-overlay h2 {
+  font-size: 36px;
+}
+.portada-img {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.portada-img img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.portada-img img.borrosa {
+  object-fit: cover;
+  filter: blur(28px) brightness(0.7);
+  transform: scale(1.15);
+}
+.portada-capa .portada-yt-mini {
+  position: absolute;
+  inset: 0;
+}
+.portada-yt {
+  transition: opacity 0.4s;
+}
+.portada-colores {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.portada-controles button.on {
+  background: var(--caramel);
+  color: #fff;
 }
