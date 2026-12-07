@@ -406,3 +406,15 @@ export const IconPhoneOff = make(
   </>,
 )
 export const IconExpand = make(<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />)
+export const IconCam = make(
+  <>
+    <rect x="3" y="6" width="13" height="12" rx="2" />
+    <path d="m16 10 5-3v10l-5-3" />
+  </>,
+)
+export const IconCamOff = make(
+  <>
+    <path d="M16 12.5V8a2 2 0 0 0-2-2H9.5M5 6.3A2 2 0 0 0 3 8v8a2 2 0 0 0 2 2h9a2 2 0 0 0 1.7-.9" />
+    <path d="m16 10 5-3v10l-3.5-2.1M3 3l18 18" />
+  </>,
+)

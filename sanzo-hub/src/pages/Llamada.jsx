@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { PageHeader } from '../components/ui/Primitives.jsx'
 import { Avatar } from '../components/ui/ImageUpload.jsx'
-import { IconMic, IconMicOff, IconHeadphones, IconHeadphonesOff, IconScreen, IconPhoneOff, IconExpand } from '../components/ui/Icons.jsx'
+import { IconMic, IconMicOff, IconHeadphones, IconHeadphonesOff, IconScreen, IconPhoneOff, IconExpand, IconCam, IconCamOff } from '../components/ui/Icons.jsx'
 import { useLlamada, useHablando, NOMBRE_SALA, TimerLlamada } from '../components/Llamada.jsx'
 
 function Video({ stream, className }) {
@@ -16,7 +16,7 @@ function Video({ stream, className }) {
 
 // Controles de la llamada encima de la transmisión (como en Discord): aparecen al mover el mouse.
 function ControlesTransmision({ enCompleta, onCompleta }) {
-  const { enLlamada, muteado, ensordecido, alternarMute, alternarEnsordecer, compartirPantalla, compartiendo, salir } = useLlamada()
+  const { enLlamada, muteado, ensordecido, alternarMute, alternarEnsordecer, compartirPantalla, compartiendo, salir, alternarCamara, camaraPrendida } = useLlamada()
   const parar = (fn) => (e) => {
     e.stopPropagation()
     fn()
@@ -34,6 +34,9 @@ function ControlesTransmision({ enCompleta, onCompleta }) {
             </button>
           </div>
           <div className="llamada-flotante-grupo">
+            <button type="button" className={`llamada-flotante-btn ${camaraPrendida ? 'activo' : ''}`} onClick={parar(alternarCamara)} title={camaraPrendida ? 'Apagar cámara' : 'Prender cámara'}>
+              {camaraPrendida ? <IconCam /> : <IconCamOff />}
+            </button>
             <button type="button" className={`llamada-flotante-btn ${compartiendo ? 'activo' : ''}`} onClick={parar(compartirPantalla)} title={compartiendo ? 'Dejar de compartir' : 'Compartir pantalla'}>
               <IconScreen />
             </button>
@@ -62,7 +65,7 @@ function Carita({ p }) {
   const hablando = useHablando(p.audio, !p.muteado)
   return (
     <div className={`llamada-carita ${hablando ? 'hablando' : ''}`} title={p.nombre}>
-      <Avatar src={p.foto} name={p.nombre} size={44} />
+      {p.camara ? <Video stream={p.camara} className={`llamada-carita-cam ${p.yo ? 'espejo' : ''}`} /> : <Avatar src={p.foto} name={p.nombre} size={44} />}
       <span className="llamada-carita-nombre">
         {p.muteado && <IconMicOff />}
         {p.nombre}
@@ -137,10 +140,16 @@ function Persona({ p, volumen, onVolumen }) {
   const hablando = useHablando(p.audio, !p.muteado)
   const conectando = !p.yo && p.estado && p.estado !== 'connected'
   return (
-    <div className={`llamada-persona ${hablando ? 'hablando' : ''}`}>
-      <div className="llamada-persona-foto">
-        <Avatar src={p.foto} name={p.nombre} size={88} />
-      </div>
+    <div className={`llamada-persona ${hablando ? 'hablando' : ''} ${p.camara ? 'con-camara' : ''}`}>
+      {p.camara ? (
+        <div className="llamada-persona-cam">
+          <Video stream={p.camara} className={`llamada-cam-video ${p.yo ? 'espejo' : ''}`} />
+        </div>
+      ) : (
+        <div className="llamada-persona-foto">
+          <Avatar src={p.foto} name={p.nombre} size={88} />
+        </div>
+      )}
       <div className="llamada-persona-nombre">
         {p.nombre}
         {p.yo && <span className="muted small"> (vos)</span>}
@@ -193,7 +202,7 @@ function ElegirMic() {
 export default function Llamada() {
   const { state, currentUser, activePartners } = useApp()
   const ll = useLlamada()
-  const { enLlamada, conectando, participantes, entrar, salir, muteado, ensordecido, alternarMute, alternarEnsordecer, compartirPantalla, compartiendo, error, volumenes, setVolumen } = ll
+  const { enLlamada, conectando, participantes, entrar, salir, muteado, ensordecido, alternarMute, alternarEnsordecer, compartirPantalla, compartiendo, error, volumenes, setVolumen, alternarCamara, camaraPrendida } = ll
   const pantallas = participantes.filter((p) => p.pantalla)
   const afuera = activePartners.filter((u) => u !== currentUser && !participantes.some((p) => p.user === u))
 
@@ -262,6 +271,10 @@ export default function Llamada() {
               <button type="button" className={`llamada-btn grande ${ensordecido ? 'apagado' : ''}`} onClick={alternarEnsordecer}>
                 {ensordecido ? <IconHeadphonesOff /> : <IconHeadphones />}
                 <span>{ensordecido ? 'Ensordecido' : 'Audio'}</span>
+              </button>
+              <button type="button" className={`llamada-btn grande ${camaraPrendida ? 'activo' : ''}`} onClick={alternarCamara}>
+                {camaraPrendida ? <IconCam /> : <IconCamOff />}
+                <span>{camaraPrendida ? 'Apagar cámara' : 'Cámara'}</span>
               </button>
               <button type="button" className={`llamada-btn grande ${compartiendo ? 'activo' : ''}`} onClick={compartirPantalla}>
                 <IconScreen />

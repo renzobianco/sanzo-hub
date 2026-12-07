@@ -6170,7 +6170,7 @@ h2 { letter-spacing: -0.015em; }
 }
 .llamada-mini-botones {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 6px;
 }
 .llamada-btn {
@@ -6787,4 +6787,39 @@ h2 { letter-spacing: -0.015em; }
 }
 .llamada-mini-titulo .llamada-timer {
   margin-left: 6px;
+}
+
+/* Cámara en la llamada */
+.llamada-persona.con-camara {
+  grid-column: span 2;
+  padding-top: 10px;
+}
+.llamada-persona-cam {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #111;
+  box-shadow: 0 0 0 3px transparent;
+  transition: box-shadow 0.12s;
+}
+.llamada-persona.hablando .llamada-persona-cam {
+  box-shadow: 0 0 0 3px var(--green);
+}
+.llamada-cam-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.espejo {
+  transform: scaleX(-1);
+}
+.llamada-carita-cam {
+  display: block;
+  width: 120px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #111;
 }

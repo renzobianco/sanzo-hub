@@ -8,7 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { supabase, supabaseReady } from '../lib/supabase.js'
 import { useApp } from '../context/AppContext.jsx'
 import { Avatar } from './ui/ImageUpload.jsx'
-import { IconMic, IconMicOff, IconHeadphones, IconHeadphonesOff, IconScreen, IconPhoneOff } from './ui/Icons.jsx'
+import { IconMic, IconMicOff, IconHeadphones, IconHeadphonesOff, IconScreen, IconPhoneOff, IconCam, IconCamOff } from './ui/Icons.jsx'
 
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }]
 const PREF_MIC = 'sanzo-llamada-mic'
@@ -116,6 +116,8 @@ export function LlamadaProvider({ children }) {
   const pcsRef = useRef(new Map()) // peerId -> { pc, polite, makingOffer, ignoreOffer }
   const micRef = useRef(null)
   const pantallaRef = useRef(null)
+  const camaraRef = useRef(null)
+  const camIdsRef = useRef(new Map()) // peerId -> id del stream de su cámara (para no confundirla con su pantalla)
   const enLlamadaRef = useRef(false)
 
   const [presentes, setPresentes] = useState([]) // [{ id, user, enLlamada, muteado, ensordecido, compartiendo }]
@@ -126,6 +128,7 @@ export function LlamadaProvider({ children }) {
   const [ensordecido, setEnsordecido] = useState(false)
   const [miMic, setMiMic] = useState(null)
   const [miPantalla, setMiPantalla] = useState(null)
+  const [miCamara, setMiCamara] = useState(null)
   const [remotos, setRemotos] = useState({}) // peerId -> { audio: MediaStream|null, pantalla: MediaStream|null, estado }
   const [error, setError] = useState('')
   const [micElegido, setMicElegido] = useState(() => localStorage.getItem(PREF_MIC) || '')
@@ -148,6 +151,7 @@ export function LlamadaProvider({ children }) {
         muteado: extra.muteado ?? false,
         ensordecido: extra.ensordecido ?? false,
         compartiendo: extra.compartiendo ?? false,
+        camara: extra.camara ?? false,
         desde: Date.now(),
       }).catch(() => {})
     },
@@ -155,14 +159,14 @@ export function LlamadaProvider({ children }) {
   )
 
   // Lo que mando a los demás cada vez que cambia algo mío.
-  const estadoRef = useRef({ muteado, ensordecido, compartiendo: false })
+  const estadoRef = useRef({ muteado, ensordecido, compartiendo: false, camara: false })
   useEffect(() => {
-    estadoRef.current = { muteado, ensordecido, compartiendo: Boolean(miPantalla) }
+    estadoRef.current = { muteado, ensordecido, compartiendo: Boolean(miPantalla), camara: Boolean(miCamara) }
     publicarEstado(estadoRef.current)
-  }, [muteado, ensordecido, miPantalla, enLlamada, publicarEstado])
+  }, [muteado, ensordecido, miPantalla, miCamara, enLlamada, publicarEstado])
 
   const setRemoto = useCallback((peerId, patch) => {
-    setRemotos((r) => ({ ...r, [peerId]: { audio: null, pantalla: null, estado: 'conectando', ...r[peerId], ...patch } }))
+    setRemotos((r) => ({ ...r, [peerId]: { audio: null, pantalla: null, camara: null, estado: 'conectando', ...r[peerId], ...patch } }))
   }, [])
 
   const cerrarPeer = useCallback((peerId) => {
@@ -189,7 +193,7 @@ export function LlamadaProvider({ children }) {
     (peerId) => {
       if (pcsRef.current.has(peerId)) return pcsRef.current.get(peerId)
       const pc = new RTCPeerConnection({ iceServers: ICE })
-      const p = { pc, polite: miId > peerId, makingOffer: false, ignoreOffer: false, pantallaSenders: [] }
+      const p = { pc, polite: miId > peerId, makingOffer: false, ignoreOffer: false, pantallaSenders: [], camaraSenders: [] }
       pcsRef.current.set(peerId, p)
       setRemoto(peerId, {})
 
@@ -197,6 +201,11 @@ export function LlamadaProvider({ children }) {
       if (mic) for (const t of mic.getTracks()) pc.addTrack(t, mic)
       const pant = pantallaRef.current
       if (pant) for (const t of pant.getTracks()) p.pantallaSenders.push(pc.addTrack(t, pant))
+      const cam = camaraRef.current
+      if (cam) {
+        enviar(peerId, { camaraId: cam.id })
+        for (const t of cam.getTracks()) p.camaraSenders.push(pc.addTrack(t, cam))
+      }
 
       pc.onnegotiationneeded = async () => {
         try {
@@ -221,7 +230,7 @@ export function LlamadaProvider({ children }) {
         const stream = streams[0] || new MediaStream([track])
         const actualizar = () => {
           const tieneVideo = stream.getVideoTracks().some((t) => t.readyState === 'live')
-          if (tieneVideo) return setRemoto(peerId, { pantalla: stream })
+          if (tieneVideo) return setRemoto(peerId, camIdsRef.current.get(peerId) === stream.id ? { camara: stream } : { pantalla: stream })
           // El primer audio que llega es su micrófono. Un audio después (el de la pantalla) se
           // escucha por el reproductor de la pantalla cuando llega su video.
           if (track.kind === 'audio')
@@ -233,9 +242,16 @@ export function LlamadaProvider({ children }) {
         }
         actualizar()
         // Cuando deja de compartir, el video se termina / se va del stream.
-        track.onended = () => setRemotos((r) => (r[peerId]?.pantalla === stream && track.kind === 'video' ? { ...r, [peerId]: { ...r[peerId], pantalla: null } } : r))
+        const sacarVideo = (r) => {
+          const x = r[peerId]
+          if (!x) return r
+          if (x.pantalla === stream) return { ...r, [peerId]: { ...x, pantalla: null } }
+          if (x.camara === stream) return { ...r, [peerId]: { ...x, camara: null } }
+          return r
+        }
+        track.onended = () => track.kind === 'video' && setRemotos(sacarVideo)
         stream.onremovetrack = () => {
-          if (!stream.getVideoTracks().length) setRemotos((r) => (r[peerId]?.pantalla === stream ? { ...r, [peerId]: { ...r[peerId], pantalla: null } } : r))
+          if (!stream.getVideoTracks().length) setRemotos(sacarVideo)
         }
       }
       return p
@@ -246,8 +262,16 @@ export function LlamadaProvider({ children }) {
   const alRecibirSenal = useCallback(
     async ({ payload }) => {
       if (!payload || payload.to !== miId || !enLlamadaRef.current) return
-      const { from, description, candidate, chau, pantallaFin } = payload
+      const { from, description, candidate, chau, pantallaFin, camaraId, camaraFin } = payload
       if (chau) return cerrarPeer(from)
+      if (camaraId) {
+        camIdsRef.current.set(from, camaraId)
+        return
+      }
+      if (camaraFin) {
+        setRemotos((r) => (r[from] ? { ...r, [from]: { ...r[from], camara: null } } : r))
+        return
+      }
       if (pantallaFin) {
         setRemotos((r) => (r[from] ? { ...r, [from]: { ...r[from], pantalla: null } } : r))
         return
@@ -369,9 +393,45 @@ export function LlamadaProvider({ children }) {
     setMiPantalla(null)
   }, [enviar])
 
+  const apagarCamara = useCallback(() => {
+    const cam = camaraRef.current
+    if (!cam) return
+    camaraRef.current = null
+    for (const t of cam.getTracks()) t.stop()
+    for (const [peerId, p] of pcsRef.current) {
+      for (const s of p.camaraSenders) {
+        try {
+          p.pc.removeTrack(s)
+        } catch {
+          /* ya no estaba */
+        }
+      }
+      p.camaraSenders = []
+      enviar(peerId, { camaraFin: true })
+    }
+    setMiCamara(null)
+  }, [enviar])
+
+  const alternarCamara = useCallback(async () => {
+    if (!enLlamadaRef.current) return
+    if (camaraRef.current) return apagarCamara()
+    try {
+      const cam = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false })
+      camaraRef.current = cam
+      setMiCamara(cam)
+      for (const [peerId, p] of pcsRef.current) {
+        enviar(peerId, { camaraId: cam.id })
+        for (const t of cam.getTracks()) p.camaraSenders.push(p.pc.addTrack(t, cam))
+      }
+    } catch (e) {
+      setError(e?.name === 'NotAllowedError' ? 'El navegador no dejó usar la cámara. Tocá el candadito al lado de la dirección y permitila.' : 'No se encontró una cámara.')
+    }
+  }, [apagarCamara, enviar])
+
   const salir = useCallback(() => {
     if (!enLlamadaRef.current) return
     dejarDeCompartir()
+    apagarCamara()
     for (const id of [...pcsRef.current.keys()]) {
       enviar(id, { chau: true })
       cerrarPeer(id)
@@ -384,7 +444,7 @@ export function LlamadaProvider({ children }) {
     setEnLlamada(false)
     setRemotos({})
     sonarSale()
-  }, [dejarDeCompartir, cerrarPeer, enviar])
+  }, [dejarDeCompartir, apagarCamara, cerrarPeer, enviar])
 
   const compartirPantalla = useCallback(async () => {
     if (!enLlamadaRef.current) return
@@ -472,13 +532,13 @@ export function LlamadaProvider({ children }) {
   // Participantes armados para la UI (yo primero).
   const participantes = useMemo(() => {
     const lista = []
-    if (enLlamada) lista.push({ id: miId, user: currentUser, yo: true, muteado, ensordecido, compartiendo: Boolean(miPantalla), audio: miMic, pantalla: miPantalla, estado: 'connected' })
+    if (enLlamada) lista.push({ id: miId, user: currentUser, yo: true, muteado, ensordecido, compartiendo: Boolean(miPantalla), audio: miMic, pantalla: miPantalla, camara: miCamara, estado: 'connected' })
     for (const p of enSala) {
       const r = remotos[p.id] || {}
-      lista.push({ ...p, yo: false, audio: r.audio || null, pantalla: r.pantalla || null, estado: enLlamada ? r.estado || 'conectando' : null })
+      lista.push({ ...p, yo: false, audio: r.audio || null, pantalla: r.pantalla || null, camara: r.camara || null, estado: enLlamada ? r.estado || 'conectando' : null })
     }
     return lista.map((p) => ({ ...p, nombre: nombreDe(partners, p.user), foto: partners?.[p.user]?.photo }))
-  }, [enLlamada, miId, currentUser, muteado, ensordecido, miPantalla, miMic, enSala, remotos, partners])
+  }, [enLlamada, miId, currentUser, muteado, ensordecido, miPantalla, miCamara, miMic, enSala, remotos, partners])
 
   const value = {
     enLlamada,
@@ -496,6 +556,8 @@ export function LlamadaProvider({ children }) {
     alternarMute,
     alternarEnsordecer,
     compartirPantalla,
+    alternarCamara,
+    camaraPrendida: Boolean(miCamara),
     cambiarMic,
     compartiendo: Boolean(miPantalla),
     entreAt,
@@ -557,7 +619,7 @@ function CabezaMini({ p }) {
 export function LlamadaMini({ onAbrir }) {
   const ll = useLlamada()
   if (!ll) return null
-  const { enLlamada, participantes, enSala, entrar, salir, muteado, ensordecido, alternarMute, alternarEnsordecer, compartirPantalla, compartiendo, conectando } = ll
+  const { enLlamada, participantes, enSala, entrar, salir, muteado, ensordecido, alternarMute, alternarEnsordecer, compartirPantalla, compartiendo, conectando, alternarCamara, camaraPrendida } = ll
   if (!enLlamada && enSala.length === 0) return null
 
   if (!enLlamada) {
@@ -598,6 +660,9 @@ export function LlamadaMini({ onAbrir }) {
         </button>
         <button type="button" className={`llamada-btn ${ensordecido ? 'apagado' : ''}`} onClick={alternarEnsordecer} title={ensordecido ? 'Volver a escuchar' : 'Ensordecer (no escuchás ni te escuchan)'}>
           {ensordecido ? <IconHeadphonesOff /> : <IconHeadphones />}
+        </button>
+        <button type="button" className={`llamada-btn ${camaraPrendida ? 'activo' : ''}`} onClick={alternarCamara} title={camaraPrendida ? 'Apagar cámara' : 'Prender cámara'}>
+          {camaraPrendida ? <IconCam /> : <IconCamOff />}
         </button>
         <button type="button" className={`llamada-btn ${compartiendo ? 'activo' : ''}`} onClick={compartirPantalla} title={compartiendo ? 'Dejar de compartir' : 'Compartir pantalla'}>
           <IconScreen />
