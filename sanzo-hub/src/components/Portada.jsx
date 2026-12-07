@@ -12,6 +12,8 @@ import { bannerConSonido } from './Musica.jsx'
 import { colorDe, aplicarColores, aplicarFondoHub } from '../lib/coloresFondo.js'
 
 const yt = (id) => ({ type: 'youtube', ytId: id })
+// Si una foto es un cuadro de un video de YouTube, devuelve el id del video.
+const ytDeImagen = (s) => (s?.type === 'image' && String(s.url || '').match(/i\.ytimg\.com\/vi\/([A-Za-z0-9_-]{11})\//)?.[1]) || null
 // Cuadro del medio del video (maxres1/2/3 = cuadros automáticos de YouTube, sin textos ni logos encima).
 const ytCuadro = (id, n) => ({ type: 'image', url: `https://i.ytimg.com/vi/${id}/maxres${n}.jpg` })
 const ytImg = (id, titulo) => ({
@@ -430,6 +432,15 @@ export default function Portada({ titulo }) {
     const x = typeof a === 'string' ? { type: 'image', url: a } : a
     return x.type === b.type && (x.ytId || x.url) === (b.ytId || b.url)
   }
+  // Las fotos del pack salen de videos de YouTube: se pueden pasar al video (y si eran el fondo del hub, también).
+  const pasarAVideo = () => {
+    const id = ytDeImagen(actual)
+    if (!id) return
+    const nuevo = { id: actual.id, type: 'youtube', ytId: id, titulo: actual.titulo }
+    const patch = { slides: todos.map((x) => (x.id === actual.id ? nuevo : x)) }
+    if (mismoFondo(confVista.fondoHub, fondoDe(actual))) patch.fondoHub = { type: 'youtube', ytId: id }
+    guardar(patch)
+  }
   const fondoHubActual = actual && mismoFondo(confVista.fondoHub, fondoDe(actual))
 
   // Mientras se escucha el banner (o la pantalla completa), la música del hub se pausa sola y vuelve después.
@@ -554,6 +565,11 @@ export default function Portada({ titulo }) {
           {slides.length > 1 && (
             <button onClick={() => setPausa((p) => !p)} title={pausa ? 'Seguir pasando' : 'Dejar este fijo'} className="txt">
               {pausa ? '▶' : '❚❚'}
+            </button>
+          )}
+          {actual && ytDeImagen(actual) && (
+            <button onClick={pasarAVideo} title="Esta foto sale de un video: mostrar el video moviéndose en vez de la foto" className="txt ancho">
+              ▶ Ver en movimiento
             </button>
           )}
           {actual && (
