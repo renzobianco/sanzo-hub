@@ -199,6 +199,71 @@ function ElegirMic() {
   )
 }
 
+// ---------- Chat de texto de la sala (se lee y se escribe aunque no estés en la llamada) ----------
+const horaCorta = (ms) => {
+  const d = new Date(ms)
+  const hoy = new Date()
+  const hh = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+  return d.toDateString() === hoy.toDateString() ? hh : `${d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })} ${hh}`
+}
+
+function ChatSala() {
+  const { state, currentUser } = useApp()
+  const { mensajes, enviarMensaje, setChatVisible } = useLlamada()
+  const [texto, setTexto] = useState('')
+  const lista = useRef(null)
+
+  // Mientras ves el chat no se cuentan como no leídos.
+  useEffect(() => {
+    setChatVisible(true)
+    return () => setChatVisible(false)
+  }, [setChatVisible])
+
+  useEffect(() => {
+    const el = lista.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [mensajes.length])
+
+  const mandar = (e) => {
+    e?.preventDefault()
+    if (!texto.trim()) return
+    enviarMensaje(texto)
+    setTexto('')
+  }
+
+  return (
+    <div className="card llamada-chat">
+      <div className="llamada-chat-titulo"># chat de la sala</div>
+      <div className="llamada-chat-lista" ref={lista}>
+        {mensajes.length === 0 && <div className="muted small llamada-chat-vacio">Todavía no hay mensajes. Lo que escribas acá lo ve el otro aunque no esté en la llamada.</div>}
+        {mensajes.map((m, i) => {
+          const ant = mensajes[i - 1]
+          const seguido = ant && ant.user === m.user && m.at - ant.at < 5 * 60 * 1000
+          const nombre = state.partners[m.user]?.name || m.user
+          return (
+            <div key={m.id} className={`llamada-msg ${seguido ? 'seguido' : ''} ${m.user === currentUser ? 'mio' : ''}`}>
+              {!seguido && (
+                <div className="llamada-msg-cabeza">
+                  <Avatar src={state.partners[m.user]?.photo} name={nombre} size={28} />
+                  <b>{nombre}</b>
+                  <span className="muted small">{horaCorta(m.at)}</span>
+                </div>
+              )}
+              <div className="llamada-msg-texto">{m.texto}</div>
+            </div>
+          )
+        })}
+      </div>
+      <form className="llamada-chat-form" onSubmit={mandar}>
+        <input className="input" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribí un mensaje…" maxLength={2000} />
+        <button type="submit" className="btn btn-primary" disabled={!texto.trim()}>
+          Enviar
+        </button>
+      </form>
+    </div>
+  )
+}
+
 export default function Llamada() {
   const { state, currentUser, activePartners } = useApp()
   const ll = useLlamada()
@@ -218,14 +283,15 @@ export default function Llamada() {
         </div>
       )}
 
+      <div className="llamada-cuerpo">
       <div className="card llamada-sala">
         <div className="llamada-sala-titulo">
           <span>
             🔊 {NOMBRE_SALA}
-            {ll.entreAt && (
+            {ll.salaDesde && (
               <>
                 {' · '}
-                <TimerLlamada desde={ll.entreAt} />
+                <TimerLlamada desde={ll.salaDesde} />
               </>
             )}
           </span>
@@ -291,6 +357,8 @@ export default function Llamada() {
           <ElegirMic />
           <span className="small muted">Atajo para mutearte desde cualquier sección: Ctrl+Shift+M</span>
         </div>
+      </div>
+      <ChatSala />
       </div>
     </div>
   )

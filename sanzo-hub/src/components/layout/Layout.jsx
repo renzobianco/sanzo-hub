@@ -7,12 +7,13 @@ import { fmtDateTime, fmtNum } from '../../utils/format.js'
 import { supabase, MEDIA_BUCKET } from '../../lib/supabase.js'
 import { TEMAS, temaGuardado, elegirTema } from '../../lib/tema.js'
 import { MusicaSync, BotonMusicaCompartida, useEscuchandoSocio, OndasMusica } from '../Musica.jsx'
-import { LlamadaMini } from '../Llamada.jsx'
+import { LlamadaMini, useLlamada } from '../Llamada.jsx'
 import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, sonarCaja, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
 
 // ---------- Sidebar (desktop) ----------
 export function Sidebar({ items, current, onNavigate, onEditMenu }) {
   const { state, updateSettings, exportBackup } = useApp()
+  const noLeidos = useLlamada()?.noLeidos || 0
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -29,6 +30,7 @@ export function Sidebar({ items, current, onNavigate, onEditMenu }) {
           <button key={it.key} className={`nav-item ${current === it.key ? 'active' : ''} ${it.color ? 'has-color' : ''}`} style={navColorStyle(it)} onClick={() => onNavigate(it.key)} title={tecla ? `Atajo: tecla ${tecla}` : undefined}>
             <Icon />
             {it.label}
+            {it.key === 'llamada' && noLeidos > 0 && <span className="nav-noleidos" title="Mensajes sin leer en el chat de la sala">{noLeidos}</span>}
             {tecla && <kbd className="nav-tecla">{tecla}</kbd>}
           </button>
         )
