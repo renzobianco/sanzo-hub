@@ -526,3 +526,62 @@ export function presupuestosNuevos(pres, line, pct) {
   }
   return out
 }
+
+// ---------- Métricas clave de un solo conjunto de anuncios ----------
+// Ventas de anuncios de cada día, repartidas por conjunto. Mismas reglas que el semáforo:
+//  - Mercado Libre y lo marcado con otro origen (Instagram, TikTok...) no cuentan.
+//  - Sin origen: cuenta según el modo (hoy, todo como anuncio).
+//  - Pedido con la etiqueta del anuncio (utm_term = id del conjunto): va a ese conjunto.
+//  - Si no: por lo que compró (solo chapitas → conjunto de chapitas; si hay kit u otra cosa → conjunto del kit).
+//    Si hay varios conjuntos de esa línea, va al que más gastó en el período.
+// conjuntos: [{ id, name, campaign, spend }]. Devuelve { [id]: { [fecha]: { ventas, cant, aporte } } }
+// (ventas sin envío; aporte = ventas − material − packaging − comisión de MP).
+export function ventasPorConjunto({ state, desde, hasta, conjuntos }) {
+  const out = Object.fromEntries(conjuntos.map((c) => [c.id, {}]))
+  if (!conjuntos.length) return out
+  const rate = num(state.settings?.exchangeRate)
+  const costUnit = costosPorFecha(state.products || [], rate)
+  const pack = packagingPerLine(state.settings)
+  const tablaMP = comisionesMP(state.settings)
+  const modo = sinEtiquetaModo(state.settings)
+  const ordersById = new Map((state.webOrders || []).map((o) => [o.id, o]))
+  // El conjunto de cada línea: el que más gastó.
+  const deLinea = {}
+  for (const c of [...conjuntos].sort((a, b) => b.spend - a.spend)) {
+    const l = lineOfAdName(c.name, c.campaign)
+    deLinea[l] ||= c.id
+  }
+  const grupos = new Map()
+  for (const s of state.sales || []) {
+    if (!s.date || s.date < desde || s.date > hasta) continue
+    const k = s.webOrderId ? `o:${s.webOrderId}` : `${s.date}|${(s.clientHandle || s.clientName || s.id || '').toLowerCase()}`
+    const g = grupos.get(k) || { date: s.date, ventas: [], order: s.webOrderId ? ordersById.get(s.webOrderId) : null, origen: '', chapitas: false, otros: false }
+    const esML = s.channel === 'Mercado Libre' || s.payment === 'Mercado Libre' || s.origen === 'mercadolibre' || g.order?.canal === 'mercadolibre'
+    g.origen = esML ? 'mercadolibre' : g.origen || s.origen || g.order?.cliente?.comoNosConociste || ''
+    g.ventas.push(s)
+    if (s.productId === 'chapita') g.chapitas = true
+    else g.otros = true
+    if (s.date < g.date) g.date = s.date
+    grupos.set(k, g)
+  }
+  for (const g of grupos.values()) {
+    const etiquetado = g.order && isAdOrder(g.order)
+    if (g.origen && g.origen !== 'anuncio') continue
+    if (!g.origen && !etiquetado && modo !== 'anuncios') continue
+    const term = etiquetado ? g.order.meta?.utm?.utm_term : ''
+    let id = term && out[term] ? term : null
+    if (!id) {
+      let line = g.chapitas && !g.otros ? 'chapitas' : 'kits'
+      if (etiquetado && /chapit/i.test(g.order.meta?.utm?.utm_campaign || '')) line = 'chapitas'
+      id = deLinea[line]
+    }
+    if (!id) continue
+    const ventas = g.ventas.reduce((a, s) => a + num(s.qty) * num(s.unitPrice), 0)
+    const fee = g.order ? orderFee(g.order, tablaMP) : 0
+    const d = (out[id][g.date] ||= { ventas: 0, cant: 0, aporte: 0 })
+    d.ventas += ventas
+    d.cant += 1
+    d.aporte += orderMargin(g.ventas, costUnit, pack) - fee
+  }
+  return out
+}
