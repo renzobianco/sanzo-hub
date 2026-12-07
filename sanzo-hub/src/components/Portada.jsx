@@ -98,6 +98,8 @@ function FondoYouTube({ ytId, conSonido, pausado, salto, onTiempo, hastaElFinal,
   // que está muteado y queríamos sonido (o al revés), se vuelve a aplicar lo elegido.
   const terminoRef = useRef(onTermino)
   terminoRef.current = onTermino
+  const hastaRef = useRef(hastaElFinal)
+  hastaRef.current = hastaElFinal
   // Hasta que el video arranca se ve su imagen (si no, el banner queda negro un segundo).
   const [listo, setListo] = useState(false)
   useEffect(() => {
@@ -106,7 +108,8 @@ function FondoYouTube({ ytId, conSonido, pausado, salto, onTiempo, hastaElFinal,
   }, [])
   const onInfo = useCallback((info) => {
     if (info.playerState === 1) setListo(true)
-    if (info.playerState === 0) terminoRef.current?.()
+    // Con loop, YouTube avisa "terminó" un instante al repetirse: solo cuenta si va hasta el final.
+    if (info.playerState === 0 && hastaRef.current) terminoRef.current?.()
     if (typeof info.muted !== 'boolean') return
     if (quiereSonido.current && info.muted) {
       ytCmd(ref, 'unMute')
@@ -184,7 +187,7 @@ function FondoImagen({ url, cajaRatio, onRatio, abierto }) {
   )
 }
 
-function Fondo({ slide, activo, conSonido, onTermino, pausado, salto, onTiempo, cajaRatio, onRatio, abierto, hastaElFinal }) {
+function Fondo({ slide, activo, repetir, conSonido, onTermino, pausado, salto, onTiempo, cajaRatio, onRatio, abierto, hastaElFinal }) {
   const vref = useRef(null)
   useEffect(() => {
     const v = vref.current
@@ -227,6 +230,7 @@ function Fondo({ slide, activo, conSonido, onTermino, pausado, salto, onTiempo, 
         src={slide.url}
         muted
         playsInline
+        loop={!!repetir}
         onEnded={onTermino}
         onTimeUpdate={(e) => activo && onTiempo?.(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => e.currentTarget.videoWidth && onRatio?.(e.currentTarget.videoWidth / e.currentTarget.videoHeight)}
@@ -528,6 +532,7 @@ export default function Portada({ titulo }) {
               <Fondo
                 slide={s}
                 hastaElFinal={segVideo === 0 && slides.length > 1}
+                repetir={slides.length < 2}
                 abierto={abierto}
                 cajaRatio={ancho ? ancho / alto : 0}
                 onRatio={(r) => setRatios((m) => (Math.abs((m[s.id] || 0) - r) < 0.01 ? m : { ...m, [s.id]: r }))}
