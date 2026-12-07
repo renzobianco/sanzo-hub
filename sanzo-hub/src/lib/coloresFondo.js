@@ -157,7 +157,10 @@ export function aplicarFondoHub(f) {
       if (fondo.type === 'youtube') {
         const id = encodeURIComponent(fondo.ytId)
         const fr = document.createElement('iframe')
-        fr.src = `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${id}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1`
+        fr.src = `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${id}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1&enablejsapi=1`
+        fr.addEventListener('load', () =>
+          setTimeout(() => fr.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 'fondo-hub', channel: 'widget' }), '*'), 300),
+        )
         fr.allow = 'autoplay; encrypted-media'
         fr.tabIndex = -1
         fr.title = 'Fondo del hub'
@@ -205,4 +208,33 @@ export function iniciarFondoHub() {
   } catch {
     /* nada */
   }
+}
+
+// ---- Sincronizar el video de fondo del hub con el del banner (cuando son el mismo) ----
+let tiempoFondo = null
+window.addEventListener('message', (e) => {
+  const fr = document.querySelector(`#${ID_CAPA} iframe`)
+  if (!fr || e.source !== fr.contentWindow) return
+  try {
+    const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data
+    if (typeof d?.info?.currentTime === 'number') tiempoFondo = d.info.currentTime
+  } catch {
+    /* nada */
+  }
+})
+
+/** Lleva el video de fondo al segundo t si se desfasó. clave = 'yt:ID' o 'v:url' del video del banner. */
+export function sincronizarFondoHub(clave, t) {
+  const capa = document.getElementById(ID_CAPA)
+  if (!capa || capa.dataset.clave !== clave || typeof t !== 'number') return
+  const fr = capa.querySelector('iframe')
+  if (fr) {
+    if (tiempoFondo == null || Math.abs(tiempoFondo - t) > 0.6) {
+      fr.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [t + 0.25, true] }), '*')
+      tiempoFondo = t + 0.25
+    }
+    return
+  }
+  const v = capa.querySelector('video')
+  if (v && Math.abs(v.currentTime - t) > 0.6) v.currentTime = t
 }

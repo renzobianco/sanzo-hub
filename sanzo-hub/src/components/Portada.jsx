@@ -9,7 +9,7 @@ import { IconChevronLeft, IconChevronRight, IconPlus, IconTrash, IconSettings, I
 import { uploadContentMedia, deleteContentMedia } from '../lib/supabase.js'
 import { fileToDataUrl } from './ui/ImageUpload.jsx'
 import { bannerConSonido } from './Musica.jsx'
-import { colorDe, aplicarColores, aplicarFondoHub } from '../lib/coloresFondo.js'
+import { colorDe, aplicarColores, aplicarFondoHub, sincronizarFondoHub } from '../lib/coloresFondo.js'
 
 const yt = (id) => ({ type: 'youtube', ytId: id })
 // Si una foto es un cuadro de un video de YouTube, devuelve el id del video.
@@ -441,6 +441,13 @@ export default function Portada({ titulo }) {
     if (mismoFondo(confVista.fondoHub, fondoDe(actual))) patch.fondoHub = { type: 'youtube', ytId: id }
     guardar(patch)
   }
+  // Si el fondo del hub es el mismo video que está en el banner, van a la par.
+  const claveActual = actual?.type === 'youtube' ? `yt:${actual.ytId}` : actual?.type === 'video' ? `v:${actual.url}` : null
+  useEffect(() => {
+    if (!claveActual) return
+    const t = setInterval(() => sincronizarFondoHub(claveActual, tiempo.current), 1500)
+    return () => clearInterval(t)
+  }, [claveActual])
   const fondoHubActual = actual && mismoFondo(confVista.fondoHub, fondoDe(actual))
 
   // Mientras se escucha el banner (o la pantalla completa), la música del hub se pausa sola y vuelve después.
