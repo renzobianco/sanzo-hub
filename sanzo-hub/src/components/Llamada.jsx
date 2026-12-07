@@ -12,6 +12,7 @@ import { IconMic, IconMicOff, IconHeadphones, IconHeadphonesOff, IconScreen, Ico
 
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }]
 const PREF_MIC = 'sanzo-llamada-mic'
+export const NOMBRE_SALA = 'REUNIONES HOMOSEXUALES RENZO-MIANI'
 
 const LlamadaCtx = createContext(null)
 export const useLlamada = () => useContext(LlamadaCtx)
@@ -119,6 +120,7 @@ export function LlamadaProvider({ children }) {
 
   const [presentes, setPresentes] = useState([]) // [{ id, user, enLlamada, muteado, ensordecido, compartiendo }]
   const [enLlamada, setEnLlamada] = useState(false)
+  const [entreAt, setEntreAt] = useState(null)
   const [conectando, setConectando] = useState(false)
   const [muteado, setMuteado] = useState(false)
   const [ensordecido, setEnsordecido] = useState(false)
@@ -338,6 +340,7 @@ export function LlamadaProvider({ children }) {
       for (const t of mic.getAudioTracks()) t.enabled = !muteado
       setMiMic(mic)
       enLlamadaRef.current = true
+      setEntreAt(Date.now())
       setEnLlamada(true)
       sonarEntra()
     } catch (e) {
@@ -377,6 +380,7 @@ export function LlamadaProvider({ children }) {
     micRef.current = null
     setMiMic(null)
     enLlamadaRef.current = false
+    setEntreAt(null)
     setEnLlamada(false)
     setRemotos({})
     sonarSale()
@@ -494,6 +498,7 @@ export function LlamadaProvider({ children }) {
     compartirPantalla,
     cambiarMic,
     compartiendo: Boolean(miPantalla),
+    entreAt,
   }
 
   return (
@@ -512,6 +517,29 @@ export function LlamadaProvider({ children }) {
         </div>
       )}
     </LlamadaCtx.Provider>
+  )
+}
+
+// ---------- Timer "hace cuánto estás" (como Discord) ----------
+function fmtDuracion(ms) {
+  const t = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(t / 3600)
+  const m = Math.floor((t % 3600) / 60)
+  const sg = String(t % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sg}` : `${m}:${sg}`
+}
+export function TimerLlamada({ desde, className = 'llamada-timer' }) {
+  const [ahora, setAhora] = useState(() => Date.now())
+  useEffect(() => {
+    if (!desde) return
+    const id = setInterval(() => setAhora(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [desde])
+  if (!desde) return null
+  return (
+    <span className={className} title="Hace cuánto estás en la llamada">
+      {fmtDuracion(ahora - desde)}
+    </span>
   )
 }
 
@@ -536,7 +564,7 @@ export function LlamadaMini({ onAbrir }) {
     return (
       <div className="llamada-mini invitar">
         <button type="button" className="llamada-mini-info" onClick={onAbrir}>
-          <span className="llamada-mini-titulo">🔊 Sala Sanzo</span>
+          <span className="llamada-mini-titulo">🔊 {NOMBRE_SALA}</span>
           <span className="llamada-mini-cabezas">
             {participantes.map((p) => (
               <CabezaMini key={p.id} p={p} />
@@ -556,6 +584,7 @@ export function LlamadaMini({ onAbrir }) {
       <button type="button" className="llamada-mini-info" onClick={onAbrir} title="Abrir la sala">
         <span className={`llamada-mini-titulo ${conectado || participantes.length === 1 ? 'ok' : ''}`}>
           {participantes.length === 1 ? 'En la sala, esperando' : conectado ? 'Voz conectada' : 'Conectando…'}
+          <TimerLlamada desde={ll.entreAt} />
         </span>
         <span className="llamada-mini-cabezas">
           {participantes.map((p) => (

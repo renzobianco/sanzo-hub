@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { PageHeader } from '../components/ui/Primitives.jsx'
 import { Avatar } from '../components/ui/ImageUpload.jsx'
 import { IconMic, IconMicOff, IconHeadphones, IconHeadphonesOff, IconScreen, IconPhoneOff, IconExpand } from '../components/ui/Icons.jsx'
-import { useLlamada, useHablando } from '../components/Llamada.jsx'
+import { useLlamada, useHablando, NOMBRE_SALA, TimerLlamada } from '../components/Llamada.jsx'
 
 function Video({ stream, className }) {
   const ref = useRef(null)
@@ -199,7 +199,7 @@ export default function Llamada() {
 
   return (
     <div>
-      <PageHeader eyebrow="Llamada" title="Sala Sanzo" subtitle="Como un canal de voz de Discord: entrás, hablás, te muteás y compartís pantalla. Podés seguir usando el hub mientras hablan." />
+      <PageHeader eyebrow="Llamada" title={NOMBRE_SALA} subtitle="Como un canal de voz de Discord: entrás, hablás, te muteás y compartís pantalla. Podés seguir usando el hub mientras hablan." />
 
       {pantallas.length > 0 && (
         <div className={`llamada-pantallas ${pantallas.length > 1 ? 'dos' : ''}`}>
@@ -211,7 +211,15 @@ export default function Llamada() {
 
       <div className="card llamada-sala">
         <div className="llamada-sala-titulo">
-          <span>🔊 Sala Sanzo</span>
+          <span>
+            🔊 {NOMBRE_SALA}
+            {ll.entreAt && (
+              <>
+                {' · '}
+                <TimerLlamada desde={ll.entreAt} />
+              </>
+            )}
+          </span>
           <span className="muted small">{participantes.length === 0 ? 'No hay nadie' : participantes.length === 1 ? '1 persona' : `${participantes.length} personas`}</span>
         </div>
 

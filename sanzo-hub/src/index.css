@@ -6778,3 +6778,13 @@ h2 { letter-spacing: -0.015em; }
   font-size: 18px;
   z-index: 2;
 }
+
+/* Timer de la llamada (hace cuánto estás) */
+.llamada-timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--green);
+}
+.llamada-mini-titulo .llamada-timer {
+  margin-left: 6px;
+}
