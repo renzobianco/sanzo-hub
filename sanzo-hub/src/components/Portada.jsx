@@ -9,6 +9,7 @@ import { IconChevronLeft, IconChevronRight, IconPlus, IconTrash, IconSettings, I
 import { uploadContentMedia, deleteContentMedia } from '../lib/supabase.js'
 import { fileToDataUrl } from './ui/ImageUpload.jsx'
 import { bannerConSonido } from './Musica.jsx'
+import { colorDe, aplicarColores } from '../lib/coloresFondo.js'
 
 const yt = (id) => ({ type: 'youtube', ytId: id })
 // Cuadro del medio del video (maxres1/2/3 = cuadros automáticos de YouTube, sin textos ni logos encima).
@@ -260,7 +261,7 @@ export default function Portada({ titulo }) {
   }
 
   // Si nunca tocó nada, arranca con la foto del equipo sola (como antes).
-  const slides = useMemo(() => {
+  const todos = useMemo(() => {
     if (Array.isArray(confVista.slides)) return confVista.slides
     return settings.coverImage
       ? [
@@ -273,10 +274,26 @@ export default function Portada({ titulo }) {
         ]
       : []
   }, [confVista.slides, settings.coverImage])
-  const seg = confVista.seg || 8
+  // "Dejar solo esta": se ve únicamente la elegida, sin pasar.
+  const fijoId = confVista.fijo && todos.some((x) => x.id === confVista.fijo) ? confVista.fijo : null
+  const slides = fijoId ? todos.filter((x) => x.id === fijoId) : todos
+  const seg = confVista.seg ?? 8
   const segVideo = confVista.segVideo ?? 30
 
-  const [i, setI] = useState(0)
+  // "Hasta que recargue": la foto queda fija; al volver a entrar arranca con la siguiente.
+  const claveIdx = `sanzo_portada_idx_${user}`
+  const [i, setI] = useState(() => {
+    if ((confVista.seg ?? 8) !== 0) return 0
+    const prev = Number(localStorage.getItem(claveIdx))
+    return Number.isFinite(prev) && todos.length ? (prev + 1) % todos.length : 0
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem(claveIdx, String(i))
+    } catch {
+      /* nada */
+    }
+  }, [i, claveIdx])
   const [pausa, setPausa] = useState(false)
   const [sonido, setSonido] = useState(false)
   const [editando, setEditando] = useState(false)
@@ -312,7 +329,8 @@ export default function Portada({ titulo }) {
     // Si está escuchando un video con sonido, no se pasa solo (se lo cortaría).
     if (pausa || grande || slides.length < 2 || !actual || (sonido && actual.type !== 'image')) return
     // Los videos subidos pasan al terminar (como mucho segVideo); el resto por tiempo.
-    if (actual.type !== 'image' && segVideo === 0) return // "Hasta que termine": pasa cuando el video avisa que terminó
+    if (actual.type !== 'image' && segVideo === 0) return
+    if (actual.type === 'image' && seg === 0) return // "Hasta que recargue" // "Hasta que termine": pasa cuando el video avisa que terminó
     const ms = (actual.type === 'image' ? seg : segVideo) * 1000
     const t = setTimeout(() => pasar(1), ms)
     return () => clearTimeout(t)
@@ -382,6 +400,32 @@ export default function Portada({ titulo }) {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [editando, grande])
+
+  // Colores del hub según el fondo que se está viendo.
+  const colorUrl = actual
+    ? actual.type === 'youtube'
+      ? `https://i.ytimg.com/vi/${actual.ytId}/mqdefault.jpg`
+      : actual.type === 'image'
+        ? actual.url
+        : null
+    : null
+  useEffect(() => {
+    if (!confVista.colores) return
+    if (!colorUrl) return
+    let vivo = true
+    colorDe(colorUrl).then((c) => vivo && c && aplicarColores(c))
+    return () => {
+      vivo = false
+    }
+  }, [colorUrl, confVista.colores])
+  const primeraVez = useRef(true)
+  useEffect(() => {
+    if (primeraVez.current) {
+      primeraVez.current = false
+      if (confVista.colores) return
+    }
+    if (!confVista.colores) aplicarColores(null)
+  }, [confVista.colores]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Mientras se escucha el banner (o la pantalla completa), la música del hub se pausa sola y vuelve después.
   const seEscucha = (sonido && esVideo) || (grande && grande.slide.type !== 'image')
@@ -526,7 +570,9 @@ export default function Portada({ titulo }) {
       <EditorFondos
         open={editando}
         onClose={() => setEditando(false)}
-        slides={slides}
+        slides={todos}
+        fijoId={fijoId}
+        colores={!!confVista.colores}
         seg={seg}
         segVideo={segVideo}
         guardar={guardar}
@@ -584,7 +630,7 @@ function PantallaCompleta({ slide, inicio = 0, onClose }) {
   )
 }
 
-function EditorFondos({ open, onClose, slides, seg, segVideo, guardar, coverImage }) {
+function EditorFondos({ open, onClose, slides, fijoId, colores, seg, segVideo, guardar, coverImage }) {
   const [link, setLink] = useState('')
   const [subiendo, setSubiendo] = useState(false)
   const [error, setError] = useState('')
@@ -665,6 +711,13 @@ function EditorFondos({ open, onClose, slides, seg, segVideo, guardar, coverImag
               </div>
               <span className="portada-nombre">{s.titulo || (s.type === 'image' ? 'Imagen' : 'Video')}</span>
               <div className="portada-item-acc">
+                <button
+                  className={`btn btn-icon btn-sm ${fijoId === s.id ? 'btn-primary' : ''}`}
+                  onClick={() => guardar({ fijo: fijoId === s.id ? null : s.id })}
+                  title={fijoId === s.id ? 'Volver a pasar todos' : 'Dejar solo esta, fija'}
+                >
+                  📌
+                </button>
                 <button className="btn btn-icon btn-sm" onClick={() => mover(k, -1)} disabled={k === 0} title="Antes">
                   <IconChevronLeft />
                 </button>
@@ -703,10 +756,17 @@ function EditorFondos({ open, onClose, slides, seg, segVideo, guardar, coverImag
         </div>
         {error && <p className="portada-error">{error}</p>}
 
+        <label className="portada-colores">
+          <input type="checkbox" checked={colores} onChange={(e) => guardar({ colores: e.target.checked })} />
+          Que el hub tome los colores del fondo que se está viendo
+        </label>
+        {fijoId && <p className="muted small">📌 Hay un fondo fijo: se ve solo ese. Tocá su 📌 para que vuelvan a pasar todos.</p>}
+
         <div className="portada-tiempos">
           <label>
             Cada foto dura
             <select className="input" value={seg} onChange={(e) => guardar({ seg: Number(e.target.value) })}>
+              <option value={0}>Fija hasta que recargue</option>
               {[5, 8, 12, 20, 30, 60].map((n) => (
                 <option key={n} value={n}>
                   {n} s
