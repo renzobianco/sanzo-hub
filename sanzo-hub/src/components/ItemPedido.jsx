@@ -3,6 +3,7 @@
 import { IconPhone } from './ui/Icons.jsx'
 import ParchePedido from './ParchePedido.jsx'
 import { SubirGrabado } from './GrabadoListo.jsx'
+import { conLetraLightburn, letraLightburn } from '../lib/letrasLaser.js'
 
 const FORMAS = ['Circular', 'Huesito', 'Corazón', 'Placa']
 
@@ -93,7 +94,7 @@ function leerChapita(partes) {
     else if (x.startsWith('Tel. ')) r.tel = x.slice(5)
     else if (x.startsWith('Letra ')) {
       r.letra = x.slice(6)
-      r.etiquetas.push(x)
+      r.etiquetas.push(`Letra ${letraLightburn(r.letra)}`)
     } else if (/^Tamaño \d+ %$/.test(x)) {
       r.tam = Number(x.match(/\d+/)[0]) / 100
       r.etiquetas.push(x)
@@ -105,6 +106,8 @@ function leerChapita(partes) {
     else if (!r.nombre) r.nombre = x
     else r.etiquetas.push(x)
   }
+  // La letra de la marca (Moderna) no se escribe en el pedido: si graba nombre o teléfono, es esa.
+  if (!r.letra && (r.nombre || r.tel)) r.etiquetas.push(`Letra ${letraLightburn('Moderna')}`)
   return r
 }
 
@@ -179,7 +182,7 @@ export default function ItemPedido({
               {etiquetas.map((t) => (
                 <Etiqueta key={t} texto={t} />
               ))}
-              {personalizacion && <Etiqueta texto={`Parche: ${personalizacion}`} />}
+              {personalizacion && <Etiqueta texto={`Parche: ${conLetraLightburn(personalizacion)}`} />}
             </div>
           )}
           {imgs.map((m, j) => (
@@ -213,7 +216,7 @@ export default function ItemPedido({
         {partes.length > 0 && (
           <div className="item-etiquetas">
             {partes.map((t) => (
-              <Etiqueta key={t} texto={t} />
+              <Etiqueta key={t} texto={conLetraLightburn(t)} />
             ))}
           </div>
         )}

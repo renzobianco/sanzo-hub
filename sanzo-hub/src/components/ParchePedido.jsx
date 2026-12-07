@@ -3,6 +3,7 @@
 // Se puede minimizar a una línea; queda recordado en este navegador.
 import { useEffect, useState } from 'react'
 import { IconPhone } from './ui/Icons.jsx'
+import { letraLightburn } from '../lib/letrasLaser.js'
 
 // Formas y colores de la web (sanzo-web/data/products.ts → personalizacion, y lib/formas.ts para el dibujo).
 const n = (v) => Math.round(v * 100) / 100
@@ -144,7 +145,7 @@ export function leerPersonalizacion(texto) {
         } else if (letra && LETRAS[letra[1]]) {
           d.letra = letra[1]
           if (letra[2]) d.tam = Number(letra[2]) / 100
-          d.etiquetas.push(`Letra ${letra[1]}`)
+          d.etiquetas.push(`Letra ${letraLightburn(letra[1])}`)
           if (letra[2]) d.etiquetas.push(`Tamaño ${letra[2]} %`)
         } else if (x === 'Imagen propia' || /^Letra a mano|^Escrito a mano/.test(x)) {
           d.imagen = x

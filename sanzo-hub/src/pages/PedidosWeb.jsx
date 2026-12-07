@@ -8,6 +8,7 @@ import { PUNTOS_RETIRO, HORARIOS_RETIRO } from '../lib/entrega.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
 import { fmtARS, fmtNum } from '../utils/format.js'
+import { conLetraLightburn } from '../lib/letrasLaser.js'
 
 // Pedidos que entran por la tienda (sanzo-web). Los pagados con Mercado Pago se pasan solos a
 // ventas; los "a coordinar" (envío a cotizar, transferencia…) se confirman acá a mano.
@@ -528,7 +529,7 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
             <span style={{ flex: 1, minWidth: 0 }}>
               {it.cantidad} × {it.nombre}
               {(it.opcion || it.personalizacion) && (
-                <div className="muted small">{[it.opcion, it.personalizacion && `Personalizado: ${it.personalizacion}`].filter(Boolean).join(' · ')}</div>
+                <div className="muted small">{[conLetraLightburn(it.opcion), it.personalizacion && `Personalizado: ${conLetraLightburn(it.personalizacion)}`].filter(Boolean).join(' · ')}</div>
               )}
               {/* Dónde va el parche en cada pieza (lo eligió arrastrándolo en la web). La foto va entera,
                   sin recortar, así se ve en qué parte de la pieza cae el punto. */}
