@@ -358,24 +358,61 @@ export default function Portada({ titulo }) {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  // Al bajar se achica. Para que vuelva a agrandarse no alcanza con subir: hay que llegar arriba de todo
+  // y recién ahí seguir subiendo (otra ruedita/deslizada hacia arriba). Así no se abre sin querer.
   useEffect(() => {
     let quieto = 0
+    let y = window.scrollY || 0
+    let arribaDesde = y <= 4 ? Date.now() : 0
+    let revisar = null
     const onScroll = (e) => {
-      const y = e.target === document || e.target === window ? window.scrollY : e.target.scrollTop || 0
-      if (Date.now() < quieto) return
-      if (y <= 4) fijo.current = false
+      y = e.target === document || e.target === window ? window.scrollY : e.target.scrollTop || 0
+      if (y <= 4) {
+        if (!arribaDesde) arribaDesde = Date.now()
+        fijo.current = false
+      } else arribaDesde = 0
       if (fijo.current) return
+      // Si bajó mientras el banner terminaba de cambiar de tamaño, se revisa apenas termina.
+      if (Date.now() < quieto) {
+        clearTimeout(revisar)
+        revisar = setTimeout(() => onScroll({ target: window }), quieto - Date.now() + 20)
+        return
+      }
+      if (y >= 60)
+        setAbierto((a) => {
+          if (a) quieto = Date.now() + 650
+          return false
+        })
+    }
+    const abrirSiArriba = () => {
+      // Tiene que haber estado quieto arriba un momento: la misma subida que llega arriba no lo abre.
+      if (y > 4 || !arribaDesde || Date.now() - arribaDesde < 450 || Date.now() < quieto) return
       setAbierto((a) => {
-        const n = a ? y < 60 : y <= 4
-        if (n !== a) quieto = Date.now() + 650
-        return n
+        if (!a) quieto = Date.now() + 650
+        return true
       })
     }
-    document.addEventListener('scroll', onScroll, {
-      capture: true,
-      passive: true,
-    })
-    return () => document.removeEventListener('scroll', onScroll, { capture: true })
+    const onWheel = (e) => e.deltaY < 0 && abrirSiArriba()
+    let toqueY = null
+    const onTouchStart = (e) => (toqueY = e.touches[0]?.clientY ?? null)
+    const onTouchMove = (e) => {
+      if (toqueY != null && (e.touches[0]?.clientY ?? 0) - toqueY > 30) abrirSiArriba()
+    }
+    const onKey = (e) =>
+      !e.target.closest?.('input, textarea, select, [contenteditable]') && (e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === 'Home') && abrirSiArriba()
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    window.addEventListener('wheel', onWheel, { passive: true })
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('touchmove', onTouchMove, { passive: true })
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('scroll', onScroll, { capture: true })
+      window.removeEventListener('wheel', onWheel)
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('keydown', onKey)
+      clearTimeout(revisar)
+    }
   }, [])
   // Grande: el alto se acomoda a la forma de lo que se ve (video 16:9, o la foto/captura tal cual es).
   const [ratios, setRatios] = useState({})
