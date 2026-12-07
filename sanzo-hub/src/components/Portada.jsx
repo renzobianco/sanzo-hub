@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useApp } from '../context/AppContext.jsx'
 import { Modal } from './ui/Primitives.jsx'
-import { IconChevronLeft, IconChevronRight, IconPlus, IconTrash, IconSettings, IconUpload, IconSparkle } from './ui/Icons.jsx'
+import { IconChevronLeft, IconChevronRight, IconPlus, IconTrash, IconSettings, IconUpload, IconSparkle, IconExpand } from './ui/Icons.jsx'
 import { uploadContentMedia, deleteContentMedia } from '../lib/supabase.js'
 import { fileToDataUrl } from './ui/ImageUpload.jsx'
 
@@ -130,10 +130,11 @@ function FondoYouTube({ ytId, conSonido, pausado, salto, onTiempo }) {
 
 // Imagen que se acomoda sola: si al recortarla se perdería mucho (por ejemplo una captura muy ancha
 // o muy alta), se muestra entera con la misma imagen borrosa de fondo; si no, llena el banner.
-function FondoImagen({ url, cajaRatio, onRatio }) {
+function FondoImagen({ url, cajaRatio, onRatio, abierto }) {
   const [ratio, setRatio] = useState(0)
   const visible = ratio && cajaRatio ? Math.min(ratio / cajaRatio, cajaRatio / ratio) : 1
-  const entera = visible < 0.72
+  // Achicado (franja): siempre llena el banner, sin bordes borrosos.
+  const entera = abierto && visible < 0.72
   return (
     <div className="portada-img">
       {entera && <img className="borrosa" src={url} alt="" draggable={false} />}
@@ -154,7 +155,7 @@ function FondoImagen({ url, cajaRatio, onRatio }) {
   )
 }
 
-function Fondo({ slide, activo, conSonido, onTermino, pausado, salto, onTiempo, cajaRatio, onRatio }) {
+function Fondo({ slide, activo, conSonido, onTermino, pausado, salto, onTiempo, cajaRatio, onRatio, abierto }) {
   const vref = useRef(null)
   useEffect(() => {
     const v = vref.current
@@ -190,7 +191,7 @@ function Fondo({ slide, activo, conSonido, onTermino, pausado, salto, onTiempo, 
         onLoadedMetadata={(e) => e.currentTarget.videoWidth && onRatio?.(e.currentTarget.videoWidth / e.currentTarget.videoHeight)}
       />
     )
-  return <FondoImagen url={slide.url} cajaRatio={cajaRatio} onRatio={onRatio} />
+  return <FondoImagen url={slide.url} cajaRatio={cajaRatio} onRatio={onRatio} abierto={abierto} />
 }
 
 export default function Portada({ titulo }) {
@@ -250,6 +251,12 @@ export default function Portada({ titulo }) {
   const caja = useRef(null)
   const [ancho, setAncho] = useState(0)
   const [abierto, setAbierto] = useState(() => (window.scrollY || 0) < 40)
+  // Botón Agrandar/Achicar: si lo agranda a mano, queda grande aunque baje (hasta que lo achique).
+  const fijo = useRef(false)
+  const alternarTamano = () => {
+    fijo.current = !abierto
+    setAbierto(!abierto)
+  }
   useEffect(() => {
     const el = caja.current
     if (!el) return
@@ -262,6 +269,8 @@ export default function Portada({ titulo }) {
     const onScroll = (e) => {
       const y = e.target === document || e.target === window ? window.scrollY : e.target.scrollTop || 0
       if (Date.now() < quieto) return
+      if (y <= 4) fijo.current = false
+      if (fijo.current) return
       setAbierto((a) => {
         const n = a ? y < 60 : y <= 4
         if (n !== a) quieto = Date.now() + 650
@@ -326,7 +335,7 @@ export default function Portada({ titulo }) {
       ) : (
         slides.map((s, k) => (
           <div key={s.id} className={`portada-capa ${k === i ? 'on' : ''}`}>
-            {(k === i || k === (i + 1) % slides.length) && <Fondo slide={s} cajaRatio={ancho ? ancho / alto : 0} onRatio={(r) => setRatios((m) => (Math.abs((m[s.id] || 0) - r) < 0.01 ? m : { ...m, [s.id]: r }))} activo={k === i} conSonido={sonido && k === i} onTermino={() => pasar(1)} pausado={!!grande} salto={k === i ? salto : null} onTiempo={k === i ? onTiempo : undefined} />}
+            {(k === i || k === (i + 1) % slides.length) && <Fondo slide={s} abierto={abierto} cajaRatio={ancho ? ancho / alto : 0} onRatio={(r) => setRatios((m) => (Math.abs((m[s.id] || 0) - r) < 0.01 ? m : { ...m, [s.id]: r }))} activo={k === i} conSonido={sonido && k === i} onTermino={() => pasar(1)} pausado={!!grande} salto={k === i ? salto : null} onTiempo={k === i ? onTiempo : undefined} />}
           </div>
         ))
       )}
@@ -358,6 +367,9 @@ export default function Portada({ titulo }) {
               {pausa ? '▶' : '❚❚'}
             </button>
           )}
+          <button onClick={alternarTamano} title={abierto ? 'Achicar el banner' : 'Agrandar el banner'} className="txt ancho">
+            <IconExpand /> {abierto ? 'Achicar' : 'Agrandar'}
+          </button>
           <button onClick={() => setEditando(true)} title="Elegir fondos" className="txt ancho">
             <IconSettings /> Fondos
           </button>
