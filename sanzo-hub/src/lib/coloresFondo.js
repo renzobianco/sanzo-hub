@@ -111,3 +111,44 @@ export function iniciarColoresFondo() {
     /* nada */
   }
 }
+
+// "Fondo de todo el hub": la imagen queda fija detrás de todas las secciones, con un velo del color
+// del tema para que se sigan leyendo las tarjetas. También se recuerda en esta compu.
+const CLAVE_FONDO = 'sanzo_fondo_hub'
+const ID_FONDO = 'sanzo-fondo-hub'
+
+export function aplicarFondoHub(url) {
+  let el = document.getElementById(ID_FONDO)
+  if (!url) {
+    el?.remove()
+    try {
+      localStorage.removeItem(CLAVE_FONDO)
+    } catch {
+      /* nada */
+    }
+    return
+  }
+  if (!el) {
+    el = document.createElement('style')
+    el.id = ID_FONDO
+    document.head.appendChild(el)
+  }
+  const velo = 'color-mix(in srgb, var(--cream) 78%, transparent)'
+  el.textContent = `body {
+  background: linear-gradient(${velo}, ${velo}), url("${String(url).replace(/"/g, '%22')}") center / cover no-repeat fixed !important;
+}`
+  try {
+    localStorage.setItem(CLAVE_FONDO, url)
+  } catch {
+    /* nada */
+  }
+}
+
+export function iniciarFondoHub() {
+  try {
+    const u = localStorage.getItem(CLAVE_FONDO)
+    if (u) aplicarFondoHub(u)
+  } catch {
+    /* nada */
+  }
+}

@@ -9,7 +9,7 @@ import { IconChevronLeft, IconChevronRight, IconPlus, IconTrash, IconSettings, I
 import { uploadContentMedia, deleteContentMedia } from '../lib/supabase.js'
 import { fileToDataUrl } from './ui/ImageUpload.jsx'
 import { bannerConSonido } from './Musica.jsx'
-import { colorDe, aplicarColores } from '../lib/coloresFondo.js'
+import { colorDe, aplicarColores, aplicarFondoHub } from '../lib/coloresFondo.js'
 
 const yt = (id) => ({ type: 'youtube', ytId: id })
 // Cuadro del medio del video (maxres1/2/3 = cuadros automáticos de YouTube, sin textos ni logos encima).
@@ -418,6 +418,13 @@ export default function Portada({ titulo }) {
     if (!confVista.colores) aplicarColores(null)
   }, [confVista.colores]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Imagen de fondo de todo el hub (la elige con 🖼 en el banner o en Fondos).
+  useEffect(() => {
+    aplicarFondoHub(confVista.fondoHub || null)
+  }, [confVista.fondoHub])
+  const imagenDe = (s) => (s.type === 'youtube' ? `https://i.ytimg.com/vi/${s.ytId}/maxresdefault.jpg` : s.type === 'image' ? s.url : null)
+  const fondoHubActual = actual && confVista.fondoHub && confVista.fondoHub === imagenDe(actual)
+
   // Mientras se escucha el banner (o la pantalla completa), la música del hub se pausa sola y vuelve después.
   const seEscucha = (sonido && esVideo) || (grande && grande.slide.type !== 'image')
   useEffect(() => {
@@ -542,6 +549,15 @@ export default function Portada({ titulo }) {
               {pausa ? '▶' : '❚❚'}
             </button>
           )}
+          {actual && imagenDe(actual) && (
+            <button
+              onClick={() => guardar({ fondoHub: fondoHubActual ? null : imagenDe(actual) })}
+              title={fondoHubActual ? 'Sacar el fondo del hub' : 'Dejar esta imagen fija de fondo en todo el hub'}
+              className={`txt ancho ${fondoHubActual ? 'on' : ''}`}
+            >
+              🖼 {fondoHubActual ? 'Fondo del hub ✓' : 'Fondo del hub'}
+            </button>
+          )}
           <button onClick={alternarTamano} title={abierto ? 'Achicar el banner' : 'Agrandar el banner'} className="txt ancho">
             <IconExpand /> {abierto ? 'Achicar' : 'Agrandar'}
           </button>
@@ -564,6 +580,7 @@ export default function Portada({ titulo }) {
         slides={todos}
         fijoId={fijoId}
         colores={!!confVista.colores}
+        fondoHub={confVista.fondoHub || null}
         seg={seg}
         segVideo={segVideo}
         guardar={guardar}
@@ -621,7 +638,7 @@ function PantallaCompleta({ slide, inicio = 0, onClose }) {
   )
 }
 
-function EditorFondos({ open, onClose, slides, fijoId, colores, seg, segVideo, guardar, coverImage }) {
+function EditorFondos({ open, onClose, slides, fijoId, colores, fondoHub, seg, segVideo, guardar, coverImage }) {
   const [link, setLink] = useState('')
   const [subiendo, setSubiendo] = useState(false)
   const [error, setError] = useState('')
@@ -751,6 +768,14 @@ function EditorFondos({ open, onClose, slides, fijoId, colores, seg, segVideo, g
           <input type="checkbox" checked={colores} onChange={(e) => guardar({ colores: e.target.checked })} />
           Que el hub tome los colores del fondo que se está viendo
         </label>
+        {fondoHub && (
+          <p className="muted small">
+            🖼 Tenés una imagen de fondo en todo el hub.{' '}
+            <button className="btn btn-soft btn-sm" onClick={() => guardar({ fondoHub: null })}>
+              Sacarla
+            </button>
+          </p>
+        )}
         {fijoId && <p className="muted small">📌 Hay un fondo fijo: se ve solo ese. Tocá su 📌 para que vuelvan a pasar todos.</p>}
 
         <div className="portada-tiempos">

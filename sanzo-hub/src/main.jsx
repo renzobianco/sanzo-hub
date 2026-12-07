@@ -5,10 +5,11 @@ import { AppProvider } from './context/AppContext.jsx'
 import { LlamadaProvider } from './components/Llamada.jsx'
 import './index.css'
 import { iniciarTema } from './lib/tema.js'
-import { iniciarColoresFondo } from './lib/coloresFondo.js'
+import { iniciarColoresFondo, iniciarFondoHub } from './lib/coloresFondo.js'
 
 iniciarTema()
 iniciarColoresFondo()
+iniciarFondoHub()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
