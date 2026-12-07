@@ -50,7 +50,7 @@ function slideDeLink(link) {
 const miniatura = (s) => (s.type === 'youtube' ? `https://i.ytimg.com/vi/${s.ytId}/mqdefault.jpg` : s.type === 'image' ? s.url : null)
 
 // Escucha el segundo en que va un iframe de YouTube (enablejsapi=1 + "listening").
-function useTiempoYouTube(ref, onTiempo) {
+function useTiempoYouTube(ref, onTiempo, onInfo) {
   useEffect(() => {
     const onMsg = (e) => {
       if (!ref.current || e.source !== ref.current.contentWindow) return
@@ -58,13 +58,14 @@ function useTiempoYouTube(ref, onTiempo) {
         const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data
         const t = d?.info?.currentTime
         if (typeof t === 'number') onTiempo?.(t)
+        if (d?.info) onInfo?.(d.info)
       } catch {
         /* mensajes que no son de YouTube */
       }
     }
     window.addEventListener('message', onMsg)
     return () => window.removeEventListener('message', onMsg)
-  }, [ref, onTiempo])
+  }, [ref, onTiempo, onInfo])
 }
 const ytCmd = (ref, func, args = []) => ref.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), '*')
 const ytEscuchar = (ref) => ref.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 'portada', channel: 'widget' }), '*')
@@ -76,7 +77,18 @@ function FondoYouTube({ ytId, conSonido, pausado, salto, onTiempo }) {
   // después se prende y apaga por mensajes, sin recargar el video.
   const [muteInicial] = useState(conSonido ? 0 : 1)
   const src = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=${muteInicial}&controls=0&loop=1&playlist=${ytId}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1&enablejsapi=1`
-  useTiempoYouTube(ref, onTiempo)
+  const quiereSonido = useRef(conSonido)
+  quiereSonido.current = conSonido
+  // YouTube vuelve a mutear solo cuando el video se repite (loop) o recarga: cada vez que avisa
+  // que está muteado y queríamos sonido (o al revés), se vuelve a aplicar lo elegido.
+  const onInfo = useCallback((info) => {
+    if (typeof info.muted !== 'boolean') return
+    if (quiereSonido.current && info.muted) {
+      ytCmd(ref, 'unMute')
+      ytCmd(ref, 'setVolume', [70])
+    } else if (!quiereSonido.current && !info.muted) ytCmd(ref, 'mute')
+  }, [])
+  useTiempoYouTube(ref, onTiempo, onInfo)
   const aplicar = () => {
     if (conSonido) {
       ytCmd(ref, 'unMute')
@@ -187,14 +199,44 @@ export default function Portada({ titulo }) {
   const pasar = (d = 1) => slides.length && setI((x) => (x + d + slides.length) % slides.length)
 
   useEffect(() => {
-    if (pausa || grande || slides.length < 2 || !actual) return
+    // Si está escuchando un video con sonido, no se pasa solo (se lo cortaría).
+    if (pausa || grande || slides.length < 2 || !actual || (sonido && actual.type !== 'image')) return
     // Los videos subidos pasan al terminar (como mucho segVideo); el resto por tiempo.
     const ms = (actual.type === 'image' ? seg : segVideo) * 1000
     const t = setTimeout(() => pasar(1), ms)
     return () => clearTimeout(t)
-  }, [i, pausa, grande, slides.length, seg, segVideo, actual?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [i, pausa, grande, sonido, slides.length, seg, segVideo, actual?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const esVideo = actual && actual.type !== 'image'
+
+  // Al entrar al Inicio el banner se ve grande (el video entero, 16:9); al bajar se achica a la franja de siempre.
+  const caja = useRef(null)
+  const [ancho, setAncho] = useState(0)
+  const [abierto, setAbierto] = useState(() => (window.scrollY || 0) < 40)
+  useEffect(() => {
+    const el = caja.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setAncho(e.contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  useEffect(() => {
+    let quieto = 0
+    const onScroll = (e) => {
+      const y = e.target === document || e.target === window ? window.scrollY : e.target.scrollTop || 0
+      if (Date.now() < quieto) return
+      setAbierto((a) => {
+        const n = a ? y < 60 : y <= 4
+        if (n !== a) quieto = Date.now() + 650
+        return n
+      })
+    }
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => document.removeEventListener('scroll', onScroll, { capture: true })
+  }, [])
+  const altoChico = 180
+  const altoGrande = ancho ? Math.max(altoChico, Math.min(Math.round((ancho * 9) / 16), Math.round(window.innerHeight * 0.72))) : altoChico
+  const alto = slides.length && abierto ? altoGrande : altoChico
 
   // Deslizar: arrastrar con el mouse o pasar dos dedos de costado en el touchpad. No abre la pantalla completa.
   const gesto = useRef({ x: null, movio: false, rueda: 0, ultimo: 0 })
@@ -236,7 +278,7 @@ export default function Portada({ titulo }) {
   }
 
   return (
-    <div className="cover portada" onClick={onClickPortada} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => (gesto.current.x = null)} onWheel={onWheel} style={{ cursor: actual ? 'pointer' : undefined }} title={actual ? 'Ver en pantalla completa' : undefined}>
+    <div ref={caja} className={`cover portada ${abierto ? 'abierta' : ''}`} onClick={onClickPortada} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => (gesto.current.x = null)} onWheel={onWheel} style={{ cursor: actual ? 'pointer' : undefined, height: alto, '--alto': `${alto}px` }} title={actual ? 'Ver en pantalla completa' : undefined}>
       {slides.length === 0 ? (
         <button className="portada-vacia" onClick={() => setEditando(true)}>
           <IconSparkle /> Elegí fondos para la portada (fotos, videos, Rocky, Naruto…)

@@ -6580,7 +6580,7 @@ h2 { letter-spacing: -0.015em; }
   position: absolute;
   left: 50%;
   top: 50%;
-  width: max(100%, calc(180px * 16 / 9));
+  width: max(100%, calc(var(--alto, 180px) * 16 / 9));
   aspect-ratio: 16 / 9;
   transform: translate(-50%, -50%);
   border: 0;
@@ -6837,4 +6837,13 @@ h2 { letter-spacing: -0.015em; }
   right: auto;
   left: 50%;
   transform: translateX(-50%);
+}
+.portada {
+  transition: height 0.45s ease;
+}
+.portada .cover-overlay h2 {
+  color: #fff;
+}
+.portada.abierta .cover-overlay h2 {
+  font-size: 36px;
 }
