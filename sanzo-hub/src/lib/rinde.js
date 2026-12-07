@@ -533,8 +533,9 @@ export function presupuestosNuevos(pres, line, pct) {
 //  - Sin origen: cuenta según el modo (hoy, todo como anuncio).
 //  - Pedido con la etiqueta del anuncio (utm_term = id del conjunto): va a ese conjunto.
 //  - Si no: por lo que compró (solo chapitas → conjunto de chapitas; si hay kit u otra cosa → conjunto del kit).
-//    Si hay varios conjuntos de esa línea, va al que más gastó en el período.
-// conjuntos: [{ id, name, campaign, spend }]. Devuelve { [id]: { [fecha]: { ventas, cant, aporte } } }
+//    Va al conjunto de esa línea que más gastó ESE día; si ese día ninguno gastó, no se le asigna a ninguno
+//    (así una venta de antes de que arranque el conjunto no le infla los números).
+// conjuntos: [{ id, name, campaign, spend, porDia }]. Devuelve { [id]: { [fecha]: { ventas, cant, aporte } } }
 // (ventas sin envío; aporte = ventas − material − packaging − comisión de MP).
 export function ventasPorConjunto({ state, desde, hasta, conjuntos }) {
   const out = Object.fromEntries(conjuntos.map((c) => [c.id, {}]))
@@ -545,11 +546,12 @@ export function ventasPorConjunto({ state, desde, hasta, conjuntos }) {
   const tablaMP = comisionesMP(state.settings)
   const modo = sinEtiquetaModo(state.settings)
   const ordersById = new Map((state.webOrders || []).map((o) => [o.id, o]))
-  // El conjunto de cada línea: el que más gastó.
-  const deLinea = {}
-  for (const c of [...conjuntos].sort((a, b) => b.spend - a.spend)) {
-    const l = lineOfAdName(c.name, c.campaign)
-    deLinea[l] ||= c.id
+  // El conjunto de cada línea en un día: el que más gastó ese día.
+  const conLinea = conjuntos.map((c) => ({ ...c, line: lineOfAdName(c.name, c.campaign) }))
+  const deLinea = (line, dia) => {
+    let mejor = null
+    for (const c of conLinea) if (c.line === line && (c.porDia?.[dia] || 0) > 0 && (!mejor || c.porDia[dia] > mejor.porDia[dia])) mejor = c
+    return mejor?.id || null
   }
   const grupos = new Map()
   for (const s of state.sales || []) {
@@ -573,7 +575,7 @@ export function ventasPorConjunto({ state, desde, hasta, conjuntos }) {
     if (!id) {
       let line = g.chapitas && !g.otros ? 'chapitas' : 'kits'
       if (etiquetado && /chapit/i.test(g.order.meta?.utm?.utm_campaign || '')) line = 'chapitas'
-      id = deLinea[line]
+      id = deLinea(line, g.date)
     }
     if (!id) continue
     const ventas = g.ventas.reduce((a, s) => a + num(s.qty) * num(s.unitPrice), 0)

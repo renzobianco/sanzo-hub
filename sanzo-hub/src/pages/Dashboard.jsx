@@ -186,7 +186,7 @@ export default function Dashboard({ navigate }) {
   const [conjunto, setConjunto] = useState('')
   const conjuntos = useMemo(() => {
     const todos = { ...(adsAntes.porConjunto || {}), ...(adsPer.porConjunto || {}) }
-    const lista = Object.entries(todos).map(([id, c]) => ({ id, name: c.name, campaign: c.campaign, spend: adsPer.porConjunto?.[id]?.spend || 0 }))
+    const lista = Object.entries(todos).map(([id, c]) => ({ id, name: c.name, campaign: c.campaign, spend: adsPer.porConjunto?.[id]?.spend || 0, porDia: { ...(adsAntes.porConjunto?.[id]?.porDia || {}), ...(adsPer.porConjunto?.[id]?.porDia || {}) } }))
     // Si dos conjuntos se llaman igual (en campañas distintas), se les agrega la campaña.
     const repetido = (n) => lista.filter((x) => x.name === n).length > 1
     return lista.map((c) => ({ ...c, label: repetido(c.name) ? `${c.name} (${c.campaign})` : c.name })).sort((a, b) => b.spend - a.spend)
