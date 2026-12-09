@@ -217,7 +217,7 @@ export default function Ventas() {
   const [periodo, setPeriodo] = useState(buscado ? 'todo' : '7d')
   // Lo mismo que muestra la lista de Rótulos: despachadas por correo que no se sacaron con la X (las impresas siguen hasta que las saques).
   const enListaFacil = (g) => g.despachada && !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && ((g.despachadaEl || '') >= haceDiasFacil(14) || (g.rotulo && !g.rotuloImpreso))
-  const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'listo' | 'seguimiento'
+  const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'terminadas' | 'listo' | 'seguimiento'
   const [filters, setFilters] = useState(() => (buscado ? { ...FILTROS_VACIOS, q: buscado } : FILTROS_VACIOS))
   const [masFiltros, setMasFiltros] = useState(false)
   const [abiertas, setAbiertas] = useState(() => new Set())
@@ -269,9 +269,13 @@ export default function Ventas() {
     return out
   }, [todasCompras])
   const sinAvisar = cuantosSinAvisar(todasCompras)
-  // Los que retiran en persona no pasan por Despachadas: de En proceso van directo a Seguimiento → Retiros.
-  const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? !g.despachada : despacho === 'listo' ? enListaFacil(g) : true))
-  const pendientes = comprasPeriodo.filter((g) => !g.despachada)
+  // El circuito: En proceso (hacerlas) → Terminadas (juntar varias y cargarlas en Fácil Uno) → Despachadas
+  // (rótulo + avisar al cliente) → Llegaron. Las que retiran pasan de En proceso a Listo p/ retirar (Seguimiento → Retiros).
+  const enProceso = (g) => !g.despachada && !g.terminadoEl
+  const terminada = (g) => !g.despachada && !!g.terminadoEl
+  const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? enProceso(g) : despacho === 'terminadas' ? terminada(g) : despacho === 'listo' ? enListaFacil(g) : true))
+  const pendientes = comprasPeriodo.filter(enProceso)
+  const terminadas = comprasPeriodo.filter(terminada)
   // Ya llegaron: marcadas Entregado (o retiradas en persona). En camino: despachadas que todavía no.
   const llegó = (g) => g.lineas.every((s) => s.status === 'Entregado') && (!g.destino?.retira || g.retiradoEl || (g.despachadaEl || '') < '2026-12-02')
   const llegaron = comprasPeriodo.filter((g) => g.despachada && llegó(g))
@@ -332,15 +336,15 @@ export default function Ventas() {
   // Con envío son tres pasos: En proceso → Terminado (el laburo está hecho) → Despachado (cuando sale de verdad).
   const setTerminada = (g, si) => {
     for (const s of g.lineas) updateSale(s.id, { terminadoAt: si ? todayISO() : '' })
-    if (si) notify('Trabajo terminado. Cuando salga, tocá Despachar.')
+    if (si) notify('Terminada: pasó a 2 Terminadas. Cuando haya varias, las cargás en Fácil Uno.')
   }
 
   const setDespachada = (g, si) => {
     const hoy = todayISO()
     const status = si ? (g.destino?.retira ? 'Entregado' : 'Enviado') : 'Pagado'
     for (const s of g.lineas) updateSale(s.id, { status, despachadoAt: si ? hoy : '', ...(si ? {} : { retiradoEl: '', terminadoAt: '' }) })
-    if (si && g.destino?.retira) notify('Listo para retirar: pasó a Seguimiento → Retiros para avisarle.')
-    else if (si && g.pedido) notify('Despachado. Subile el rótulo en Copiar en Fácil Uno.')
+    if (si && g.destino?.retira) notify('Listo para retirar: pasó a 3 Avisar → Retiros para avisarle.')
+    else if (si && g.pedido) notify('Despachado: pasó a Rótulos y a 3 Avisar.')
   }
 
   const onSave = (data, id) => {
@@ -390,9 +394,9 @@ export default function Ventas() {
       {/* En qué anda cada venta del período: cuántas hay, por despachar, en camino, para avisar y ya entregadas. */}
       <div className="grid grid-5 mb-16 ventas-stats">
         <Stat label="Ventas" value={fmtNum(nCompras)} sub={nombrePeriodo} onClick={() => setDespacho('')} />
-        <Stat label="En proceso" value={fmtNum(pendientes.length)} sub={pendientes.length ? (pendientes.some((g) => g.terminadoEl) ? `${pendientes.filter((g) => g.terminadoEl).length} terminadas, falta despachar` : 'Tocá para verlas') : 'Todo despachado'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
-        <Stat label="Copiar en Fácil Uno" value={fmtNum(porCopiar.length)} sub={porCopiar.length ? 'Para cargar e imprimir' : 'Nada pendiente'} onClick={() => setDespacho('listo')} />
-        <Stat label="Seguimiento" value={fmtNum(sinAvisar)} sub={sinAvisar ? 'Sin avisar al cliente' : 'Todos avisados'} tone={sinAvisar ? 'warn' : 'pos'} onClick={() => setDespacho('seguimiento')} />
+        <Stat label="1 · En proceso" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Por hacer' : 'Todo hecho'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
+        <Stat label="2 · Terminadas" value={fmtNum(terminadas.length)} sub={terminadas.length ? 'Listas para Fácil Uno' : 'Ninguna esperando'} tone={terminadas.length ? 'warn' : ''} onClick={() => setDespacho('terminadas')} />
+        <Stat label="3 · Avisar" value={fmtNum(sinAvisar)} sub={sinAvisar ? 'Sin avisar al cliente' : 'Todos avisados'} tone={sinAvisar ? 'warn' : 'pos'} onClick={() => setDespacho('seguimiento')} />
         <Stat label="Llegaron bien" value={fmtNum(llegaron.length)} sub="Entregadas o retiradas" tone={llegaron.length ? 'pos' : ''} />
       </div>
 
@@ -403,9 +407,10 @@ export default function Ventas() {
             onChange={setDespacho}
             options={[
               { value: '', label: 'Todas' },
-              { value: 'pendiente', label: `En proceso${pendientes.length ? ` (${pendientes.length})` : ''}` },
-              { value: 'listo', label: 'Copiar en Fácil Uno' },
-              { value: 'seguimiento', label: `Seguimiento${sinAvisar ? ` (${sinAvisar})` : ''}` },
+              { value: 'pendiente', label: `1 En proceso${pendientes.length ? ` (${pendientes.length})` : ''}` },
+              { value: 'terminadas', label: `2 Terminadas${terminadas.length ? ` (${terminadas.length})` : ''}` },
+              { value: 'listo', label: `Rótulos${porCopiar.length ? ` (${porCopiar.length})` : ''}` },
+              { value: 'seguimiento', label: `3 Avisar${sinAvisar ? ` (${sinAvisar})` : ''}` },
             ]}
           />
           <div className="search">
@@ -450,7 +455,7 @@ export default function Ventas() {
           <div className="banner ventas-banner">
             <IconShip />
             <span style={{ flex: 1 }}>
-              {fmtNum(compras.length)} {compras.length === 1 ? 'venta' : 'ventas'} por despachar {nombrePeriodo}. Para hacer las etiquetas: copialas y pegalas en Fácil Uno (Tu tienda → Importar → «Leer pegado»). Si son viejas y ya salieron, marcalas todas juntas.
+              {fmtNum(compras.length)} {compras.length === 1 ? 'venta' : 'ventas'} por hacer {nombrePeriodo}. Cuando termines una, tocá <b>En proceso</b> y pasa a <b>Terminadas</b> (las que retiran pasan a Listo p/ retirar). Si son viejas y ya salieron, marcalas todas como despachadas.
             </span>
             <button className="btn btn-ghost btn-sm" onClick={() => setMarcarTodas(true)}>
               <IconCheck /> Marcar todas como despachadas
@@ -460,11 +465,23 @@ export default function Ventas() {
                 <IconPrinter /> {armandoEtiquetas ? 'Armando…' : `Etiquetas de retiro (${retirosSinEtiqueta.length})`}
               </button>
             )}
+          </div>
+        )}
+
+        {despacho === 'terminadas' && compras.length > 0 && (
+          <div className="banner ventas-banner">
+            <IconShip />
+            <span style={{ flex: 1 }}>
+              {fmtNum(compras.length)} {compras.length === 1 ? 'terminada esperando' : 'terminadas esperando'} salir. <b>①</b> Copialas y cargalas en Fácil Uno. <b>②</b> Cuando ya las despachaste, marcalas todas juntas: pasan a Rótulos y a Avisar.
+            </span>
             {paraFacil.length > 0 && (
-              <button className="btn btn-primary btn-sm" onClick={() => { copiarFacil(); abrirFacil() }}>
+              <button className="btn btn-sm" onClick={() => { copiarFacil(); abrirFacil() }}>
                 {copiadoFacil ? <><IconCheck /> Copiado: pegalo en Fácil Uno</> : `Copiar ${paraFacil.length} y abrir Fácil Uno`}
               </button>
             )}
+            <button className="btn btn-primary btn-sm" onClick={() => setMarcarTodas(true)}>
+              <IconCheck /> Ya salieron: marcar {fmtNum(compras.length)} despachadas
+            </button>
           </div>
         )}
 
@@ -484,8 +501,8 @@ export default function Ventas() {
         ) : compras.length === 0 ? (
           <EmptyState
             compact
-            title={despacho === 'pendiente' ? 'Nada por despachar' : 'No hay ventas acá'}
-            text={despacho === 'pendiente' ? `Todo lo vendido ${nombrePeriodo} ya salió.` : 'Probá con otro período o limpiá los filtros.'}
+            title={despacho === 'pendiente' ? 'Nada por hacer' : despacho === 'terminadas' ? 'Ninguna terminada esperando' : 'No hay ventas acá'}
+            text={despacho === 'pendiente' ? `Todo lo vendido ${nombrePeriodo} ya está hecho.` : despacho === 'terminadas' ? 'En 1 En proceso, tocá el botón de cada venta cuando la termines.' : 'Probá con otro período o limpiá los filtros.'}
           />
         ) : (
           <div className="ventas-dias">
@@ -522,7 +539,7 @@ export default function Ventas() {
                     }}
                     productName={productName}
                     neto={desgloseCompra(g.lineas, g.pedido, ctxNeto)}
-                    verEnvio={despacho === 'pendiente'}
+                    verEnvio={despacho === 'pendiente' || despacho === 'terminadas'}
                     onEtiqueta={g.destino?.retira ? () => imprimirEtiquetas([g]) : null}
                   />
                 ))}
