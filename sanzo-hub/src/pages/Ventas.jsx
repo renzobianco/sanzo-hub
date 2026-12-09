@@ -269,8 +269,8 @@ export default function Ventas() {
     return out
   }, [todasCompras])
   const sinAvisar = cuantosSinAvisar(todasCompras)
-  // El circuito: En proceso (hacerlas) → Terminadas (juntar varias y cargarlas en Fácil Uno) → Despachadas
-  // (rótulo + avisar al cliente) → Llegaron. Las que retiran pasan de En proceso a Listo p/ retirar (Seguimiento → Retiros).
+  // El circuito: 1 Pendientes (hacerlas) → 2 En proceso (hechas: juntar varias y cargarlas en Fácil Uno) → 3 Rótulos
+  // → 4 Avisar al cliente → Llegaron. Las que retiran pasan de Pendientes a Listo p/ retirar (4 Avisar → Retiros).
   const enProceso = (g) => !g.despachada && !g.terminadoEl
   const terminada = (g) => !g.despachada && !!g.terminadoEl
   const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? enProceso(g) : despacho === 'terminadas' ? terminada(g) : despacho === 'listo' ? enListaFacil(g) : true))
@@ -333,10 +333,10 @@ export default function Ventas() {
     setArmandoEtiquetas(false)
   }
 
-  // Con envío son tres pasos: En proceso → Terminado (el laburo está hecho) → Despachado (cuando sale de verdad).
+  // Con envío son tres pasos: Pendiente → En proceso (el laburo está hecho, guarda terminadoAt) → Despachado (cuando sale de verdad).
   const setTerminada = (g, si) => {
     for (const s of g.lineas) updateSale(s.id, { terminadoAt: si ? todayISO() : '' })
-    if (si) notify('Terminada: pasó a 2 Terminadas. Cuando haya varias, las cargás en Fácil Uno.')
+    if (si) notify('Hecha: pasó a 2 En proceso. Cuando haya varias, las cargás en Fácil Uno.')
   }
 
   const setDespachada = (g, si) => {
@@ -394,8 +394,8 @@ export default function Ventas() {
       {/* En qué anda cada venta del período: cuántas hay, por despachar, en camino, para avisar y ya entregadas. */}
       <div className="grid grid-6 mb-16 ventas-stats">
         <Stat label="Ventas" value={fmtNum(nCompras)} sub={nombrePeriodo} onClick={() => setDespacho('')} />
-        <Stat paso={1} label="En proceso" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Por hacer' : 'Todo hecho'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
-        <Stat paso={2} label="Terminadas" value={fmtNum(terminadas.length)} sub={terminadas.length ? 'Listas para Fácil Uno' : 'Ninguna esperando'} tone={terminadas.length ? 'warn' : ''} onClick={() => setDespacho('terminadas')} />
+        <Stat paso={1} label="Pendientes" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Por hacer' : 'Todo hecho'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
+        <Stat paso={2} label="En proceso" value={fmtNum(terminadas.length)} sub={terminadas.length ? 'Hechas, para Fácil Uno' : 'Ninguna esperando'} tone={terminadas.length ? 'warn' : ''} onClick={() => setDespacho('terminadas')} />
         <Stat paso={3} label="Rótulos" value={fmtNum(porCopiar.length)} sub={porCopiar.length ? 'Para imprimir' : 'Nada pendiente'} tone={porCopiar.length ? 'warn' : ''} onClick={() => setDespacho('listo')} />
         <Stat paso={4} label="Avisar" value={fmtNum(sinAvisar)} sub={sinAvisar ? 'Sin avisar al cliente' : 'Todos avisados'} tone={sinAvisar ? 'warn' : 'pos'} onClick={() => setDespacho('seguimiento')} />
         <Stat paso={5} label="Llegaron bien" value={fmtNum(llegaron.length)} sub="Entregadas o retiradas" tone={llegaron.length ? 'pos' : ''} />
@@ -407,8 +407,8 @@ export default function Ventas() {
             value={despacho}
             onChange={setDespacho}
             options={[
-              { value: 'pendiente', label: <Paso n={1}>En proceso{pendientes.length ? ` (${pendientes.length})` : ''}</Paso> },
-              { value: 'terminadas', label: <Paso n={2}>Terminadas{terminadas.length ? ` (${terminadas.length})` : ''}</Paso> },
+              { value: 'pendiente', label: <Paso n={1}>Pendientes{pendientes.length ? ` (${pendientes.length})` : ''}</Paso> },
+              { value: 'terminadas', label: <Paso n={2}>En proceso{terminadas.length ? ` (${terminadas.length})` : ''}</Paso> },
               { value: 'listo', label: <Paso n={3}>Rótulos{porCopiar.length ? ` (${porCopiar.length})` : ''}</Paso> },
               { value: 'seguimiento', label: <Paso n={4}>Avisar{sinAvisar ? ` (${sinAvisar})` : ''}</Paso> },
               { value: '', label: 'Todas' },
@@ -456,7 +456,7 @@ export default function Ventas() {
           <div className="banner ventas-banner">
             <IconShip />
             <span style={{ flex: 1 }}>
-              {fmtNum(compras.length)} {compras.length === 1 ? 'venta' : 'ventas'} por hacer {nombrePeriodo}. Cuando termines una, tocá <b>En proceso</b> y pasa a <b>Terminadas</b> (las que retiran pasan a Listo p/ retirar). Si son viejas y ya salieron, marcalas todas como despachadas.
+              {fmtNum(compras.length)} {compras.length === 1 ? 'venta' : 'ventas'} por hacer {nombrePeriodo}. Cuando termines una, tocá <b>Pendiente</b> y pasa a <b>2 En proceso</b> (las que retiran pasan a Listo p/ retirar). Si son viejas y ya salieron, marcalas todas como despachadas.
             </span>
             <button className="btn btn-ghost btn-sm" onClick={() => setMarcarTodas(true)}>
               <IconCheck /> Marcar todas como despachadas
@@ -473,7 +473,7 @@ export default function Ventas() {
           <div className="banner ventas-banner">
             <IconShip />
             <span style={{ flex: 1 }}>
-              {fmtNum(compras.length)} {compras.length === 1 ? 'terminada esperando' : 'terminadas esperando'} salir. <b>①</b> Copialas y cargalas en Fácil Uno. <b>②</b> Cuando ya las despachaste, marcalas todas juntas: pasan a Rótulos y a Avisar.
+              {fmtNum(compras.length)} {compras.length === 1 ? 'hecha esperando' : 'hechas esperando'} salir. <b>①</b> Copialas y cargalas en Fácil Uno. <b>②</b> Cuando ya las despachaste, marcalas todas juntas: pasan a Rótulos y a Avisar.
             </span>
             {paraFacil.length > 0 && (
               <button className="btn btn-sm" onClick={() => { copiarFacil(); abrirFacil() }}>
@@ -502,8 +502,8 @@ export default function Ventas() {
         ) : compras.length === 0 ? (
           <EmptyState
             compact
-            title={despacho === 'pendiente' ? 'Nada por hacer' : despacho === 'terminadas' ? 'Ninguna terminada esperando' : 'No hay ventas acá'}
-            text={despacho === 'pendiente' ? `Todo lo vendido ${nombrePeriodo} ya está hecho.` : despacho === 'terminadas' ? 'En el paso 1 (En proceso), tocá el botón de cada venta cuando la termines.' : 'Probá con otro período o limpiá los filtros.'}
+            title={despacho === 'pendiente' ? 'Nada por hacer' : despacho === 'terminadas' ? 'Nada en proceso' : 'No hay ventas acá'}
+            text={despacho === 'pendiente' ? `Todo lo vendido ${nombrePeriodo} ya está hecho.` : despacho === 'terminadas' ? 'En 1 Pendientes, tocá el botón de cada venta cuando la termines.' : 'Probá con otro período o limpiá los filtros.'}
           />
         ) : (
           <div className="ventas-dias">
@@ -739,18 +739,18 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
       <div className="venta-acciones">
         {!g.despachada && !g.destino?.retira && g.terminadoEl ? (
           <div className="despacho-par">
-            <button className="despacho terminado" onClick={() => onDespachar(true)} title={`Terminada el ${fmtDate(g.terminadoEl)}. Tocá cuando ya salió.`}>
+            <button className="despacho terminado" onClick={() => onDespachar(true)} title={`Hecha el ${fmtDate(g.terminadoEl)}. Tocá cuando ya salió.`}>
               <IconShip /> Despachar
             </button>
             <button type="button" className="despacho-volver" onClick={() => onTerminar(false)} title="Si la marcaste sin querer">
-              ↩ volver a En proceso
+              ↩ volver a Pendientes
             </button>
           </div>
         ) : (
         <button
           className={`despacho ${g.despachada ? 'si' : 'no'}`}
           onClick={() => (g.despachada || g.destino?.retira ? onDespachar(!g.despachada) : onTerminar(true))}
-          title={g.despachada ? 'Tocá para volver a En proceso' : g.destino?.retira ? 'Tocá cuando ya está listo para retirar' : 'Tocá cuando el trabajo está terminado (después lo despachás)'}
+          title={g.despachada ? 'Tocá para volver a Pendientes' : g.destino?.retira ? 'Tocá cuando ya está listo para retirar' : 'Tocá cuando el trabajo está terminado (después lo despachás)'}
         >
           {g.despachada ? (
             <>
@@ -759,7 +759,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
             </>
           ) : (
             <>
-              <IconShip /> {g.destino?.retira ? 'Por preparar' : 'En proceso'}
+              <IconShip /> {g.destino?.retira ? 'Por preparar' : 'Pendiente'}
             </>
           )}
         </button>
