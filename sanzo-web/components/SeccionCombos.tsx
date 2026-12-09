@@ -74,10 +74,13 @@ export function SeccionCombos() {
   const suave = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
   // Arranca en Estilo (la vuelta del medio), sin animación. También al pasar de celu a compu.
+  // Con ?combo=<id> (lo pone /combos para los anuncios de chapitas) arranca en ese combo.
   useLayoutEffect(() => {
+    const pedido = combos.findIndex((c) => c.id === new URLSearchParams(window.location.search).get("combo"));
+    const inicio = N + Math.max(0, pedido);
     const el = pista.current;
-    if (el) el.scrollLeft = (N - corrido) * paso();
-    setPos(N);
+    if (el) el.scrollLeft = (inicio - corrido) * paso();
+    setPos(inicio);
   }, [corrido]);
 
   function irA(p: number) {

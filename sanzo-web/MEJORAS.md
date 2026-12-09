@@ -519,3 +519,8 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - Al tocarlo, la entrega pasa sola a "Retiro gratis en CABA"; si después elige envío por Correo, vuelve a Mercado Pago. El monto de la opción va sin envío.
 - Sigue sin ofrecerse si hay algo con parche personalizado (kits, combos). Las chapitas grabadas sí se pueden pagar en efectivo, con su 3x2 (Santino: "en chapitas nos lo podemos permitir").
 - Ficha y cartel de la chapita: recuadro "También en efectivo" debajo de la garantía (`efectivo.chapita` en data/products.ts).
+
+## 2026-12-09 — Anuncios de chapitas caen en Combo Manada (Renzo)
+
+- `/combos?combo=<id>` hace que el carrusel de combos arranque en ese combo (sin el parámetro sigue arrancando en Estilo).
+- Los anuncios de chapitas ya apuntan a `/combos` y no se editan (se perdería el aprendizaje en Meta): si el `utm_content` es de chapitas (`d-3x2`, `e-cu`, `chapitas-3x2`…), `/combos` agrega solo `combo=combo-manada`. Los demás (`carta`, `carrusel-bf`) siguen igual.
