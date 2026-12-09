@@ -407,11 +407,11 @@ export default function Ventas() {
             value={despacho}
             onChange={setDespacho}
             options={[
-              { value: '', label: 'Todas' },
               { value: 'pendiente', label: <Paso n={1}>En proceso{pendientes.length ? ` (${pendientes.length})` : ''}</Paso> },
               { value: 'terminadas', label: <Paso n={2}>Terminadas{terminadas.length ? ` (${terminadas.length})` : ''}</Paso> },
               { value: 'listo', label: <Paso n={3}>Rótulos{porCopiar.length ? ` (${porCopiar.length})` : ''}</Paso> },
               { value: 'seguimiento', label: <Paso n={4}>Avisar{sinAvisar ? ` (${sinAvisar})` : ''}</Paso> },
+              { value: '', label: 'Todas' },
             ]}
           />
           <div className="search">
