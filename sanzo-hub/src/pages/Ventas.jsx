@@ -152,6 +152,8 @@ function armarCompras(sales, webOrders, productName) {
         envio: envioDe(pedido, lineas),
         entrega: tipoEntrega(pedido, destino),
         despachada,
+        // Trabajo terminado (grabado y armado) pero todavía no salió: paso intermedio antes de Despachado.
+        terminadoEl: lineas.map((s) => s.terminadoAt).find(Boolean) || '',
         despachadaEl: despachada ? lineas.map((s) => s.despachadoAt).filter(Boolean).sort().pop() : '',
       }
     })
@@ -327,10 +329,16 @@ export default function Ventas() {
     setArmandoEtiquetas(false)
   }
 
+  // Con envío son tres pasos: En proceso → Terminado (el laburo está hecho) → Despachado (cuando sale de verdad).
+  const setTerminada = (g, si) => {
+    for (const s of g.lineas) updateSale(s.id, { terminadoAt: si ? todayISO() : '' })
+    if (si) notify('Trabajo terminado. Cuando salga, tocá Despachar.')
+  }
+
   const setDespachada = (g, si) => {
     const hoy = todayISO()
     const status = si ? (g.destino?.retira ? 'Entregado' : 'Enviado') : 'Pagado'
-    for (const s of g.lineas) updateSale(s.id, { status, despachadoAt: si ? hoy : '', ...(si ? {} : { retiradoEl: '' }) })
+    for (const s of g.lineas) updateSale(s.id, { status, despachadoAt: si ? hoy : '', ...(si ? {} : { retiradoEl: '', terminadoAt: '' }) })
     if (si && g.destino?.retira) notify('Listo para retirar: pasó a Seguimiento → Retiros para avisarle.')
     else if (si && g.pedido) notify('Despachado. Subile el rótulo en Copiar en Fácil Uno.')
   }
@@ -382,7 +390,7 @@ export default function Ventas() {
       {/* En qué anda cada venta del período: cuántas hay, por despachar, en camino, para avisar y ya entregadas. */}
       <div className="grid grid-5 mb-16 ventas-stats">
         <Stat label="Ventas" value={fmtNum(nCompras)} sub={nombrePeriodo} onClick={() => setDespacho('')} />
-        <Stat label="En proceso" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Tocá para verlas' : 'Todo despachado'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
+        <Stat label="En proceso" value={fmtNum(pendientes.length)} sub={pendientes.length ? (pendientes.some((g) => g.terminadoEl) ? `${pendientes.filter((g) => g.terminadoEl).length} terminadas, falta despachar` : 'Tocá para verlas') : 'Todo despachado'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
         <Stat label="Copiar en Fácil Uno" value={fmtNum(porCopiar.length)} sub={porCopiar.length ? 'Para cargar e imprimir' : 'Nada pendiente'} onClick={() => setDespacho('listo')} />
         <Stat label="Seguimiento" value={fmtNum(sinAvisar)} sub={sinAvisar ? 'Sin avisar al cliente' : 'Todos avisados'} tone={sinAvisar ? 'warn' : 'pos'} onClick={() => setDespacho('seguimiento')} />
         <Stat label="Llegaron bien" value={fmtNum(llegaron.length)} sub="Entregadas o retiradas" tone={llegaron.length ? 'pos' : ''} />
@@ -497,6 +505,7 @@ export default function Ventas() {
                     abierta={abiertas.has(g.key)}
                     onToggle={() => toggleAbierta(g.key)}
                     onDespachar={(si) => setDespachada(g, si)}
+                    onTerminar={(si) => setTerminada(g, si)}
                     onSeguimiento={(patch) => updateSale(g.lineas[0].id, patch)}
                     onOrigen={(v) => {
                       g.lineas.forEach((s) => updateSale(s.id, { origen: v }))
@@ -586,7 +595,7 @@ function tipoEntrega(pedido, destino) {
   return pedido.cliente?.entrega === 'sucursal' ? 'sucursal' : 'domicilio'
 }
 
-function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, productName, neto, verEnvio, onEtiqueta }) {
+function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, productName, neto, verEnvio, onEtiqueta }) {
   const [editandoNota, setEditandoNota] = useState(false)
   const [textoNota, setTextoNota] = useState('')
   const recorrido = g.pedido ? recorridoDe(g.pedido) : null
@@ -710,10 +719,20 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
       </div>
 
       <div className="venta-acciones">
+        {!g.despachada && !g.destino?.retira && g.terminadoEl ? (
+          <div className="despacho-par">
+            <button className="despacho terminado" onClick={() => onTerminar(false)} title={`Terminado el ${fmtDate(g.terminadoEl)}. Tocá para volver a En proceso`}>
+              <IconCheck /> Terminado
+            </button>
+            <button className="despacho no" onClick={() => onDespachar(true)} title="Tocá cuando ya salió">
+              <IconShip /> Despachar
+            </button>
+          </div>
+        ) : (
         <button
           className={`despacho ${g.despachada ? 'si' : 'no'}`}
-          onClick={() => onDespachar(!g.despachada)}
-          title={g.despachada ? 'Tocá para volver a En proceso' : 'Tocá cuando ya salió'}
+          onClick={() => (g.despachada || g.destino?.retira ? onDespachar(!g.despachada) : onTerminar(true))}
+          title={g.despachada ? 'Tocá para volver a En proceso' : g.destino?.retira ? 'Tocá cuando ya está listo para retirar' : 'Tocá cuando el trabajo está terminado (después lo despachás)'}
         >
           {g.despachada ? (
             <>
@@ -726,6 +745,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onOrigen, onNota, onSeguimi
             </>
           )}
         </button>
+        )}
         {/* Sin despachar hace más de 2 días: en rojo para que no se olvide. */}
         {!g.despachada && diasDesde(g.date) > 2 && (
           <div className="atrasada" title="Hace más de 2 días que entró y todavía no salió">
