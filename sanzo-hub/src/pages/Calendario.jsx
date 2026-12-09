@@ -30,6 +30,8 @@ import { bufferReady, getStoredChannels, channelForNetwork, scheduleChannelPost,
 import { uploadContentMedia, deleteContentMedia } from '../lib/supabase.js'
 import InstagramPreviewPanel from '../components/ui/InstagramPreview.jsx'
 import PostPerformance from '../components/ui/PostPerformance.jsx'
+import { armarCompras } from './Ventas.jsx'
+import { retirosPendientes, RetiroPill, RetirosSinFecha, RetiroModal } from '../components/RetirosCalendario.jsx'
 
 const FORMAT_ICONS = { Reel: IconReel, Historia: IconStory, Carrusel: IconCarousel, Foto: IconCamera }
 const networkLabel = (key) => NETWORKS.find((n) => n.key === key)?.label || key
@@ -145,7 +147,7 @@ function useBufferScheduling({ updateItem, notify, navigate }) {
 }
 
 export default function Calendario({ navigate }) {
-  const { state, addItem, updateItem, removeItem, notify, updateSettings } = useApp()
+  const { state, addItem, updateItem, removeItem, notify, updateSettings, updateSale } = useApp()
   const { contentPosts, settings } = state
   const pillars = settings.contentPillars || []
   const cadence = settings.contentCadence || {}
@@ -161,6 +163,18 @@ export default function Calendario({ navigate }) {
   const [bufferConfirm, setBufferConfirm] = useState(null)
   const [filters, setFilters] = useState({ q: '', status: '', format: '', responsible: '' })
   const [preview, setPreview] = useState(null)
+  // Qué se ve en el calendario: todo, solo el contenido o solo los retiros.
+  const [ver, setVer] = useState('todo')
+  const [retiroAbierto, setRetiroAbierto] = useState(null)
+  const productName = (id) => state.products.find((p) => p.id === id)?.name || id
+  const retiros = useMemo(() => retirosPendientes(armarCompras(state.sales, state.webOrders || [], productName)), [state.sales, state.webOrders, state.products]) // eslint-disable-line react-hooks/exhaustive-deps
+  const retirosConDia = retiros.filter((g) => g.retiroFecha)
+  const retirosSinDia = retiros.filter((g) => !g.retiroFecha)
+  const guardarRetiro = (patch, aviso) => {
+    updateSale(retiroAbierto.lineas[0].id, patch)
+    notify(aviso)
+    setRetiroAbierto(null)
+  }
 
   const grid = useMemo(() => monthGrid(month), [month])
   const streak = useMemo(() => contentStreak(contentPosts, today), [contentPosts, today])
@@ -275,6 +289,19 @@ export default function Calendario({ navigate }) {
         </button>
       </PageHeader>
 
+      <div className="row mb-16" style={{ gap: 10, flexWrap: 'wrap' }}>
+        <Segmented
+          value={ver}
+          onChange={setVer}
+          options={[
+            { value: 'todo', label: 'Todo' },
+            { value: 'contenido', label: 'Contenido' },
+            { value: 'retiros', label: `🛍️ Retiros${retiros.length ? ` (${retiros.length})` : ''}` },
+          ]}
+        />
+      </div>
+      {ver !== 'contenido' && <RetirosSinFecha lista={retirosSinDia} onOpen={setRetiroAbierto} />}
+
       <WeekAlert coverage={coverage} />
       <AvisoRepetidos grupos={repetidos} onOpen={setDetail} />
 
@@ -295,7 +322,7 @@ export default function Calendario({ navigate }) {
           />
         </div>
       ) : view === 'calendar' ? (
-        <CalendarView grid={grid} month={month} setMonth={setMonth} today={today} posts={contentPosts} onOpenDay={openNewFor} onOpenPost={setDetail} />
+        <CalendarView grid={grid} month={month} setMonth={setMonth} today={today} posts={ver === 'retiros' ? [] : contentPosts} retiros={ver === 'contenido' ? [] : retirosConDia} onOpenRetiro={setRetiroAbierto} onOpenDay={openNewFor} onOpenPost={setDetail} />
       ) : (
         <ListView
           posts={filteredList}
@@ -405,6 +432,8 @@ export default function Calendario({ navigate }) {
       {buf.weekResults && <WeekResultsModal results={buf.weekResults} onClose={() => buf.setWeekResults(null)} />}
 
       {preview && <InstagramPreviewPanel post={preview} onClose={() => setPreview(null)} />}
+
+      {retiroAbierto && <RetiroModal key={retiroAbierto.key} g={retiroAbierto} onClose={() => setRetiroAbierto(null)} onGuardar={guardarRetiro} />}
     </div>
   )
 }
@@ -556,7 +585,7 @@ function DayPill({ post, onOpen }) {
 
 const WEEK_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
-function CalendarView({ grid, month, setMonth, today, posts, onOpenDay, onOpenPost }) {
+function CalendarView({ grid, month, setMonth, today, posts, retiros = [], onOpenRetiro, onOpenDay, onOpenPost }) {
   const byDate = useMemo(() => {
     const map = new Map()
     for (const p of posts) {
@@ -566,6 +595,15 @@ function CalendarView({ grid, month, setMonth, today, posts, onOpenDay, onOpenPo
     for (const arr of map.values()) arr.sort((a, b) => (a.time || '').localeCompare(b.time || ''))
     return map
   }, [posts])
+  const retirosDe = useMemo(() => {
+    const map = new Map()
+    for (const g of retiros) {
+      if (!map.has(g.retiroFecha)) map.set(g.retiroFecha, [])
+      map.get(g.retiroFecha).push(g)
+    }
+    for (const arr of map.values()) arr.sort((a, b) => (a.retiroHora || '99').localeCompare(b.retiroHora || '99'))
+    return map
+  }, [retiros])
 
   return (
     <div className="card">
@@ -601,6 +639,9 @@ function CalendarView({ grid, month, setMonth, today, posts, onOpenDay, onOpenPo
           return (
             <button key={date} type="button" className={`cal-day ${inMonth ? '' : 'out'} ${isToday ? 'today' : ''}`} onClick={() => onOpenDay(date)}>
               <span className="num">{dayNum}</span>
+              {(retirosDe.get(date) || []).map((g) => (
+                <RetiroPill key={g.key} g={g} onOpen={onOpenRetiro} />
+              ))}
               {shown.map((p) => (
                 <DayPill key={p.id} post={p} onOpen={onOpenPost} />
               ))}
@@ -633,8 +674,11 @@ function CalendarView({ grid, month, setMonth, today, posts, onOpenDay, onOpenPo
                     <IconPlus />
                   </button>
                 </div>
-                {dayPosts.length > 0 && (
+                {(dayPosts.length > 0 || retirosDe.has(date)) && (
                   <div className="agenda-posts">
+                    {(retirosDe.get(date) || []).map((g) => (
+                      <RetiroPill key={g.key} g={g} onOpen={onOpenRetiro} />
+                    ))}
                     {dayPosts.map((p) => (
                       <DayPill key={p.id} post={p} onOpen={onOpenPost} />
                     ))}

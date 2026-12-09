@@ -83,7 +83,7 @@ const horaDe = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-AR', { hour:
 // (misma regla que el conteo de ventas: un combo = 1, 1 por persona por día).
 const haceDiasFacil = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
 
-function armarCompras(sales, webOrders, productName) {
+export function armarCompras(sales, webOrders, productName) {
   const pedidos = new Map(webOrders.map((o) => [o.id, o]))
   const map = new Map()
   for (const s of sales) {
@@ -142,6 +142,9 @@ function armarCompras(sales, webOrders, productName) {
         avisadoWa: lineas.map((s) => s.avisadoWa).find(Boolean) || '',
         avisadoRetiro: lineas.map((s) => s.avisadoRetiro).find(Boolean) || '',
         retiradoEl: lineas.map((s) => s.retiradoEl).find(Boolean) || '',
+        // Día y hora en que pasa a retirar (lo arreglan por chat y se pone en el Calendario).
+        retiroFecha: lineas.map((s) => s.retiroFecha).find(Boolean) || '',
+        retiroHora: lineas.map((s) => s.retiroHora).find(Boolean) || '',
         recordadoRetiro: lineas.map((s) => s.recordadoRetiro).find(Boolean) || '',
         etiquetaRetiro: lineas.map((s) => s.etiquetaRetiro).find(Boolean) || '',
         pedidoFotoAt: lineas.map((s) => s.pedidoFotoAt).find(Boolean) || '',
