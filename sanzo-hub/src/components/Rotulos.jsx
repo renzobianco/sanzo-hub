@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { IconCheck, IconUpload, IconX, IconEye } from './ui/Icons.jsx'
 import { fmtDate, todayISO } from '../utils/format.js'
-import { textoPedido } from '../lib/etiquetaRetiro.js'
-import { listarRotulos, subirRotulo, bajarRotulo, borrarRotulos, leerSeguimiento, PENDIENTES } from '../lib/rotulos.js'
+import { listarRotulos, subirRotulo, bajarRotulo, borrarRotulos, unirPdfs, leerSeguimiento, PENDIENTES } from '../lib/rotulos.js'
 
-// El PDF para imprimir sale siempre armado para la impresora térmica (48 mm): rótulo recortado, sin SKU y con
-// "Qué lleva". Antes había un selector con "Tamaño original", que quedaba guardado en cada celu/compu y a veces
-// salía la hoja entera achicada, con los códigos de barras finitos (el Correo los rechazaba). Renzo, 2026-12-09.
+// El PDF para imprimir es siempre el rótulo tal cual viene de Fácil Uno (solo se le saca la hoja de resumen).
+// La versión "térmica" (recortada, con "Qué lleva" abajo) salía más larga y la app de la impresora la achicaba
+// para que entre: los códigos de barras quedaban finitos y el Correo los rechazaba. Renzo, 2026-12-09.
 
 const DIAS_PARA_ATRAS = 14 // despachados más viejos que esto no aparecen (salvo que tengan un PDF sin imprimir)
 
@@ -85,8 +84,7 @@ export default function Rotulos({ compras, onCambio }) {
     try {
       const blobs = await Promise.all(cuales.map((g) => bajarRotulo(g.rotulo)))
       // Le saca la hoja de resumen de Fácil Uno (también con uno solo).
-      const { pdfTermica } = await import('../lib/termica.js')
-      const pdf = new Blob([await pdfTermica(blobs.map((pdf, i) => ({ pdf, pedido: textoPedido(cuales[i]) })))], { type: 'application/pdf' })
+      const pdf = await unirPdfs(blobs)
       const url = URL.createObjectURL(pdf)
       if (ventana) ventana.location.href = url
       else window.location.href = url
