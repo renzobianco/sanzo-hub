@@ -27,6 +27,7 @@ import {
   type Personalizacion,
 } from "@/lib/personalizacion";
 import { IconoCerrar } from "../Iconos";
+import { useCarrito } from "../carrito/CarritoProvider";
 import { MiniForma, Parche, ParcheSolo, precargarPiezas, VistaPieza, type DisenoParche } from "./Vista";
 import { PadEscritura } from "./PadEscritura";
 import { Visor360 } from "./Visor360";
@@ -267,6 +268,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
   const piezas = piezasPersonalizables(producto);
   const max = medidaMaxima(piezas);
   const { minCm, inicial } = config.medidas;
+  const { lineas } = useCarrito();
 
   // Un diseño común (el de todas las piezas) y, si alguna pieza lo pide, su diseño propio. Pasar una pieza a
   // "igual al resto" no borra su diseño propio: queda guardado por si vuelve. Cada pieza puede ir sin parche.
@@ -297,6 +299,33 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
   const propio = !!propios[piezaEdit];
   const { forma, formaOtra, material, color, ancho, alto, modo, nombre, conTelefono, telefono, fuente, vistaImagen, imagenUrl, subida } = actual;
   const activa = activas[piezaEdit] !== false;
+
+  // "Usar el mismo parche": si ya personalizó otra cosa del carrito, se copia con un toque (mismo nombre,
+  // teléfono, letra, forma y color) en vez de escribir todo de nuevo. Pedido de Santino (2026-12-09).
+  const yaUsados = (() => {
+    const vistos = new Set<string>();
+    const out: { de: string; diseno: DisenoPieza }[] = [];
+    for (const l of lineas) {
+      const p = l.personalizacion;
+      if (!p) continue;
+      const base = p.piezas ? Object.values(p.piezas).find(Boolean) : (({ piezas: _p, posiciones: _pos, ...r }) => r)(p);
+      if (!base || (!base.nombre && !base.imagenUrl)) continue;
+      const clave = clavePersonalizacion(base);
+      if (vistos.has(clave)) continue;
+      vistos.add(clave);
+      out.push({ de: getProducto(l.productoId)?.nombre ?? "otro producto", diseno: base });
+    }
+    return out.slice(0, 3);
+  })();
+  const sinEscribir = !comun.nombre.trim() && !comun.imagenUrl && !propio;
+  function usarMismo(d: DisenoPieza) {
+    const nuevo = disenoDesde(d);
+    // La medida no puede pasar de lo que entra en esta pieza.
+    nuevo.ancho = Math.min(nuevo.ancho, max.ancho);
+    nuevo.alto = Math.min(nuevo.alto, max.alto);
+    setComun(nuevo);
+    setErrores({});
+  }
 
   /** Cambia el diseño de la pieza: el común (si va igual al resto) o el suyo propio. */
   function cambiar(cambio: Partial<Diseno>, pz = piezaEdit) {
@@ -846,6 +875,25 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
               )}
               {PASOS[paso] === "Qué grabamos" && (
                 <>
+                {sinEscribir && yaUsados.length > 0 && activa && (
+                  <div className="mb-5 space-y-2">
+                    {yaUsados.map((u) => (
+                      <button
+                        key={clavePersonalizacion(u.diseno)}
+                        type="button"
+                        onClick={() => usarMismo(u.diseno)}
+                        className="flex w-full items-center gap-3 rounded-2xl border border-marron/40 bg-lino/60 p-3 text-left transition-colors hover:border-marron"
+                      >
+                        <ParcheSolo diseno={disenoDe(u.diseno)} className="h-10 w-16 shrink-0" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13px] text-tinta">Usar el mismo parche de tu {u.de.toLowerCase()}</span>
+                          <span className="block truncate text-[11px] text-tinta/60">{[u.diseno.modo === "imagen" ? "Su imagen" : u.diseno.nombre, u.diseno.telefono].filter(Boolean).join(" · ")}</span>
+                        </span>
+                        <span className="shrink-0 text-[11px] uppercase tracking-[0.12em] text-marron underline underline-offset-4">Usar</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <fieldset>
                   <legend className="eyebrow mb-3">¿Qué grabamos?</legend>
                   {/* Control segmentado: la píldora se desliza a la opción elegida. */}
