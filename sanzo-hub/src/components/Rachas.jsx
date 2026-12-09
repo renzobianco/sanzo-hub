@@ -29,7 +29,6 @@ export default function Rachas({ tint }) {
 
 const MINI = [
   { key: 'dias', color: 'verde', nombre: 'Días seguidos con al menos una venta', unidad: ['día', 'días'] },
-  { key: 'ventas', color: 'azul', nombre: 'Semanas seguidas con al menos una venta', unidad: ['semana', 'semanas'] },
   { key: 'contenido', color: 'naranja', nombre: 'Semanas seguidas publicando', unidad: ['semana', 'semanas'] },
 ]
 
@@ -43,7 +42,8 @@ function Llama({ n, color, apagada }) {
   )
 }
 
-/** Encabezado del Inicio: tres fueguitos sin texto. Verde = días seguidos con venta, azul = semanas seguidas con venta, naranja = semanas publicando. */
+/** Encabezado del Inicio: dos fueguitos sin texto. Verde = días seguidos con venta, naranja = semanas publicando.
+ * El azul (semanas seguidas con venta) se sacó a pedido de Santino (2026-12-09). */
 export function RachasChips() {
   const { state } = useApp()
   const today = todayISO()
