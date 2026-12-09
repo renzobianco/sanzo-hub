@@ -343,8 +343,8 @@ export default function Ventas() {
     const hoy = todayISO()
     const status = si ? (g.destino?.retira ? 'Entregado' : 'Enviado') : 'Pagado'
     for (const s of g.lineas) updateSale(s.id, { status, despachadoAt: si ? hoy : '', ...(si ? {} : { retiradoEl: '', terminadoAt: '' }) })
-    if (si && g.destino?.retira) notify('Listo para retirar: pasó a 3 Avisar → Retiros para avisarle.')
-    else if (si && g.pedido) notify('Despachado: pasó a Rótulos y a 3 Avisar.')
+    if (si && g.destino?.retira) notify('Listo para retirar: pasó a 4 Avisar → Retiros para avisarle.')
+    else if (si && g.pedido) notify('Despachado: pasó a 3 Rótulos y a 4 Avisar.')
   }
 
   const onSave = (data, id) => {
@@ -392,12 +392,13 @@ export default function Ventas() {
       </div>
 
       {/* En qué anda cada venta del período: cuántas hay, por despachar, en camino, para avisar y ya entregadas. */}
-      <div className="grid grid-5 mb-16 ventas-stats">
+      <div className="grid grid-6 mb-16 ventas-stats">
         <Stat label="Ventas" value={fmtNum(nCompras)} sub={nombrePeriodo} onClick={() => setDespacho('')} />
-        <Stat label="1 · En proceso" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Por hacer' : 'Todo hecho'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
-        <Stat label="2 · Terminadas" value={fmtNum(terminadas.length)} sub={terminadas.length ? 'Listas para Fácil Uno' : 'Ninguna esperando'} tone={terminadas.length ? 'warn' : ''} onClick={() => setDespacho('terminadas')} />
-        <Stat label="3 · Avisar" value={fmtNum(sinAvisar)} sub={sinAvisar ? 'Sin avisar al cliente' : 'Todos avisados'} tone={sinAvisar ? 'warn' : 'pos'} onClick={() => setDespacho('seguimiento')} />
-        <Stat label="Llegaron bien" value={fmtNum(llegaron.length)} sub="Entregadas o retiradas" tone={llegaron.length ? 'pos' : ''} />
+        <Stat paso={1} label="En proceso" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Por hacer' : 'Todo hecho'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
+        <Stat paso={2} label="Terminadas" value={fmtNum(terminadas.length)} sub={terminadas.length ? 'Listas para Fácil Uno' : 'Ninguna esperando'} tone={terminadas.length ? 'warn' : ''} onClick={() => setDespacho('terminadas')} />
+        <Stat paso={3} label="Rótulos" value={fmtNum(porCopiar.length)} sub={porCopiar.length ? 'Para imprimir' : 'Nada pendiente'} tone={porCopiar.length ? 'warn' : ''} onClick={() => setDespacho('listo')} />
+        <Stat paso={4} label="Avisar" value={fmtNum(sinAvisar)} sub={sinAvisar ? 'Sin avisar al cliente' : 'Todos avisados'} tone={sinAvisar ? 'warn' : 'pos'} onClick={() => setDespacho('seguimiento')} />
+        <Stat paso={5} label="Llegaron bien" value={fmtNum(llegaron.length)} sub="Entregadas o retiradas" tone={llegaron.length ? 'pos' : ''} />
       </div>
 
       <div className="card">
@@ -407,10 +408,10 @@ export default function Ventas() {
             onChange={setDespacho}
             options={[
               { value: '', label: 'Todas' },
-              { value: 'pendiente', label: `1 En proceso${pendientes.length ? ` (${pendientes.length})` : ''}` },
-              { value: 'terminadas', label: `2 Terminadas${terminadas.length ? ` (${terminadas.length})` : ''}` },
-              { value: 'listo', label: `Rótulos${porCopiar.length ? ` (${porCopiar.length})` : ''}` },
-              { value: 'seguimiento', label: `3 Avisar${sinAvisar ? ` (${sinAvisar})` : ''}` },
+              { value: 'pendiente', label: <Paso n={1}>En proceso{pendientes.length ? ` (${pendientes.length})` : ''}</Paso> },
+              { value: 'terminadas', label: <Paso n={2}>Terminadas{terminadas.length ? ` (${terminadas.length})` : ''}</Paso> },
+              { value: 'listo', label: <Paso n={3}>Rótulos{porCopiar.length ? ` (${porCopiar.length})` : ''}</Paso> },
+              { value: 'seguimiento', label: <Paso n={4}>Avisar{sinAvisar ? ` (${sinAvisar})` : ''}</Paso> },
             ]}
           />
           <div className="search">
@@ -502,7 +503,7 @@ export default function Ventas() {
           <EmptyState
             compact
             title={despacho === 'pendiente' ? 'Nada por hacer' : despacho === 'terminadas' ? 'Ninguna terminada esperando' : 'No hay ventas acá'}
-            text={despacho === 'pendiente' ? `Todo lo vendido ${nombrePeriodo} ya está hecho.` : despacho === 'terminadas' ? 'En 1 En proceso, tocá el botón de cada venta cuando la termines.' : 'Probá con otro período o limpiá los filtros.'}
+            text={despacho === 'pendiente' ? `Todo lo vendido ${nombrePeriodo} ya está hecho.` : despacho === 'terminadas' ? 'En el paso 1 (En proceso), tocá el botón de cada venta cuando la termines.' : 'Probá con otro período o limpiá los filtros.'}
           />
         ) : (
           <div className="ventas-dias">
@@ -990,10 +991,21 @@ function DatosEnvio({ pedido, g }) {
   )
 }
 
-function Stat({ label, value, sub, tone = '', onClick }) {
+// Los pasos del circuito, con un color que va de "falta" (naranja) a "listo" (verde).
+const PASOS = { 1: '#e2763a', 2: '#e3a235', 3: '#bfae2f', 4: '#7fae45', 5: '#3d8f52' }
+function Paso({ n, children }) {
   return (
-    <div className={`card ${onClick ? 'hoverable' : ''}`} style={{ padding: '16px 18px', cursor: onClick ? 'pointer' : undefined }} onClick={onClick}>
-      <div className="kpi-label">{label}</div>
+    <span className="paso-tab">
+      <span className="paso-num" style={{ background: PASOS[n] }}>{n}</span>
+      {children}
+    </span>
+  )
+}
+
+function Stat({ label, value, sub, tone = '', onClick, paso }) {
+  return (
+    <div className={`card ${onClick ? 'hoverable' : ''} ${paso ? 'stat-paso' : ''}`} style={{ padding: '16px 18px', cursor: onClick ? 'pointer' : undefined, ...(paso ? { '--paso': PASOS[paso] } : {}) }} onClick={onClick}>
+      <div className="kpi-label">{paso ? <Paso n={paso}>{label}</Paso> : label}</div>
       <div className={`kpi-value sm ${tone}`} style={{ marginTop: 6 }}>
         {value}
       </div>

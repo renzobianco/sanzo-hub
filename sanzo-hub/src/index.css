@@ -7196,3 +7196,11 @@ h2 { letter-spacing: -0.015em; }
 .despacho.terminado { background: #dfe9f7; color: #2c5288; border-color: #b9cdea; }
 .despacho.terminado:hover { border-color: #2c5288; }
 :root[data-theme='dark'] .despacho.terminado { color: #1d3a63; }
+
+/* Ventas: pasos del circuito numerados, con color creciente (naranja → verde). */
+.grid.grid-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .grid.grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .grid.grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.paso-tab { display: inline-flex; align-items: center; gap: 6px; }
+.paso-num { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; flex: none; }
+.stat-paso { border-top: 3px solid var(--paso); }
