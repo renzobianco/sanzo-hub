@@ -739,11 +739,11 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
       <div className="venta-acciones">
         {!g.despachada && !g.destino?.retira && g.terminadoEl ? (
           <div className="despacho-par">
-            <button className="despacho terminado" onClick={() => onTerminar(false)} title={`Terminado el ${fmtDate(g.terminadoEl)}. Tocá para volver a En proceso`}>
-              <IconCheck /> Terminado
-            </button>
-            <button className="despacho no" onClick={() => onDespachar(true)} title="Tocá cuando ya salió">
+            <button className="despacho terminado" onClick={() => onDespachar(true)} title={`Terminada el ${fmtDate(g.terminadoEl)}. Tocá cuando ya salió.`}>
               <IconShip /> Despachar
+            </button>
+            <button type="button" className="despacho-volver" onClick={() => onTerminar(false)} title="Si la marcaste sin querer">
+              ↩ volver a En proceso
             </button>
           </div>
         ) : (

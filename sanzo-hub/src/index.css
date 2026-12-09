@@ -7204,3 +7204,5 @@ h2 { letter-spacing: -0.015em; }
 .paso-tab { display: inline-flex; align-items: center; gap: 6px; }
 .paso-num { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; flex: none; }
 .stat-paso { border-top: 3px solid var(--paso); }
+.despacho-volver { background: none; border: 0; padding: 0 4px; font: inherit; font-size: 11.5px; color: var(--muted, #8a7f74); cursor: pointer; text-decoration: underline; }
+.despacho-volver:hover { color: var(--ink); }
