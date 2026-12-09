@@ -1,3 +1,5 @@
+// Primero de todo: en el localhost, el modo prueba bloquea lo que guarda o manda algo.
+import './lib/modoPrueba.js'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'

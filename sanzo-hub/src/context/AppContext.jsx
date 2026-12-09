@@ -6,6 +6,7 @@ import { supabase, supabaseReady, TABLES, COLLECTION_TABLES, PRODUCTS_TABLE, STA
 import { BrandMark } from '../components/ui/Icons.jsx'
 import { fetchDolarQuotes, loadLastKnownDolar, DOLAR_CACHE_MS } from '../services/dolar.js'
 import { avisarCompraAMeta } from '../lib/metaCompras.js'
+import { modoPrueba } from '../lib/modoPrueba.js'
 
 const AppContext = createContext(null)
 
@@ -18,7 +19,8 @@ function applyStockLocal(products, ops) {
 }
 
 // Caché local: arranque instantáneo + resguardo si Supabase no responde. NO es la fuente de verdad.
-const CACHE_KEY = 'sanzo_hub_cache_v2'
+// En modo prueba (localhost) la caché va aparte, para que lo tocado en la prueba no quede guardado.
+const CACHE_KEY = modoPrueba ? 'sanzo_hub_cache_prueba' : 'sanzo_hub_cache_v2'
 const USER_KEY = 'sanzo_hub_user'
 
 function loadCache() {
