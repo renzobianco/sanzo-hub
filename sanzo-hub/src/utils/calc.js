@@ -200,7 +200,10 @@ export function grossProfit(sales, products, rate) {
 // ---------- Recupero de inversión ----------
 // Todo en dólares, para que la plata de hace meses y la de hoy se comparen a valor presente (pedido de Santino, 5 dic 2026):
 // - Invertido: lo que se pagó en Mercadería y Flete y aduana (USD tal cual, pesos al dólar de ese día). Si no hay, la inversión inicial.
-// - Recuperado: lo que dejó cada venta (precio al dólar del día de la venta, menos el costo en USD del producto).
+// - Recuperado: la plata que volvió a la caja. Lo facturado (sin envío) menos lo que se fue en otra cosa que no es
+//   la mercadería: comisión de MP/ML, packaging, gastos que no son stock y publicidad de Meta. El costo de lo vendido
+//   NO se resta: esa plata es justamente la inversión (antes se restaba y contaba dos veces; Santino, 9 dic 2026).
+//   Cada monto va al dólar de su día. Sin `adsPorDia` (gasto de Meta por día) la publicidad no se descuenta.
 // Los pesos que se muestran son esos dólares al dólar de hoy.
 export function inversionUSD(state) {
   const { expenses = [], settings } = state
@@ -213,15 +216,32 @@ export function gananciaVentaUSD(s, products, settings) {
   const byId = new Map(products.map((p) => [p.id, p]))
   return num(s.qty) * ((r > 0 ? num(s.unitPrice) / r : 0) - costoUSDEn(byId.get(s.productId), s.date, products))
 }
-export function recovery(state) {
-  const { sales, products, settings } = state
+export function recovery(state, { adsPorDia = null, comisionDe = null } = {}) {
+  const { sales, settings, expenses = [], webOrders = [] } = state
   const rate = num(settings.exchangeRate)
   const investmentUSD = inversionUSD(state)
   const investmentARS = investmentUSD * rate
-  const recoveredUSD = sales.reduce((a, s) => a + gananciaVentaUSD(s, products, settings), 0)
+  const usd = (ars, date) => {
+    const r = rateAt(settings, date) || rate
+    return r > 0 ? ars / r : 0
+  }
+  const pack = packagingPerLine(settings)
+  const ventasUSD = sales.reduce((a, s) => a + usd(saleRevenue(s), s.date), 0)
+  const packagingUSD = sales.reduce((a, s) => a + usd(num(s.qty) * num(pack[lineOfProduct(s.productId)]), s.date), 0)
+  // Comisión de MP/ML: una vez por pedido web que tenga ventas cargadas.
+  let comisionUSD = 0
+  if (comisionDe) {
+    const fechas = new Map()
+    for (const s of sales) if (s.webOrderId && !fechas.has(s.webOrderId)) fechas.set(s.webOrderId, s.date)
+    for (const o of webOrders) if (fechas.has(o.id)) comisionUSD += usd(num(comisionDe(o)), fechas.get(o.id))
+  }
+  // Gastos que no son mercadería ni packaging (el packaging ya va por unidad vendida).
+  const gastosUSD = expenses.filter((e) => !STOCK_EXPENSE_CATEGORIES.includes(e.category) && e.category !== 'Packaging').reduce((a, e) => a + expenseUSD(e, settings), 0)
+  const adsUSD = adsPorDia ? Object.entries(adsPorDia).reduce((a, [d, ars]) => a + usd(num(ars), d), 0) : 0
+  const recoveredUSD = ventasUSD - packagingUSD - comisionUSD - gastosUSD - adsUSD
   const profitARS = recoveredUSD * rate
   const pct = investmentUSD > 0 ? (recoveredUSD / investmentUSD) * 100 : 0
-  return { investmentUSD, investmentARS, profitARS, pct, recoveredUSD }
+  return { investmentUSD, investmentARS, profitARS, pct, recoveredUSD, ventasUSD, descuentosUSD: packagingUSD + comisionUSD + gastosUSD + adsUSD, adsUSD, conAds: !!adsPorDia }
 }
 
 export function breakEven(state) {
@@ -233,7 +253,8 @@ export function breakEven(state) {
   const kitRevenue = kitSales.reduce((a, s) => a + saleRevenue(s), 0)
   const kitCost = num(kit?.costUSD) * rate
   const avgPriceKit = kitUnits > 0 ? kitRevenue / kitUnits : num(kit?.priceARS)
-  const avgMarginKit = avgPriceKit - kitCost
+  // Lo que vuelve a la caja por kit (el costo del kit no se resta: es parte de la inversión).
+  const avgMarginKit = avgPriceKit - num(packagingPerLine(settings).kits)
   const rec = recovery(state)
   const remaining = Math.max(0, rec.investmentARS - rec.profitARS)
   const kitsNeeded = avgMarginKit > 0 ? Math.ceil(remaining / avgMarginKit) : null

@@ -6,6 +6,7 @@ import { IconPlus, IconEdit, IconTrash, IconTarget, IconTrendUp, IconCalendar, I
 import { NETWORKS } from '../data/defaults.js'
 import { fmtARS, fmtNum, fmtPct, fmtDate, fmtDateShort, todayISO, fmtUSD } from '../utils/format.js'
 import { phaseStatus, recovery, breakEven, sumUnits, CONTENT_BUFFERED_STATUSES } from '../utils/calc.js'
+import { comisionPedidoMP } from '../lib/rinde.js'
 
 const NETWORK_ABBR = { instagram: 'IG', twitter: 'X', facebook: 'FB', tiktok: 'TT' }
 
@@ -19,7 +20,7 @@ export default function Objetivos() {
   const [followerModal, setFollowerModal] = useState(null)
 
   const phaseList = useMemo(() => phaseStatus(phases, today), [phases, today])
-  const rec = useMemo(() => recovery(state), [state])
+  const rec = useMemo(() => recovery(state, { comisionDe: (o) => comisionPedidoMP(o, state.settings) }), [state])
   const be = useMemo(() => breakEven(state), [state])
   const kit = products.find((p) => p.isKit)
   const kitsSold = useMemo(() => sumUnits(sales.filter((s) => s.productId === kit?.id)), [sales, kit])
@@ -30,7 +31,7 @@ export default function Objetivos() {
   // Progreso real de cada meta
   const progressOf = (g) => {
     if (g.type === 'kits') return { current: kitsSold, label: `${fmtNum(kitsSold)} de ${fmtNum(g.target)} kits vendidos` }
-    if (g.type === 'investment') return { current: rec.pct, label: `${fmtPct(rec.pct)} recuperado · ${fmtARS(rec.profitARS)} de ganancia bruta`, isPct: true }
+    if (g.type === 'investment') return { current: rec.pct, label: `${fmtPct(rec.pct)} recuperado · volvieron ${fmtARS(rec.profitARS)} (sin contar publicidad)`, isPct: true }
     if (g.type === 'followers') {
       const cur = Number(latestFollowers?.[g.network]) || 0
       const net = NETWORKS.find((n) => n.key === g.network)?.label || g.network
@@ -147,7 +148,7 @@ export default function Objetivos() {
                 ¡Inversión cubierta!
               </div>
               <p className="small" style={{ opacity: 0.75, marginTop: 8 }}>
-                La ganancia bruta acumulada ya supera los {fmtUSD(rec.investmentUSD)} invertidos. Todo lo que venga es ganancia.
+                Lo que volvió de las ventas ya supera los {fmtUSD(rec.investmentUSD)} invertidos. Todo lo que venga es ganancia.
               </p>
             </div>
           ) : be.kitsNeeded !== null ? (

@@ -74,7 +74,9 @@ export default function Dashboard({ navigate }) {
   const hoy = useMemo(() => rangeData(today, today), [sales, expenses, products, settings, pack, state.webOrders, today]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kit = products.find((p) => p.isKit)
-  const rec = useMemo(() => recovery(state), [state])
+  // Inversión recuperada: la plata que volvió (ventas − comisión − packaging − gastos − publicidad de Meta desde el inicio).
+  const adsTodo = useAdSpend('2000-01-01', today, show('kpi_recupero'))
+  const rec = useMemo(() => recovery(state, { adsPorDia: adsTodo.spend === null ? null : adsTodo.porDia, comisionDe: (o) => comisionPedidoMP(o, settings) }), [state, adsTodo, settings])
   // (La pastilla de la fase se sacó del encabezado: ahí van las rachas 🔥.)
   // Período elegido en Neto por combo: el gráfico de ventas, el del neto y la fila de totales muestran lo mismo.
   const [mes, setMes] = useState('actual')
@@ -336,7 +338,7 @@ export default function Dashboard({ navigate }) {
           {show('kpi_stock') && <Kpi key="kpi_stock" tint={tint('kpi_stock')} icon={IconCoins} label="Stock de kits" value={fmtNum(kit?.stock || 0)} foot={kit?.initialStock ? `de ${fmtNum(kit.initialStock)} del lote` : 'Cargá el lote en Productos'} tone={kit && kit.stock > 0 && kit.stock < settings.stockThreshold ? 'neg' : ''} />}
           {show('kpi_seguidores') && <SeguidoresCard key="kpi_seguidores" followers={state.followers || []} today={today} tint={tint('kpi_seguidores')} />}
           {show('kpi_recupero') && (
-            <Kpi key="kpi_recupero" tint={tint('kpi_recupero')} icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Ganancia bruta ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct}>
+            <Kpi key="kpi_recupero" tint={tint('kpi_recupero')} icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Volvieron ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)} · ventas − comisión, packaging, gastos${rec.conAds ? ' y publicidad' : adsTodo.loading ? ' (trayendo publicidad…)' : ' (sin publicidad: no se pudo traer de Meta)'}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct}>
               <VentasAnuncios hubSales={hubSalesMes} pixel={pixelMes} conVentas={!show('kpi_unidades')} />
             </Kpi>
           )}
