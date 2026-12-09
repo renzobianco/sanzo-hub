@@ -9,7 +9,6 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconClipboard,
-  IconFlame,
   IconReel,
   IconStory,
   IconCarousel,
@@ -25,13 +24,14 @@ import {
 } from '../components/ui/Icons.jsx'
 import { CONTENT_FORMATS, CONTENT_RESPONSIBLES, CONTENT_STATUSES, NETWORKS } from '../data/defaults.js'
 import { fmtDate, todayISO, monthKey, monthGrid, addMonths, addDays, fmtMonthLong } from '../utils/format.js'
-import { nextContentSeq, contentCode, sortContent, contentStreak, weekCoverage, contentMonthSummary } from '../utils/calc.js'
+import { nextContentSeq, contentCode, sortContent, weekCoverage } from '../utils/calc.js'
 import { bufferReady, getStoredChannels, channelForNetwork, scheduleChannelPost, deleteBufferPost, bufferCaption } from '../lib/buffer.js'
 import { uploadContentMedia, deleteContentMedia } from '../lib/supabase.js'
 import InstagramPreviewPanel from '../components/ui/InstagramPreview.jsx'
 import PostPerformance from '../components/ui/PostPerformance.jsx'
 import { armarCompras } from './Ventas.jsx'
 import { retirosPendientes, RetiroPill, RetirosSinFecha, RetiroModal } from '../components/RetirosCalendario.jsx'
+import { EventoPill, EventoModal, GrillaHoras, diasDeSemana, tituloRango, soltable } from '../components/CalendarioVistas.jsx'
 
 const FORMAT_ICONS = { Reel: IconReel, Historia: IconStory, Carrusel: IconCarousel, Foto: IconCamera }
 const networkLabel = (key) => NETWORKS.find((n) => n.key === key)?.label || key
@@ -150,11 +150,13 @@ export default function Calendario({ navigate }) {
   const { state, addItem, updateItem, removeItem, notify, updateSettings, updateSale } = useApp()
   const { contentPosts, settings } = state
   const pillars = settings.contentPillars || []
-  const cadence = settings.contentCadence || {}
   const today = todayISO()
   const buf = useBufferScheduling({ updateItem, notify, navigate })
 
+  // Vista: mes (la grilla de siempre), semana, día (con las horas, como Google Calendar) o lista de contenido.
   const [view, setView] = useState('calendar')
+  const [fecha, setFecha] = useState(today)
+  const [eventoModal, setEventoModal] = useState(null) // null | { evento } | { fecha, hora }
   const [month, setMonth] = useState(monthKey(today))
   const [formModal, setFormModal] = useState(null) // null | { post } | { date }
   const [detail, setDetail] = useState(null)
@@ -163,13 +165,61 @@ export default function Calendario({ navigate }) {
   const [bufferConfirm, setBufferConfirm] = useState(null)
   const [filters, setFilters] = useState({ q: '', status: '', format: '', responsible: '' })
   const [preview, setPreview] = useState(null)
-  // Qué se ve en el calendario: todo, solo el contenido o solo los retiros.
-  const [ver, setVer] = useState('todo')
+  // Qué se ve en el calendario: ambos, solo clientes (retiros y eventos de clientes) o solo contenido.
+  const [ver, setVer] = useState('ambos')
   const [retiroAbierto, setRetiroAbierto] = useState(null)
   const productName = (id) => state.products.find((p) => p.id === id)?.name || id
   const retiros = useMemo(() => retirosPendientes(armarCompras(state.sales, state.webOrders || [], productName)), [state.sales, state.webOrders, state.products]) // eslint-disable-line react-hooks/exhaustive-deps
   const retirosConDia = retiros.filter((g) => g.retiroFecha)
   const retirosSinDia = retiros.filter((g) => !g.retiroFecha)
+  const eventos = useMemo(() => (state.notes || []).filter((n) => n.tipo === 'evento'), [state.notes])
+  const eventosVisibles = eventos.filter((e) => ver === 'ambos' || (ver === 'clientes' ? e.tipoEvento === 'cliente' : e.tipoEvento === 'contenido'))
+  const postsVisibles = ver === 'clientes' ? [] : contentPosts
+  const retirosVisibles = ver === 'contenido' ? [] : retirosConDia
+  const guardarEvento = (data, id) => {
+    if (id) updateItem('notes', id, data)
+    else addItem('notes', { ...data, tipo: 'evento' })
+    notify(id ? 'Evento actualizado' : 'Evento agregado al Calendario')
+    setEventoModal(null)
+  }
+  const borrarEvento = (ev) => {
+    removeItem('notes', ev.id)
+    notify('Evento borrado')
+    setEventoModal(null)
+  }
+  const abrirDia = (d) => {
+    setFecha(d)
+    setView('dia')
+  }
+  const irA = (paso) => {
+    if (view === 'dia') setFecha((f) => addDays(f, paso))
+    else setFecha((f) => addDays(f, paso * 7))
+  }
+  const cosasDe = (d) => [
+    ...retirosVisibles.filter((g) => g.retiroFecha === d).map((g) => ({ key: `r${g.key}`, hora: g.retiroHora || '', nodo: <RetiroPill g={g} onOpen={setRetiroAbierto} /> })),
+    ...eventosVisibles.filter((e) => e.fecha === d).map((e) => ({ key: `e${e.id}`, hora: e.hora || '', nodo: <EventoPill ev={e} onOpen={(ev) => setEventoModal({ evento: ev })} /> })),
+    ...postsVisibles.filter((p) => p.date === d).map((p) => ({ key: `p${p.id}`, hora: p.time || '', nodo: <DayPill post={p} onOpen={setDetail} /> })),
+  ]
+  // Arrastrar un retiro o evento a un día (y hora, en Semana/Día). Sin hora (vista Mes) conserva la que tenía.
+  const soltar = (dato, nuevaFecha, nuevaHora) => {
+    if (dato.tipo === 'retiro') {
+      const g = retiros.find((x) => x.key === dato.key)
+      if (!g) return
+      if (!nuevaFecha) {
+        updateSale(g.lineas[0].id, { retiroFecha: '', retiroHora: '' })
+        return notify(`${g.nombre || 'Retiro'}: sin día`)
+      }
+      const hora = nuevaHora ?? g.retiroHora ?? ''
+      updateSale(g.lineas[0].id, { retiroFecha: nuevaFecha, retiroHora: hora })
+      notify(`Retira ${g.nombre || ''} el ${fmtDate(nuevaFecha).slice(0, 5)}${hora ? ` a las ${hora}` : ''}`)
+    } else if (dato.tipo === 'evento' && nuevaFecha) {
+      const ev = eventos.find((x) => x.id === dato.id)
+      if (!ev) return
+      const hora = nuevaHora ?? ev.hora ?? ''
+      updateItem('notes', ev.id, { fecha: nuevaFecha, hora })
+      notify(`${ev.titulo}: ${fmtDate(nuevaFecha).slice(0, 5)}${hora ? ` a las ${hora}` : ''}`)
+    }
+  }
   const guardarRetiro = (patch, aviso) => {
     updateSale(retiroAbierto.lineas[0].id, patch)
     notify(aviso)
@@ -177,9 +227,7 @@ export default function Calendario({ navigate }) {
   }
 
   const grid = useMemo(() => monthGrid(month), [month])
-  const streak = useMemo(() => contentStreak(contentPosts, today), [contentPosts, today])
   const coverage = useMemo(() => weekCoverage(contentPosts, today), [contentPosts, today])
-  const monthSummary = useMemo(() => contentMonthSummary(contentPosts, month, cadence), [contentPosts, month, cadence])
   const sorted = useMemo(() => sortContent(contentPosts), [contentPosts])
   const repetidos = useMemo(() => postsRepetidos(contentPosts, today), [contentPosts, today])
 
@@ -268,49 +316,56 @@ export default function Calendario({ navigate }) {
 
   return (
     <div>
-      <PageHeader eyebrow="Calendario de contenido" title="Calendario" subtitle="Organizá Reels, Historias, carruseles y fotos. Programalas en Buffer con un click, o cargalas a mano si preferís.">
-        <Segmented
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'calendar', label: 'Calendario' },
-            { value: 'list', label: 'Lista' },
-          ]}
-        />
-        <label className="row small" style={{ gap: 6, cursor: 'pointer' }} title="Lo que esté «Listo para publicar» con archivo se carga solo en Buffer desde 2 días antes, mientras el Hub esté abierto en una compu con la clave de Buffer.">
-          <input type="checkbox" checked={settings.bufferAuto === true} onChange={(e) => updateSettings({ bufferAuto: e.target.checked })} />
-          Programar solo en Buffer
-        </label>
-        <button className="btn btn-soft" onClick={() => buf.scheduleWeek(contentPosts, today)} disabled={buf.weekScheduling}>
-          <IconSend className={buf.weekScheduling ? 'spin' : ''} /> {buf.weekScheduling ? 'Programando…' : 'Programar semana en Buffer'}
+      <PageHeader title="Calendario">
+        <button className="btn btn-soft" onClick={() => setEventoModal({ fecha: view === 'dia' ? fecha : today })}>
+          <IconPlus /> Evento
         </button>
         <button className="btn btn-primary" onClick={() => openNewFor(today)}>
-          <IconPlus /> Nueva publicación
+          <IconPlus /> Publicación
         </button>
       </PageHeader>
 
-      <div className="row mb-16" style={{ gap: 10, flexWrap: 'wrap' }}>
+      {/* Una sola fila: cómo se ve (mes/semana/día/lista), qué se ve (clientes/contenido) y, chiquito, lo de Buffer. */}
+      <div className="cal-barra mb-12">
+        <Segmented
+          value={view}
+          onChange={(v) => {
+            if (v === 'calendar') setMonth(monthKey(fecha))
+            setView(v)
+          }}
+          options={[
+            { value: 'calendar', label: 'Mes' },
+            { value: 'semana', label: 'Semana' },
+            { value: 'dia', label: 'Día' },
+            { value: 'list', label: 'Lista' },
+          ]}
+        />
         <Segmented
           value={ver}
           onChange={setVer}
           options={[
-            { value: 'todo', label: 'Todo' },
-            { value: 'contenido', label: 'Contenido' },
-            { value: 'retiros', label: `🛍️ Retiros${retiros.length ? ` (${retiros.length})` : ''}` },
+            { value: 'ambos', label: 'Ambos' },
+            { value: 'clientes', label: `🛍️ Clientes${retiros.length ? ` (${retiros.length})` : ''}` },
+            { value: 'contenido', label: '🎬 Contenido' },
           ]}
         />
+        {ver !== 'clientes' && (
+          <div className="cal-buffer">
+            <label className="row small" style={{ gap: 6, cursor: 'pointer' }} title="Lo que esté «Listo para publicar» con archivo se carga solo en Buffer desde 2 días antes, mientras el Hub esté abierto en una compu con la clave de Buffer.">
+              <input type="checkbox" checked={settings.bufferAuto === true} onChange={(e) => updateSettings({ bufferAuto: e.target.checked })} />
+              Buffer solo
+            </label>
+            <button className="btn btn-ghost btn-sm" onClick={() => buf.scheduleWeek(contentPosts, today)} disabled={buf.weekScheduling} title="Programar en Buffer lo de esta semana">
+              <IconSend className={buf.weekScheduling ? 'spin' : ''} /> {buf.weekScheduling ? 'Programando…' : 'Programar semana'}
+            </button>
+          </div>
+        )}
       </div>
-      {ver !== 'contenido' && <RetirosSinFecha lista={retirosSinDia} onOpen={setRetiroAbierto} />}
+      {ver !== 'contenido' && (retirosSinDia.length > 0 || retirosConDia.length > 0) && <RetirosSinFecha lista={retirosSinDia} onOpen={setRetiroAbierto} onSoltar={(dato) => soltar(dato, '', '')} />}
 
-      <WeekAlert coverage={coverage} />
+      {ver !== 'clientes' && <WeekAlert coverage={coverage} />}
       <AvisoRepetidos grupos={repetidos} onOpen={setDetail} />
 
-      {contentPosts.length > 0 && (
-        <div className="grid grid-2 mb-16">
-          <StreakCard streak={streak} />
-          <MonthSummaryCard summary={monthSummary} month={month} />
-        </div>
-      )}
 
       {contentPosts.length === 0 ? (
         <div className="card">
@@ -322,7 +377,26 @@ export default function Calendario({ navigate }) {
           />
         </div>
       ) : view === 'calendar' ? (
-        <CalendarView grid={grid} month={month} setMonth={setMonth} today={today} posts={ver === 'retiros' ? [] : contentPosts} retiros={ver === 'contenido' ? [] : retirosConDia} onOpenRetiro={setRetiroAbierto} onOpenDay={openNewFor} onOpenPost={setDetail} />
+        <CalendarView grid={grid} month={month} setMonth={setMonth} today={today} posts={postsVisibles} retiros={retirosVisibles} eventos={eventosVisibles} onOpenRetiro={setRetiroAbierto} onOpenEvento={(ev) => setEventoModal({ evento: ev })} onOpenDay={abrirDia} onNewPost={openNewFor} onOpenPost={setDetail} onSoltar={soltar} />
+      ) : view === 'semana' || view === 'dia' ? (
+        <div className="card">
+          <div className="card-head">
+            <div className="cal-nav">
+              <button className="btn btn-icon" onClick={() => irA(-1)} aria-label="Anterior">
+                <IconChevronLeft />
+              </button>
+              <div className="cal-month-label">{tituloRango(view, fecha)}</div>
+              <button className="btn btn-icon" onClick={() => irA(1)} aria-label="Siguiente">
+                <IconChevronRight />
+              </button>
+            </div>
+            <button className="btn btn-soft btn-sm" onClick={() => setFecha(today)}>
+              Hoy
+            </button>
+          </div>
+          <div className="small muted mb-8">Tocá un horario vacío para agregar un evento ahí.</div>
+          <GrillaHoras dias={view === 'dia' ? [fecha] : diasDeSemana(fecha)} today={today} cosasDe={cosasDe} onDia={abrirDia} onHora={(d, h) => setEventoModal({ fecha: d, hora: h })} onSoltar={soltar} />
+        </div>
       ) : (
         <ListView
           posts={filteredList}
@@ -433,6 +507,17 @@ export default function Calendario({ navigate }) {
 
       {preview && <InstagramPreviewPanel post={preview} onClose={() => setPreview(null)} />}
 
+      {eventoModal && (
+        <EventoModal
+          key={eventoModal.evento?.id || `${eventoModal.fecha}${eventoModal.hora || ''}`}
+          evento={eventoModal.evento || null}
+          inicial={{ fecha: eventoModal.fecha || today, hora: eventoModal.hora || '', tipoEvento: ver === 'contenido' ? 'contenido' : ver === 'clientes' ? 'cliente' : 'otro' }}
+          onClose={() => setEventoModal(null)}
+          onGuardar={guardarEvento}
+          onBorrar={borrarEvento}
+        />
+      )}
+
       {retiroAbierto && <RetiroModal key={retiroAbierto.key} g={retiroAbierto} onClose={() => setRetiroAbierto(null)} onGuardar={guardarRetiro} />}
     </div>
   )
@@ -514,55 +599,6 @@ function WeekAlert({ coverage }) {
   )
 }
 
-function StreakCard({ streak }) {
-  return (
-    <div className="card">
-      <div className="kpi-label">Racha de publicación</div>
-      <div className="kpi-value streak-flame" style={{ marginTop: 10 }}>
-        <IconFlame /> {streak} {streak === 1 ? 'día seguido' : 'días seguidos'}
-      </div>
-      <div className="kpi-foot">Contando publicaciones cargadas en Buffer o marcadas como "Publicado"</div>
-    </div>
-  )
-}
-
-function MonthSummaryCard({ summary, month }) {
-  return (
-    <div className="card">
-      <div className="card-head" style={{ marginBottom: 8 }}>
-        <div>
-          <div className="card-title">Cadencia del mes</div>
-          <div className="card-sub" style={{ textTransform: 'capitalize' }}>
-            {fmtMonthLong(month)} · planificado vs. objetivo
-          </div>
-        </div>
-      </div>
-      <div className="stat-line">
-        <span className="muted">Reels</span>
-        <span className="v">
-          {summary.reels} / {summary.targetReels}
-        </span>
-      </div>
-      <div className="stat-line">
-        <span className="muted">Historias</span>
-        <span className="v">
-          {summary.historias} / {summary.targetHistorias}
-        </span>
-      </div>
-      <div className="stat-line">
-        <span className="muted">Carruseles</span>
-        <span className="v">
-          {summary.carruseles} / {summary.targetCarruseles}
-        </span>
-      </div>
-      <div className="stat-line" style={{ borderBottom: 0 }}>
-        <span className="muted">Publicaciones en total</span>
-        <span className="v">{summary.publicaciones}</span>
-      </div>
-    </div>
-  )
-}
-
 function DayPill({ post, onOpen }) {
   const color = CONTENT_STATUSES.find((s) => s.value === post.status)?.color || 'var(--muted)'
   // Preferimos el título corto; si una publicación vieja no lo tiene, mostramos el caption.
@@ -585,7 +621,7 @@ function DayPill({ post, onOpen }) {
 
 const WEEK_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
-function CalendarView({ grid, month, setMonth, today, posts, retiros = [], onOpenRetiro, onOpenDay, onOpenPost }) {
+function CalendarView({ grid, month, setMonth, today, posts, retiros = [], eventos = [], onOpenRetiro, onOpenEvento, onOpenDay, onNewPost, onOpenPost, onSoltar }) {
   const byDate = useMemo(() => {
     const map = new Map()
     for (const p of posts) {
@@ -604,6 +640,15 @@ function CalendarView({ grid, month, setMonth, today, posts, retiros = [], onOpe
     for (const arr of map.values()) arr.sort((a, b) => (a.retiroHora || '99').localeCompare(b.retiroHora || '99'))
     return map
   }, [retiros])
+  const eventosDe = useMemo(() => {
+    const map = new Map()
+    for (const e of eventos) {
+      if (!map.has(e.fecha)) map.set(e.fecha, [])
+      map.get(e.fecha).push(e)
+    }
+    for (const arr of map.values()) arr.sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'))
+    return map
+  }, [eventos])
 
   return (
     <div className="card">
@@ -622,7 +667,7 @@ function CalendarView({ grid, month, setMonth, today, posts, retiros = [], onOpe
         </button>
       </div>
 
-      <ContentStatusLegend />
+      {posts.length > 0 && <ContentStatusLegend />}
 
       <div className="cal-weekdays">
         {WEEK_LABELS.map((w) => (
@@ -637,10 +682,13 @@ function CalendarView({ grid, month, setMonth, today, posts, retiros = [], onOpe
           const shown = dayPosts.slice(0, 3)
           const rest = dayPosts.length - shown.length
           return (
-            <button key={date} type="button" className={`cal-day ${inMonth ? '' : 'out'} ${isToday ? 'today' : ''}`} onClick={() => onOpenDay(date)}>
+            <button key={date} type="button" className={`cal-day ${inMonth ? '' : 'out'} ${isToday ? 'today' : ''}`} onClick={() => onOpenDay(date)} {...soltable((dato) => onSoltar?.(dato, date, null))}>
               <span className="num">{dayNum}</span>
               {(retirosDe.get(date) || []).map((g) => (
                 <RetiroPill key={g.key} g={g} onOpen={onOpenRetiro} />
+              ))}
+              {(eventosDe.get(date) || []).map((e) => (
+                <EventoPill key={e.id} ev={e} onOpen={onOpenEvento} />
               ))}
               {shown.map((p) => (
                 <DayPill key={p.id} post={p} onOpen={onOpenPost} />
@@ -667,17 +715,20 @@ function CalendarView({ grid, month, setMonth, today, posts, retiros = [], onOpe
                     className="btn btn-icon"
                     onClick={(e) => {
                       e.stopPropagation()
-                      onOpenDay(date)
+                      onNewPost(date)
                     }}
                     aria-label="Agregar publicación"
                   >
                     <IconPlus />
                   </button>
                 </div>
-                {(dayPosts.length > 0 || retirosDe.has(date)) && (
+                {(dayPosts.length > 0 || retirosDe.has(date) || eventosDe.has(date)) && (
                   <div className="agenda-posts">
                     {(retirosDe.get(date) || []).map((g) => (
                       <RetiroPill key={g.key} g={g} onOpen={onOpenRetiro} />
+                    ))}
+                    {(eventosDe.get(date) || []).map((e) => (
+                      <EventoPill key={e.id} ev={e} onOpen={onOpenEvento} />
                     ))}
                     {dayPosts.map((p) => (
                       <DayPill key={p.id} post={p} onOpen={onOpenPost} />

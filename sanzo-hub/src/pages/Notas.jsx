@@ -12,7 +12,9 @@ const categoryLabel = (key) => NOTE_CATEGORIES.find((c) => c.key === key)?.label
 
 export default function Notas() {
   const { state, addItem, updateItem, removeItem, notify } = useApp()
-  const { notes, partners, settings } = state
+  const { partners, settings } = state
+  // Los eventos del Calendario viven en la misma tabla (tipo: 'evento'): acá no se muestran.
+  const notes = useMemo(() => state.notes.filter((n) => n.tipo !== 'evento'), [state.notes])
   const currentUser = settings.currentUser
 
   const [q, setQ] = useState('')

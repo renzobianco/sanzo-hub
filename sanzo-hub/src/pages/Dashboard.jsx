@@ -458,7 +458,7 @@ export default function Dashboard({ navigate }) {
 }
 
 function PinnedNotes({ notes, navigate }) {
-  const pinned = useMemo(() => sortNotes(notes.filter((n) => n.pinned)).slice(0, 3), [notes])
+  const pinned = useMemo(() => sortNotes(notes.filter((n) => n.pinned && n.tipo !== 'evento')).slice(0, 3), [notes])
   return (
     <div className="card mt-24">
       <div className="card-head">

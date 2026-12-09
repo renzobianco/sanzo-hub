@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Modal } from './ui/Primitives.jsx'
 import { fmtARS, fmtDate, todayISO } from '../utils/format.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
+import { BotonesCelu, arrastrable, soltable } from './CalendarioVistas.jsx'
 
 /** Compras que retiran en persona y todavía no pasaron a buscarla. */
 export function retirosPendientes(compras) {
@@ -15,6 +16,7 @@ const nombreDe = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
 export function RetiroPill({ g, onOpen }) {
   return (
     <span
+      {...arrastrable({ tipo: 'retiro', key: g.key })}
       className={`cal-post cal-retiro ${g.despachada ? 'listo' : ''}`}
       title={`Retira ${nombreDe(g)}${g.retiroHora ? ` a las ${g.retiroHora}` : ''} · ${g.despachada ? 'listo para retirar' : 'todavía por preparar'}`}
       onClick={(e) => {
@@ -32,12 +34,11 @@ export function RetiroPill({ g, onOpen }) {
 }
 
 /** Franja con los retiros que todavía no tienen día: se tocan para agendarlos. */
-export function RetirosSinFecha({ lista, onOpen }) {
-  if (!lista.length) return null
+export function RetirosSinFecha({ lista, onOpen, onSoltar }) {
   return (
-    <div className="card retiros-sin-fecha mb-16">
-      <div className="small strong">🛍️ Retiros sin día ({lista.length})</div>
-      <div className="small muted">Cuando arregles con el cliente, tocalo y ponele día y hora.</div>
+    <div className="retiros-sin-fecha mb-12" title="Arrastralos a un día (o a una hora en Semana/Día), o tocalos para poner día y hora." {...soltable((dato) => onSoltar?.(dato))}>
+      <span className="small strong">🛍️ Sin día ({lista.length}):</span>
+      {!lista.length && <span className="small muted">ninguno · arrastrá uno acá para sacarle el día</span>}
       <div className="retiros-sin-fecha-lista">
         {lista.map((g) => (
           <RetiroPill key={g.key} g={g} onOpen={onOpen} />
@@ -79,6 +80,8 @@ export function RetiroModal({ g, onClose, onGuardar }) {
             <input className="input" type="time" value={hora} onChange={(e) => setHora(e.target.value)} />
           </label>
         </div>
+
+        {fecha && <BotonesCelu evento={{ titulo: `Retira ${nombreDe(g)}${g.pedido?.numero ? ` (${g.pedido.numero})` : ''}`, fecha, hora, duracion: 30, detalle: g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : ''}${it.nombre}`).join(', ') + ` · ${g.pago || ''}`, avisoMin: 60 }} />}
 
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-primary" disabled={!fecha} onClick={() => onGuardar({ retiroFecha: fecha, retiroHora: hora }, `Retiro de ${nombreDe(g)}: ${fmtDate(fecha)}${hora ? ` a las ${hora}` : ''}`)}>
