@@ -4262,7 +4262,7 @@ table.table {
 }
 .venta {
   display: grid;
-  grid-template-columns: minmax(130px, 1fr) minmax(280px, 2.3fr) minmax(160px, 1.3fr) 190px 122px;
+  grid-template-columns: minmax(130px, 1fr) minmax(280px, 2.3fr) minmax(160px, 1.3fr) 190px 174px;
   gap: 18px;
   align-items: start;
   padding: 14px 2px;
