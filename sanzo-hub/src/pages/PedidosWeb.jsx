@@ -628,6 +628,8 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
             <span className="neg">MP cobró {fmtARS(o.pago?.monto)}: no coincide con el total</span>
           ) : o.medioPago === 'transferencia' ? (
             comprobantes.length ? 'Revisá el comprobante y que la plata esté en la cuenta' : 'Paga por transferencia: confirmá cuando llegue la plata'
+          ) : o.medioPago === 'efectivo' ? (
+            'Paga en efectivo al retirarlo: cóbraselo al entregarlo'
           ) : o.pagoOnline ? (
             'Pago online con Mercado Pago'
           ) : (
