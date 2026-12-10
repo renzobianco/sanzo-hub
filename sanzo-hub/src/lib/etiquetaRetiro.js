@@ -75,6 +75,8 @@ export async function pdfEtiquetasRetiro(compras) {
     add(nombreDe(g).toUpperCase(), 15, { sangria: '' })
     const datos = [g.pedido?.numero && `Pedido ${g.pedido.numero}`, g.celular && `Tel. ${g.celular}`].filter(Boolean).join(' · ')
     if (datos) add(datos, 10, { antes: 2 })
+    // Cómo pagó (Transferencia, Efectivo, Mercado Pago…): Renzo, 2026-12-10.
+    if (g.pago) add(`Pagó con ${g.pago}`, 10, { antes: 1 })
     textoPedido(g).forEach((l, i) => add(l, 10, { antes: i === 0 ? 8 : 2, linea: i === 0 }))
     if (g.lineas?.some((s) => s.status === 'Señado')) add('SEÑADO · COBRAR RESTO', 10, { antes: 5, invertido: true })
 

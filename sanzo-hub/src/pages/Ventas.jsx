@@ -13,6 +13,7 @@ import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
 import Rotulos from '../components/Rotulos.jsx'
+import Retiros from '../components/Retiros.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
 import AvisarEnvios, { cuantosSinAvisar } from '../components/AvisarEnvios.jsx'
@@ -220,7 +221,7 @@ export default function Ventas() {
   const [periodo, setPeriodo] = useState(buscado ? 'todo' : '7d')
   // Lo mismo que muestra la lista de Rótulos: despachadas por correo que no se sacaron con la X (las impresas siguen hasta que las saques).
   const enListaFacil = (g) => g.despachada && !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && ((g.despachadaEl || '') >= haceDiasFacil(14) || (g.rotulo && !g.rotuloImpreso))
-  const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'terminadas' | 'listo' | 'seguimiento'
+  const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'terminadas' | 'retiros' | 'listo' | 'seguimiento'
   const [filters, setFilters] = useState(() => (buscado ? { ...FILTROS_VACIOS, q: buscado } : FILTROS_VACIOS))
   const [masFiltros, setMasFiltros] = useState(false)
   const [abiertas, setAbiertas] = useState(() => new Set())
@@ -276,11 +277,17 @@ export default function Ventas() {
   // → 4 Avisar al cliente → Llegaron. Las que retiran pasan de Pendientes a Listo p/ retirar (4 Avisar → Retiros).
   const enProceso = (g) => !g.despachada && !g.terminadoEl
   const terminada = (g) => !g.despachada && !!g.terminadoEl
-  const compras = comprasPeriodo.filter((g) => (despacho === 'pendiente' ? enProceso(g) : despacho === 'terminadas' ? terminada(g) : despacho === 'listo' ? enListaFacil(g) : true))
-  const pendientes = comprasPeriodo.filter(enProceso)
-  const terminadas = comprasPeriodo.filter(terminada)
   // Ya llegaron: marcadas Entregado (o retiradas en persona). En camino: despachadas que todavía no.
   const llegó = (g) => g.lineas.every((s) => s.status === 'Entregado') && (!g.destino?.retira || g.retiradoEl || (g.despachadaEl || '') < '2026-12-02')
+  // Retiros: los que retiran en persona y todavía no lo retiraron (de cualquier fecha), para imprimir sus etiquetas juntas.
+  const enRetiro = (g) => !!g.destino?.retira && !llegó(g)
+  const retiros = todasCompras.filter(enRetiro)
+  const compras =
+    despacho === 'retiros'
+      ? retiros
+      : comprasPeriodo.filter((g) => (despacho === 'pendiente' ? enProceso(g) : despacho === 'terminadas' ? terminada(g) : despacho === 'listo' ? enListaFacil(g) : true))
+  const pendientes = comprasPeriodo.filter(enProceso)
+  const terminadas = comprasPeriodo.filter(terminada)
   const llegaron = comprasPeriodo.filter((g) => g.despachada && llegó(g))
   const enCamino = comprasPeriodo.filter((g) => g.despachada && !g.destino?.retira && !llegó(g))
   // "Copiar en Fácil Uno": despachadas por correo que todavía están en la lista de rótulos (no se sacaron ni se imprimieron).
@@ -412,6 +419,7 @@ export default function Ventas() {
             options={[
               { value: 'pendiente', label: <Paso n={1}>Pendientes{pendientes.length ? ` (${pendientes.length})` : ''}</Paso> },
               { value: 'terminadas', label: <Paso n={2}>En proceso{terminadas.length ? ` (${terminadas.length})` : ''}</Paso> },
+              { value: 'retiros', label: `Retiros${retiros.length ? ` (${retiros.length})` : ''}` },
               { value: 'listo', label: <Paso n={3}>Rótulos{porCopiar.length ? ` (${porCopiar.length})` : ''}</Paso> },
               { value: 'seguimiento', label: <Paso n={4}>Avisar{sinAvisar ? ` (${sinAvisar})` : ''}</Paso> },
               { value: '', label: 'Todas' },
@@ -491,6 +499,7 @@ export default function Ventas() {
 
         {copiadoFacil && <PasosFacil />}
 
+        {despacho === 'retiros' && <Retiros lista={retiros} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} />}
         {despacho === 'listo' && <Rotulos compras={todasCompras} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
         {despacho === 'seguimiento' && (
           <AvisarEnvios
@@ -505,8 +514,8 @@ export default function Ventas() {
         ) : compras.length === 0 ? (
           <EmptyState
             compact
-            title={despacho === 'pendiente' ? 'Nada por hacer' : despacho === 'terminadas' ? 'Nada en proceso' : 'No hay ventas acá'}
-            text={despacho === 'pendiente' ? `Todo lo vendido ${nombrePeriodo} ya está hecho.` : despacho === 'terminadas' ? 'En 1 Pendientes, tocá el botón de cada venta cuando la termines.' : 'Probá con otro período o limpiá los filtros.'}
+            title={despacho === 'pendiente' ? 'Nada por hacer' : despacho === 'terminadas' ? 'Nada en proceso' : despacho === 'retiros' ? 'Nadie por retirar' : 'No hay ventas acá'}
+            text={despacho === 'pendiente' ? `Todo lo vendido ${nombrePeriodo} ya está hecho.` : despacho === 'terminadas' ? 'En 1 Pendientes, tocá el botón de cada venta cuando la termines.' : despacho === 'retiros' ? 'No hay pedidos para retirar en persona.' : 'Probá con otro período o limpiá los filtros.'}
           />
         ) : (
           <div className="ventas-dias">
