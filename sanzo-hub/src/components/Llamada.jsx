@@ -13,6 +13,9 @@ import { IconMic, IconMicOff, IconHeadphones, IconHeadphonesOff, IconScreen, Ico
 
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }]
 const PREF_MIC = 'sanzo-llamada-mic'
+// Si recargás la página (F5) estando en la sala, al volver a cargar el hub te reengancha solo
+// (no hay forma de que el micrófono/WebRTC sobrevivan la recarga, pero sí de no dejarte afuera).
+const SALA_ACTIVA = 'sanzo-llamada-activa'
 const CHAT_ID = 'llamada_chat' // fila de sanzo_state con los últimos mensajes del chat de la sala
 const CHAT_MAX = 200
 export const NOMBRE_SALA = 'REUNIONES HOMOSEXUALES RENZO-MIANI'
@@ -457,12 +460,35 @@ export function LlamadaProvider({ children }) {
       setEntreAt(entreAtRef.current)
       setEnLlamada(true)
       sonarEntra()
+      try {
+        sessionStorage.setItem(SALA_ACTIVA, '1')
+      } catch {
+        /* sin sessionStorage: solo no se reengancha sola después de una recarga */
+      }
     } catch (e) {
       setError(e?.name === 'NotAllowedError' ? 'El navegador no dejó usar el micrófono. Tocá el candadito al lado de la dirección y permitilo.' : 'No se encontró un micrófono.')
     } finally {
       setConectando(false)
     }
   }, [conectando, micElegido, muteado, pedirMic])
+
+  // Se quedó en la sala cuando recargaste la página: te reengancha sin que tengas que tocar "Entrar" de nuevo.
+  const entrarRef = useRef(entrar)
+  useEffect(() => {
+    entrarRef.current = entrar
+  }, [entrar])
+  useEffect(() => {
+    if (!currentUser) return
+    let activa = false
+    try {
+      activa = sessionStorage.getItem(SALA_ACTIVA) === '1'
+    } catch {
+      /* nada */
+    }
+    if (activa) entrarRef.current()
+    // Solo al cargar el hub (una vez por usuario logueado), no cada vez que cambia `entrar`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser])
 
   const dejarDeCompartir = useCallback(() => {
     const pant = pantallaRef.current
@@ -535,6 +561,11 @@ export function LlamadaProvider({ children }) {
     setEnLlamada(false)
     setRemotos({})
     sonarSale()
+    try {
+      sessionStorage.removeItem(SALA_ACTIVA)
+    } catch {
+      /* nada */
+    }
   }, [dejarDeCompartir, apagarCamara, cerrarPeer, enviar])
 
   const compartirPantalla = useCallback(async () => {
