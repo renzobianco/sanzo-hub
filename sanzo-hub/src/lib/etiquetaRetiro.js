@@ -2,11 +2,12 @@
 // Así, cuando vienen a buscarlo, se encuentra el paquete por el nombre y se ve qué lleva y si falta cobrar.
 // Santino, 2026-12-03: "que diga persona, qué compró, fecha que lo compró o cualquier otra data relevante".
 // Renzo, 2026-12-10: nombre, pedido, teléfono y qué lleva (en las chapitas, cuántas y todos los nombres),
-// sin letra ni tamaño. La página tiene la misma medida que el rótulo de Fácil Uno: así la app de la impresora
-// la imprime a la misma escala que los rótulos (más chica o más ancha la achicaba distinto y salía mal).
+// sin letra ni tamaño. La página tiene el mismo ancho que el rótulo de Fácil Uno: así la app de la impresora
+// la imprime a la misma escala que los rótulos (más angosta salía mal). El alto es justo lo que ocupa el texto,
+// para no gastar rollo en blanco.
 
-const PAGINA = { ancho: 245.69, alto: 454.64 } // rótulo de Fácil Uno (Correo Argentino, Paq.ar), en pt
-const MARGEN = 14
+const PAGINA = { ancho: 245.69 } // ancho del rótulo de Fácil Uno (Correo Argentino, Paq.ar), en pt
+const MARGEN = 12
 const UTIL = PAGINA.ancho - 2 * MARGEN
 
 const FORMA_CHAPITA = /^(huesito|hueso|coraz[oó]n|circular|placa)$/i
@@ -50,7 +51,7 @@ export function textoPedido(g) {
 
 const nombreDe = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
 
-/** Devuelve los bytes de un PDF con una etiqueta por compra, cada una del tamaño del rótulo de Fácil Uno. */
+/** Devuelve los bytes de un PDF con una etiqueta por compra, cada una del ancho del rótulo de Fácil Uno. */
 export async function pdfEtiquetasRetiro(compras) {
   const lib = await import('pdf-lib')
   const doc = await lib.PDFDocument.create()
@@ -70,17 +71,19 @@ export async function pdfEtiquetasRetiro(compras) {
       )
     }
 
-    add(nombreDe(g).toUpperCase(), 26, { sangria: '' })
-    if (g.pedido?.numero) add(`Pedido ${g.pedido.numero}`, 18, { antes: 8 })
-    if (g.celular) add(`Tel. ${g.celular}`, 18, { antes: 4 })
-    textoPedido(g).forEach((l, i) => add(l, 18, { antes: i === 0 ? 22 : 10, linea: i === 0 }))
-    if (g.lineas?.some((s) => s.status === 'Señado')) add('SEÑADO · COBRAR RESTO', 18, { antes: 18, invertido: true })
+    add(nombreDe(g).toUpperCase(), 24, { sangria: '' })
+    if (g.pedido?.numero) add(`Pedido ${g.pedido.numero}`, 16, { antes: 6 })
+    if (g.celular) add(`Tel. ${g.celular}`, 16, { antes: 2 })
+    textoPedido(g).forEach((l, i) => add(l, 16, { antes: i === 0 ? 14 : 6, linea: i === 0 }))
+    if (g.lineas?.some((s) => s.status === 'Señado')) add('SEÑADO · COBRAR RESTO', 16, { antes: 10, invertido: true })
 
-    const hoja = doc.addPage([PAGINA.ancho, PAGINA.alto])
-    let y = PAGINA.alto - MARGEN
+    const altoDe = (x) => x.tam * 1.2 + (x.invertido ? 8 : 0)
+    const alto = MARGEN + r.reduce((a, x) => a + x.antes + altoDe(x), 0) + MARGEN
+    const hoja = doc.addPage([PAGINA.ancho, alto])
+    let y = alto - MARGEN
     for (const x of r) {
       y -= x.antes
-      const h = x.tam * 1.2 + (x.invertido ? 8 : 0)
+      const h = altoDe(x)
       if (x.linea) hoja.drawLine({ start: { x: 0, y: y + x.antes / 2 }, end: { x: PAGINA.ancho, y: y + x.antes / 2 }, thickness: 2, color: negro })
       if (x.invertido) hoja.drawRectangle({ x: MARGEN, y: y - h, width: UTIL, height: h, color: negro })
       hoja.drawText(x.texto, { x: MARGEN + (x.invertido ? 4 : 0), y: y - x.tam - (x.invertido ? 4 : 0), size: x.tam, font: negrita, color: x.invertido ? blanco : negro })
