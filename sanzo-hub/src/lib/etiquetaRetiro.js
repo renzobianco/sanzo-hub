@@ -7,7 +7,7 @@
 // para no gastar rollo en blanco.
 
 const PAGINA = { ancho: 245.69 } // ancho del rótulo de Fácil Uno (Correo Argentino, Paq.ar), en pt
-const MARGEN = 12
+const MARGEN = 8
 const UTIL = PAGINA.ancho - 2 * MARGEN
 
 const FORMA_CHAPITA = /^(huesito|hueso|coraz[oó]n|circular|placa)$/i
@@ -71,22 +71,23 @@ export async function pdfEtiquetasRetiro(compras) {
       )
     }
 
-    add(nombreDe(g).toUpperCase(), 24, { sangria: '' })
-    if (g.pedido?.numero) add(`Pedido ${g.pedido.numero}`, 16, { antes: 6 })
-    if (g.celular) add(`Tel. ${g.celular}`, 16, { antes: 2 })
-    textoPedido(g).forEach((l, i) => add(l, 16, { antes: i === 0 ? 14 : 6, linea: i === 0 }))
-    if (g.lineas?.some((s) => s.status === 'Señado')) add('SEÑADO · COBRAR RESTO', 16, { antes: 10, invertido: true })
+    // Renzo, 2026-12-10: letra más chica, etiqueta mucho más corta (mismo ancho).
+    add(nombreDe(g).toUpperCase(), 15, { sangria: '' })
+    const datos = [g.pedido?.numero && `Pedido ${g.pedido.numero}`, g.celular && `Tel. ${g.celular}`].filter(Boolean).join(' · ')
+    if (datos) add(datos, 10, { antes: 2 })
+    textoPedido(g).forEach((l, i) => add(l, 10, { antes: i === 0 ? 8 : 2, linea: i === 0 }))
+    if (g.lineas?.some((s) => s.status === 'Señado')) add('SEÑADO · COBRAR RESTO', 10, { antes: 5, invertido: true })
 
-    const altoDe = (x) => x.tam * 1.2 + (x.invertido ? 8 : 0)
+    const altoDe = (x) => x.tam * 1.2 + (x.invertido ? 4 : 0)
     const alto = MARGEN + r.reduce((a, x) => a + x.antes + altoDe(x), 0) + MARGEN
     const hoja = doc.addPage([PAGINA.ancho, alto])
     let y = alto - MARGEN
     for (const x of r) {
       y -= x.antes
       const h = altoDe(x)
-      if (x.linea) hoja.drawLine({ start: { x: 0, y: y + x.antes / 2 }, end: { x: PAGINA.ancho, y: y + x.antes / 2 }, thickness: 2, color: negro })
+      if (x.linea) hoja.drawLine({ start: { x: 0, y: y + x.antes / 2 }, end: { x: PAGINA.ancho, y: y + x.antes / 2 }, thickness: 1.2, color: negro })
       if (x.invertido) hoja.drawRectangle({ x: MARGEN, y: y - h, width: UTIL, height: h, color: negro })
-      hoja.drawText(x.texto, { x: MARGEN + (x.invertido ? 4 : 0), y: y - x.tam - (x.invertido ? 4 : 0), size: x.tam, font: negrita, color: x.invertido ? blanco : negro })
+      hoja.drawText(x.texto, { x: MARGEN + (x.invertido ? 4 : 0), y: y - x.tam - (x.invertido ? 1 : 0), size: x.tam, font: negrita, color: x.invertido ? blanco : negro })
       y -= h
     }
   }
