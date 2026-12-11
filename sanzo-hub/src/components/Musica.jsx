@@ -605,6 +605,10 @@ const acciones = {
   },
   siguiente: () => siguiente({ compartir: true }),
   // Vuelve 10 segundos atrás en lo que está sonando ahora.
+  adelantar() {
+    if (!player?.seekTo) return
+    player.seekTo(posicion() + 10, true)
+  },
   atrasar() {
     if (!player?.seekTo) return
     player.seekTo(Math.max(0, posicion() - 10), true)
@@ -749,11 +753,14 @@ function IconSiguiente(props) {
     </svg>
   )
 }
-function IconAtras(props) {
+function Icon10({ adelante, ...props }) {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
-      <rect x="5" y="5.5" width="2.6" height="13" rx="1" />
-      <path d="M19 6.2v11.6a.8.8 0 0 1-1.2.7l-8.6-5.8a.8.8 0 0 1 0-1.4l8.6-5.8a.8.8 0 0 1 1.2.7z" />
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <g transform={adelante ? 'matrix(-1 0 0 1 24 0)' : undefined}>
+        <path d="M3.5 12.5a8.5 8.5 0 1 0 2.6-6.1L3.5 9" />
+        <path d="M3.5 3.8V9h5.2" />
+      </g>
+      <text x="12" y="16" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="currentColor" stroke="none">10</text>
     </svg>
   )
 }
@@ -930,12 +937,17 @@ export function MusicaFlotante() {
           <div className="musica-flotante-botones">
             {puesta && (
               <button type="button" className="musica-sig" onClick={acciones.atrasar} title="Retroceder 10 segundos" aria-label="Retroceder 10 segundos">
-                <IconAtras width={14} height={14} />
+                <Icon10 width={19} height={19} />
               </button>
             )}
             <button type="button" className="musica-play" onClick={acciones.play} title={sonando ? 'Pausar' : 'Reproducir'} aria-label={sonando ? 'Pausar' : 'Reproducir'}>
               {sonando ? <IconPausa width={16} height={16} /> : <IconPlay width={16} height={16} />}
             </button>
+            {puesta && (
+              <button type="button" className="musica-sig" onClick={acciones.adelantar} title="Adelantar 10 segundos" aria-label="Adelantar 10 segundos">
+                <Icon10 adelante width={19} height={19} />
+              </button>
+            )}
             {puesta && (
               <button type="button" className="musica-sig" onClick={acciones.siguiente} title="Otro set" aria-label="Otro set">
                 <IconSiguiente width={14} height={14} />
@@ -1051,12 +1063,17 @@ export default function Musica() {
     <div className={`musica ${sonando ? 'sonando' : ''}`} ref={cajaRef}>
       {m.setId && m.estado !== 'parado' && (
         <button type="button" className="musica-sig" onClick={acciones.atrasar} title="Retroceder 10 segundos" aria-label="Retroceder 10 segundos">
-          <IconAtras width={14} height={14} />
+          <Icon10 width={19} height={19} />
         </button>
       )}
       <button type="button" className="musica-play" onClick={acciones.play} title={sonando ? 'Pausar' : 'Reproducir'} aria-label={sonando ? 'Pausar' : 'Reproducir'}>
         {sonando ? <IconPausa width={16} height={16} /> : <IconPlay width={16} height={16} />}
       </button>
+      {m.setId && m.estado !== 'parado' && (
+        <button type="button" className="musica-sig" onClick={acciones.adelantar} title="Adelantar 10 segundos" aria-label="Adelantar 10 segundos">
+          <Icon10 adelante width={19} height={19} />
+        </button>
+      )}
       <div className="musica-info">
         <button type="button" className="musica-genero" onClick={() => setMenu((x) => (x === 'generos' ? null : 'generos'))} title="Elegir género">
           {FUENTES[m.genero].label} <span aria-hidden>▾</span>

@@ -599,10 +599,16 @@ function ContentToday({ contentPosts, today, navigate }) {
 
 /** Parte de una tarjeta que se abre solo si la querés ver. */
 function VerMas({ texto, children }) {
-  const [abierto, setAbierto] = useState(false)
+  // Queda como lo dejaste, aunque recargues la página (en esta compu).
+  const clave = `sanzo_vermas_${texto}`
+  const [abierto, setAbierto] = useState(() => localStorage.getItem(clave) === '1')
+  const alternar = () => {
+    localStorage.setItem(clave, abierto ? '0' : '1')
+    setAbierto(!abierto)
+  }
   return (
     <>
-      <button type="button" className="ver-mas" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
+      <button type="button" className="ver-mas" onClick={alternar} aria-expanded={abierto}>
         {abierto ? 'Ver menos ▴' : `${texto} ▾`}
       </button>
       {abierto && children}
@@ -1369,6 +1375,7 @@ function NetoPorLinea({ periodo, ads, m, pack, tint, navigate, graficos, antes, 
   const setPack = (key, v) => updateSettings({ packagingPorLinea: { ...pack, [key]: Math.max(0, Number(v) || 0) } })
   return (
     <div className={`card mt-24 ${tint.className}`} style={tint.style}>
+      {graficos}
       <div className="card-head">
         <div>
           <div className="card-title">Neto por combo</div>
@@ -1441,7 +1448,6 @@ function NetoPorLinea({ periodo, ads, m, pack, tint, navigate, graficos, antes, 
           {antes.sinAds && <span className="muted">(sin publicidad del período anterior)</span>}
         </div>
       )}
-      {graficos}
       <div className="row small muted" style={{ marginTop: 10, gap: 8, flexWrap: 'wrap' }}>
         <span>
           Packaging por unidad: chapita {fmtARS(pack.chapitas)} · kit {fmtARS(pack.kits)} · resto {fmtARS(pack.resto)}

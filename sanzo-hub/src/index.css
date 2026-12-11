@@ -6064,7 +6064,7 @@ h2 { letter-spacing: -0.015em; }
 .mc-card:nth-child(5n) .mc-tip, .mc-card:nth-child(5n-1) .mc-tip { left: auto; right: 0; }
 
 /* Gráficos del período dentro de Neto por combo: ventas y neto uno al lado del otro */
-.lineas-graficos { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.lineas-graficos { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .lineas-graficos > :only-child { grid-column: 1 / -1; }
 .lineas-graf-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin-bottom: 6px; }
 
@@ -7509,3 +7509,7 @@ h2 { letter-spacing: -0.015em; }
 .page-header-musica .musica-vol input[type='range'] { width: 52px; }
 
 .anillos { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+/* Con el botón de adelantar son siete: que entren todos dentro del panel. */
+.musica-flotante-panel { width: 270px; }
+.musica-flotante-botones { gap: 2px; }
+.musica-flotante-botones .musica-calidad { width: auto; padding: 0 3px; }
