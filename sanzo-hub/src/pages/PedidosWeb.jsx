@@ -259,7 +259,11 @@ export default function PedidosWeb() {
         onClose={() => setCanceling(null)}
         onConfirm={() => setWebOrderStatus(canceling.id, 'cancelado')}
         title={`¿Cancelar el pedido ${canceling?.numero || ''}?`}
-        message="No toca ventas ni stock. Lo podés reactivar después."
+        message={
+          canceling?.aplicado
+            ? `Ya estaba pagado y pasado a Ventas: se borran sus ${ventasDe(canceling).length} venta${ventasDe(canceling).length === 1 ? '' : 's'} y vuelve el stock. La plata de Mercado Pago o transferencia no se devuelve sola: hacelo vos aparte.`
+            : 'No toca ventas ni stock. Lo podés reactivar después.'
+        }
         confirmLabel="Sí, cancelar"
       />
       <ConfirmDialog
@@ -656,6 +660,12 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
                 <IconCheck /> Confirmar venta
               </button>
             </>
+          )}
+          {/* Ya está pagado y pasado a Ventas, pero igual hay que poder anularlo (ej. se devolvió la plata). */}
+          {o.aplicado && (
+            <button className="btn btn-ghost btn-sm" onClick={onCancel} title="Borra sus ventas, devuelve el stock y lo marca como cancelado">
+              <IconX /> Cancelar
+            </button>
           )}
         </div>
       </div>

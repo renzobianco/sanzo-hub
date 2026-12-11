@@ -572,11 +572,27 @@ export function AppProvider({ children }) {
 
   const setWebOrderStatus = useCallback(
     async (id, estado) => {
+      const pedido = stateRef.current.webOrders.find((o) => o.id === id)
+      // Ya estaba pagado y pasado a Ventas: la RPC no lo deja tocar (aplicado=true), así que hay
+      // que deshacer la venta acá: borrar lo que generó, devolver el stock y recién ahí marcarlo
+      // cancelado. Si no, "Vendido por la web", "Convencimos" y el neto lo siguen contando como
+      // venta real aunque se haya devuelto la plata.
+      if (estado === 'cancelado' && pedido?.aplicado) {
+        const ventas = stateRef.current.sales.filter((s) => s.webOrderId === id)
+        for (const v of ventas) removeSale(v.id, { restoreStock: true })
+        updateItem('webOrders', id, { aplicado: false, estado: 'cancelado' })
+        notify(
+          ventas.length
+            ? `Pedido cancelado: se borraron sus ${ventas.length} venta${ventas.length === 1 ? '' : 's'} y volvió el stock. La plata no se devuelve sola: hacelo en Mercado Pago o por transferencia.`
+            : 'Pedido cancelado.',
+        )
+        return
+      }
       const { data, error } = await supabase.rpc('estado_pedido_web', { p_id: id, p_estado: estado, p_pago: null })
       if (error) return notify('No se pudo cambiar el estado: ' + error.message, 'error')
       if (data === 'ya_aplicado') return notify('Ya está pasado a ventas: para anularlo, borrá esas ventas en Ventas.', 'error')
     },
-    [notify],
+    [notify, removeSale, updateItem],
   )
 
   // ---- pedidos a China: recepción ----
