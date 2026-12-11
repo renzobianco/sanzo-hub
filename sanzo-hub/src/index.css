@@ -7507,3 +7507,5 @@ h2 { letter-spacing: -0.015em; }
 .page-header-musica .musica-sig.musica-calidad { width: auto; padding: 0 4px; }
 .page-header-musica .musica-vol { flex-shrink: 0; }
 .page-header-musica .musica-vol input[type='range'] { width: 52px; }
+
+.anillos { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }

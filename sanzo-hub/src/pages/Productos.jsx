@@ -8,6 +8,7 @@ import { fmtARS, fmtUSD, fmtNum, fmtPct, fmtDateTime, todayISO, addDays } from '
 import { productMargin, inventoryValue, packagingPerLine, conCostoNuevo } from '../utils/calc.js'
 import { gananciaPorProducto } from '../lib/rentabilidad.js'
 import { seCompranJuntos } from '../lib/clientesVuelven.js'
+import Anillos from '../components/Anillos.jsx'
 
 const REASONS = ['Ajuste de inventario', 'Rotura o falla', 'Regalo a influencer', 'Muestra o uso propio', 'Ingreso de mercadería', 'Otro']
 
@@ -53,6 +54,8 @@ export default function Productos() {
         </div>
       )}
 
+      <Anillos />
+
       <div className="card beige mb-16">
         <div className="card-head" style={{ marginBottom: 12 }}>
           <div>
@@ -70,11 +73,8 @@ export default function Productos() {
         </div>
       </div>
 
-      <GananciaPorProducto />
-      <SeCompranJuntos />
-
       <div className="grid grid-3">
-        {products.map((p) => {
+        {[...products].sort((a, b) => (Number(a.stock) || 0) - (Number(b.stock) || 0)).map((p) => {
           const m = productMargin(p, rate)
           const low = Number(p.stock) < settings.stockThreshold
           const soldPct = Number(p.initialStock) > 0 ? ((Number(p.initialStock) - Number(p.stock)) / Number(p.initialStock)) * 100 : 0
@@ -152,6 +152,9 @@ export default function Productos() {
           )
         })}
       </div>
+
+      <GananciaPorProducto />
+      <SeCompranJuntos />
 
       {editing && <ProductForm key={editing.id} product={editing} rate={rate} onClose={() => setEditing(null)} onSave={(patch) => { updateProduct(editing.id, patch); notify(`${editing.name} actualizado`); setEditing(null) }} />}
       {adjusting && <AdjustForm key={adjusting.id} product={adjusting} onClose={() => setAdjusting(null)} onSave={applyAdjust} />}
@@ -303,6 +306,25 @@ function AdjustForm({ product, onClose, onSave }) {
   )
 }
 
+// Tarjeta que se puede minimizar; cada compu se acuerda cómo la dejó.
+function usePlegado(clave) {
+  const [cerrado, setCerrado] = useState(() => localStorage.getItem(clave) === '1')
+  const boton = (
+    <button
+      type="button"
+      className="btn btn-ghost btn-sm"
+      aria-expanded={!cerrado}
+      onClick={() => {
+        localStorage.setItem(clave, cerrado ? '0' : '1')
+        setCerrado(!cerrado)
+      }}
+    >
+      {cerrado ? 'Abrir ▾' : 'Minimizar ▴'}
+    </button>
+  )
+  return [cerrado, boton]
+}
+
 // ---------- Ganancia por producto (idea de Escalafy) ----------
 // Cuánto dejó cada producto en el período: lo cobrado menos material, packaging y comisión de MP/ML.
 // Más el ritmo de venta de los últimos 30 días y en cuántos días se queda sin stock a ese ritmo.
@@ -332,6 +354,7 @@ const ORDENES_GP = [
 function GananciaPorProducto() {
   const { state } = useApp()
   const { sales, products, settings, webOrders } = state
+  const [cerrado, botonPlegar] = usePlegado('sanzo_ganancia_cerrada')
   const [per, setPer] = useState('mes')
   const [orden, setOrden] = useState('ganancia')
   const today = todayISO()
@@ -348,28 +371,28 @@ function GananciaPorProducto() {
   const tonoDias = (d) => (d !== null && d !== Infinity && d <= 14 ? 'neg' : '')
   return (
     <div className="card mt-24 ganancia-producto" style={{ marginBottom: 24 }}>
-      <div className="card-head">
+      <div className="card-head" style={cerrado ? { marginBottom: 0 } : undefined}>
         <div>
           <div className="card-title">Ganancia por producto</div>
           <div className="card-sub">Lo cobrado menos material, packaging y comisión de Mercado Pago / ML. Sin publicidad (eso está en Neto por combo del Inicio).</div>
         </div>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          {PERIODOS_GP.map(([v, l]) => (
+          {!cerrado && PERIODOS_GP.map(([v, l]) => (
             <button key={v} type="button" className={`chip-toggle ${per === v ? 'on' : ''}`} onClick={() => setPer(v)}>
               {l}
             </button>
           ))}
-          <span style={{ width: 1, alignSelf: 'stretch', background: 'var(--border, #e5ddd3)', margin: '0 4px' }} />
-          <select className="select" value={orden} onChange={(e) => setOrden(e.target.value)} title="Ordenar por">
+          {!cerrado && <select className="select" value={orden} onChange={(e) => setOrden(e.target.value)} title="Ordenar por">
             {ORDENES_GP.map(([v, l]) => (
               <option key={v} value={v}>
                 Ordenar: {l}
               </option>
             ))}
-          </select>
+          </select>}
+          {botonPlegar}
         </div>
       </div>
-      {filas.length === 0 ? (
+      {cerrado ? null : filas.length === 0 ? (
         <div className="muted small">No hay ventas en este período.</div>
       ) : (
         <div className="table-wrap">
@@ -432,18 +455,20 @@ function GananciaPorProducto() {
 // ---------- Se compran juntos (cross-sell, idea de Escalafy) ----------
 function SeCompranJuntos() {
   const { state } = useApp()
+  const [cerrado, botonPlegar] = usePlegado('sanzo_juntos_cerrada')
   const pares = useMemo(() => seCompranJuntos(state.sales, state.webOrders || [], state.products).slice(0, 8), [state.sales, state.webOrders, state.products])
   if (!pares.length) return null
   const max = pares[0].veces
   return (
     <div className="card juntos" style={{ marginBottom: 24 }}>
-      <div className="card-head">
+      <div className="card-head" style={cerrado ? { marginBottom: 0 } : undefined}>
         <div>
           <div className="card-title">Se compran juntos</div>
           <div className="card-sub">Qué productos van en la misma compra. Sirve para armar combos y para sugerir en el carrito.</div>
         </div>
+        {botonPlegar}
       </div>
-      <div className="juntos-lista">
+      {!cerrado && <div className="juntos-lista">
         {pares.map((p) => (
           <div key={p.a + p.b} className="juntos-fila">
             <span className="strong">{p.a} + {p.b}</span>
@@ -455,7 +480,7 @@ function SeCompranJuntos() {
             </span>
           </div>
         ))}
-      </div>
+      </div>}
     </div>
   )
 }
