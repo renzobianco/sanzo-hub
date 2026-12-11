@@ -4437,6 +4437,20 @@ table.table {
   background: #fff3a8;
   color: #6b5a00;
 }
+/* Pago en efectivo: tiene que saltar a la vista, porque es la plata que todavía falta cobrar. */
+.pago-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pago-tag.efectivo {
+  background: var(--mustard);
+  color: #3a2c00;
+}
 .venta-acciones {
   display: flex;
   flex-direction: column;

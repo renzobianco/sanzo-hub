@@ -724,7 +724,13 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
 
       <div className="venta-total">
         <div className="strong">{fmtARS(g.total)}</div>
-        <div className="cell-sub">{g.pago}</div>
+        {g.pago === 'Efectivo' ? (
+          <div className="pago-tag efectivo" title="Todavía no cobraste: cobrale en efectivo cuando se lo entregues o lo retire">
+            💵 Cobrar efectivo
+          </div>
+        ) : (
+          <div className="cell-sub">{g.pago}</div>
+        )}
         {(() => {
           // Alertas de la venta (idea de Escalafy): cosas que hacen que el número no sea real o que falte algo.
           const alertas = []
