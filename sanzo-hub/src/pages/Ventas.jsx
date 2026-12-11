@@ -34,7 +34,7 @@ const emptyForm = (products) => ({
   notes: '',
 })
 
-const FILTROS_VACIOS = { q: '', productId: '', channel: '', from: '', to: '' }
+const FILTROS_VACIOS = { q: '', productId: '', channel: '', payment: '', entrega: '', from: '', to: '' }
 
 // Rango de fechas de cada atajo (desde, hasta) en formato AAAA-MM-DD.
 function rangoPeriodo(periodo) {
@@ -212,6 +212,7 @@ export default function Ventas() {
   const [modal, setModal] = useState(null) // null | 'new' | sale
   const [toDelete, setToDelete] = useState(null)
   const [restoreStock, setRestoreStock] = useState(true)
+  const [cancelando, setCancelando] = useState(null) // venta (grupo) a cancelar entera
   // Si se llegó desde el buscador global (Ctrl+K), arranca filtrando por eso y en todo el historial.
   const [buscado] = useState(() => {
     const b = sessionStorage.getItem(BUSCAR_VENTAS_KEY) || ''
@@ -239,6 +240,7 @@ export default function Ventas() {
     return sales.filter((s) => {
       if (filters.productId && s.productId !== filters.productId) return false
       if (filters.channel && s.channel !== filters.channel) return false
+      if (filters.payment && s.payment !== filters.payment) return false
       if (!inRange(s.date, desde, hasta)) return false
       if (q) {
         const hay = `${s.clientName || ''} ${s.clientHandle || ''} ${s.notes || ''} ${s.nota || ''} ${s.destino || ''} ${productName(s.productId)} ${s.payment || ''}`.toLowerCase()
@@ -282,10 +284,19 @@ export default function Ventas() {
   // Retiros: los que retiran en persona y todavía no lo retiraron (de cualquier fecha), para imprimir sus etiquetas juntas.
   const enRetiro = (g) => !!g.destino?.retira && !llegó(g)
   const retiros = todasCompras.filter(enRetiro)
-  const compras =
+  // Estado de entrega (Más filtros): dónde está cada una en el camino a llegar al cliente.
+  const coincideEntrega = (g) => {
+    if (!filters.entrega) return true
+    if (filters.entrega === 'retirar') return enRetiro(g)
+    if (filters.entrega === 'camino') return g.despachada && !g.destino?.retira && !llegó(g)
+    if (filters.entrega === 'llegado') return g.despachada && llegó(g)
+    return true
+  }
+  const compras = (
     despacho === 'retiros'
       ? retiros
       : comprasPeriodo.filter((g) => (despacho === 'pendiente' ? enProceso(g) : despacho === 'terminadas' ? terminada(g) : despacho === 'listo' ? enListaFacil(g) : true))
+  ).filter(coincideEntrega)
   const pendientes = comprasPeriodo.filter(enProceso)
   const terminadas = comprasPeriodo.filter(terminada)
   const llegaron = comprasPeriodo.filter((g) => g.despachada && llegó(g))
@@ -454,12 +465,18 @@ export default function Ventas() {
                 <option key={c}>{c}</option>
               ))}
             </select>
-            <label className="small muted row" style={{ gap: 6 }}>
-              Desde <input className="input" type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
-            </label>
-            <label className="small muted row" style={{ gap: 6 }}>
-              Hasta <input className="input" type="date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
-            </label>
+            <select className="select" value={filters.payment} onChange={(e) => setFilters({ ...filters, payment: e.target.value })}>
+              <option value="">Todos los medios de pago</option>
+              {PAYMENT_METHODS.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <select className="select" value={filters.entrega} onChange={(e) => setFilters({ ...filters, entrega: e.target.value })}>
+              <option value="">Cualquier estado de entrega</option>
+              <option value="retirar">Falta retirar</option>
+              <option value="camino">En camino (envío)</option>
+              <option value="llegado">Entregado / retirado</option>
+            </select>
           </div>
         )}
 
@@ -550,6 +567,7 @@ export default function Ventas() {
                       setRestoreStock(true)
                       setToDelete(s)
                     }}
+                    onCancelarTodo={() => setCancelando(g)}
                     productName={productName}
                     neto={desgloseCompra(g.lineas, g.pedido, ctxNeto)}
                     verEnvio={despacho === 'pendiente' || despacho === 'terminadas'}
@@ -592,6 +610,21 @@ export default function Ventas() {
           Devolver las unidades al stock
         </label>
       </ConfirmDialog>
+
+      <ConfirmDialog
+        open={!!cancelando}
+        onClose={() => setCancelando(null)}
+        onConfirm={() => {
+          for (const s of cancelando.lineas) removeSale(s.id, { restoreStock: true })
+          notify(
+            `Pedido cancelado: se borraron sus ${cancelando.lineas.length} ventas y volvió el stock.${
+              cancelando.pedido ? ' La plata no se devuelve sola: hacelo en Mercado Pago o por transferencia.' : ''
+            }`,
+          )
+        }}
+        title={`¿Cancelar todo el pedido de ${cancelando?.nombre || 'este cliente'}?`}
+        message={cancelando ? `Se borran sus ${fmtNum(cancelando.lineas.length)} ventas (${fmtARS(cancelando.total)}) y vuelve el stock de cada una. Para cancelar solo una parte, usá el tacho de esa línea en vez de esto.` : ''}
+      />
     </div>
   )
 }
@@ -625,7 +658,7 @@ function tipoEntrega(pedido, destino) {
   return pedido.cliente?.entrega === 'sucursal' ? 'sucursal' : 'domicilio'
 }
 
-function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, productName, neto, verEnvio, onEtiqueta }) {
+function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, onCancelarTodo, productName, neto, verEnvio, onEtiqueta }) {
   const [editandoNota, setEditandoNota] = useState(false)
   const [textoNota, setTextoNota] = useState('')
   const recorrido = g.pedido ? recorridoDe(g.pedido) : null
@@ -807,6 +840,11 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
         <button className={`btn btn-icon ${g.nota ? 'con-nota' : ''}`} onClick={abrirNota} aria-label="Nota" title={g.nota ? 'Editar la nota' : 'Agregar una nota (un error, algo a revisar…)'}>
           <IconNota />
         </button>
+        {g.lineas.length > 1 && (
+          <button className="btn btn-icon danger" onClick={onCancelarTodo} aria-label="Cancelar todo el pedido" title={`Cancelar las ${g.lineas.length} líneas de este pedido juntas (para cancelar solo una, usá el tacho de esa línea)`}>
+            <IconX />
+          </button>
+        )}
         <button className="btn btn-icon" onClick={onToggle} aria-label="Ver lo cargado" title="Ver lo cargado (editar o borrar)">
           <IconChevronDown style={{ transform: abierta ? 'rotate(180deg)' : 'none' }} />
         </button>
