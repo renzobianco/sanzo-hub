@@ -1,10 +1,13 @@
-// Festejo dorado cuando el neto de hoy supera al mejor día de la historia. Sale una vez por día en cada
+// Festejo dorado cuando el neto de hoy supera al mejor día de la historia. Sale recién de noche (a la mañana
+// todavía falta casi todo el gasto en publicidad y el récord puede no ser real), una vez por día en cada
 // compu. Para verlo sin hacer récord: agregar ?festejo a la dirección.
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { fmtARS, fmtDate } from '../utils/format.js'
 
-const LS = 'sanzo_record_festejado'
+// Clave nueva: así un festejo que haya salido a la mañana no tapa el de la noche.
+const LS = 'sanzo_record_festejado_noche'
+const DESDE_HORA = 21
 const prueba = new URLSearchParams(window.location.search).has('festejo')
 const yaSeFestejo = (hoy) => {
   try {
@@ -31,7 +34,9 @@ const papelitos = () =>
 export default function FestejoRecord({ hoy, neto, anterior, esRecord }) {
   const [cerrado, setCerrado] = useState(() => !prueba && yaSeFestejo(hoy))
   const [confeti] = useState(papelitos)
-  const mostrar = !cerrado && !!anterior && (esRecord || prueba)
+  // La hora se mira al entrar al Inicio, que es cuando se trae la publicidad actualizada.
+  const [deNoche] = useState(() => new Date().getHours() >= DESDE_HORA)
+  const mostrar = !cerrado && !!anterior && ((esRecord && deNoche) || prueba)
 
   useEffect(() => {
     if (!mostrar || prueba) return

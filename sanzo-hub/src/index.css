@@ -7361,10 +7361,18 @@ h2 { letter-spacing: -0.015em; }
 /* ---------- Festejo de récord ---------- */
 .festejo { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow: hidden; cursor: pointer; padding: 16px;
   background: radial-gradient(circle at 50% 45%, rgb(120 85 10 / 0.85), rgb(12 8 2 / 0.92) 70%); animation: festejoAparece 0.4s ease-out; }
-.festejo-carta { position: relative; text-align: center; color: #3a2800; padding: 28px 36px 24px; border-radius: 22px; width: min(440px, 100%);
-  background: linear-gradient(115deg, #b8860b 0%, #ffd76a 25%, #fff3c4 45%, #ffd76a 62%, #c9921e 100%); background-size: 220% 100%;
-  box-shadow: 0 0 0 3px #fff0b8 inset, 0 0 80px 10px rgb(255 196 60 / 0.55);
-  animation: festejoEntra 0.7s cubic-bezier(0.2, 1.5, 0.4, 1), festejoBrillo 3s linear infinite; }
+.festejo::before { content: ''; position: absolute; left: 50%; top: 50%; width: 170vmax; height: 170vmax; margin: -85vmax 0 0 -85vmax; pointer-events: none;
+  background: repeating-conic-gradient(rgb(255 214 110 / 0.13) 0deg 9deg, transparent 9deg 24deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 15%, transparent 75%); mask-image: radial-gradient(closest-side, #000 15%, transparent 75%);
+  animation: festejoRayos 40s linear infinite; }
+.festejo-carta { position: relative; isolation: isolate; text-align: center; color: #3a2800; padding: 28px 36px 24px; border-radius: 22px; width: min(440px, 100%);
+  background: linear-gradient(115deg, #e0ad34 0%, #ffd76a 25%, #fff3c4 50%, #ffd76a 75%, #e0ad34 100%);
+  box-shadow: 0 0 0 3px #fff0b8 inset, 0 0 70px 8px rgb(255 196 60 / 0.5);
+  animation: festejoEntra 0.7s cubic-bezier(0.2, 1.5, 0.4, 1), festejoLatido 2.4s ease-in-out 0.7s infinite; }
+.festejo-carta::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 0.65) 50%, transparent 60%) no-repeat;
+  background-size: 300% 100%; background-position: 100% 0; animation: festejoBrillo 3.2s ease-in-out 0.6s infinite; }
+.festejo-carta > * { position: relative; z-index: 1; }
 .festejo-copa { font-size: 62px; line-height: 1; }
 .festejo-titulo { margin-top: 10px; font-size: 13px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; }
 .festejo-monto { margin-top: 6px; font-size: 46px; font-weight: 800; line-height: 1.1; }
@@ -7374,7 +7382,11 @@ h2 { letter-spacing: -0.015em; }
 .festejo-papel { position: absolute; top: -30px; border-radius: 2px; animation: festejoCae linear infinite; }
 @keyframes festejoAparece { from { opacity: 0; } to { opacity: 1; } }
 @keyframes festejoEntra { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-@keyframes festejoBrillo { from { background-position: 220% 0; } to { background-position: -220% 0; } }
+/* Empieza y termina con la franja fuera de la tarjeta, así no se nota cuando vuelve a empezar. */
+@keyframes festejoBrillo { 0% { background-position: 100% 0; } 55%, 100% { background-position: 0% 0; } }
+@keyframes festejoLatido { 0%, 100% { box-shadow: 0 0 0 3px #fff0b8 inset, 0 0 60px 6px rgb(255 196 60 / 0.42); } 50% { box-shadow: 0 0 0 3px #fff0b8 inset, 0 0 95px 18px rgb(255 196 60 / 0.62); } }
+@keyframes festejoRayos { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .festejo::before, .festejo-carta::after { animation: none; } }
 @keyframes festejoCae { to { transform: translateY(110vh) rotate(720deg); } }
 
 /* Aviso de nota pegada cuando estás en otra sección */
