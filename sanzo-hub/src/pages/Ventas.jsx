@@ -724,8 +724,8 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
 
       <div className="venta-total">
         <div className="strong">{fmtARS(g.total)}</div>
-        {g.pago === 'Efectivo' ? (
-          <div className="pago-tag efectivo" title="Todavía no cobraste: cobrale en efectivo cuando se lo entregues o lo retire">
+        {g.pago === 'Efectivo' && g.destino?.retira ? (
+          <div className="pago-tag efectivo" title="Todavía no cobraste: cobrale en efectivo cuando lo retire">
             💵 Cobrar efectivo
           </div>
         ) : (
