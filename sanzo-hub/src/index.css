@@ -7525,3 +7525,21 @@ h2 { letter-spacing: -0.015em; }
 .musica-flotante-panel { width: 270px; }
 .musica-flotante-botones { gap: 2px; }
 .musica-flotante-botones .musica-calidad { width: auto; padding: 0 3px; }
+
+.venta-rotulo { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; cursor: pointer; }
+.venta-rotulo.on { border-color: var(--caramel); background: color-mix(in srgb, var(--caramel) 18%, transparent); }
+
+.venta-rotulo-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 6px; }
+.venta-rotulo-fila .venta-rotulo { margin-bottom: 0; }
+.venta-rotulo.hecho { border-color: var(--green); background: var(--green-soft); }
+.venta-rotulo.hecho.on { box-shadow: 0 0 0 2px var(--caramel); }
+.venta-rotulo-link { background: none; padding: 0; font-size: 12px; text-decoration: underline; color: var(--muted); cursor: pointer; }
+
+.subir-rotulos { display: flex; flex-direction: column; gap: 10px; max-height: 55vh; overflow-y: auto; }
+.subir-rotulo { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); border-left: 5px solid #d9a441; }
+.subir-rotulo.ok { border-left-color: var(--green); }
+.subir-rotulo.mal { border-left-color: var(--terra); }
+.subir-rotulo-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.subir-rotulo-cabeza span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+.listo-enviar { font-size: 12px; font-weight: 600; color: var(--green); white-space: nowrap; }

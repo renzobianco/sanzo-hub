@@ -3,12 +3,15 @@
 // rotulos/pendientes/ = subidos y sin imprimir; rotulos/impresos/ = ya impresos.
 // El nombre lleva una parte al azar larga para que no se pueda adivinar el link.
 import { supabase } from './supabase.js'
+import { modoPrueba } from './modoPrueba.js'
 import { textoDePagina, textosDePagina, esResumen, RE_SEGUIMIENTO, RE_FACIL } from './pdfTexto.js'
 
 export const ROTULOS_BUCKET = 'sanzo-content-media'
 export const PENDIENTES = 'rotulos/pendientes'
 export const IMPRESOS = 'rotulos/impresos'
 const bucket = () => supabase.storage.from(ROTULOS_BUCKET)
+// En el modo prueba no se sube nada: los PDF quedan en la memoria de la pestaña para poder probar a imprimirlos.
+const dePrueba = new Map()
 
 /** Lista una carpeta, del más nuevo al más viejo: [{ path, nombre, subido }]. */
 export async function listarRotulos(carpeta) {
@@ -30,8 +33,11 @@ export async function subirRotulo(file, etiqueta) {
   const limpio = base.replace(/[^\w.-]+/g, '_').slice(-80)
   const azar = crypto.getRandomValues(new Uint32Array(3)).reduce((a, n) => a + n.toString(36), '')
   const path = `${PENDIENTES}/${Date.now()}_${azar}_${limpio}`
-  const { error } = await bucket().upload(path, file, { contentType: 'application/pdf', upsert: false })
-  if (error) throw error
+  if (modoPrueba) dePrueba.set(path, file)
+  else {
+    const { error } = await bucket().upload(path, file, { contentType: 'application/pdf', upsert: false })
+    if (error) throw error
+  }
   avisarCambio()
   return path
 }
@@ -43,6 +49,7 @@ export function avisarCambio() {
 }
 
 export async function bajarRotulo(path) {
+  if (dePrueba.has(path)) return dePrueba.get(path)
   const { data, error } = await bucket().download(path)
   if (error) throw error
   return data
@@ -100,6 +107,83 @@ export async function leerSeguimiento(file, nombre = '') {
   } catch {
     return { codigo: '', facil: '', coincide: true }
   }
+}
+
+const palabrasDe = (t) => normalizar(t).split(/[^a-z0-9]+/).filter((w) => w.length > 2)
+
+/** De quién es un rótulo, según su texto. Solo es `seguro` si no hay lugar a confundirlo con otro pedido. */
+function deQuienEs(texto, compras) {
+  const t = normalizar(texto)
+  const sueltas = new Set(t.split(/[^a-z0-9]+/))
+  const pegado = t.replace(/[^a-z]/g, '')
+  const notas = compras.map((g) => {
+    const nombre = palabrasDe(g.nombre)
+    const halladas = nombre.filter((w) => sueltas.has(w)).length
+    const cliente = g.pedido?.cliente || {}
+    const cp = String(cliente.codigoPostal || '').replace(/\D/g, '')
+    const calle = normalizar(cliente.calle).trim()
+    return {
+      g,
+      palabras: nombre.length,
+      halladas,
+      completo: nombre.length > 0 && (halladas === nombre.length || (nombre.length > 1 && pegado.includes(nombre.join('')))),
+      cp: cp.length >= 4 && new RegExp(`(^|\\D)${cp}(\\D|$)`).test(t),
+      calle: calle.length > 4 && t.includes(calle),
+    }
+  })
+  const porQue = (n) => ['Coincide el nombre', n.cp && 'el código postal', n.calle && 'la calle'].filter(Boolean).join(', ')
+  const completos = notas.filter((n) => n.completo)
+  if (completos.length === 1) {
+    const n = completos[0]
+    // Con una sola palabra de nombre ("Sofía") hace falta que además coincida la dirección.
+    if (n.palabras > 1 || n.cp || n.calle) return { g: n.g, seguro: true, motivo: porQue(n) }
+    return { g: n.g, seguro: false, motivo: `Puede ser de ${n.g.nombre}, pero solo coincide una palabra. Miralo y elegilo.` }
+  }
+  if (completos.length > 1) {
+    const conDireccion = completos.filter((n) => n.cp || n.calle)
+    if (conDireccion.length === 1) return { g: conDireccion[0].g, seguro: true, motivo: porQue(conDireccion[0]) }
+    return { g: null, seguro: false, motivo: 'Hay más de un pedido con ese nombre. Miralo y elegilo.' }
+  }
+  const parecidos = notas.filter((n) => n.halladas > 0 && (n.cp || n.calle))
+  if (parecidos.length === 1) return { g: parecidos[0].g, seguro: false, motivo: `Se parece a ${parecidos[0].g.nombre}, pero el nombre no coincide entero. Miralo y elegilo.` }
+  return { g: null, seguro: false, motivo: 'No encontré de quién es. Miralo y elegilo.' }
+}
+
+/**
+ * Lee varios PDF de Fácil Uno y dice de quién parece cada rótulo: [{ archivo, file, g, seguro, motivo }].
+ * Si un PDF trae más de un rótulo, cada hoja sale por separado. No sube ni guarda nada.
+ */
+export async function detectarRotulos(files, compras) {
+  const lib = await import('pdf-lib')
+  const salida = []
+  for (const file of files) {
+    let hojas = []
+    let doc
+    try {
+      doc = await lib.PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true })
+      hojas = doc.getPageIndices().filter((i) => !esResumen(textoDePagina(lib, doc, doc.getPage(i))))
+    } catch {
+      salida.push({ archivo: file.name, file, g: null, seguro: false, motivo: 'No pude leer este PDF.' })
+      continue
+    }
+    for (const [n, i] of (hojas.length ? hojas : doc.getPageIndices()).entries()) {
+      let parte = file
+      if (hojas.length > 1) {
+        const uno = await lib.PDFDocument.create()
+        const [p] = await uno.copyPages(doc, [i])
+        uno.addPage(p)
+        parte = new File([await uno.save()], file.name, { type: 'application/pdf' })
+      }
+      salida.push({ archivo: hojas.length > 1 ? `${file.name} (hoja ${n + 1})` : file.name, file: parte, ...deQuienEs(textosDePagina(lib, doc, doc.getPage(i)).join(' '), compras) })
+    }
+  }
+  // Dos PDF que apuntan al mismo pedido: ninguno se da por seguro.
+  for (const r of salida) {
+    if (r.seguro && salida.filter((x) => x.g?.key === r.g.key).length > 1) {
+      Object.assign(r, { seguro: false, motivo: `Hay otro PDF que también parece de ${r.g.nombre}. Miralos y elegí cuál va.` })
+    }
+  }
+  return salida
 }
 
 /** Junta varios PDFs en uno solo (para imprimir todo de una), sin las hojas de resumen de Fácil Uno. */

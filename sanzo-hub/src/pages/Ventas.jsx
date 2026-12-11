@@ -12,7 +12,8 @@ import { BUSCAR_VENTAS_KEY } from '../components/Buscador.jsx'
 import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
-import Rotulos from '../components/Rotulos.jsx'
+import Rotulos, { cargarRotulo, abrirRotulos } from '../components/Rotulos.jsx'
+import SubirRotulos from '../components/SubirRotulos.jsx'
 import Retiros from '../components/Retiros.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
@@ -132,6 +133,8 @@ export function armarCompras(sales, webOrders, productName) {
         rotulo: lineas.map((s) => s.rotulo).find(Boolean) || '',
         rotuloImpreso: lineas.map((s) => s.rotuloImpreso).find(Boolean) || '',
         rotuloOculto: lineas.some((s) => s.rotuloOculto),
+        // Rótulo adelantado: se pidió antes de despachar (mientras la chapita todavía se está haciendo).
+        rotuloPedido: lineas.map((s) => s.rotuloPedido).find(Boolean) || '',
         // Imágenes ya preparadas para el láser (las sube Santino, las baja Renzo). Van en la primera línea.
         grabados: lineas.flatMap((s) => s.grabados || []),
         rotuloDeOtro: lineas.some((s) => s.rotuloDeOtro),
@@ -221,7 +224,10 @@ export default function Ventas() {
   })
   const [periodo, setPeriodo] = useState(buscado ? 'todo' : '7d')
   // Lo mismo que muestra la lista de Rótulos: despachadas por correo que no se sacaron con la X (las impresas siguen hasta que las saques).
-  const enListaFacil = (g) => g.despachada && !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && ((g.despachadaEl || '') >= haceDiasFacil(14) || (g.rotulo && !g.rotuloImpreso))
+  // Los que ya tienen su rótulo cargado no pasan por «3 Rótulos»: ahí quedan solo los que falta cargar o imprimir.
+  const enListaFacil = (g) => !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && (g.despachada ? (g.rotulo ? !g.rotuloImpreso : (g.despachadaEl || '') >= haceDiasFacil(14)) : !!g.rotuloPedido && !g.rotulo)
+  // Los que se tildaron para sacarles el rótulo.
+  const [paraRotulo, setParaRotulo] = useState(() => new Set())
   const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'terminadas' | 'retiros' | 'listo' | 'seguimiento'
   const [filters, setFilters] = useState(() => (buscado ? { ...FILTROS_VACIOS, q: buscado } : FILTROS_VACIOS))
   const [masFiltros, setMasFiltros] = useState(false)
@@ -306,8 +312,8 @@ export default function Ventas() {
   // Los que se mandan por correo (pedidos web, sin los que retiran en persona).
   const paraFacil = compras.filter((g) => !g.despachada && g.pedido && !g.destino?.retira && !g.destino?.ml)
   const [copiadoFacil, setCopiadoFacil] = useState(false)
-  const copiarFacil = async () => {
-    const texto = tablaFacil(paraFacil)
+  const copiarFacil = async (lista = paraFacil) => {
+    const texto = tablaFacil(lista)
     try {
       await navigator.clipboard.writeText(texto)
       setCopiadoFacil(true)
@@ -315,6 +321,37 @@ export default function Ventas() {
     } catch {
       window.prompt('Copialo de acá:', texto)
     }
+  }
+
+  // Rótulos desde la lista, estén hechas o no las chapitas: no cambia en qué paso está cada pedido.
+  const eligiendo = despacho === 'pendiente' || despacho === 'terminadas'
+  const elegidas = paraFacil.filter((g) => paraRotulo.has(g.key))
+  const listosSinImprimir = paraFacil.filter((g) => g.rotulo && !g.rotuloImpreso)
+  // Sin nada tildado, el botón de imprimir toma todos los que ya están listos y no se imprimieron.
+  const aImprimir = elegidas.length ? elegidas.filter((g) => g.rotulo) : listosSinImprimir
+  const sinRotulo = elegidas.filter((g) => !g.rotulo)
+  const guardarEnPedido = (g, patch) => updateSale(g.lineas[0].id, patch)
+  const alternarRotulo = (key) =>
+    setParaRotulo((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  const imprimirElegidos = async () => {
+    if (await abrirRotulos(aImprimir, { marcar: true, onCambio: guardarEnPedido, notify })) setParaRotulo(new Set())
+  }
+  // Pedidos a los que se les puede poner un rótulo: los que van por correo y todavía no llegaron.
+  const paraAsignar = todasCompras.filter((g) => g.pedido && !g.destino?.retira && !g.destino?.ml && (!g.despachada || enListaFacil(g)))
+  // En «En proceso», si hay pedidos tildados, «Ya salieron» marca solo esos.
+  const aDespachar = despacho === 'terminadas' && elegidas.length ? elegidas : compras
+  const hacerRotulos = () => {
+    copiarFacil(sinRotulo)
+    abrirFacil()
+    const hoy = todayISO()
+    for (const g of sinRotulo) guardarEnPedido(g, { rotuloPedido: hoy, rotuloOculto: false })
+    setParaRotulo(new Set())
+    notify(`${sinRotulo.length === 1 ? 'Copiado 1 pedido' : `Copiados ${sinRotulo.length} pedidos`}. Pegalo en Fácil Uno y subí el PDF en el pedido.`)
   }
 
   // Agrupadas por día, para ver de un vistazo de cuándo es cada una.
@@ -363,9 +400,12 @@ export default function Ventas() {
   const setDespachada = (g, si) => {
     const hoy = todayISO()
     const status = si ? (g.destino?.retira ? 'Entregado' : 'Enviado') : 'Pagado'
-    for (const s of g.lineas) updateSale(s.id, { status, despachadoAt: si ? hoy : '', ...(si ? {} : { retiradoEl: '', terminadoAt: '' }) })
+    // Si salió con el rótulo ya cargado, ese rótulo se da por impreso. Va en el mismo guardado:
+    // dos updateSale seguidos a la misma venta se pisan.
+    const impreso = si && g.rotulo && !g.rotuloImpreso
+    g.lineas.forEach((s, i) => updateSale(s.id, { status, despachadoAt: si ? hoy : '', ...(si ? {} : { retiradoEl: '', terminadoAt: '' }), ...(impreso && i === 0 ? { rotuloImpreso: hoy } : {}) }))
     if (si && g.destino?.retira) notify('Listo para retirar: pasó a 4 Avisar → Retiros para avisarle.')
-    else if (si && g.pedido) notify('Despachado: pasó a 3 Rótulos y a 4 Avisar.')
+    else if (si && g.pedido) notify(g.rotulo ? 'Enviado: pasó directo a 4 Avisar.' : 'Despachado: pasó a 3 Rótulos y a 4 Avisar.')
   }
 
   const onSave = (data, id) => {
@@ -501,22 +541,47 @@ export default function Ventas() {
           <div className="banner ventas-banner">
             <IconShip />
             <span style={{ flex: 1 }}>
-              {fmtNum(compras.length)} {compras.length === 1 ? 'hecha esperando' : 'hechas esperando'} salir. <b>①</b> Copialas y cargalas en Fácil Uno. <b>②</b> Cuando ya las despachaste, marcalas todas juntas: pasan a Rótulos y a Avisar.
+              {fmtNum(compras.length)} {compras.length === 1 ? 'hecha esperando' : 'hechas esperando'} salir. <b>①</b> Copialas y cargalas en Fácil Uno. <b>②</b> Cuando ya las despachaste, marcalas todas juntas y pasan a Avisar.
             </span>
-            {paraFacil.length > 0 && (
-              <button className="btn btn-sm" onClick={() => { copiarFacil(); abrirFacil() }}>
-                {copiadoFacil ? <><IconCheck /> Copiado: pegalo en Fácil Uno</> : `Copiar ${paraFacil.length} y abrir Fácil Uno`}
+            {paraFacil.some((g) => !g.rotulo) && (
+              <button className="btn btn-sm" onClick={() => { copiarFacil(paraFacil.filter((g) => !g.rotulo)); abrirFacil() }}>
+                {copiadoFacil ? <><IconCheck /> Copiado: pegalo en Fácil Uno</> : `Copiar ${paraFacil.filter((g) => !g.rotulo).length} y abrir Fácil Uno`}
               </button>
             )}
             <button className="btn btn-primary btn-sm" onClick={() => setMarcarTodas(true)}>
-              <IconCheck /> Ya salieron: marcar {fmtNum(compras.length)} despachadas
+              <IconCheck /> Ya salieron: marcar {elegidas.length ? `${elegidas.length === 1 ? 'la tildada' : `las ${elegidas.length} tildadas`}` : `${fmtNum(compras.length)} despachadas`}
             </button>
+          </div>
+        )}
+
+        {eligiendo && paraFacil.length > 0 && (
+          <div className="banner ventas-banner">
+            <IconPrinter />
+            <span style={{ flex: 1 }}>
+              <b>Rótulos:</b> {fmtNum(paraFacil.filter((g) => g.rotulo).length)} de {fmtNum(paraFacil.length)} ya están hechos. Subí los PDF de Fácil Uno, todos juntos, y te muestro de quién es cada uno.
+            </span>
+            <SubirRotulos compras={paraAsignar} onCambio={guardarEnPedido} onListo={(keys) => setParaRotulo(new Set(keys))} />
+            {sinRotulo.length > 0 && (
+              <button className="btn btn-sm" onClick={hacerRotulos}>
+                Cargar {sinRotulo.length} en Fácil Uno
+              </button>
+            )}
+            {aImprimir.length > 0 && (
+              <button className="btn btn-primary btn-sm" onClick={imprimirElegidos}>
+                <IconPrinter /> Imprimir {aImprimir.length === 1 ? '1 rótulo' : `${aImprimir.length} rótulos`}
+              </button>
+            )}
           </div>
         )}
 
         {copiadoFacil && <PasosFacil />}
 
         {despacho === 'retiros' && <Retiros lista={retiros} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} />}
+        {despacho === 'listo' && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
+            <SubirRotulos compras={paraAsignar} onCambio={guardarEnPedido} />
+          </div>
+        )}
         {despacho === 'listo' && <Rotulos compras={todasCompras} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
         {despacho === 'seguimiento' && (
           <AvisarEnvios
@@ -572,6 +637,16 @@ export default function Ventas() {
                     neto={desgloseCompra(g.lineas, g.pedido, ctxNeto)}
                     verEnvio={despacho === 'pendiente' || despacho === 'terminadas'}
                     onEtiqueta={g.destino?.retira ? () => imprimirEtiquetas([g]) : null}
+                    rotulo={
+                      eligiendo && paraFacil.some((x) => x.key === g.key)
+                        ? {
+                            elegido: paraRotulo.has(g.key),
+                            alternar: () => alternarRotulo(g.key),
+                            subir: (file) => cargarRotulo(g, file, guardarEnPedido, notify),
+                            ver: () => abrirRotulos([g], { marcar: false, notify }),
+                          }
+                        : null
+                    }
                   />
                 ))}
               </section>
@@ -586,10 +661,11 @@ export default function Ventas() {
         open={marcarTodas}
         onClose={() => setMarcarTodas(false)}
         onConfirm={() => {
-          for (const g of compras) setDespachada(g, true)
-          notify(`${fmtNum(compras.length)} ventas marcadas como despachadas`)
+          for (const g of aDespachar) setDespachada(g, true)
+          setParaRotulo(new Set())
+          notify(`${fmtNum(aDespachar.length)} ${aDespachar.length === 1 ? 'venta marcada como despachada' : 'ventas marcadas como despachadas'}`)
         }}
-        title={`¿Marcar ${fmtNum(compras.length)} ventas como despachadas?`}
+        title={`¿Marcar ${fmtNum(aDespachar.length)} ${aDespachar.length === 1 ? 'venta como despachada' : 'ventas como despachadas'}?`}
         message="Quedan como Enviado (o Entregado si retiraban en persona). Si alguna no salió, después la desmarcás de a una."
         confirmLabel="Sí, ya salieron"
         danger={false}
@@ -658,7 +734,7 @@ function tipoEntrega(pedido, destino) {
   return pedido.cliente?.entrega === 'sucursal' ? 'sucursal' : 'domicilio'
 }
 
-function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, onCancelarTodo, productName, neto, verEnvio, onEtiqueta }) {
+function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, onCancelarTodo, productName, neto, verEnvio, onEtiqueta, rotulo }) {
   const [editandoNota, setEditandoNota] = useState(false)
   const [textoNota, setTextoNota] = useState('')
   const recorrido = g.pedido ? recorridoDe(g.pedido) : null
@@ -683,6 +759,33 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
   return (
     <div className={`venta ${g.despachada ? 'listo' : ''}`}>
       <div className="venta-quien">
+        {rotulo && (
+          <div className="venta-rotulo-fila">
+            <label className={`venta-rotulo ${g.rotulo ? 'hecho' : ''} ${rotulo.elegido ? 'on' : ''}`}>
+              <input type="checkbox" className="rotulo-check" checked={rotulo.elegido} onChange={rotulo.alternar} />
+              {g.rotulo ? (g.rotuloImpreso ? 'Rótulo impreso ✓' : 'Rótulo listo ✓') : g.rotuloPedido ? 'Falta subir el PDF' : 'Sin rótulo'}
+            </label>
+            {g.rotulo ? (
+              <button type="button" className="venta-rotulo-link" onClick={rotulo.ver}>
+                Ver
+              </button>
+            ) : (
+              <label className="venta-rotulo-link">
+                Subir PDF
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  hidden
+                  onChange={(e) => {
+                    if (e.target.files[0]) rotulo.subir(e.target.files[0])
+                    e.target.value = ''
+                  }}
+                />
+              </label>
+            )}
+            {g.rotuloDeOtro && <span className="rotulo-de-otro">Parece de otra persona</span>}
+          </div>
+        )}
         <div className="cell-title">
           {g.nombre || (g.handle ? `@${g.handle}` : <span className="muted">Sin nombre</span>)}
           {g.compraN > 1 && (
@@ -791,8 +894,9 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
         {!g.despachada && !g.destino?.retira && g.terminadoEl ? (
           <div className="despacho-par">
             <button className="despacho terminado" onClick={() => onDespachar(true)} title={`Hecha el ${fmtDate(g.terminadoEl)}. Tocá cuando ya salió.`}>
-              <IconShip /> Despachar
+              <IconShip /> {g.rotulo ? 'Ya lo envié' : 'Despachar'}
             </button>
+            {g.rotulo && <span className="listo-enviar">✓ Listo para enviar</span>}
             <button type="button" className="despacho-volver" onClick={() => onTerminar(false)} title="Si la marcaste sin querer">
               ↩ volver a Pendientes
             </button>

@@ -15,6 +15,48 @@ const quien = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
 
 const queLleva = (g) => g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : ''}${it.nombre}${it.opcion ? ` ${it.opcion}` : ''}`).join(' · ')
 
+/** Sube el PDF del rótulo de un pedido y lo deja anotado en la venta. Devuelve true si quedó cargado. */
+export async function cargarRotulo(g, file, onCambio, notify) {
+  try {
+    const etiqueta = [quien(g), g.pedido?.numero].filter(Boolean).join(' ')
+    const [path, { codigo, facil, coincide }] = await Promise.all([subirRotulo(file, etiqueta), leerSeguimiento(file, g.nombre)])
+    if (g.rotulo) borrarRotulos([g.rotulo]).catch(() => {})
+    // El código de seguimiento sale del rótulo: queda cargado en el pedido para avisarle al cliente.
+    const nuevoCodigo = codigo && codigo !== g.seguimiento
+    onCambio(g, { rotulo: path, rotuloImpreso: '', rotuloOculto: false, rotuloPedido: g.rotuloPedido || todayISO(), rotuloDeOtro: !coincide, ...(nuevoCodigo ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}), ...(facil ? { seguimientoFacil: facil } : {}) })
+    if (!coincide) notify(`Ojo: ese PDF no parece ser el rótulo de ${quien(g)} (no aparece su nombre). Fijate si subiste el de otra persona.`, 'error')
+    else notify(codigo ? `Rótulo de ${quien(g)} cargado, con su seguimiento ${codigo}` : `Rótulo de ${quien(g)} cargado`)
+    return true
+  } catch (e) {
+    notify('No se pudo subir el rótulo: ' + e.message, 'error')
+    return false
+  }
+}
+
+/** Abre en una pestaña los rótulos de esos pedidos, todos en un solo PDF. Con `marcar`, quedan como impresos. */
+export async function abrirRotulos(cuales, { marcar, onCambio, notify }) {
+  // La pestaña se abre antes de esperar la descarga, si no el navegador la bloquea.
+  const ventana = window.open('', '_blank')
+  try {
+    const blobs = await Promise.all(cuales.map((g) => bajarRotulo(g.rotulo)))
+    // Le saca la hoja de resumen de Fácil Uno (también con uno solo).
+    const pdf = await unirPdfs(blobs)
+    const url = URL.createObjectURL(pdf)
+    if (ventana) ventana.location.href = url
+    else window.location.href = url
+    if (marcar) {
+      const hoy = todayISO()
+      for (const g of cuales) onCambio(g, { rotuloImpreso: hoy })
+      notify(cuales.length === 1 ? 'Rótulo listo para imprimir' : `${cuales.length} rótulos en un solo PDF, listos para imprimir`)
+    }
+    return true
+  } catch (e) {
+    ventana?.close()
+    notify('No se pudo abrir el PDF: ' + e.message, 'error')
+    return false
+  }
+}
+
 /**
  * Despachados que salen por correo: a cada uno se le sube el PDF del rótulo de Fácil Uno,
  * se eligen los que se quieren imprimir y salen todos juntos en un solo PDF.
@@ -38,11 +80,11 @@ export default function Rotulos({ compras, onCambio }) {
 
   const lista = compras.filter(
     (g) =>
-      g.despachada &&
       !g.destino?.retira &&
       !g.destino?.ml &&
       !g.rotuloOculto &&
-      ((g.despachadaEl || '') >= haceDias(DIAS_PARA_ATRAS) || (g.rotulo && !g.rotuloImpreso)),
+      // Despachados recientes, y los que se pidieron por adelantado.
+      (g.despachada ? (g.rotulo ? !g.rotuloImpreso : (g.despachadaEl || '') >= haceDias(DIAS_PARA_ATRAS)) : !!g.rotuloPedido && !g.rotulo),
   )
   const conPdf = lista.filter((g) => g.rotulo)
   const faltan = lista.length - conPdf.length
@@ -61,43 +103,15 @@ export default function Rotulos({ compras, onCambio }) {
   const subir = async (g, file) => {
     if (!file) return
     setOcupado(g.key)
-    try {
-      const etiqueta = [quien(g), g.pedido?.numero].filter(Boolean).join(' ')
-      const [path, { codigo, facil, coincide }] = await Promise.all([subirRotulo(file, etiqueta), leerSeguimiento(file, g.nombre)])
-      if (g.rotulo) borrarRotulos([g.rotulo]).catch(() => {})
-      // El código de seguimiento sale del rótulo: queda cargado en el pedido para avisarle al cliente.
-      const nuevoCodigo = codigo && codigo !== g.seguimiento
-      onCambio(g, { rotulo: path, rotuloImpreso: '', rotuloDeOtro: !coincide, ...(nuevoCodigo ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}), ...(facil ? { seguimientoFacil: facil } : {}) })
-      if (elegidos) setElegidos(new Set([...elegidos, g.key]))
-      if (!coincide) notify(`Ojo: ese PDF no parece ser el rótulo de ${quien(g)} (no aparece su nombre). Fijate si subiste el de otra persona.`, 'error')
-      else notify(codigo ? `Rótulo de ${quien(g)} cargado, con su seguimiento ${codigo}` : `Rótulo de ${quien(g)} cargado`)
-    } catch (e) {
-      notify('No se pudo subir el rótulo: ' + e.message, 'error')
-    }
+    const ok = await cargarRotulo(g, file, onCambio, notify)
+    if (ok && elegidos) setElegidos(new Set([...elegidos, g.key]))
     setOcupado('')
   }
 
   const abrir = async (cuales, { marcar }) => {
-    // La pestaña se abre antes de esperar la descarga, si no el navegador la bloquea.
-    const ventana = window.open('', '_blank')
     if (marcar) setOcupado('imprimiendo')
-    try {
-      const blobs = await Promise.all(cuales.map((g) => bajarRotulo(g.rotulo)))
-      // Le saca la hoja de resumen de Fácil Uno (también con uno solo).
-      const pdf = await unirPdfs(blobs)
-      const url = URL.createObjectURL(pdf)
-      if (ventana) ventana.location.href = url
-      else window.location.href = url
-      if (marcar) {
-        const hoy = todayISO()
-        for (const g of cuales) onCambio(g, { rotuloImpreso: hoy })
-        setElegidos(new Set())
-        notify(cuales.length === 1 ? 'Rótulo listo para imprimir' : `${cuales.length} rótulos en un solo PDF, listos para imprimir`)
-      }
-    } catch (e) {
-      ventana?.close()
-      notify('No se pudo abrir el PDF: ' + e.message, 'error')
-    }
+    const ok = await abrirRotulos(cuales, { marcar, onCambio, notify })
+    if (ok && marcar) setElegidos(new Set())
     setOcupado('')
   }
 
@@ -151,6 +165,7 @@ export default function Rotulos({ compras, onCambio }) {
             <div className="rotulo-quien">
               <b>{quien(g)}</b>
               {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
+              {!g.despachada && <span className="muted small"> · todavía sin despachar</span>}
               {g.rotuloDeOtro && <span className="rotulo-de-otro">Este PDF parece de otra persona</span>}
               {g.rotuloImpreso && (
                 <span className="rotulo-impreso">
