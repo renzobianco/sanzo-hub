@@ -216,6 +216,11 @@ const LS_GENERO = 'sanzo_musica_genero'
 const LS_ESCUCHAR = 'sanzo_musica_escuchar_otro'
 const LS_VOLUMEN = 'sanzo_musica_volumen'
 const LS_MUTE = 'sanzo_musica_mute'
+// Dónde quedaste escuchando en ESTA compu (no se comparte con el socio, eso va por settings.musica).
+// Se usa para retomar solo al recargar la página, en vez de arrancar siempre de cero.
+const LS_POS = 'sanzo_musica_pos'
+const LS_CALIDAD = 'sanzo_musica_calidad'
+const CALIDAD_CORTA = { auto: 'Auto', highres: '4K', hd2160: '4K', hd1440: '1440p', hd1080: '1080p', hd720: '720p', large: '480p', medium: '360p', small: '240p', tiny: '144p' }
 const volGuardado = Number(localStorage.getItem(LS_VOLUMEN))
 
 // ---------- Estado compartido del reproductor (uno solo para toda la app) ----------
@@ -230,6 +235,7 @@ let st = {
   volumen: Number.isFinite(volGuardado) && localStorage.getItem(LS_VOLUMEN) !== null ? volGuardado : 70, // 0 a 100, por compu
   mute: localStorage.getItem(LS_MUTE) === '1', // silenciado con el parlantito, por compu
   verVideo: false, // mostrar el video en una ventanita
+  calidad: localStorage.getItem(LS_CALIDAD) || 'auto', // calidad del video, por compu
 }
 const oyentes = new Set()
 const set = (patch) => {
@@ -444,12 +450,18 @@ function leerTitulo() {
   tituloTimer = setInterval(leer, 3000)
 }
 
-// Carga un set y lo pone a sonar. `desde` = segundo donde arrancar (para ir a la par del otro).
-async function sonar(genero, setId, { desde = 0, de = null } = {}) {
-  set({ genero, setId, estado: 'cargando', titulo: '', de })
+// Carga un set y lo pone a sonar. `desde` = segundo donde arrancar (para ir a la par del otro, o para
+// retomar donde lo dejaste vos). `autoplay: false` lo deja listo en ese segundo pero sin sonar solo
+// (se usa al recargar la página si lo habías dejado en pausa).
+async function sonar(genero, setId, { desde = 0, de = null, autoplay = true } = {}) {
+  set({ genero, setId, estado: autoplay ? 'cargando' : 'pausado', titulo: '', de })
   const p = await conPlayer()
-  p.loadVideoById({ videoId: setId, startSeconds: Math.max(0, Math.floor(desde)) })
+  const opts = { videoId: setId, startSeconds: Math.max(0, Math.floor(desde)) }
+  if (autoplay) p.loadVideoById(opts)
+  else p.cueVideoById(opts)
   aplicarVolumen()
+  if (st.calidad && st.calidad !== 'auto') p.setPlaybackQuality?.(st.calidad)
+  if (!autoplay) return
   // Si el navegador no deja sonar solo (pasa cuando lo puso el otro y no tocaste la página), avisamos.
   clearTimeout(bloqueoTimer)
   bloqueoTimer = setTimeout(() => {
@@ -461,9 +473,43 @@ function pausar({ de = null } = {}) {
   player?.pauseVideo()
   clearInterval(tituloTimer)
   set({ estado: 'pausado', de })
+  guardarPosicionPropia()
 }
 
 const posicion = () => player?.getCurrentTime?.() || 0
+
+// Guarda dónde vas (set + segundo) en esta compu, para retomar ahí si se recarga la página.
+function guardarPosicionPropia() {
+  if (!st.setId || !FUENTES[st.genero]) return
+  try {
+    localStorage.setItem(LS_POS, JSON.stringify({ genero: st.genero, setId: st.setId, nombre: st.titulo, t: posicion(), playing: st.estado === 'sonando' }))
+  } catch {
+    /* nada */
+  }
+}
+// Cada 5 s mientras suena o está en pausa (no hace falta más seguido: alcanza con no perder más de eso).
+setInterval(() => {
+  if (st.estado === 'sonando' || st.estado === 'pausado') guardarPosicionPropia()
+}, 5000)
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', guardarPosicionPropia)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && guardarPosicionPropia())
+}
+
+// Retoma lo que estabas escuchando en esta compu antes de recargar la página. Si lo habías dejado
+// sonando, arranca solo (si el navegador no deja, cae en el aviso de "bloqueado" como siempre);
+// si lo habías pausado, lo deja listo en ese segundo pero sin sonar.
+function retomarPropio() {
+  let g = null
+  try {
+    g = JSON.parse(localStorage.getItem(LS_POS))
+  } catch {
+    return
+  }
+  if (!g?.setId || !FUENTES[g.genero] || !setsDe(g.genero).some((x) => x.id === g.setId)) return
+  if (g.genero === 'mios') recordar(g.setId, g.nombre)
+  sonar(g.genero, g.setId, { desde: g.t || 0, autoplay: g.playing !== false })
+}
 
 // Pasa al set siguiente del género. Solo se le avisa al otro socio cuando lo tocó la persona (botón ⏭);
 // los saltos automáticos (terminó el set o uno no anda) no se comparten, así no se pisan entre las dos compus.
@@ -549,6 +595,22 @@ const acciones = {
     publicar({ sonando: true, genero: st.genero, setId: id, t: 0 })
   },
   siguiente: () => siguiente({ compartir: true }),
+  // Vuelve 10 segundos atrás en lo que está sonando ahora.
+  atrasar() {
+    if (!player?.seekTo) return
+    player.seekTo(Math.max(0, posicion() - 10), true)
+    guardarPosicionPropia()
+  },
+  // Pasa a la siguiente calidad disponible para este video (ciclo: Auto → la más alta → ... ).
+  calidad() {
+    const disponibles = (player?.getAvailableQualityLevels?.() || []).filter((q) => q !== 'auto')
+    const niveles = ['auto', ...disponibles]
+    if (niveles.length < 2) return
+    const sig = niveles[(niveles.indexOf(st.calidad) + 1) % niveles.length]
+    localStorage.setItem(LS_CALIDAD, sig)
+    set({ calidad: sig })
+    player?.setPlaybackQuality?.(sig)
+  },
   volumen(v) {
     const vol = Math.max(0, Math.min(100, Math.round(v)))
     if (vol === st.volumen && !st.mute) return
@@ -592,6 +654,12 @@ export function MusicaSync() {
   const { state, updateSettings, currentUser } = useApp()
   const m = state.settings.musica
   const visto = useRef(m?.at || null) // lo que ya estaba al abrir el hub no se reproduce solo
+
+  // Al abrir el hub (o recargar la página), retoma lo que vos mismo estabas escuchando en esta
+  // compu, en vez de arrancar siempre de cero. Una sola vez por carga.
+  useEffect(() => {
+    retomarPropio()
+  }, [])
 
   useEffect(() => {
     publicarAhora = (x) => {
@@ -669,6 +737,14 @@ function IconSiguiente(props) {
     <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
       <path d="M5 6.2v11.6a.8.8 0 0 0 1.2.7l8.6-5.8a.8.8 0 0 0 0-1.4L6.2 5.5a.8.8 0 0 0-1.2.7z" />
       <rect x="16.5" y="5.5" width="2.6" height="13" rx="1" />
+    </svg>
+  )
+}
+function IconAtras(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      <rect x="5" y="5.5" width="2.6" height="13" rx="1" />
+      <path d="M19 6.2v11.6a.8.8 0 0 1-1.2.7l-8.6-5.8a.8.8 0 0 1 0-1.4l8.6-5.8a.8.8 0 0 1 1.2.7z" />
     </svg>
   )
 }
@@ -850,6 +926,11 @@ export function MusicaFlotante() {
             {m.estado === 'cargando' ? 'Cargando…' : nombre}
           </div>
           <div className="musica-flotante-botones">
+            {puesta && (
+              <button type="button" className="musica-sig" onClick={acciones.atrasar} title="Retroceder 10 segundos" aria-label="Retroceder 10 segundos">
+                <IconAtras width={14} height={14} />
+              </button>
+            )}
             <button type="button" className="musica-play" onClick={acciones.play} title={sonando ? 'Pausar' : 'Reproducir'} aria-label={sonando ? 'Pausar' : 'Reproducir'}>
               {sonando ? <IconPausa width={16} height={16} /> : <IconPlay width={16} height={16} />}
             </button>
@@ -867,6 +948,11 @@ export function MusicaFlotante() {
                 aria-label={m.verVideo ? 'Ocultar el video' : 'Ver el video'}
               >
                 <IconPantalla width={17} height={17} />
+              </button>
+            )}
+            {puesta && (
+              <button type="button" className="musica-sig musica-calidad" onClick={acciones.calidad} title="Cambiar la calidad del video" aria-label="Cambiar la calidad del video">
+                {CALIDAD_CORTA[m.calidad] || m.calidad}
               </button>
             )}
             <button
@@ -961,6 +1047,11 @@ export default function Musica() {
 
   return (
     <div className={`musica ${sonando ? 'sonando' : ''}`} ref={cajaRef}>
+      {m.setId && m.estado !== 'parado' && (
+        <button type="button" className="musica-sig" onClick={acciones.atrasar} title="Retroceder 10 segundos" aria-label="Retroceder 10 segundos">
+          <IconAtras width={14} height={14} />
+        </button>
+      )}
       <button type="button" className="musica-play" onClick={acciones.play} title={sonando ? 'Pausar' : 'Reproducir'} aria-label={sonando ? 'Pausar' : 'Reproducir'}>
         {sonando ? <IconPausa width={16} height={16} /> : <IconPlay width={16} height={16} />}
       </button>
@@ -1022,6 +1113,11 @@ export default function Musica() {
       {m.setId && m.estado !== 'parado' && (
         <button type="button" className="musica-sig" onClick={acciones.siguiente} title="Otro set" aria-label="Otro set">
           <IconSiguiente width={14} height={14} />
+        </button>
+      )}
+      {m.setId && m.estado !== 'parado' && (
+        <button type="button" className="musica-sig musica-calidad" onClick={acciones.calidad} title="Cambiar la calidad del video" aria-label="Cambiar la calidad del video">
+          {CALIDAD_CORTA[m.calidad] || m.calidad}
         </button>
       )}
       {menu === 'buscar' && <Buscador onCerrar={() => setMenu(null)} />}
