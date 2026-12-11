@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useApp } from '../context/AppContext.jsx'
+import { Modal } from './ui/Primitives.jsx'
 
 // Música del hub: play + género + set, con el reproductor oficial de YouTube escondido (solo se escucha).
 // El reproductor vive afuera de las páginas (no se corta al cambiar de sección) y se comparte entre los socios:
@@ -7,7 +8,17 @@ import { useApp } from '../context/AppContext.jsx'
 // "Escuchar lo que pone el otro" (🎧 en la barra de arriba, se guarda por compu).
 // Sets de 2026, del más nuevo al más viejo (revisados el 6 dic 2026: todos se pueden reproducir fuera de YouTube).
 // Si alguno deja de andar, se saltea solo y pasa al siguiente. Ojo: la radio de Lofi Girl NO deja (error 150).
+const LS_MIOS = 'sanzo_musica_mios'
+const miosGuardados = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(LS_MIOS)) || []
+  } catch {
+    return []
+  }
+})()
 const FUENTES = {
+  // "Buscado": lo que elegís vos en el buscador (queda guardado en esta compu, lo último arriba).
+  mios: { label: 'Buscado', sets: miosGuardados },
   // Se renueva sola con lo más visto del mes en YouTube (api/youtube.js). Estos son los de arranque,
   // sacados de lo que le recomienda YouTube a Santino (dic 2026), por si la búsqueda no responde.
   recomendados: {
@@ -210,7 +221,7 @@ const volGuardado = Number(localStorage.getItem(LS_VOLUMEN))
 // ---------- Estado compartido del reproductor (uno solo para toda la app) ----------
 const generoGuardado = localStorage.getItem(LS_GENERO)
 let st = {
-  genero: FUENTES[generoGuardado] ? generoGuardado : 'lofi',
+  genero: FUENTES[generoGuardado]?.sets.length ? generoGuardado : 'lofi',
   setId: null, // set cargado en el reproductor
   estado: 'parado', // parado | cargando | sonando | pausado | bloqueado | error
   titulo: '',
@@ -218,6 +229,7 @@ let st = {
   escuchar: localStorage.getItem(LS_ESCUCHAR) !== '0',
   volumen: Number.isFinite(volGuardado) && localStorage.getItem(LS_VOLUMEN) !== null ? volGuardado : 70, // 0 a 100, por compu
   mute: localStorage.getItem(LS_MUTE) === '1', // silenciado con el parlantito, por compu
+  verVideo: false, // mostrar el video en una ventanita
 }
 const oyentes = new Set()
 const set = (patch) => {
@@ -245,6 +257,58 @@ function cargarRecomendados() {
       set({}) // re-dibuja la lista
     })
     .catch(() => {})
+}
+
+// Suma un video a "Lo que busqué".
+function recordar(id, nombre) {
+  FUENTES.mios.sets = [{ id, nombre: nombre || 'Video de YouTube' }, ...FUENTES.mios.sets.filter((x) => x.id !== id)].slice(0, 30)
+  localStorage.setItem(LS_MIOS, JSON.stringify(FUENTES.mios.sets))
+}
+
+// La ventanita se agarra de la barra de arriba y se mueve; queda donde la dejaste (por compu).
+const LS_VENTANA = 'sanzo_musica_ventana'
+function hacerMovible(host) {
+  const barra = document.createElement('div')
+  barra.className = 'musica-yt-barra'
+  barra.textContent = '⠿ Arrastrame'
+  host.appendChild(barra)
+  // Distancia a los bordes derecho y de abajo, sin dejar que se salga de la pantalla.
+  const poner = (der, abajo) => {
+    const x = Math.max(4, Math.min(der, window.innerWidth - host.offsetWidth - 4))
+    const y = Math.max(4, Math.min(abajo, window.innerHeight - host.offsetHeight - 4))
+    host.style.setProperty('--yt-der', `${x}px`)
+    host.style.setProperty('--yt-abajo', `${y}px`)
+    return [x, y]
+  }
+  try {
+    const [x, y] = JSON.parse(localStorage.getItem(LS_VENTANA)) || []
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      host.style.setProperty('--yt-der', `${x}px`)
+      host.style.setProperty('--yt-abajo', `${y}px`)
+    }
+  } catch {
+    /* queda en la esquina */
+  }
+  barra.onpointerdown = (e) => {
+    e.preventDefault()
+    const caja = host.getBoundingClientRect()
+    const desde = { x: e.clientX, y: e.clientY, der: document.documentElement.clientWidth - caja.right, abajo: window.innerHeight - caja.bottom }
+    let donde = null
+    barra.setPointerCapture(e.pointerId)
+    barra.onpointermove = (m) => {
+      donde = poner(desde.der - (m.clientX - desde.x), desde.abajo - (m.clientY - desde.y))
+    }
+    barra.onpointerup = barra.onpointercancel = () => {
+      barra.onpointermove = null
+      if (donde) localStorage.setItem(LS_VENTANA, JSON.stringify(donde))
+    }
+  }
+}
+
+// La ventanita con el video es el mismo reproductor escondido, pero a la vista.
+function mostrarVideo(on) {
+  set({ verVideo: on })
+  document.querySelector('.musica-yt')?.classList.toggle('a-la-vista', on)
 }
 
 let publicarAhora = () => {} // lo engancha MusicaSync: guarda en la base para el otro socio
@@ -329,9 +393,17 @@ function conPlayer() {
           document.querySelectorAll('.musica-yt').forEach((n) => n.remove())
           const host = document.createElement('div')
           host.className = 'musica-yt'
-          host.setAttribute('aria-hidden', 'true')
+          if (st.verVideo) host.classList.add('a-la-vista')
           const div = document.createElement('div')
           host.appendChild(div)
+          const cerrar = document.createElement('button')
+          cerrar.type = 'button'
+          cerrar.className = 'musica-yt-cerrar'
+          cerrar.textContent = '✕'
+          cerrar.title = 'Ocultar el video (sigue sonando)'
+          cerrar.onclick = () => mostrarVideo(false)
+          host.appendChild(cerrar)
+          hacerMovible(host)
           document.body.appendChild(host)
           player = new YT.Player(div, {
             width: 200,
@@ -464,6 +536,14 @@ const acciones = {
       publicar({ sonando: true, genero: g, setId: id, t: 0 })
     } else set({ genero: g })
   },
+  // Un video elegido en el buscador.
+  async elegirVideo(id, nombre) {
+    recordar(id, nombre)
+    mostrarVideo(true)
+    localStorage.setItem(LS_GENERO, 'mios')
+    await sonar('mios', id)
+    publicar({ sonando: true, genero: 'mios', setId: id, t: 0, nombre })
+  },
   async elegirSet(id) {
     await sonar(st.genero, id)
     publicar({ sonando: true, genero: st.genero, setId: id, t: 0 })
@@ -497,6 +577,7 @@ const acciones = {
     // Al prenderlo: si el otro está escuchando algo, te sumás a lo suyo en el mismo segundo.
     const fresco = remoto && Date.now() - new Date(remoto.at).getTime() < 6 * 3600 * 1000
     if (fresco && FUENTES[remoto.genero]) {
+      if (remoto.genero === 'mios') recordar(remoto.setId, remoto.nombre)
       const pasaron = (Date.now() - new Date(remoto.at).getTime()) / 1000
       sonar(remoto.genero, remoto.setId, { desde: (remoto.t || 0) + Math.max(0, pasaron), de: remoto.de })
     } else if (sonandoAca && !st.de) {
@@ -513,7 +594,11 @@ export function MusicaSync() {
   const visto = useRef(m?.at || null) // lo que ya estaba al abrir el hub no se reproduce solo
 
   useEffect(() => {
-    publicarAhora = (x) => updateSettings({ musica: { ...x, por: currentUser, at: new Date().toISOString() } })
+    publicarAhora = (x) => {
+      // De "Lo que busqué" viaja también el nombre: el otro socio no lo tiene en su lista.
+      const nombre = x.genero === 'mios' ? FUENTES.mios.sets.find((v) => v.id === x.setId)?.nombre : undefined
+      updateSettings({ musica: { ...x, ...(nombre && { nombre }), por: currentUser, at: new Date().toISOString() } })
+    }
     return () => {
       publicarAhora = () => {}
     }
@@ -523,7 +608,7 @@ export function MusicaSync() {
   useEffect(() => {
     remoto =
       m?.sonando && m.por && m.por !== currentUser && m.at
-        ? { genero: m.genero, setId: m.setId, t: m.t, at: m.at, de: state.partners?.[m.por]?.name || 'tu socio' }
+        ? { genero: m.genero, setId: m.setId, nombre: m.nombre, t: m.t, at: m.at, de: state.partners?.[m.por]?.name || 'tu socio' }
         : null
   }, [m, currentUser, state.partners])
 
@@ -533,6 +618,7 @@ export function MusicaSync() {
     if (m.por === currentUser || !st.escuchar || !FUENTES[m.genero]) return
     const de = state.partners?.[m.por]?.name || 'tu socio'
     if (m.sonando) {
+      if (m.genero === 'mios') recordar(m.setId, m.nombre)
       const pasaron = (Date.now() - new Date(m.at).getTime()) / 1000
       sonar(m.genero, m.setId, { desde: (m.t || 0) + Math.max(0, pasaron), de })
     } else if (st.estado === 'sonando' || st.estado === 'cargando') pausar({ de })
@@ -549,7 +635,7 @@ export function useEscuchandoSocio() {
   // Si hace más de 6 horas que lo puso, ya no se muestra (seguro quedó viejo).
   if (m.at && Date.now() - new Date(m.at).getTime() > 6 * 3600 * 1000) return null
   const set = FUENTES[m.genero].sets.find((x) => x.id === m.setId)
-  return { por: m.por, genero: FUENTES[m.genero].label, set: set?.nombre || null }
+  return { por: m.por, genero: m.genero === 'mios' ? 'un video' : FUENTES[m.genero].label, set: set?.nombre || m.nombre || null }
 }
 
 // Ondas animadas chiquitas (las mismas del reproductor).
@@ -560,22 +646,6 @@ export function OndasMusica() {
       <i />
       <i />
     </span>
-  )
-}
-
-// 🎧 en la barra de arriba: escuchar (o no) la música que pone el otro socio en su compu.
-export function BotonMusicaCompartida() {
-  const { escuchar } = useMusica()
-  return (
-    <button
-      type="button"
-      className={`btn btn-ghost btn-sm boton-musica ${escuchar ? '' : 'apagado'}`}
-      title={escuchar ? 'Música compartida con tu socio: él escucha lo tuyo y vos lo suyo (tocá para que sea solo tuya)' : 'Música solo tuya: ni vos escuchás la de tu socio ni él la tuya (tocá para compartir)'}
-      aria-label={escuchar ? 'Dejar de escuchar la música de tu socio' : 'Escuchar la música de tu socio'}
-      onClick={() => acciones.escuchar(!escuchar)}
-    >
-      🎧
-    </button>
   )
 }
 
@@ -625,10 +695,239 @@ function IconLista(props) {
   )
 }
 
+function IconBuscar(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" {...props}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </svg>
+  )
+}
+
+function IconPantalla(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="M10.5 9.5v5l4-2.5z" fill="currentColor" />
+    </svg>
+  )
+}
+
+// Link de YouTube pegado (watch, youtu.be, shorts, live) → id del video.
+const idDeLink = (t) => t.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/))([\w-]{11})/)?.[1]
+const duracion = (s) => (!s ? 'en vivo' : `${s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}` : Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)
+
+// Mini YouTube: una ventana grande con una portada (lo que pusiste y lo recomendado) y el buscador.
+let ultimaBusqueda = { q: '', videos: null } // queda al cerrar y volver a abrir
+const ATAJOS = ['Cele Arrabal', 'Cachengue 2026', 'Techengue', 'Rock nacional', 'Lofi', 'Reggaetón 2026']
+
+function Videos({ titulo, videos, actual, onElegir }) {
+  if (!videos.length) return null
+  return (
+    <section>
+      <h3 className="yt-titulo">{titulo}</h3>
+      <div className="yt-grilla">
+        {videos.map((v) => (
+          <button key={v.id} type="button" className={v.id === actual ? 'active' : ''} onClick={() => onElegir(v)} title={v.nombre}>
+            <img src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`} alt="" loading="lazy" />
+            <span className="yt-nombre">{v.nombre}</span>
+            {v.detalle && <span className="muted small">{v.detalle}</span>}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function Buscador({ onCerrar }) {
+  const { setId } = useMusica()
+  const [q, setQ] = useState(ultimaBusqueda.q)
+  const [videos, setVideos] = useState(ultimaBusqueda.videos) // null = portada
+  const [estado, setEstado] = useState('') // '' | buscando | error
+
+  const elegir = (v) => {
+    acciones.elegirVideo(v.id, v.completo || v.nombre)
+    onCerrar()
+  }
+
+  const buscar = async (texto) => {
+    if (!texto) return
+    const id = idDeLink(texto)
+    // El nombre real lo da el reproductor apenas arranca.
+    if (id) return elegir({ id, nombre: 'Video de un link' })
+    setQ(texto)
+    setEstado('buscando')
+    try {
+      const r = await fetch(`/api/youtube?q=${encodeURIComponent(texto)}`)
+      if (!r.ok) throw new Error()
+      const d = await r.json()
+      ultimaBusqueda = { q: texto, videos: d.videos || [] }
+      setVideos(ultimaBusqueda.videos)
+      setEstado('')
+    } catch {
+      setEstado('error')
+    }
+  }
+
+  const inicio = () => {
+    ultimaBusqueda = { q: '', videos: null }
+    setQ('')
+    setVideos(null)
+    setEstado('')
+  }
+
+  return (
+    <Modal open onClose={onCerrar} title="YouTube" subtitle="Tocá un video y se pone a sonar." size="yt">
+      <form
+        className="yt-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          buscar(q.trim())
+        }}
+      >
+        <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscá en YouTube o pegá un link" autoFocus />
+        <button type="submit" className="btn btn-primary">
+          Buscar
+        </button>
+      </form>
+      <div className="yt-atajos">
+        <button type="button" className={videos === null ? 'active' : ''} onClick={inicio}>
+          Inicio
+        </button>
+        {ATAJOS.map((a) => (
+          <button key={a} type="button" className={videos !== null && q === a ? 'active' : ''} onClick={() => buscar(a)}>
+            {a}
+          </button>
+        ))}
+      </div>
+      {estado === 'buscando' && <p className="muted">Buscando…</p>}
+      {estado === 'error' && <p className="muted">No se pudo buscar. Probá de nuevo o pegá el link del video.</p>}
+      {estado === '' && videos?.length === 0 && <p className="muted">No encontré nada con eso.</p>}
+      {estado !== 'buscando' &&
+        (videos === null ? (
+          <>
+            <Videos titulo="Lo último que pusiste" videos={FUENTES.mios.sets.slice(0, 4)} actual={setId} onElegir={elegir} />
+            <Videos titulo="Recomendados" videos={FUENTES.recomendados.sets} actual={setId} onElegir={elegir} />
+          </>
+        ) : (
+          <Videos
+            titulo={`Resultados de "${ultimaBusqueda.q}"`}
+            videos={videos.map((v) => ({ ...v, detalle: `${v.canal} · ${duracion(v.dur)}`, completo: v.canal ? `${v.nombre} · ${v.canal}` : v.nombre }))}
+            actual={setId}
+            onElegir={elegir}
+          />
+        ))}
+    </Modal>
+  )
+}
+
+// ---------- El botón de música al lado del chat: para manejarla desde cualquier sección ----------
+export function MusicaFlotante() {
+  const m = useMusica()
+  const [abierto, setAbierto] = useState(false)
+  const [buscando, setBuscando] = useState(false)
+  const cajaRef = useRef(null)
+
+  useEffect(cargarRecomendados, [])
+
+  useEffect(() => {
+    if (!abierto) return
+    const cerrar = (e) => !cajaRef.current?.contains(e.target) && setAbierto(false)
+    document.addEventListener('mousedown', cerrar)
+    return () => document.removeEventListener('mousedown', cerrar)
+  }, [abierto])
+
+  const sonando = m.estado === 'sonando' || m.estado === 'cargando'
+  const puesta = m.setId && m.estado !== 'parado'
+  const silenciado = m.mute || m.volumen === 0
+  const nombre = (puesta && (FUENTES[m.genero].sets.find((x) => x.id === m.setId)?.nombre || m.titulo)) || 'Música para laburar'
+
+  return (
+    <div className="musica-flotante" ref={cajaRef}>
+      {abierto && (
+        <div className="musica-flotante-panel">
+          <div className="musica-flotante-nombre" title={nombre}>
+            {m.estado === 'cargando' ? 'Cargando…' : nombre}
+          </div>
+          <div className="musica-flotante-botones">
+            <button type="button" className="musica-play" onClick={acciones.play} title={sonando ? 'Pausar' : 'Reproducir'} aria-label={sonando ? 'Pausar' : 'Reproducir'}>
+              {sonando ? <IconPausa width={16} height={16} /> : <IconPlay width={16} height={16} />}
+            </button>
+            {puesta && (
+              <button type="button" className="musica-sig" onClick={acciones.siguiente} title="Otro set" aria-label="Otro set">
+                <IconSiguiente width={14} height={14} />
+              </button>
+            )}
+            {puesta && (
+              <button
+                type="button"
+                className={`musica-sig ${m.verVideo ? 'musica-viendo' : ''}`}
+                onClick={() => mostrarVideo(!m.verVideo)}
+                title={m.verVideo ? 'Ocultar el video (sigue sonando)' : 'Ver el video'}
+                aria-label={m.verVideo ? 'Ocultar el video' : 'Ver el video'}
+              >
+                <IconPantalla width={17} height={17} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="musica-sig"
+              onClick={() => {
+                setAbierto(false)
+                setBuscando(true)
+              }}
+              title="Buscar en YouTube"
+              aria-label="Buscar en YouTube"
+            >
+              <IconBuscar width={15} height={15} />
+            </button>
+          </div>
+          <div className="musica-vol">
+            <button type="button" className="musica-sig" onClick={acciones.silenciar} title={silenciado ? 'Activar sonido' : 'Silenciar'} aria-label={silenciado ? 'Activar sonido' : 'Silenciar'}>
+              <IconVolumen nivel={silenciado ? 0 : m.volumen} width={16} height={16} />
+            </button>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value={silenciado ? 0 : m.volumen}
+              onChange={(e) => acciones.volumen(Number(e.target.value))}
+              aria-label="Volumen"
+              style={{ '--vol': `${silenciado ? 0 : m.volumen}%` }}
+            />
+          </div>
+          <button
+            type="button"
+            className={`musica-flotante-compartir ${m.escuchar ? 'activa' : ''}`}
+            onClick={() => acciones.escuchar(!m.escuchar)}
+            aria-pressed={m.escuchar}
+            title={m.escuchar ? 'Tu socio escucha lo tuyo y vos lo suyo. Tocá para que sea solo tuya.' : 'Ni vos escuchás la de tu socio ni tu socio la tuya. Tocá para compartir.'}
+          >
+            <span>🎧 {m.escuchar ? 'Escuchando juntos' : 'Solo para mí'}</span>
+            <i aria-hidden />
+          </button>
+        </div>
+      )}
+      <button
+        type="button"
+        className={`chat-flotante-boton ${sonando ? 'musica-flotante-sonando' : ''}`}
+        onClick={() => setAbierto((x) => !x)}
+        title="Música"
+        aria-label="Música"
+        aria-expanded={abierto}
+      >
+        🎵
+      </button>
+      {buscando && <Buscador onCerrar={() => setBuscando(false)} />}
+    </div>
+  )
+}
+
 // ---------- El reproductor del encabezado del Inicio ----------
 export default function Musica() {
   const m = useMusica()
-  const [menu, setMenu] = useState(null) // null | 'generos' | 'sets'
+  const [menu, setMenu] = useState(null) // null | 'generos' | 'sets' | 'buscar'
   const cajaRef = useRef(null)
 
   useEffect(cargarRecomendados, [])
@@ -640,7 +939,7 @@ export default function Musica() {
   }, [])
 
   useEffect(() => {
-    if (!menu) return
+    if (!menu || menu === 'buscar') return // el buscador es una ventana aparte y se cierra sola
     const cerrar = (e) => !cajaRef.current?.contains(e.target) && setMenu(null)
     document.addEventListener('mousedown', cerrar)
     return () => document.removeEventListener('mousedown', cerrar)
@@ -677,7 +976,7 @@ export default function Musica() {
               <i />
             </span>
           )}
-          {sub}
+          <span>{sub}</span>
         </div>
       </div>
       <div className="musica-vol" onWheel={(e) => acciones.volumen((m.mute ? 0 : m.volumen) + (e.deltaY < 0 ? 5 : -5))}>
@@ -702,6 +1001,21 @@ export default function Musica() {
           style={{ '--vol': `${silenciado ? 0 : m.volumen}%` }}
         />
       </div>
+      {m.setId && m.estado !== 'parado' && (
+        <button
+          type="button"
+          className={`musica-sig ${m.verVideo ? 'musica-viendo' : ''}`}
+          onClick={() => mostrarVideo(!m.verVideo)}
+          title={m.verVideo ? 'Ocultar el video (sigue sonando)' : 'Ver el video'}
+          aria-label={m.verVideo ? 'Ocultar el video' : 'Ver el video'}
+          aria-pressed={m.verVideo}
+        >
+          <IconPantalla width={17} height={17} />
+        </button>
+      )}
+      <button type="button" className="musica-sig" onClick={() => setMenu((x) => (x === 'buscar' ? null : 'buscar'))} title="Buscar en YouTube" aria-label="Buscar en YouTube">
+        <IconBuscar width={15} height={15} />
+      </button>
       <button type="button" className="musica-sig" onClick={() => setMenu((x) => (x === 'sets' ? null : 'sets'))} title="Elegir set" aria-label="Elegir set">
         <IconLista width={15} height={15} />
       </button>
@@ -710,11 +1024,12 @@ export default function Musica() {
           <IconSiguiente width={14} height={14} />
         </button>
       )}
+      {menu === 'buscar' && <Buscador onCerrar={() => setMenu(null)} />}
       {menu === 'generos' && (
         <div className="musica-lista">
           <div className="musica-lista-titulo">Género</div>
           <div className="musica-lista-scroll">
-            {Object.entries(FUENTES).map(([k, f]) => (
+            {Object.entries(FUENTES).filter(([, f]) => f.sets.length).map(([k, f]) => (
               <button
                 key={k}
                 type="button"

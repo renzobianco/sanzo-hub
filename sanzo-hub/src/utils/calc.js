@@ -277,7 +277,7 @@ export function lineOfProduct(productId) {
 }
 
 // Packaging por unidad vendida de cada línea ($). Se edita en el Inicio (Neto por línea),
-// a mano, SALVO que la línea tenga Insumos cargados (Productos y stock): ahí el costo se
+// a mano, SALVO que la línea tenga compras de packaging cargadas (en Gastos): ahí el costo se
 // calcula solo a partir de lo que salió cada insumo la última vez que se reestockeó, y pisa
 // el valor manual. Con esto, las compras de packaging cargadas en Gastos no se vuelven a
 // restar: ya van por unidad (acá, o en el valor manual de antes).
@@ -288,7 +288,7 @@ export const PACKAGING_DEFAULT = { chapitas: 0, kits: 760, resto: 0 }
 export function packagingPorInsumos(settings) {
   const out = {}
   for (const i of settings?.insumos || []) {
-    if (!i.linea) continue
+    if (!i.linea || !num(i.costoUnitario)) continue // sin compras todavía no pisa el costo manual
     out[i.linea] = (out[i.linea] || 0) + num(i.costoUnitario) * (num(i.cantidadPorUnidad) || 1)
   }
   return out

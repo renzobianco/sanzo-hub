@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { IconX, IconPaw, DogArt, IconAlert, IconReel, IconStory, IconCarousel, IconCamera } from './Icons.jsx'
 import { CONTENT_STATUSES, CONTENT_STATUS_FAMILIES } from '../../data/defaults.js'
 
@@ -17,7 +18,8 @@ export function Modal({ open, onClose, title, subtitle, children, size = '' }) {
   }, [open, onClose])
 
   if (!open) return null
-  return (
+  // Va al body: adentro de la barra de arriba (que tiene desenfoque) las ventanas salían cortadas.
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className={`modal ${size}`} role="dialog" aria-modal="true">
         <div className="modal-head">
@@ -31,7 +33,8 @@ export function Modal({ open, onClose, title, subtitle, children, size = '' }) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

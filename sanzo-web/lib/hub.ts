@@ -210,6 +210,20 @@ export async function sumarComprobante(numero: string, c: Comprobante) {
   if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
 }
 
+/** Anota que ya le mandamos el mail de confirmación (transferencias), para no mandarlo dos veces. */
+export async function marcarConfirmacionEnviada(numero: string) {
+  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const p = await leerPayload(numero);
+  if (!p) throw new Error("El pedido no existe");
+  const ahora = new Date().toISOString();
+  const res = await fetch(`${baseSupabase()}/rest/v1/sanzo_web_orders?id=eq.${encodeURIComponent(numero)}`, {
+    method: "PATCH",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ payload: { ...p, mailConfirmacionAt: ahora }, updated_at: ahora }),
+  });
+  if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
+}
+
 /** Guarda el pedido en "Pedidos web" del Hub. Si falla, solo queda en los logs: el pedido ya salió por mail. */
 export async function guardarPedidoEnHub(numero: string, c: DatosCheckout, t: Totales, linkPago?: string, meta?: MetaPedido, transf?: Transferencia, efectivo?: boolean) {
   if (!hubActivo()) return;
@@ -353,6 +367,9 @@ export interface PedidoGuardado {
   envio: string;
   envioACotizar?: boolean;
   total: number;
+  medioPago?: "mp" | "transferencia" | "efectivo";
+  descuentoTransferencia?: number;
+  mailConfirmacionAt?: string;
   /** Lo va cambiando el Hub y el webhook (pendiente_pago, pagado…). */
   estado?: EstadoPedidoWeb;
   /** Lo pone el Hub (rpc aplicar_pedido_web) cuando el pedido pasa a ventas. */

@@ -4,6 +4,7 @@ import { PageHeader, Modal, ConfirmDialog, EmptyState, Segmented } from '../comp
 import { Avatar } from '../components/ui/ImageUpload.jsx'
 import { IconPlus, IconPin, IconTrash, IconSearch, IconX, IconCheck, IconAlert } from '../components/ui/Icons.jsx'
 import { NOTE_COLORS, NOTE_CATEGORIES } from '../data/defaults.js'
+import { abrirPegarNota } from '../lib/pegarNota.js'
 import { fmtRelative, uid } from '../utils/format.js'
 import { sortNotes, orderChecklistItems, noteProgress, filterNotes } from '../utils/calc.js'
 
@@ -14,7 +15,7 @@ export default function Notas() {
   const { state, addItem, updateItem, removeItem, notify } = useApp()
   const { partners, settings } = state
   // Los eventos del Calendario viven en la misma tabla (tipo: 'evento'): acá no se muestran.
-  const notes = useMemo(() => state.notes.filter((n) => n.tipo !== 'evento'), [state.notes])
+  const notes = useMemo(() => state.notes.filter((n) => n.tipo !== 'evento' && n.tipo !== 'heladera'), [state.notes])
   const currentUser = settings.currentUser
 
   const [q, setQ] = useState('')
@@ -54,6 +55,9 @@ export default function Notas() {
   return (
     <div>
       <PageHeader eyebrow="Notas" title="Notas" subtitle="Un solo tablón para los dos. Lo que escriba uno, lo ve el otro al toque.">
+        <button className="btn btn-soft" onClick={abrirPegarNota} title="Le aparece a tu socio en el Inicio hasta que la saque">
+          📌 Pegarle una nota
+        </button>
         <button className="btn btn-primary" onClick={createNote}>
           <IconPlus /> Nueva nota
         </button>
@@ -124,7 +128,7 @@ function NoteCard({ note, editor, onOpen, onTogglePin, onDelete }) {
   const progress = noteProgress(note)
   const displayItems = note.type === 'checklist' ? orderChecklistItems(note.items) : []
   return (
-    <div className="note-card" style={{ background: colorBg(note.color) }} onClick={onOpen}>
+    <div className="note-card" style={{ '--nota': colorBg(note.color) }} onClick={onOpen}>
       {note.pinned && <IconPin className="note-pin-badge" />}
       <button
         type="button"
@@ -388,6 +392,19 @@ function NoteEditor({ noteId, onClose, onDelete }) {
               <IconCheck style={{ width: 12, height: 12, verticalAlign: '-1px' }} /> Guardado
             </span>
           )}
+          <button
+            type="button"
+            className="btn btn-soft btn-sm"
+            title="Se la deja pegada a tu socio en su Inicio"
+            onClick={() => {
+              const lista = draft.items.filter((i) => !i.done && i.text.trim()).map((i) => `• ${i.text}`)
+              const texto = [draft.title, ...(draft.type === 'checklist' ? lista : [draft.content])].filter((t) => t.trim()).join('\n')
+              handleDone()
+              abrirPegarNota(texto)
+            }}
+          >
+            📌 Pegársela
+          </button>
           <button type="button" className="btn btn-primary btn-sm" onClick={handleDone}>
             Listo
           </button>

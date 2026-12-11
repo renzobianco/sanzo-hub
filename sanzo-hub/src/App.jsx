@@ -10,6 +10,7 @@ import Buscador from './components/Buscador.jsx'
 import AutoBuffer from './components/AutoBuffer.jsx'
 import Globitos from './components/Globitos.jsx'
 import { ChatFlotante } from './components/Llamada.jsx'
+import { MusicaFlotante } from './components/Musica.jsx'
 
 // Las demás pestañas se cargan recién cuando se abren: el Inicio arranca más rápido.
 const Ventas = lazy(() => import('./pages/Ventas.jsx'))
@@ -124,6 +125,7 @@ export default function App() {
       <MenuEditor open={editMenu} onClose={() => setEditMenu(false)} baseItems={NAV} />
       <Buscador nav={nav} onNavigate={navigate} />
       <AutoBuffer />
+      <MusicaFlotante />
       <ChatFlotante enSala={current === 'llamada'} onAbrirSala={() => navigate('llamada')} />
       <Toast toast={toast} />
     </div>

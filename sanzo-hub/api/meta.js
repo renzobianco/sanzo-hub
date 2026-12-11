@@ -397,6 +397,36 @@ async function readCompetencia(q) {
   return { competitors, at: new Date().toISOString() }
 }
 
+// Mensajes directos (Instagram y Messenger): quién escribió último en cada charla. Si fue el cliente, falta
+// responderle. Necesita que el token tenga instagram_manage_messages y pages_messaging.
+async function readMensajes() {
+  const pages = await graphAll('me/accounts', { fields: 'id,name,access_token,instagram_business_account{username}', limit: 50 }, 2)
+  const pagina = pages.find((p) => p.instagram_business_account) || pages[0]
+  if (!pagina) throw new MetaError('No hay página de Facebook conectada', 'meta')
+  const yoIG = String(pagina.instagram_business_account?.username || '').toLowerCase()
+  const leer = async (platform) => {
+    const r = await graph(`${pagina.id}/conversations`, {
+      platform,
+      fields: 'id,updated_time,messages.limit(1){message,from,created_time}',
+      limit: 25,
+      access_token: pagina.access_token,
+    })
+    return (r.data || []).flatMap((c) => {
+      const m = c.messages?.data?.[0]
+      if (!m) return []
+      const mio = m.from?.id === pagina.id || (!!yoIG && String(m.from?.username || '').toLowerCase() === yoIG)
+      // Cuando lo último es nuestro no sabemos el nombre del otro y no hace falta: ya está respondido.
+      return [{ id: c.id, red: platform === 'instagram' ? 'instagram' : 'facebook', usuario: m.from?.username || m.from?.name || '', texto: m.message || '📎 Foto, audio o publicación', fecha: m.created_time, respondido: mio }]
+    })
+  }
+  const [ig, fb] = await Promise.allSettled([leer('instagram'), leer('messenger')])
+  const sinPermiso = (x) => x.status === 'rejected' && /permission|permiso/i.test(x.reason?.message || '')
+  if (sinPermiso(ig) && sinPermiso(fb)) return { sinPermiso: true, mensajes: [] }
+  if (ig.status === 'rejected' && fb.status === 'rejected') throw ig.reason
+  const mensajes = [ig, fb].flatMap((x) => (x.status === 'fulfilled' ? x.value : [])).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
+  return { mensajes, errorInstagram: ig.status === 'rejected' ? ig.reason.message : null }
+}
+
 export default async function handler(req, res) {
   const send = (status, body, cache) => {
     res.statusCode = status
@@ -417,6 +447,7 @@ export default async function handler(req, res) {
     if (tipo === 'instagram') return send(200, await readInstagram(q))
     if (tipo === 'seguidores') return send(200, await readSeguidores(), 'private, max-age=600')
     if (tipo === 'comentarios') return send(200, await readComentarios(), 'private, max-age=120')
+    if (tipo === 'mensajes') return send(200, await readMensajes())
     if (tipo === 'competencia') return send(200, await readCompetencia(q), 'public, s-maxage=21600, stale-while-revalidate=86400')
     return send(400, { error: 'tipo tiene que ser ads, historial, presupuestos, instagram o competencia' })
   } catch (e) {

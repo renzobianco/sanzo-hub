@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
-import { PageHeader, EmptyState } from '../components/ui/Primitives.jsx'
-import { IconRefresh, IconSend, IconCheck } from '../components/ui/Icons.jsx'
+import { PageHeader, EmptyState, ConfirmDialog } from '../components/ui/Primitives.jsx'
+import { IconRefresh, IconSend, IconCheck, IconEdit, IconTrash } from '../components/ui/Icons.jsx'
 import { supabase, STATE_TABLE } from '../lib/supabase.js'
 import { fmtARS, fmtNum } from '../utils/format.js'
 
@@ -21,7 +21,9 @@ async function pedir(ruta, opciones) {
 }
 
 export default function MercadoLibre() {
-  const { state, notify } = useApp()
+  const { state, notify, removeSale, removeItem } = useApp()
+  const [editando, setEditando] = useState(null) // venta de ML que se está corrigiendo
+  const [borrando, setBorrando] = useState(null)
   const [cuenta, setCuenta] = useState(null) // null cargando | { conectado, usuario, ultimaSincronizacion, error }
   const [trayendo, setTrayendo] = useState(false)
   const [preguntas, setPreguntas] = useState(null)
@@ -150,7 +152,20 @@ export default function MercadoLibre() {
         )}
       </div>
 
-      <CargarAMano />
+      <CargarAMano key={editando?.id || 'nueva'} editando={editando} onTerminar={() => setEditando(null)} />
+
+      <ConfirmDialog
+        open={!!borrando}
+        onClose={() => setBorrando(null)}
+        onConfirm={() => {
+          for (const s of state.sales.filter((x) => x.webOrderId === borrando.id)) removeSale(s.id, { restoreStock: true })
+          removeItem('webOrders', borrando.id)
+          if (editando?.id === borrando.id) setEditando(null)
+          notify('Venta de Mercado Libre borrada. El stock volvió.')
+        }}
+        title="¿Borrar esta venta de Mercado Libre?"
+        message={borrando ? `${borrando.cliente?.nombre || ''} · ${fmtARS(borrando.total)}. Se saca de Ventas y el stock vuelve.` : ''}
+      />
 
       <div className="card">
         <h3 className="card-title">Ventas de Mercado Libre</h3>
@@ -193,11 +208,21 @@ export default function MercadoLibre() {
                     <td className="num">{fmtARS(o.comisionML)}</td>
                     <td className="num">{fmtARS((Number(o.total) || 0) - (Number(o.comisionML) || 0))}</td>
                     <td>
-                      {o.ml?.link && (
-                        <a className="small" href={o.ml.link} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>
-                          Ver en ML
-                        </a>
-                      )}
+                      <div className="row" style={{ gap: 6, flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
+                        {o.ml?.link && (
+                          <a className="small" href={o.ml.link} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline', whiteSpace: 'nowrap' }}>
+                            Ver en ML
+                          </a>
+                        )}
+                        {(o.ventas || []).length === 1 && (
+                          <button className="btn btn-icon" onClick={() => setEditando(o)} aria-label="Editar" title="Editar">
+                            <IconEdit />
+                          </button>
+                        )}
+                        <button className="btn btn-icon danger" onClick={() => setBorrando(o)} aria-label="Borrar" title="Borrar">
+                          <IconTrash />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -253,25 +278,74 @@ function Pregunta({ p, onRespondida }) {
   )
 }
 
+// Plata escrita como acá: "17.999" son diecisiete mil, "5.729,84" y "5729.84" también valen.
+function plata(t) {
+  let x = String(t ?? '').replace(/[$\s]/g, '')
+  if (x.includes(',')) x = x.replace(/\./g, '').replace(',', '.')
+  else if (/^\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, '')
+  return Number(x) || 0
+}
+const escrito = (n) => (n === '' || n == null ? '' : String(n).replace('.', ','))
+
 // Para cargar una venta de ML mientras la cuenta no está conectada. Queda igual que las automáticas
 // (pedido ML-<número de venta>), así cuando se conecte no se carga dos veces.
 const VACIO = { numero: '', productId: 'portabolsa', qty: 1, precio: '', comision: '', fecha: new Date().toISOString().slice(0, 10), nombre: '', personalizado: false }
-function CargarAMano() {
-  const { state, notify } = useApp()
-  const [abierto, setAbierto] = useState(false)
-  const [f, setF] = useState(VACIO)
+// Los datos de una venta ya cargada, para corregirla en el mismo formulario. Manda lo que dice Ventas.
+function datosDe(o, sales) {
+  const v = sales.find((s) => s.webOrderId === o.id) || o.ventas?.[0] || {}
+  return {
+    numero: o.id.replace(/^ML-/, ''),
+    productId: v.productId,
+    qty: v.qty || 1,
+    precio: escrito(v.unitPrice),
+    comision: escrito(o.comisionML),
+    fecha: v.date || String(o.createdAt || '').slice(0, 10),
+    nombre: v.clientName || o.cliente?.nombre || '',
+    personalizado: !!o.items?.[0]?.personalizacion,
+  }
+}
+
+function CargarAMano({ editando, onTerminar }) {
+  const { state, notify, updateItem, updateSale, removeItem, removeSale } = useApp()
+  const [abierto, setAbierto] = useState(!!editando)
+  const [f, setF] = useState(() => (editando ? datosDe(editando, state.sales) : VACIO))
+  const caja = useRef(null)
+  useEffect(() => {
+    if (editando) caja.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [editando])
   const [guardando, setGuardando] = useState(false)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
   const productos = state.products || []
 
   const guardar = async () => {
     const numero = f.numero.replace(/\D/g, '')
-    const precio = Number(f.precio)
-    const comision = Number(f.comision) || 0
+    const precio = plata(f.precio)
+    const comision = plata(f.comision)
     const qty = Math.max(1, Number(f.qty) || 1)
     if (!numero || !precio) return notify('Falta el número de venta o el precio', 'error')
     const id = `ML-${numero}`
-    if ((state.webOrders || []).some((o) => o.id === id)) return notify('Esa venta ya está cargada', 'error')
+    if (id !== editando?.id && (state.webOrders || []).some((o) => o.id === id)) return notify('Esa venta ya está cargada', 'error')
+    // Corregir sin cambiar el número: se actualiza lo que ya está (el stock se reacomoda solo).
+    if (editando && id === editando.id) {
+      const nombreProd = productos.find((p) => p.id === f.productId)?.name || f.productId
+      const total = precio * qty
+      const nombre = f.nombre.trim() || 'Comprador de ML'
+      const cambios = { productId: f.productId, qty, unitPrice: precio, clientName: nombre, notes: `Mercado Libre ${numero}${f.personalizado ? ' · Personalizado' : ''}` }
+      updateItem('webOrders', id, {
+        createdAt: new Date(`${f.fecha}T12:00:00-03:00`).toISOString(),
+        cliente: { ...editando.cliente, nombre },
+        items: [{ ...editando.items?.[0], nombre: nombreProd, personalizacion: f.personalizado ? editando.items?.[0]?.personalizacion || 'Personalizado (se coordina por mensaje en ML)' : '', cantidad: qty, subtotal: total }],
+        subtotal: total,
+        total,
+        comisionML: comision,
+        ml: { ...editando.ml, cargoPorVender: comision, costoEnvio: 0 },
+        ventas: [{ ...editando.ventas?.[0], ...cambios }],
+      })
+      const venta = state.sales.find((s) => s.webOrderId === id)
+      if (venta) updateSale(venta.id, { ...cambios, date: f.fecha })
+      notify('Venta corregida')
+      return onTerminar()
+    }
     setGuardando(true)
     try {
       const nombreProd = productos.find((p) => p.id === f.productId)?.name || f.productId
@@ -321,9 +395,15 @@ function CargarAMano() {
       for (const r of filas || []) {
         if (r.payload.date !== f.fecha) await supabase.from('sanzo_sales').update({ payload: { ...r.payload, date: f.fecha }, updated_at: ahora }).eq('id', r.id)
       }
-      notify('Venta de Mercado Libre cargada')
+      // Si se corrigió el número de venta, la cargada con el número viejo se borra.
+      if (editando) {
+        for (const s of state.sales.filter((x) => x.webOrderId === editando.id)) removeSale(s.id, { restoreStock: true })
+        removeItem('webOrders', editando.id)
+      }
+      notify(editando ? 'Venta corregida' : 'Venta de Mercado Libre cargada')
       setF(VACIO)
       setAbierto(false)
+      onTerminar()
     } catch (e) {
       notify(`No se pudo cargar: ${e.message}`, 'error')
     } finally {
@@ -332,11 +412,11 @@ function CargarAMano() {
   }
 
   return (
-    <div className="card mb-16">
+    <div className="card mb-16" ref={caja}>
       <div className="row between">
-        <h3 className="card-title" style={{ margin: 0 }}>Cargar una venta de ML a mano</h3>
-        <button className="btn btn-ghost btn-sm" onClick={() => setAbierto(!abierto)}>
-          {abierto ? 'Cerrar' : 'Abrir'}
+        <h3 className="card-title" style={{ margin: 0 }}>{editando ? `Corregir la venta ${editando.id.replace(/^ML-/, '#')}` : 'Cargar una venta de ML a mano'}</h3>
+        <button className="btn btn-ghost btn-sm" onClick={() => (editando ? onTerminar() : setAbierto(!abierto))}>
+          {editando ? 'Cancelar' : abierto ? 'Cerrar' : 'Abrir'}
         </button>
       </div>
       {abierto && (
@@ -365,11 +445,13 @@ function CargarAMano() {
             </label>
             <label className="small">
               Precio (por unidad)
-              <input className="input" type="number" value={f.precio} onChange={(e) => set('precio', e.target.value)} placeholder="21999" />
+              <input className="input" inputMode="decimal" value={f.precio} onChange={(e) => set('precio', e.target.value)} placeholder="21.999" />
+              {f.precio && <span className="muted">= {fmtARS(plata(f.precio))}</span>}
             </label>
             <label className="small">
               Lo que se queda ML (total)
-              <input className="input" type="number" value={f.comision} onChange={(e) => set('comision', e.target.value)} placeholder="6449.84" />
+              <input className="input" inputMode="decimal" value={f.comision} onChange={(e) => set('comision', e.target.value)} placeholder="6.449,84" />
+              {f.comision && <span className="muted">= {fmtARS(plata(f.comision))}</span>}
             </label>
             <label className="small">
               Fecha
@@ -384,7 +466,7 @@ function CargarAMano() {
             </label>
           </div>
           <button className="btn btn-primary btn-sm" style={{ marginTop: 12 }} onClick={guardar} disabled={guardando}>
-            {guardando ? 'Cargando…' : 'Cargar venta'}
+            {guardando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Cargar venta'}
           </button>
         </div>
       )}

@@ -5,7 +5,8 @@ import { detalleEnvio, formatearPrecio, textoEnvio } from "@/lib/formato";
 import { crearPreferencia, pagoOnlineActivo, sePuedeCobrar } from "@/lib/mercadopago";
 import type { PedidoEntrada, PedidoRespuesta } from "@/lib/pedido";
 import { avisarAlCelular } from "@/lib/aviso";
-import { esImagenNuestra, guardarPedidoEnHub, marcarCuponUsado, validarCupon } from "@/lib/hub";
+import { esImagenNuestra, guardarPedidoEnHub, leerPedidoEnHub, marcarCuponUsado, validarCupon } from "@/lib/hub";
+import { mandarConfirmacionAlCliente } from "@/lib/mailCliente";
 import { aplicarCupon } from "@/lib/cupon";
 import { imagenesPersonalizacion, textoPersonalizacion, type DisenoPieza, type Personalizacion } from "@/lib/personalizacion";
 import { textoOpcion } from "@/lib/combos";
@@ -298,6 +299,11 @@ export async function POST(req: Request) {
   // Con el bloque meta (cookies de Meta, IP, UTM, event_id) para mandar la compra cuando se apruebe el pago.
   const meta = metaDelPedido(req, numero, totales);
   await guardarPedidoEnHub(numero, cliente, totales, linkPago, meta, transf, efectivo);
+  // Efectivo: no hay pago que avise, así que el mail al cliente sale ahora. Si falla, el pedido sigue igual.
+  if (efectivo) {
+    const guardado = await leerPedidoEnHub(numero).catch((err) => (console.error(`[pedido] No se pudo leer el pedido ${numero}`, err), null));
+    if (guardado) await mandarConfirmacionAlCliente(guardado);
+  }
   if (cupon) await marcarCuponUsado(cupon.origen, numero).catch((err) => console.error("[pedido] No se pudo marcar el código como usado", err));
 
   // Notificación al celular (app ntfy).

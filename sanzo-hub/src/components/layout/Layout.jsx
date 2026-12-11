@@ -6,8 +6,9 @@ import { BrandMark, IconDownload, IconUpload, IconMore, IconX, IconLogout, IconA
 import { fmtDateTime, fmtNum } from '../../utils/format.js'
 import { supabase, MEDIA_BUCKET } from '../../lib/supabase.js'
 import { TEMAS, temaGuardado, elegirTema } from '../../lib/tema.js'
-import { MusicaSync, BotonMusicaCompartida, useEscuchandoSocio, OndasMusica } from '../Musica.jsx'
+import { MusicaSync, useEscuchandoSocio, OndasMusica } from '../Musica.jsx'
 import { LlamadaMini, useLlamada } from '../Llamada.jsx'
+import NotasPegadas from '../NotasPegadas.jsx'
 import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, sonarCaja, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
 
 // ---------- Sidebar (desktop) ----------
@@ -217,20 +218,14 @@ export function TopBar({ title, accent }) {
         </span>
       </div>
       <div className="topbar-right">
-        <button className="btn btn-ghost btn-sm" onClick={() => fileRef.current?.click()} title="Importar backup">
-          <IconUpload /> <span className="hide-mobile">Importar</span>
-        </button>
-        <button className="btn btn-soft btn-sm" onClick={exportBackup} title="Exportar backup">
-          <IconDownload /> <span className="hide-mobile">Backup</span>
-        </button>
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden-input" onChange={onImport} />
         {!online && (
           <span className="chip terra" title="Sin conexión con la base compartida">
             <IconRefresh style={{ width: 12, height: 12 }} /> <span className="hide-mobile">Sin conexión</span>
           </span>
         )}
+        <NotasPegadas />
         <BotonAviso />
-        <BotonMusicaCompartida />
         <MusicaSync />
         <AvisoVentas />
         <BotonTema />

@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { PageHeader, Modal, ConfirmDialog, EmptyState, Field, MoneyInput } from '../components/ui/Primitives.jsx'
 import { DolarSourceNote } from '../components/ui/ExchangeRate.jsx'
+import InsumosPackaging from '../components/InsumosPackaging.jsx'
+import CalculadoraCapas from '../components/CalculadoraCapas.jsx'
 import { IconPlus, IconEdit, IconTrash, IconSearch, IconRepeat, IconCheck, IconX } from '../components/ui/Icons.jsx'
 import { EXPENSE_CATEGORIES } from '../data/defaults.js'
 import { fmtARS, fmtUSD, fmtDate, fmtNum, todayISO, monthKey, fmtMonthLong, fmtDecimal } from '../utils/format.js'
@@ -147,6 +149,9 @@ export default function Gastos() {
           </div>
         </div>
       )}
+
+      <InsumosPackaging />
+      <CalculadoraCapas />
 
       <div className="card">
         <div className="toolbar">

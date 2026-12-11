@@ -14,6 +14,8 @@ import { fetchMeta, summarize } from '../lib/meta.js'
 import { MENU_COLORS } from '../lib/menu.js'
 import { ChartsGrid } from './Graficos.jsx'
 import { comisionPedidoMP, ventasPorConjunto } from '../lib/rinde.js'
+import FestejoRecord from '../components/FestejoRecord.jsx'
+import { abrirPegarNota } from '../lib/pegarNota.js'
 import MercadoPagoCard from '../components/MercadoPagoCard.jsx'
 import { RachasChips } from '../components/Rachas.jsx'
 import MetricasClave from '../components/MetricasClave.jsx'
@@ -75,7 +77,24 @@ export default function Dashboard({ navigate }) {
 
   const kit = products.find((p) => p.isKit)
   // Inversión recuperada: la plata que volvió (ventas − comisión − packaging − gastos − publicidad de Meta desde el inicio).
-  const adsTodo = useAdSpend('2000-01-01', today, show('kpi_recupero'))
+  const adsTodo = useAdSpend('2000-01-01', today, true)
+  // Récord: el neto de hoy contra el mejor día anterior (misma cuenta que el gráfico de neto por día).
+  // Sin la publicidad de Meta no se compara, porque el día parecería mejor de lo que fue.
+  const record = useMemo(() => {
+    if (adsTodo.spend === null) return null
+    const netoDe = (d) => {
+      const r = rangeData(d, d)
+      return r.ventas - r.costo - r.packaging - r.comision - r.gastosOperativos - (adsTodo.porDia?.[d] || 0)
+    }
+    let anterior = null
+    for (const date of new Set(sales.map((s) => s.date))) {
+      if (!date || date >= today) continue
+      const neto = netoDe(date)
+      if (!anterior || neto > anterior.neto) anterior = { date, neto }
+    }
+    const neto = netoDe(today)
+    return { neto, anterior, esRecord: !!anterior && neto > 0 && neto > anterior.neto }
+  }, [sales, expenses, products, settings, pack, state.webOrders, adsTodo, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const rec = useMemo(() => recovery(state, { adsPorDia: adsTodo.spend === null ? null : adsTodo.porDia, comisionDe: (o) => comisionPedidoMP(o, settings) }), [state, adsTodo, settings])
   // (La pastilla de la fase se sacó del encabezado: ahí van las rachas 🔥.)
   // Período elegido en Neto por combo: el gráfico de ventas, el del neto y la fila de totales muestran lo mismo.
@@ -302,6 +321,7 @@ export default function Dashboard({ navigate }) {
   return (
     <div>
       <Portada titulo={`${greeting}, ${partner?.name || ''}`} />
+      {record && <FestejoRecord hoy={today} {...record} />}
 
       <div className="page-header">
         <div>
@@ -319,8 +339,11 @@ export default function Dashboard({ navigate }) {
         <div className="page-header-actions">
           <SanzoAgeChip today={today} />
           <RachasChips />
-          <button className="btn btn-soft btn-sm" onClick={() => setEditing(true)} title="Elegir qué se ve en el Inicio">
-            <IconEye /> Personalizar
+          <button className="btn btn-primary btn-sm" onClick={abrirPegarNota} title="Pegarle una nota a tu socio" aria-label="Pegar nota">
+            📌
+          </button>
+          <button className="btn btn-soft btn-sm" onClick={() => setEditing(true)} title="Personalizar: elegir qué se ve en el Inicio" aria-label="Personalizar">
+            <IconEye />
           </button>
         </div>
       </div>
@@ -481,7 +504,7 @@ function PinnedNotes({ notes, navigate }) {
               <div
                 key={n.id}
                 className="card nota-pastel"
-                style={{ background: NOTE_COLORS.find((c) => c.key === n.color)?.bg || '#F7F1EA', padding: 14, cursor: 'pointer' }}
+                style={{ '--nota': NOTE_COLORS.find((c) => c.key === n.color)?.bg || '#F7F1EA', padding: 14, cursor: 'pointer' }}
                 onClick={() => navigate('notas')}
               >
                 {n.title && (
@@ -786,102 +809,98 @@ function SeguidoresCard({ followers, today, tint }) {
           </div>
         </>
       )}
-      <ComentariosIG />
+      <Bandeja />
     </div>
   )
 }
 
-// Últimos comentarios de todas las redes (pedido de Santino, 6 dic 2026): Instagram y Facebook (api/meta
-// tipo=comentarios) y preguntas de Mercado Libre (sanzo-web /api/ml/preguntas), para tenerlos a mano e ir a
-// responder. TikTok no tiene conexión con el hub: queda un link para abrir la bandeja.
-// Tocar uno abre el posteo / la publicación. "Sin responder" = todavía no contestamos.
-const WEB_URL = (import.meta.env.VITE_WEB_URL || 'https://sanzo-web.vercel.app').replace(/\/+$/, '')
-const RED_COM = {
-  instagram: { txt: 'IG', color: '#d6249f' },
-  facebook: { txt: 'FB', color: '#1877f2' },
-  mercadolibre: { txt: 'ML', color: '#f2c94c' },
+// Cada cuánto se vuelven a pedir mensajes y comentarios con el hub abierto.
+const REFRESCO_MS = 2 * 60 * 1000
+
+const haceCuanto = (f) => {
+  const min = Math.round((Date.now() - Date.parse(f)) / 60000)
+  return min < 60 ? `hace ${Math.max(1, min)} min` : min < 1440 ? `hace ${Math.round(min / 60)} h` : `hace ${Math.round(min / 1440)} d`
 }
-function ComentariosIG() {
-  const [meta, setMeta] = useState(null)
-  const [ml, setMl] = useState(null)
+
+// Mensajes directos para responder. Se actualizan solos cada 2 minutos y al volver a la pestaña.
+function Bandeja() {
+  const [vuelta, setVuelta] = useState(0)
+  useEffect(() => {
+    const otra = () => document.visibilityState === 'visible' && setVuelta((v) => v + 1)
+    const id = setInterval(otra, REFRESCO_MS)
+    document.addEventListener('visibilitychange', otra)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', otra)
+    }
+  }, [])
+  return (
+    <>
+      <MensajesDirectos vuelta={vuelta} onActualizar={() => setVuelta((v) => v + 1)} />
+    </>
+  )
+}
+
+const BANDEJA_LINK = { instagram: 'https://www.instagram.com/direct/inbox/', facebook: 'https://business.facebook.com/latest/inbox' }
+
+function MensajesDirectos({ vuelta, onActualizar }) {
+  const [d, setD] = useState(null)
   const [todos, setTodos] = useState(false)
   useEffect(() => {
     let cancel = false
-    fetchMeta('comentarios')
-      .then((x) => !cancel && setMeta(x))
-      .catch((e) => !cancel && setMeta({ error: e.message }))
-    fetch(`${WEB_URL}/api/ml/preguntas`)
-      .then((r) => r.json())
-      .then((x) => !cancel && setMl(x.ok === false ? { error: x.error } : x))
-      .catch((e) => !cancel && setMl({ error: e.message }))
+    fetchMeta('mensajes', { v: Date.now() })
+      .then((x) => !cancel && setD(x))
+      .catch((e) => !cancel && setD({ error: e.message }))
     return () => {
       cancel = true
     }
-  }, [])
-  const lista = useMemo(() => {
-    const out = [...(meta?.comentarios || []).map((c) => ({ red: 'instagram', ...c })), ...(meta?.facebook || [])]
-    for (const q of ml?.preguntas || []) {
-      out.push({
-        id: `ml${q.id}`,
-        red: 'mercadolibre',
-        texto: q.texto,
-        usuario: '',
-        fecha: q.fecha,
-        respondido: q.estado !== 'UNANSWERED',
-        post: { link: '#mercadolibre', foto: q.foto || null, texto: q.publicacion || '' },
-      })
-    }
-    return out.filter((c) => c.fecha).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 25)
-  }, [meta, ml])
-  const cargando = meta === null || ml === null
-  const pendientes = lista.filter((c) => !c.respondido).length
-  const ver = todos ? lista : lista.slice(0, 2)
-  const hace = (f) => {
-    const min = Math.round((Date.now() - Date.parse(f)) / 60000)
-    return min < 60 ? `hace ${Math.max(1, min)} min` : min < 1440 ? `hace ${Math.round(min / 60)} h` : `hace ${Math.round(min / 1440)} d`
-  }
-  // Avisos cortos: el detalle técnico queda en el title.
-  const avisos = [
-    meta?.error && ['Instagram y Facebook: no se pudieron leer', meta.error],
-    meta?.errorFacebook && [/permission|permiso/i.test(meta.errorFacebook) ? 'Facebook: falta un permiso de Meta para leer comentarios' : 'Facebook: no se pudo leer', meta.errorFacebook],
-    ml?.error && [/configurar/i.test(ml.error) ? 'Mercado Libre: todavía no está conectado' : 'Mercado Libre: no se pudo leer', ml.error],
-  ].filter(Boolean)
+  }, [vuelta])
+  const pendientes = (d?.mensajes || []).filter((m) => !m.respondido)
+  const ver = todos ? pendientes : pendientes.slice(0, 4)
   return (
     <div className="seg-coments">
       <div className="row between" style={{ gap: 8 }}>
-        <span className="kpi-label" style={{ margin: 0 }}>Últimos comentarios</span>
-        {pendientes > 0 && <span className="small seg-coment-pend">{pendientes} sin responder</span>}
+        <span className="kpi-label" style={{ margin: 0 }}>Mensajes para responder</span>
+        <span className="row" style={{ gap: 6 }}>
+          {pendientes.length > 0 && <span className="small seg-coment-pend">{pendientes.length}</span>}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onActualizar} title="Actualizar ahora">↻</button>
+        </span>
       </div>
-      {cargando && !lista.length && <span className="muted small">Trayendo comentarios…</span>}
-      {!cargando && !lista.length && <span className="muted small">No hay comentarios nuevos.</span>}
-      {ver.map((c) => (
-        <a key={c.id} className="seg-coment" href={c.post.link} target={c.post.link.startsWith('#') ? undefined : '_blank'} rel="noreferrer" title={`Abrir para responder${c.post.texto ? `: ${c.post.texto}` : ''}`}>
+      {!d && <span className="muted small">Trayendo mensajes…</span>}
+      {d?.error && <span className="muted small" title={d.error}>No se pudieron leer los mensajes.</span>}
+      {d?.sinPermiso && <span className="muted small">Falta darle permiso al hub en Meta para leer los mensajes. Mientras tanto, abrilos desde acá abajo.</span>}
+      {d && !d.error && !d.sinPermiso && !pendientes.length && <span className="muted small">Todo respondido 🙌</span>}
+      {ver.map((m) => (
+        <a key={m.id} className="seg-coment" href={BANDEJA_LINK[m.red]} target="_blank" rel="noreferrer" title="Abrir para responder">
           <span className="seg-coment-foto">
-            {c.post.foto ? <img src={c.post.foto} alt="" loading="lazy" /> : <span className="seg-coment-sinfoto" />}
-            <i style={{ background: RED_COM[c.red].color }}>{RED_COM[c.red].txt}</i>
+            <span className="seg-coment-sinfoto" style={{ display: 'grid', placeItems: 'center' }}>✉️</span>
+            <i style={{ background: RED_COM[m.red].color }}>{RED_COM[m.red].txt}</i>
           </span>
           <span style={{ minWidth: 0 }}>
             <span className="seg-coment-txt">
-              {c.usuario ? <b>{c.red === 'facebook' ? c.usuario : `@${c.usuario}`} </b> : null}
-              {c.texto}
+              {m.usuario ? <b>{m.red === 'instagram' ? `@${m.usuario}` : m.usuario} </b> : null}
+              {m.texto}
             </span>
-            <span className="seg-coment-meta">
-              {hace(c.fecha)} · {c.respondido ? 'respondido' : <span className="seg-coment-pend">sin responder</span>}
-            </span>
+            <span className="seg-coment-meta">{haceCuanto(m.fecha)}</span>
           </span>
         </a>
       ))}
-      {lista.length > 2 && (
+      {pendientes.length > 4 && (
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTodos(!todos)}>
-          {todos ? 'Ver menos' : `Ver los ${lista.length}`}
+          {todos ? 'Ver menos' : `Ver los ${pendientes.length}`}
         </button>
       )}
-      <div className="seg-coment-pie small muted" title={avisos.map(([, det]) => det).join('\n')}>
-        {avisos.length > 0 && <span>Sin conectar: {avisos.map(([txt]) => txt.split(':')[0]).join(', ')} · </span>}
+      <div className="seg-coment-pie small muted">
+        <a href={BANDEJA_LINK.instagram} target="_blank" rel="noreferrer">Instagram ↗</a> · <a href={BANDEJA_LINK.facebook} target="_blank" rel="noreferrer">Facebook ↗</a> ·{' '}
         <a href="https://www.tiktok.com/messages" target="_blank" rel="noreferrer">TikTok ↗</a>
       </div>
     </div>
   )
+}
+
+const RED_COM = {
+  instagram: { txt: 'IG', color: '#d6249f' },
+  facebook: { txt: 'FB', color: '#1877f2' },
 }
 
 // Columnitas: cuántas unidades de cada producto se vendieron en el mes.
@@ -1266,7 +1285,7 @@ function Compara({ label, ahora, antes, num }) {
 
 function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos, antes, ahora }) {
   const { state, updateSettings } = useApp()
-  const lineasConInsumos = useMemo(() => new Set((state.settings.insumos || []).map((i) => i.linea).filter(Boolean)), [state.settings.insumos])
+  const lineasConInsumos = useMemo(() => new Set((state.settings.insumos || []).filter((i) => Number(i.costoUnitario) > 0).map((i) => i.linea).filter(Boolean)), [state.settings.insumos])
   const { mes, setMes, vista, setVista, titulo, curMk, prevMk, solo, setSolo } = periodo
   const [editPack, setEditPack] = useState(false)
   const mesCap = (k) => mesNombre(k).replace(/^./, (c) => c.toUpperCase())
@@ -1418,7 +1437,7 @@ function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos, 
           )}
           {lineasConInsumos.size > 0 && (
             <div className="small muted" style={{ width: '100%' }}>
-              Las líneas con Insumos cargados (Productos y stock) no se editan acá: salen solas del costo de sus insumos.
+              Las que tienen compras de packaging anotadas en Gastos no se editan acá: el costo sale solo.
             </div>
           )}
         </div>

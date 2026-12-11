@@ -1268,8 +1268,15 @@ select.select.lineas-solo {
   padding-left: 4px;
   white-space: nowrap;
   overflow: hidden;
+  /* Ancho fijo: un título largo se corta con "…" y no agranda el reproductor. */
+  width: 130px;
+  max-width: 100%;
+}
+
+.musica-titulo > span:last-child {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 230px;
 }
 
 .musica-ondas {
@@ -1377,6 +1384,44 @@ select.select.lineas-solo {
   flex: none;
 }
 
+/* Mini YouTube */
+.musica-yt-cerrar { display: none; }
+.musica-yt.a-la-vista .musica-yt-cerrar { display: grid; place-items: center; position: absolute; top: 2px; right: 4px; z-index: 1; width: 24px; height: 24px; border-radius: 50%; background: #333; color: #fff; font-size: 13px; cursor: pointer; }
+.modal.yt { max-width: 980px; width: 100%; }
+.yt-form { display: flex; gap: 8px; }
+.yt-form .input { flex: 1; min-width: 0; }
+.yt-atajos { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+.yt-atajos button { padding: 6px 12px; border-radius: 999px; background: var(--beige-soft); font-size: 12.5px; color: var(--ink-soft); cursor: pointer; }
+.yt-atajos button.active { background: var(--ink); color: var(--white); font-weight: 600; }
+.yt-titulo { margin: 16px 0 10px; font-size: 14px; }
+.yt-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px 12px; }
+.yt-grilla button { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 5px; min-width: 0; text-align: left; cursor: pointer; color: var(--ink); }
+.yt-grilla img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: var(--beige-soft); transition: transform 0.15s; }
+.yt-grilla button:hover img { transform: scale(1.03); }
+.yt-grilla button.active img { outline: 2px solid var(--caramel); outline-offset: 2px; }
+.yt-nombre { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; line-height: 1.35; font-weight: 500; }
+.musica-yt.a-la-vista {
+  position: fixed !important;
+  left: auto !important;
+  top: auto !important;
+  right: var(--yt-der, 16px) !important;
+  bottom: var(--yt-abajo, 76px) !important;
+  width: min(360px, calc(100vw - 32px)) !important;
+  height: auto !important;
+  padding-top: 28px;
+  background: #111;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  z-index: 60 !important;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+}
+.musica-yt.a-la-vista iframe { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.musica-yt-barra { display: none; }
+.musica-yt.a-la-vista .musica-yt-barra { display: flex; align-items: center; position: absolute; top: 0; left: 0; right: 0; height: 28px; padding: 0 10px; background: #111; color: #cfcfcf; font-size: 11.5px; cursor: grab; touch-action: none; user-select: none; }
+.musica-yt.a-la-vista .musica-yt-barra:active { cursor: grabbing; }
+
 /* Barrita de volumen siempre visible, con riel propio para que se vea en claro, oscuro y con los colores del fondo. */
 .musica-vol input[type='range'] {
   -webkit-appearance: none;
@@ -1453,10 +1498,6 @@ select.select.lineas-solo {
   max-width: 190px;
 }
 
-.boton-musica.apagado {
-  opacity: 0.4;
-  filter: grayscale(1);
-}
 
 /* El video no se ve: solo se escucha. */
 .musica-yt {
@@ -5595,15 +5636,17 @@ h2 { letter-spacing: -0.015em; }
   .mp-act-icono, .mp-act-op, .mp-act-estado { display: none; }
 }
 
-/* Modo oscuro: las notas tienen fondos pastel fijos, así que el texto va oscuro para que se lea. */
+/* Color de cada nota (--nota). En modo oscuro el pastel va apenas teñido sobre el fondo oscuro, con
+   el borde del color para reconocerla, y la letra clara como en el resto del hub. */
+.note-card,
+.card.nota-pastel { background: var(--nota); }
 :root[data-theme='dark'] .note-card,
-:root[data-theme='dark'] .nota-pastel { color: #2a201a; }
-:root[data-theme='dark'] .note-card .muted,
-:root[data-theme='dark'] .nota-pastel .muted,
-:root[data-theme='dark'] .note-card .small,
-:root[data-theme='dark'] .nota-pastel .small { color: #5e4c3f; }
-:root[data-theme='dark'] .note-card .strong,
-:root[data-theme='dark'] .nota-pastel .strong { color: #2a201a; }
+:root[data-theme='dark'] .card.nota-pastel {
+  background: color-mix(in srgb, var(--nota) 17%, #1d1815);
+  border: 1px solid color-mix(in srgb, var(--nota) 38%, #1d1815);
+  color: var(--ink);
+}
+:root[data-theme='dark'] .note-pin-toggle { background: rgba(255, 255, 255, 0.08); }
 
 /* Venta: imagen lista para grabar (la sube Santino, la baja Renzo) */
 .grabado-listo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--beige-soft); }
@@ -7247,3 +7290,120 @@ h2 { letter-spacing: -0.015em; }
 .soltar-aca { outline: 2px dashed #7a3cc2 !important; outline-offset: -2px; background: rgb(122 60 194 / 0.08) !important; }
 .gh-celda, .gh-celda > div { min-width: 0; }
 .gh-celda .cal-post { max-width: 100%; overflow: hidden; }
+
+/* ---------- Notas pegadas (como en la heladera) ---------- */
+.pegadas {
+  /* Queda pegada arriba del Inicio: al bajar, no te sigue. */
+  position: absolute;
+  top: 84px;
+  left: max(16px, calc(50% - 330px));
+  z-index: 25; /* por debajo de la barra de arriba (30) */
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 14px 8px 8px;
+}
+.pegada {
+  position: relative;
+  background: #ffe583;
+  color: #33280a;
+  padding: 24px 20px 14px;
+  border-radius: 3px;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.2), 0 18px 30px -8px rgb(0 0 0 / 0.45);
+  transform: rotate(-2.2deg);
+  animation: pegar 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+  flex: none;
+}
+.pegada:nth-child(even) { transform: rotate(1.6deg); background: #ffd9a8; }
+.pegada-cinta {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  width: 96px;
+  height: 24px;
+  transform: translateX(-50%) rotate(3deg);
+  background: rgb(255 255 255 / 0.6);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+}
+.pegada-de { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.65; }
+.pegada-texto { margin-top: 8px; font-size: 21px; line-height: 1.3; font-weight: 500; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pegada-foto { display: block; max-width: 100%; max-height: 220px; margin-top: 10px; border-radius: 4px; }
+.pegada-pie { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; font-size: 11px; }
+.pegada-pie button { background: #33280a; color: #fff4c2; border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.pegada-cuenta { margin-left: 2px; background: var(--caramel); color: #fff; border-radius: 99px; font-size: 10px; font-weight: 700; padding: 1px 6px; }
+@keyframes pegar { from { opacity: 0; scale: 1.25; } to { opacity: 1; scale: 1; } }
+
+/* ---------- Festejo de récord ---------- */
+.festejo { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow: hidden; cursor: pointer; padding: 16px;
+  background: radial-gradient(circle at 50% 45%, rgb(120 85 10 / 0.85), rgb(12 8 2 / 0.92) 70%); animation: festejoAparece 0.4s ease-out; }
+.festejo-carta { position: relative; text-align: center; color: #3a2800; padding: 28px 36px 24px; border-radius: 22px; width: min(440px, 100%);
+  background: linear-gradient(115deg, #b8860b 0%, #ffd76a 25%, #fff3c4 45%, #ffd76a 62%, #c9921e 100%); background-size: 220% 100%;
+  box-shadow: 0 0 0 3px #fff0b8 inset, 0 0 80px 10px rgb(255 196 60 / 0.55);
+  animation: festejoEntra 0.7s cubic-bezier(0.2, 1.5, 0.4, 1), festejoBrillo 3s linear infinite; }
+.festejo-copa { font-size: 62px; line-height: 1; }
+.festejo-titulo { margin-top: 10px; font-size: 13px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; }
+.festejo-monto { margin-top: 6px; font-size: 46px; font-weight: 800; line-height: 1.1; }
+.festejo-sub { margin-top: 6px; font-size: 15px; font-weight: 500; }
+.festejo-antes { margin-top: 12px; font-size: 12.5px; opacity: 0.75; }
+.festejo-carta button { margin-top: 16px; background: #3a2800; color: #ffe9a3; border-radius: 999px; padding: 10px 24px; font-weight: 700; cursor: pointer; }
+.festejo-papel { position: absolute; top: -30px; border-radius: 2px; animation: festejoCae linear infinite; }
+@keyframes festejoAparece { from { opacity: 0; } to { opacity: 1; } }
+@keyframes festejoEntra { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes festejoBrillo { from { background-position: 220% 0; } to { background-position: -220% 0; } }
+@keyframes festejoCae { to { transform: translateY(110vh) rotate(720deg); } }
+
+/* Aviso de nota pegada cuando estás en otra sección */
+.pegada-aviso { position: fixed; right: 16px; top: 76px; z-index: 55; display: flex; align-items: center; gap: 12px; width: min(380px, calc(100vw - 32px));
+  background: #ffe583; color: #33280a; padding: 12px 14px; border-radius: 12px; box-shadow: 0 14px 30px -8px rgb(0 0 0 / 0.45); animation: pegar 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.pegada-aviso-pin { font-size: 22px; }
+.pegada-aviso > span:nth-child(2) { flex: 1; min-width: 0; font-size: 13.5px; }
+.pegada-aviso-texto { display: block; opacity: 0.75; font-size: 12.5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pegada-aviso button { background: #33280a; color: #fff4c2; border-radius: 999px; padding: 7px 16px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+
+.musica-sig.musica-viendo { background: var(--caramel); color: #fff; }
+
+/* Botón de música al lado del chat */
+.musica-flotante { position: fixed; right: 76px; bottom: 18px; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.musica-flotante-sonando { border-color: var(--caramel); box-shadow: 0 0 0 3px color-mix(in srgb, var(--caramel) 40%, transparent), var(--shadow-md); }
+.musica-flotante-panel { display: flex; flex-direction: column; gap: 10px; width: 240px; padding: 12px; background: var(--white); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-lg); animation: chatAparece 0.22s var(--ease); }
+.musica-flotante-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.musica-flotante-botones { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.musica-flotante .musica-vol input { flex: 1; width: 100%; }
+.musica-flotante .musica-vol { gap: 6px; }
+.musica-flotante-compartir { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--beige-soft); color: var(--ink); font-size: 12.5px; cursor: pointer; }
+.musica-flotante-compartir i { position: relative; flex: none; width: 30px; height: 17px; border-radius: 99px; background: var(--line); transition: background 0.2s; }
+.musica-flotante-compartir i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+.musica-flotante-compartir.activa i { background: var(--caramel); }
+.musica-flotante-compartir.activa i::after { transform: translateX(13px); }
+
+/* Calculadora por capas (components/CalculadoraCapas.jsx) */
+.capas { display: grid; gap: 8px; }
+.capas-fila { display: grid; grid-template-columns: 1fr 180px; align-items: center; gap: 10px; }
+.capas-titulos, .capas-capa { display: grid; grid-template-columns: minmax(0, 1fr) 150px 110px 90px 34px; align-items: center; gap: 8px; }
+.capas-titulos { margin-top: 8px; }
+.capas-nombre { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.capas-nombre input[type='checkbox'] { flex: none; width: 17px; height: 17px; }
+.capas-nombre .input { min-width: 0; width: 100%; }
+.capas-capa.apagada > :not(button) { opacity: 0.45; }
+.capas-capa.apagada .capas-valor { text-decoration: line-through; }
+.capas-valor { font-weight: 700; text-align: right; white-space: nowrap; }
+.capas-extra { display: grid; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.capas-resultado { margin-top: 8px; padding: 16px; border-radius: 14px; background: var(--beige-soft); }
+.capas-ganancia { font-size: 30px; font-weight: 700; }
+.capas-pila { display: flex; gap: 2px; height: 22px; margin: 12px 0 8px; border-radius: 6px; overflow: hidden; }
+.capas-pila span { display: block; height: 100%; transition: width 0.25s var(--ease); }
+.capas-leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.capas-leyenda i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 3px; }
+@media (max-width: 640px) {
+  .capas-fila { grid-template-columns: 1fr; gap: 4px; }
+  .capas-titulos { display: none; }
+  .capas-capa { grid-template-columns: 1fr 80px auto 34px; }
+  .capas-nombre { grid-column: 1 / -1; }
+}
+.capas-promo { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+.capas-promo label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.capas-promo label .input { width: 74px; }
+.capas-veces { margin-left: 6px; padding: 1px 6px; border-radius: 99px; background: var(--beige-soft); font-size: 11px; color: var(--ink-soft); cursor: pointer; }
+.capas-titulos, .capas-capa { grid-template-columns: minmax(0, 1fr) 150px 110px 120px 34px; }
+@media (max-width: 640px) { .capas-capa { grid-template-columns: 1fr 80px auto 34px; } }

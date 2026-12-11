@@ -79,3 +79,12 @@ export async function mandarMailSeguimiento(g) {
   const r = await res.json().catch(() => ({}))
   if (!res.ok || !r.ok) throw new Error(r.error || `la web respondió ${res.status}`)
 }
+
+/** Mail de "recibimos tu pago" para las transferencias (las de Mercado Pago salen solas). */
+export async function mandarMailConfirmacion(numero) {
+  const r = await fetch(`${WEB}/api/confirmacion`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ numero }) })
+  const data = await r.json().catch(() => ({}))
+  if (data === null) return false // modo prueba del localhost: no se mandó nada
+  if (!r.ok || !data.ok) throw new Error(data.error || `Error ${r.status}`)
+  return true
+}

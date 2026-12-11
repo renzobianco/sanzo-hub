@@ -5,6 +5,7 @@ import { mergeStockOps, stockTargets, withKitFromPieces } from '../utils/calc.js
 import { supabase, supabaseReady, TABLES, COLLECTION_TABLES, PRODUCTS_TABLE, STATE_TABLE, MEDIA_BUCKET } from '../lib/supabase.js'
 import { BrandMark } from '../components/ui/Icons.jsx'
 import { fetchDolarQuotes, loadLastKnownDolar, DOLAR_CACHE_MS } from '../services/dolar.js'
+import { mandarMailConfirmacion } from '../lib/seguimiento.js'
 import { avisarCompraAMeta } from '../lib/metaCompras.js'
 import { modoPrueba } from '../lib/modoPrueba.js'
 
@@ -558,6 +559,13 @@ export function AppProvider({ children }) {
       notify('Pedido confirmado. Ventas cargadas y stock descontado.')
       // La compra también le llega a Meta (API de Conversiones), como las de Mercado Pago. Si falla, no frena nada.
       if (data === 'ok') avisarCompraAMeta(id)
+      // Transferencia: recién acá sabemos que llegó la plata, así que sale el mail de confirmación al cliente.
+      const pedido = stateRef.current.webOrders.find((o) => o.id === id)
+      if (data === 'ok' && pedido?.medioPago === 'transferencia' && pedido.cliente?.email) {
+        mandarMailConfirmacion(id)
+          .then((salio) => salio && notify(`Le llegó el mail de confirmación a ${pedido.cliente.email}`))
+          .catch((e) => notify(`La venta quedó cargada, pero no salió el mail de confirmación: ${e.message}`, 'error'))
+      }
     },
     [currentUser, notify],
   )
@@ -679,13 +687,12 @@ export function AppProvider({ children }) {
       })
   }, [remoteLoaded, online, state, currentUser, updateSettings])
 
-  // Seguidores automáticos: una vez por día, al abrir el Hub, se traen de Meta los de Instagram y Facebook y se
+  // Seguidores automáticos: cada vez que se abre el Hub, se traen de Meta los de Instagram y Facebook y se
   // guarda la medición del día. TikTok no se puede leer solo: queda el último que se cargó a mano.
   const seguidoresHecho = useRef(false)
   useEffect(() => {
     if (!remoteLoaded || !online || !currentUser || seguidoresHecho.current) return
     const hoy = new Date().toLocaleDateString('en-CA') // AAAA-MM-DD en hora local
-    if (state.followers.some((f) => f.date === hoy && f.auto)) return
     seguidoresHecho.current = true
     fetch('/api/meta?tipo=seguidores')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Meta ${r.status}`))))
@@ -701,6 +708,7 @@ export function AppProvider({ children }) {
           tiktok: deHoy?.tiktok ?? ultimo.tiktok ?? 0,
           auto: true,
         }
+        if (deHoy?.auto && deHoy.instagram === data.instagram && deHoy.facebook === data.facebook) return
         if (deHoy) updateItem('followers', deHoy.id, data)
         else addItem('followers', data)
       })

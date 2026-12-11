@@ -41,8 +41,8 @@ function juntarVideos(nodo, out) {
   for (const k in nodo) if (k !== 'videoRenderer') juntarVideos(nodo[k], out)
 }
 
-async function buscar(q) {
-  const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=${FILTRO}&hl=es&gl=AR`
+async function buscar(q, filtro = FILTRO) {
+  const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=${filtro}&hl=es&gl=AR`
   const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'es-AR,es;q=0.9' } })
   if (!r.ok) return []
   const html = await r.text()
@@ -59,7 +59,19 @@ async function buscar(q) {
   }))
 }
 
+// Filtro "Video" solo, para el buscador del reproductor.
+const SOLO_VIDEOS = 'EgIQAQ%3D%3D'
+
 export default async function handler(req, res) {
+  // ?q=… → buscador del mini YouTube: lo que encuentre, de cualquier fecha y duración.
+  const q = new URL(req.url, 'http://hub').searchParams.get('q')?.trim().slice(0, 120)
+  if (q) {
+    const videos = await buscar(q, SOLO_VIDEOS).catch(() => null)
+    res.statusCode = videos ? 200 : 502
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    res.setHeader('Cache-Control', 's-maxage=3600')
+    return res.end(JSON.stringify({ videos: (videos || []).slice(0, 20).map((v) => ({ id: v.id, nombre: v.nombre, canal: v.canal, dur: v.dur })) }))
+  }
   const vistos = new Set()
   const todos = []
   const resultados = await Promise.all(BUSQUEDAS.map((q) => buscar(q).catch(() => [])))
