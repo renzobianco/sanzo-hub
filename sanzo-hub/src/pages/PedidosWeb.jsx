@@ -24,6 +24,20 @@ const ESTADOS = {
 
 const COMPROBANTE_RECIBIDO = { label: 'Comprobante recibido', bg: '#dbe8f3', color: '#2f5d86' }
 
+// Sin pagar: se quedó antes de pagar, el pago no pasó, o eligió transferencia y no subió el comprobante.
+const estaSinPagar = (o) =>
+  !o.aplicado && (o.estado === 'pendiente_pago' || o.estado === 'rechazado' || (o.estado === 'transferencia' && !(Array.isArray(o.comprobantes) && o.comprobantes.length)))
+const DIAS_INSISTIR = 2
+const diasDesde = (iso) => Math.floor((Date.now() - Date.parse(iso)) / 86400000)
+// Le escribimos hace 2 días o más, sigue sin pagar y todavía no le insistimos.
+const paraInsistir = (o) => estaSinPagar(o) && !!o.escritoAt && !o.recordadoAt && diasDesde(o.escritoAt) >= DIAS_INSISTIR
+
+/** Segundo mensaje, para el que no contestó o no terminó de pagar. */
+function mensajeInsistir(o, c) {
+  const nombre = String(c.nombre || '').trim().split(/\s+/)[0]
+  return `¡Hola${nombre ? ` ${nombre}` : ''}! Te escribimos de nuevo de Sanzo 🐾. Quedó pendiente el pago ${queCompro(o)}. ¿Querés que te ayudemos a terminarlo? Cualquier duda, contanos.`
+}
+
 const cerrado = (o) => o.aplicado || o.estado === 'cancelado' || o.estado === 'rechazado'
 
 const fmtCuando = (iso) =>
@@ -154,7 +168,10 @@ export default function PedidosWeb() {
     done: (o) => o.aplicado,
     all: () => true,
   }
+  // En «Les escribimos» van primero los que hay que volver a escribir.
   const filtered = sorted.filter(FILTROS[seg] || FILTROS.all)
+  if (seg === 'escritos') filtered.sort((a, b) => Number(paraInsistir(b)) - Number(paraInsistir(a)))
+  const insistir = orders.filter((o) => escritoSinCompra(o) && paraInsistir(o)).length
 
   // El mes va con la hora de acá (en UTC, lo del último día a la noche caía en el mes siguiente).
   const mesDe = (fecha) => (fecha ? new Date(fecha).toLocaleDateString('en-CA').slice(0, 7) : '')
@@ -184,7 +201,7 @@ export default function PedidosWeb() {
       <div className="grid grid-4 mb-16 ventas-stats">
         <Stat label="Vendido por la web este mes" value={fmtARS(vendidoMes)} sub={`${fmtNum(vendidosMes.length)} de ${fmtNum(delMes.length)} pedidos pagaron · incluye envíos`} tone="pos" />
         <Stat label="Para atender" value={fmtNum(abiertos)} sub={abiertos ? 'Sin pagar o a coordinar: escribiles' : 'Todo al día'} tone={abiertos ? 'warn' : ''} onClick={() => setSeg('open')} />
-        <Stat label="Les escribimos" value={fmtNum(escritos.length)} sub="Todavía no compraron" onClick={() => setSeg('escritos')} />
+        <Stat label="Les escribimos" value={fmtNum(escritos.length)} sub={insistir ? `${insistir} para volver a escribirles` : 'Todavía no compraron'} tone={insistir ? 'warn' : ''} onClick={() => setSeg('escritos')} />
         <Stat label="Convencimos" value={fmtNum(convencidos.length)} sub={convencidos.length ? `${fmtARS(recuperado)} recuperados` : 'Les escribimos y pagaron'} tone={convencidos.length ? 'pos' : ''} onClick={() => setSeg('convencidos')} />
       </div>
 
@@ -470,12 +487,17 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
   const retira = c.entrega === 'retiro' && o.estado !== 'cancelado' && o.estado !== 'rechazado'
   // Se quedó antes de pagar, el pago no pasó, o eligió transferencia y todavía no subió el comprobante:
   // recuadro para escribirle con el mensaje ya armado. Si ya subió comprobante, no le preguntamos si no pagó.
-  const sinPagar = !o.aplicado && (o.estado === 'pendiente_pago' || o.estado === 'rechazado' || (o.estado === 'transferencia' && !comprobantes.length))
+  const sinPagar = estaSinPagar(o)
+  const insistir = paraInsistir(o)
   // Sin pagar: el chat se abre vacío (WhatsApp rompe el 🐾 si va en el link) y el mensaje se copia para pegarlo.
   const wa = linkWhatsapp(c.celular, sinPagar ? undefined : c.entrega === 'retiro' ? mensajeRetiro(o, c) : undefined)
   const { updateItem } = useApp()
   const [abierto, setAbierto] = useState(false)
   const pago = infoPago(o, comprobantes)
+  const copiarInsistencia = () => {
+    try { navigator.clipboard?.writeText(mensajeInsistir(o, c)) } catch { /* sin portapapeles */ }
+    updateItem('webOrders', o.id, { recordadoAt: new Date().toISOString() })
+  }
   // Al abrir el chat queda anotado que le escribimos: pasa a «Les escribimos» y, si paga, a «Convencimos».
   const copiarMensaje = () => {
     try { navigator.clipboard?.writeText(mensajeSinPagar(o, c)) } catch { /* sin portapapeles: queda el botón Copiar mensaje */ }
@@ -511,10 +533,12 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
         ))}
       </div>
       {c.notas && <p className="muted small">“{c.notas}”</p>}
+      {insistir && <div className="pw-insistir">⏰ Le escribiste hace {diasDesde(o.escritoAt)} días y no pagó</div>}
+      {sinPagar && o.recordadoAt && <div className="muted small">Ya le insististe {diasDesde(o.recordadoAt) < 1 ? 'hoy' : `hace ${diasDesde(o.recordadoAt)} ${diasDesde(o.recordadoAt) === 1 ? 'día' : 'días'}`}</div>}
       <div className="pw-fila pw-acciones">
         {wa && (
-          <a className="pw-wa" href={wa} target="_blank" rel="noreferrer" onClick={sinPagar ? copiarMensaje : undefined} title={sinPagar ? 'Se copia el mensaje: pegalo en el chat con Ctrl+V' : undefined}>
-            <IconPhone /> {sinPagar ? (o.escritoAt ? 'Escribirle de nuevo' : 'Escribile') : retira ? 'Coordinar retiro' : 'WhatsApp'}
+          <a className="pw-wa" href={wa} target="_blank" rel="noreferrer" onClick={insistir ? copiarInsistencia : sinPagar ? copiarMensaje : undefined} title={sinPagar ? 'Se copia el mensaje: pegalo en el chat con Ctrl+V' : undefined}>
+            <IconPhone /> {insistir ? 'Mandar segundo mensaje' : sinPagar ? (o.escritoAt ? 'Escribirle de nuevo' : 'Escribile') : retira ? 'Coordinar retiro' : 'WhatsApp'}
           </a>
         )}
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>

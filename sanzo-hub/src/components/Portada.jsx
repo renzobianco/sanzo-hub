@@ -335,7 +335,9 @@ export default function Portada({ titulo }) {
 
   const esVideo = actual && actual.type !== 'image'
 
-  // Al entrar al Inicio el banner se ve grande (el video entero, 16:9); al bajar se achica a la franja de siempre.
+  // El banner arranca como franja, así los números se ven sin bajar. Con «Agrandar» queda grande en esta compu
+  // (y ahí se achica al bajar, como siempre).
+  const prefiereGrande = () => localStorage.getItem('sanzo_portada_grande') === '1'
   const caja = useRef(null)
   const [ancho, setAncho] = useState(0)
   const [altoVentana, setAltoVentana] = useState(window.innerHeight)
@@ -344,11 +346,12 @@ export default function Portada({ titulo }) {
     window.addEventListener('resize', r)
     return () => window.removeEventListener('resize', r)
   }, [])
-  const [abierto, setAbierto] = useState(() => (window.scrollY || 0) < 40)
+  const [abierto, setAbierto] = useState(() => prefiereGrande() && (window.scrollY || 0) < 40)
   // Botón Agrandar/Achicar: si lo agranda a mano, queda grande aunque baje (hasta que lo achique).
   const fijo = useRef(false)
   const alternarTamano = () => {
     fijo.current = !abierto
+    localStorage.setItem('sanzo_portada_grande', abierto ? '0' : '1')
     setAbierto(!abierto)
   }
   useEffect(() => {
@@ -386,7 +389,7 @@ export default function Portada({ titulo }) {
     }
     const abrirSiArriba = () => {
       // Tiene que haber estado quieto arriba un momento: la misma subida que llega arriba no lo abre.
-      if (y > 4 || !arribaDesde || Date.now() - arribaDesde < 450 || Date.now() < quieto) return
+      if (!prefiereGrande() || y > 4 || !arribaDesde || Date.now() - arribaDesde < 450 || Date.now() < quieto) return
       setAbierto((a) => {
         if (!a) quieto = Date.now() + 650
         return true

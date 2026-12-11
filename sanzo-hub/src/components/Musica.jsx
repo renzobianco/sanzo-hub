@@ -772,13 +772,6 @@ function IconVolumen({ nivel, ...props }) {
     </svg>
   )
 }
-function IconLista(props) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" {...props}>
-      <path d="M4 7h16M4 12h16M4 17h10" />
-    </svg>
-  )
-}
 
 function IconBuscar(props) {
   return (
@@ -1022,7 +1015,7 @@ export function MusicaFlotante() {
 // ---------- El reproductor del encabezado del Inicio ----------
 export default function Musica() {
   const m = useMusica()
-  const [menu, setMenu] = useState(null) // null | 'generos' | 'sets' | 'buscar'
+  const [menu, setMenu] = useState(null) // null | 'generos' | 'buscar'
   const cajaRef = useRef(null)
 
   useEffect(cargarRecomendados, [])
@@ -1116,9 +1109,6 @@ export default function Musica() {
       <button type="button" className="musica-sig" onClick={() => setMenu((x) => (x === 'buscar' ? null : 'buscar'))} title="Buscar en YouTube" aria-label="Buscar en YouTube">
         <IconBuscar width={15} height={15} />
       </button>
-      <button type="button" className="musica-sig" onClick={() => setMenu((x) => (x === 'sets' ? null : 'sets'))} title="Elegir set" aria-label="Elegir set">
-        <IconLista width={15} height={15} />
-      </button>
       {m.setId && m.estado !== 'parado' && (
         <button type="button" className="musica-sig" onClick={acciones.siguiente} title="Otro set" aria-label="Otro set">
           <IconSiguiente width={14} height={14} />
@@ -1145,27 +1135,6 @@ export default function Musica() {
                 }}
               >
                 {f.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      {menu === 'sets' && (
-        <div className="musica-lista">
-          <div className="musica-lista-titulo">{FUENTES[m.genero].label}</div>
-          <div className="musica-lista-scroll">
-            {FUENTES[m.genero].sets.map((x) => (
-              <button
-                key={x.id}
-                type="button"
-                className={x.id === m.setId ? 'active' : ''}
-                onClick={() => {
-                  setMenu(null)
-                  acciones.elegirSet(x.id)
-                }}
-              >
-                {x.id === m.setId && sonando ? '♪ ' : ''}
-                {x.nombre}
               </button>
             ))}
           </div>

@@ -3,6 +3,7 @@ import { Modal } from '../components/ui/Primitives.jsx'
 import { AreaChart, Area, ComposedChart, BarChart, Bar, Cell, ReferenceLine, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { useApp } from '../context/AppContext.jsx'
 import Portada from '../components/Portada.jsx'
+import AvisoStock from '../components/AvisoStock.jsx'
 import { ChartTooltip, EmptyState, ProgressBar, ContentStatus, ContentThumb } from '../components/ui/Primitives.jsx'
 import { DolarTodayCard } from '../components/ui/ExchangeRate.jsx'
 import Musica from '../components/Musica.jsx'
@@ -354,6 +355,8 @@ export default function Dashboard({ navigate }) {
           </button>
         </div>
       </div>
+
+      <AvisoStock navigate={navigate} />
 
       <div className="inicio-bloques">
       {(visibleKpis > 0 || metricas || show('lineas')) && <div className="barra-periodo" style={{ order: -1 }}><BarraPeriodo periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} today={today} combos={Object.keys(mPer.porLinea)} /></div>}
