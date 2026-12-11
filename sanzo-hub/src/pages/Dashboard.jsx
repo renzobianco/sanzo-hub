@@ -1265,7 +1265,8 @@ function Compara({ label, ahora, antes, num }) {
 }
 
 function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos, antes, ahora }) {
-  const { updateSettings } = useApp()
+  const { state, updateSettings } = useApp()
+  const lineasConInsumos = useMemo(() => new Set((state.settings.insumos || []).map((i) => i.linea).filter(Boolean)), [state.settings.insumos])
   const { mes, setMes, vista, setVista, titulo, curMk, prevMk, solo, setSolo } = periodo
   const [editPack, setEditPack] = useState(false)
   const mesCap = (k) => mesNombre(k).replace(/^./, (c) => c.toUpperCase())
@@ -1400,12 +1401,26 @@ function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos, 
       </div>
       {editPack && (
         <div className="row" style={{ gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
-          {LINES.map((l) => (
-            <label key={l.key} className="field" style={{ minWidth: 140 }}>
-              <span className="small">{l.label} ($ por unidad)</span>
-              <input className="input" type="number" min="0" defaultValue={pack[l.key]} onBlur={(e) => setPack(l.key, e.target.value)} />
-            </label>
-          ))}
+          {LINES.map((l) =>
+            lineasConInsumos.has(l.key) ? (
+              <label key={l.key} className="field" style={{ minWidth: 180 }}>
+                <span className="small">{l.label} ($ por unidad)</span>
+                <span className="input" style={{ display: 'flex', alignItems: 'center', color: 'var(--caramel-dark)' }}>
+                  {fmtARS(pack[l.key])} · se calcula solo
+                </span>
+              </label>
+            ) : (
+              <label key={l.key} className="field" style={{ minWidth: 140 }}>
+                <span className="small">{l.label} ($ por unidad)</span>
+                <input className="input" type="number" min="0" defaultValue={pack[l.key]} onBlur={(e) => setPack(l.key, e.target.value)} />
+              </label>
+            ),
+          )}
+          {lineasConInsumos.size > 0 && (
+            <div className="small muted" style={{ width: '100%' }}>
+              Las líneas con Insumos cargados (Productos y stock) no se editan acá: salen solas del costo de sus insumos.
+            </div>
+          )}
         </div>
       )}
       {sinAds && <div className="small muted" style={{ marginTop: 8 }}>{ads.loading ? 'Trayendo la publicidad de Meta…' : 'No se pudo traer la publicidad de Meta: el neto no la descuenta.'}</div>}
