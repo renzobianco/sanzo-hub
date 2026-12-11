@@ -536,13 +536,21 @@ export function AppProvider({ children }) {
       if (!prev) return
       const ops = restoreStock ? stockTargets(prev.productId, Number(prev.qty) || 0) : []
       setState((s) => ({ ...s, products: applyStockLocal(s.products, ops), sales: s.sales.filter((x) => x.id !== id) }))
+      // Si esta venta venía de un pedido web y era la última que le quedaba, el pedido deja de
+      // "estar en Ventas": si no, Pedidos web lo sigue contando como vendido aunque ya no haya
+      // ninguna venta real detrás (pasa si lo borrás línea por línea desde acá en vez de
+      // cancelarlo entero en Pedidos web).
+      if (prev.webOrderId) {
+        const quedan = stateRef.current.sales.some((x) => x.id !== id && x.webOrderId === prev.webOrderId)
+        if (!quedan) updateItem('webOrders', prev.webOrderId, { aplicado: false, estado: 'cancelado' })
+      }
       ;(async () => {
         const { error } = await supabase.from(TABLES.sales).delete().eq('id', id)
         if (error) notify('No se pudo borrar la venta: ' + error.message, 'error')
         await pushStockOps(ops, 'No se pudo devolver el stock')
       })()
     },
-    [notify, pushStockOps],
+    [notify, pushStockOps, updateItem],
   )
 
   // ---- pedidos de la web (sanzo-web) ----
