@@ -4,6 +4,7 @@ import { PageHeader, Modal, ConfirmDialog, EmptyState, Field, MoneyInput } from 
 import { DolarSourceNote } from '../components/ui/ExchangeRate.jsx'
 import InsumosPackaging from '../components/InsumosPackaging.jsx'
 import CalculadoraCapas from '../components/CalculadoraCapas.jsx'
+import ResumenGastos from '../components/ResumenGastos.jsx'
 import { IconPlus, IconEdit, IconTrash, IconSearch, IconRepeat, IconCheck, IconX } from '../components/ui/Icons.jsx'
 import { EXPENSE_CATEGORIES } from '../data/defaults.js'
 import { fmtARS, fmtUSD, fmtDate, fmtNum, todayISO, monthKey, fmtMonthLong, fmtDecimal } from '../utils/format.js'
@@ -243,6 +244,8 @@ export default function Gastos() {
           </div>
         )}
       </div>
+
+      <ResumenGastos />
 
       {modal && <ExpenseForm key={modal === 'new' ? 'new' : modal.id} expense={modal === 'new' ? null : modal} rate={rate} onClose={() => setModal(null)} onSave={onSave} />}
 

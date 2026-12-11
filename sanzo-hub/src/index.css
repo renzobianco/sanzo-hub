@@ -7431,3 +7431,65 @@ h2 { letter-spacing: -0.015em; }
 .capas-veces { margin-left: 6px; padding: 1px 6px; border-radius: 99px; background: var(--beige-soft); font-size: 11px; color: var(--ink-soft); cursor: pointer; }
 .capas-titulos, .capas-capa { grid-template-columns: minmax(0, 1fr) 150px 110px 120px 34px; }
 @media (max-width: 640px) { .capas-capa { grid-template-columns: 1fr 80px auto 34px; } }
+
+/* Pedidos web: tarjeta del pedido (cómo paga arriba, cliente y entrega en dos columnas). */
+.pw-rotulo { font-size: 10.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.pw-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
+.pw-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pw-nombre { font-size: 17px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw-total { font-size: 19px; white-space: nowrap; }
+.pw-pago { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 99px; font-size: 12.5px; background: color-mix(in srgb, var(--pago) 15%, transparent); border: 1px solid color-mix(in srgb, var(--pago) 45%, transparent); }
+.pw-acciones { flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.pw-wa { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 99px; background: #25d366; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; }
+.pw-wa:hover { background: #1fbd5a; }
+.pw-wa svg { width: 15px; height: 15px; }
+.pw-detalle-abierto { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1px dashed color-mix(in srgb, var(--muted) 40%, transparent); }
+.pw-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.pw-datos > div { padding: 10px 12px; border-radius: 12px; background: var(--beige-soft); min-width: 0; }
+.pw-corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw-detalles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.pw-detalle { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--beige-soft); color: var(--muted); }
+
+/* Chats: separador de cada día. */
+.chat-dia { display: flex; align-items: center; gap: 10px; align-self: stretch; flex-shrink: 0; margin: 8px 0 4px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.chat-dia::before, .chat-dia::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: 0.25; }
+
+/* Inicio: bolsita de ventas de hoy y encabezado parejo (todo centrado a la altura del reproductor). */
+.llama.bolsa path { fill: #3d8fd1; }
+.llama.bolsa path.asa { fill: none; stroke: #3d8fd1; stroke-width: 3; stroke-linecap: round; }
+.llama.bolsa.apagada path { fill: #8a7d72; }
+.llama.bolsa.apagada path.asa { fill: none; stroke: #8a7d72; }
+.inicio-acciones { align-items: center; align-self: flex-end; min-height: 54px; }
+.inicio-acciones > .chip, .inicio-acciones > .btn { height: 40px; }
+.inicio-acciones > .btn { width: 40px; padding: 0; justify-content: center; }
+
+/* Inicio: barra de períodos fija, cuatro números principales y el resto más chico. */
+.barra-periodo { position: sticky; top: 66px; z-index: 15; padding: 10px 12px; margin-bottom: 14px; border-radius: 16px; background: color-mix(in srgb, var(--white) 92%, transparent); backdrop-filter: blur(10px); box-shadow: var(--shadow-sm); }
+.kpis-principales { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.kpis-principales .kpi { padding: 16px; }
+.kpis-principales .kpi-value { font-size: 28px; }
+.inicio-bloques .grid-kpi { align-items: stretch; }
+.inicio-bloques .grid-kpi .kpi { justify-content: flex-start; gap: 10px; }
+.kpis-principales:empty { display: none; }
+.ver-mas { align-self: flex-start; margin-top: 10px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; position: relative; z-index: 1; }
+.ver-mas:hover { color: inherit; }
+@media (max-width: 900px) {
+  .kpis-principales { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpis-principales .kpi-value { font-size: 22px; }
+  .barra-periodo { position: static; }
+}
+
+/* Métricas clave: nombre en un solo renglón y un puntito que dice cómo viene (verde, amarillo o rojo). */
+.metricas-clave .mc-label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mc-punto { width: 8px; height: 8px; border-radius: 50%; margin-left: auto; flex-shrink: 0; }
+.mc-punto.top, .mc-punto.ok { background: var(--green); }
+.mc-punto.meh { background: #d9a441; }
+.mc-punto.mal { background: var(--terra); }
+
+/* Gastos: totales de "Cuánto gastamos". */
+.gasto-totales { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.gasto-total { padding: 12px 14px; border-radius: 12px; background: var(--beige-soft); }
+.gasto-total strong { display: block; margin-top: 4px; font-size: 20px; }
+.gasto-total.grande strong { font-size: 26px; }
+.gasto-total i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
+@media (max-width: 700px) { .gasto-totales { grid-template-columns: 1fr; } }

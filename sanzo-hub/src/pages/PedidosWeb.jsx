@@ -66,8 +66,8 @@ function mensajeSinPagar(o, c) {
   return `${hola} ${situacion} ${ayuda}`
 }
 
-/** Texto con botón para copiarlo (el link de pago, o el mensaje entero por si WhatsApp lo abre mal). */
-function Copiable({ titulo, texto, boton, esLink = false }) {
+/** Texto con botón para copiarlo (el mensaje entero, por si WhatsApp lo abre mal). */
+function Copiable({ titulo, texto, boton }) {
   const [copiado, setCopiado] = useState(false)
   const copiar = async () => {
     try {
@@ -83,11 +83,7 @@ function Copiable({ titulo, texto, boton, esLink = false }) {
     <div className="row" style={{ gap: 8, alignItems: 'center', padding: '10px 12px', borderRadius: 10, background: 'var(--beige-soft)' }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="small strong">{titulo}</div>
-        {esLink ? (
-          <a href={texto} target="_blank" rel="noreferrer" className="small muted" style={estilo}>{texto}</a>
-        ) : (
-          <span className="small muted" style={estilo}>{texto}</span>
-        )}
+        <span className="small muted" style={estilo}>{texto}</span>
       </div>
       <button type="button" className="btn btn-ghost btn-sm" onClick={copiar}>
         {copiado ? <><IconCheck /> Copiado</> : boton}
@@ -160,9 +156,13 @@ export default function PedidosWeb() {
   }
   const filtered = sorted.filter(FILTROS[seg] || FILTROS.all)
 
-  const mes = new Date().toISOString().slice(0, 7)
-  const delMes = orders.filter((o) => (o.createdAt || '').startsWith(mes))
-  const vendidoMes = delMes.filter((o) => o.aplicado).reduce((a, o) => a + (Number(o.total) || 0), 0)
+  // El mes va con la hora de acá (en UTC, lo del último día a la noche caía en el mes siguiente).
+  const mesDe = (fecha) => (fecha ? new Date(fecha).toLocaleDateString('en-CA').slice(0, 7) : '')
+  const mes = mesDe(new Date())
+  const delMes = orders.filter((o) => mesDe(o.createdAt) === mes)
+  // Solo cuenta lo que sigue en Ventas: si se borraron sus ventas (repetido, devuelto), no se vendió.
+  const vendidosMes = delMes.filter((o) => o.aplicado && ventasDe(o).length > 0)
+  const vendidoMes = vendidosMes.reduce((a, o) => a + (Number(o.total) || 0), 0)
   const abiertos = orders.filter(FILTROS.open).length
   const escritos = orders.filter(escritoSinCompra)
   const convencidos = orders.filter(convencido)
@@ -182,7 +182,7 @@ export default function PedidosWeb() {
       />
 
       <div className="grid grid-4 mb-16 ventas-stats">
-        <Stat label="Vendido por la web este mes" value={fmtARS(vendidoMes)} sub={`${fmtNum(delMes.filter((o) => o.aplicado).length)} de ${fmtNum(delMes.length)} pedidos pagaron`} tone="pos" />
+        <Stat label="Vendido por la web este mes" value={fmtARS(vendidoMes)} sub={`${fmtNum(vendidosMes.length)} de ${fmtNum(delMes.length)} pedidos pagaron · incluye envíos`} tone="pos" />
         <Stat label="Para atender" value={fmtNum(abiertos)} sub={abiertos ? 'Sin pagar o a coordinar: escribiles' : 'Todo al día'} tone={abiertos ? 'warn' : ''} onClick={() => setSeg('open')} />
         <Stat label="Les escribimos" value={fmtNum(escritos.length)} sub="Todavía no compraron" onClick={() => setSeg('escritos')} />
         <Stat label="Convencimos" value={fmtNum(convencidos.length)} sub={convencidos.length ? `${fmtARS(recuperado)} recuperados` : 'Les escribimos y pagaron'} tone={convencidos.length ? 'pos' : ''} onClick={() => setSeg('convencidos')} />
@@ -237,7 +237,7 @@ export default function PedidosWeb() {
             }
           />
         ) : (
-          <div className="grid grid-2" style={{ marginTop: 14 }}>
+          <div className="grid grid-2" style={{ marginTop: 14, alignItems: 'start' }}>
             {filtered.map((o) => (
               <OrderCard key={o.id} order={o} onConfirm={() => setConfirming(o)} onCancel={() => setCanceling(o)} onReopen={() => setWebOrderStatus(o.id, 'a_coordinar')} onDelete={() => setDeleting(o)} onGenerarEnvio={() => setEnviando(o)} />
             ))}
@@ -474,56 +474,95 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
   // Sin pagar: el chat se abre vacío (WhatsApp rompe el 🐾 si va en el link) y el mensaje se copia para pegarlo.
   const wa = linkWhatsapp(c.celular, sinPagar ? undefined : c.entrega === 'retiro' ? mensajeRetiro(o, c) : undefined)
   const { updateItem } = useApp()
+  const [abierto, setAbierto] = useState(false)
+  const pago = infoPago(o, comprobantes)
   // Al abrir el chat queda anotado que le escribimos: pasa a «Les escribimos» y, si paga, a «Convencimos».
   const copiarMensaje = () => {
     try { navigator.clipboard?.writeText(mensajeSinPagar(o, c)) } catch { /* sin portapapeles: queda el botón Copiar mensaje */ }
     if (!o.escritoAt) updateItem('webOrders', o.id, { escritoAt: new Date().toISOString() })
   }
-  const direccion =
+  const entrega = c.entrega === 'retiro' ? 'Retira en persona' : c.entrega === 'sucursal' ? 'Retira en sucursal de Correo' : 'Envío a domicilio'
+  const donde =
     c.entrega === 'retiro'
-      ? `Retira en persona en ${PUNTOS_RETIRO[c.puntoRetiro] || 'uno de los puntos'} (coordinar por WhatsApp)`
+      ? PUNTOS_RETIRO[c.puntoRetiro] || 'Falta elegir el punto'
       : c.entrega === 'sucursal'
-      ? 'Retira en sucursal de Correo Argentino'
+      ? ''
       : [`${c.calle || ''} ${c.altura || ''}`.trim(), c.pisoDepto].filter(Boolean).join(', ')
   const lugar = [c.localidad, c.provincia, c.codigoPostal && `CP ${String(c.codigoPostal).toUpperCase()}`].filter(Boolean).join(' · ')
 
   return (
-    <div className="card hoverable" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div className="row between" style={{ alignItems: 'flex-start' }}>
-        <div>
-          <div className="row" style={{ gap: 8 }}>
-            <h3 style={{ fontSize: 20 }}>{o.numero}</h3>
-            <span className="status" style={{ background: est.bg, color: est.color }}>
-              {est.label}
-            </span>
-            {origenDe(c.comoNosConociste) && (
-              <span className="origen-chip" style={{ '--origen': origenDe(c.comoNosConociste).color }} title="Cómo nos conoció (lo eligió en el checkout)">
-                {origenDe(c.comoNosConociste).emoji} {origenDe(c.comoNosConociste).texto}
-              </span>
-            )}
-          </div>
-          <div className="muted small">{fmtCuando(o.createdAt)}</div>
-        </div>
-        <div className="row" style={{ gap: 2, alignItems: 'flex-start' }}>
-          <div className="serif" style={{ fontSize: 22, textAlign: 'right' }}>
-            {fmtARS(o.total)}
-            {o.envioACotizar && <div className="muted small">+ envío</div>}
-          </div>
-          <button className="btn btn-icon" onClick={onDelete} aria-label="Borrar pedido" title="Borrar pedido">
-            <IconTrash />
-          </button>
+    <div className="card hoverable pw-card">
+      <div className="pw-fila">
+        <div className="pw-nombre">{c.nombre || o.numero}</div>
+        <div className="serif pw-total">
+          {fmtARS(o.total)}
+          {o.envioACotizar && <span className="muted small"> + envío</span>}
         </div>
       </div>
+      <div className="pw-fila" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
+        <span className="pw-pago" style={{ '--pago': pago.color }}>
+          {pago.emoji} <b>{pago.nombre}</b> <span className={pago.tono || ''}>· {pago.estado}</span>
+        </span>
+        <span className="muted small">{entrega} · {fmtCuando(o.createdAt)}</span>
+      </div>
+      <div className="small">
+        {resumenItems(o.items).map((linea) => (
+          <div key={linea}>{linea}</div>
+        ))}
+      </div>
+      {c.notas && <p className="muted small">“{c.notas}”</p>}
+      <div className="pw-fila pw-acciones">
+        {wa && (
+          <a className="pw-wa" href={wa} target="_blank" rel="noreferrer" onClick={sinPagar ? copiarMensaje : undefined} title={sinPagar ? 'Se copia el mensaje: pegalo en el chat con Ctrl+V' : undefined}>
+            <IconPhone /> {sinPagar ? (o.escritoAt ? 'Escribirle de nuevo' : 'Escribile') : retira ? 'Coordinar retiro' : 'WhatsApp'}
+          </a>
+        )}
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
+          {abierto ? 'Cerrar ▴' : 'Ver detalle ▾'}
+        </button>
+        <span style={{ flex: 1 }} />
+        {!o.aplicado && o.estado !== 'cancelado' && (
+          <button className="btn btn-primary btn-sm" onClick={onConfirm}>
+            <IconCheck /> Confirmar venta
+          </button>
+        )}
+      </div>
 
-      <div>
-        <div className="strong">{c.nombre}</div>
-        <div className="muted small">
-          {[c.email, c.celular, c.dni && `DNI ${c.dni}`].filter(Boolean).join(' · ')}
+      {abierto && (
+        <div className="pw-detalle-abierto">
+      <div className="row between" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <strong>{o.numero}</strong>
+          <span className="status" style={{ background: est.bg, color: est.color }}>
+            {est.label}
+          </span>
+          {origenDe(c.comoNosConociste) && (
+            <span className="origen-chip" style={{ '--origen': origenDe(c.comoNosConociste).color }} title="Cómo nos conoció (lo eligió en el checkout)">
+              {origenDe(c.comoNosConociste).emoji} {origenDe(c.comoNosConociste).texto}
+            </span>
+          )}
         </div>
-        <div className="small" style={{ marginTop: 4 }}>
-          {direccion}
-          {lugar && <div className="muted">{lugar}</div>}
-          {c.referencia && <div className="muted">Ref.: {c.referencia}</div>}
+        <button className="btn btn-icon" onClick={onDelete} aria-label="Borrar pedido" title="Borrar pedido">
+          <IconTrash />
+        </button>
+      </div>
+      {o.aplicado && o.pago && (
+        <div className="muted small">{o.pago.manual ? `Confirmado a mano${o.pago.por ? ` por ${o.pago.por}` : ''}` : `Mercado Pago${o.pago.medio ? ` · ${o.pago.medio}` : ''}`}</div>
+      )}
+
+      <div className="pw-datos">
+        <div>
+          <div className="pw-rotulo">Cliente</div>
+          <div className="strong">{c.nombre}</div>
+          <div className="muted small">{[c.celular, c.dni && `DNI ${c.dni}`].filter(Boolean).join(' · ')}</div>
+          {c.email && <div className="muted small pw-corta" title={c.email}>{c.email}</div>}
+        </div>
+        <div>
+          <div className="pw-rotulo">Entrega</div>
+          <div className="strong">{entrega}</div>
+          {donde && <div className="small">{donde}</div>}
+          {lugar && <div className="muted small">{lugar}</div>}
+          {c.referencia && <div className="muted small">Ref.: {c.referencia}</div>}
         </div>
       </div>
 
@@ -531,9 +570,17 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
         {(o.items || []).map((it, i) => (
           <div className="stat-line" key={i}>
             <span style={{ flex: 1, minWidth: 0 }}>
-              {it.cantidad} × {it.nombre}
+              <span className="strong">{it.cantidad} × {it.nombre}</span>
               {(it.opcion || it.personalizacion) && (
-                <div className="muted small">{[conLetraLightburn(it.opcion), it.personalizacion && `Personalizado: ${conLetraLightburn(it.personalizacion)}`].filter(Boolean).join(' · ')}</div>
+                <span className="pw-detalles">
+                  {[conLetraLightburn(it.opcion), it.personalizacion && `Personalizado: ${conLetraLightburn(it.personalizacion)}`]
+                    .filter(Boolean)
+                    .join(' · ')
+                    .split(' · ')
+                    .map((d, j) => (
+                      <span className="pw-detalle" key={j}>{d}</span>
+                    ))}
+                </span>
               )}
               {/* Dónde va el parche en cada pieza (lo eligió arrastrándolo en la web). La foto va entera,
                   sin recortar, así se ve en qué parte de la pieza cae el punto. */}
@@ -588,89 +635,64 @@ function OrderCard({ order: o, onConfirm, onCancel, onReopen, onDelete, onGenera
         )}
       </div>
 
-      {c.notas && <p className="muted small">“{c.notas}”</p>}
-
       {o.medioPago === 'transferencia' && <ComprobantesTransferencia order={o} comprobantes={comprobantes} />}
 
       {/* "Generar envío" sacado (Santino, 2026-11-29: no aporta nada). Si un pedido ya tiene envío generado, se sigue viendo el seguimiento y la etiqueta. */}
       {o.estado !== 'cancelado' && o.estado !== 'rechazado' && c.entrega !== 'retiro' && o.envioCorreo?.tracking && !o.envioCorreo?.anulado && <EnvioCorreo order={o} onGenerar={onGenerarEnvio} />}
 
-      {/* Retira en persona: recuadro verde bien visible para no olvidarse de escribirle y coordinar el día. */}
-      {sinPagar && wa && (
-        <a className="wa-retiro" href={wa} target="_blank" rel="noreferrer" onClick={copiarMensaje}>
-          <IconPhone style={{ width: 22, height: 22, flexShrink: 0 }} />
-          <span>
-            <span className="wa-retiro-titulo">{o.estado === 'rechazado' ? 'El pago no pasó: escribile' : 'Se quedó antes de pagar: escribile'}</span>
-            <span className="wa-retiro-texto">
-              Se abre su chat vacío y el mensaje ya queda copiado: pegalo (Ctrl+V) y mandalo.
-            </span>
-          </span>
-        </a>
-      )}
-      {/* Link de pago aparte: cuando contesta, se copia de acá y se le pega en el chat. */}
       {sinPagar && <Copiable titulo="Mensaje" texto={mensajeSinPagar(o, c)} boton="Copiar mensaje" />}
-      {sinPagar && String(o.linkPago || '').startsWith('https://') && <Copiable titulo="Link de pago" texto={o.linkPago} boton="Copiar link" esLink />}
+      {sinPagar && String(o.linkPago || '').startsWith('https://') && <Copiable titulo="Link de pago" texto={o.linkPago} boton="Copiar link" />}
 
-      {retira && !sinPagar && wa && (
-        <a className="wa-retiro" href={wa} target="_blank" rel="noreferrer">
-          <IconPhone style={{ width: 22, height: 22, flexShrink: 0 }} />
-          <span>
-            <span className="wa-retiro-titulo">Escribile sí o sí por WhatsApp</span>
-            <span className="wa-retiro-texto">Retira en persona: coordiná el día y el horario. El mensaje ya va escrito.</span>
-          </span>
-        </a>
-      )}
-
-      <div className="row between" style={{ marginTop: 'auto' }}>
-        <div className="small muted">
-          {o.aplicado ? (
-            <span className="pos strong">
-              <IconCheck style={{ width: 14, height: 14, verticalAlign: '-2px' }} /> En ventas{' '}
-              {o.pago?.manual ? `(confirmado a mano${o.pago.por ? ` por ${o.pago.por}` : ''})` : `(Mercado Pago${o.pago?.medio ? ` · ${o.pago.medio}` : ''})`}
-            </span>
-          ) : o.estado === 'revisar' ? (
-            <span className="neg">MP cobró {fmtARS(o.pago?.monto)}: no coincide con el total</span>
-          ) : o.medioPago === 'transferencia' ? (
-            comprobantes.length ? 'Revisá el comprobante y que la plata esté en la cuenta' : 'Paga por transferencia: confirmá cuando llegue la plata'
-          ) : o.medioPago === 'efectivo' ? (
-            'Paga en efectivo al retirarlo: cóbraselo al entregarlo'
-          ) : o.pagoOnline ? (
-            'Pago online con Mercado Pago'
-          ) : (
-            'A coordinar por mensaje'
-          )}
-        </div>
-        <div className="row" style={{ gap: 6 }}>
-          {wa && !retira && !sinPagar && (
-            <a className="btn btn-ghost btn-sm" href={wa} target="_blank" rel="noreferrer">
-              <IconPhone /> WhatsApp
-            </a>
-          )}
-          {!o.aplicado && o.estado === 'cancelado' && (
-            <button className="btn btn-ghost btn-sm" onClick={onReopen}>
-              <IconRefresh /> Reactivar
-            </button>
-          )}
-          {!o.aplicado && o.estado !== 'cancelado' && (
-            <>
-              <button className="btn btn-ghost btn-sm" onClick={onCancel}>
-                <IconX /> Cancelar
-              </button>
-              <button className="btn btn-primary btn-sm" onClick={onConfirm}>
-                <IconCheck /> Confirmar venta
-              </button>
-            </>
-          )}
-          {/* Ya está pagado y pasado a Ventas, pero igual hay que poder anularlo (ej. se devolvió la plata). */}
-          {o.aplicado && (
-            <button className="btn btn-ghost btn-sm" onClick={onCancel} title="Borra sus ventas, devuelve el stock y lo marca como cancelado">
-              <IconX /> Cancelar
-            </button>
-          )}
-        </div>
+      <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
+        {!o.aplicado && o.estado === 'cancelado' ? (
+          <button className="btn btn-ghost btn-sm" onClick={onReopen}>
+            <IconRefresh /> Reactivar
+          </button>
+        ) : (
+          // Aunque ya esté en Ventas hay que poder anularlo (ej. se devolvió la plata).
+          <button className="btn btn-ghost btn-sm" onClick={onCancel} title={o.aplicado ? 'Borra sus ventas, devuelve el stock y lo marca como cancelado' : undefined}>
+            <IconX /> Cancelar pedido
+          </button>
+        )}
       </div>
+        </div>
+      )}
     </div>
   )
+}
+
+/** Cómo paga y en qué quedó, en pocas palabras. */
+function infoPago(o, comprobantes) {
+  const medio =
+    o.medioPago === 'transferencia'
+      ? { nombre: 'Transferencia', emoji: '🏦', color: '#4a86c5' }
+      : o.medioPago === 'efectivo'
+      ? { nombre: 'Efectivo', emoji: '💵', color: '#3f9d63' }
+      : o.pagoOnline || o.pago?.medio
+      ? { nombre: 'Mercado Pago', emoji: '💳', color: '#009ee3' }
+      : { nombre: 'A coordinar', emoji: '💬', color: '#c98a5e' }
+  if (o.aplicado) return { ...medio, estado: 'pagado', tono: 'pos' }
+  if (o.estado === 'cancelado') return { ...medio, estado: 'cancelado' }
+  if (o.estado === 'revisar') return { ...medio, estado: `cobró ${fmtARS(o.pago?.monto)}, no coincide`, tono: 'neg' }
+  if (o.estado === 'rechazado') return { ...medio, estado: 'el pago no pasó', tono: 'neg' }
+  if (o.medioPago === 'transferencia') return { ...medio, estado: comprobantes.length ? 'mandó comprobante: revisalo' : 'todavía no llegó' }
+  if (o.medioPago === 'efectivo') return { ...medio, estado: 'cobrale al retirar' }
+  return { ...medio, estado: o.pagoOnline ? 'no pagó' : 'arreglar por mensaje' }
+}
+
+/** Qué pidió, en una línea: "3 × Chapita personalizada (ROQUE, ÁMBAR, CLEO)". */
+function resumenItems(items = []) {
+  const grupos = new Map()
+  for (const it of items) {
+    const g = grupos.get(it.nombre) || { cant: 0, detalles: new Set() }
+    g.cant += Number(it.cantidad) || 1
+    const partes = String(it.opcion || '').split(' · ')
+    // En las chapitas lo que importa es el nombre de la mascota (va después de la forma).
+    const detalle = (/chapita/i.test(it.nombre) ? partes[1] : partes[0])?.trim()
+    if (detalle) g.detalles.add(detalle)
+    grupos.set(it.nombre, g)
+  }
+  return [...grupos].map(([nombre, g]) => `${g.cant} × ${nombre}${g.detalles.size ? ` (${[...g.detalles].join(', ')})` : ''}`)
 }
 
 /** Comprobantes de la transferencia: los que subió el cliente en la web (o nosotros, si lo mandó por WhatsApp). */

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, Fragment } from 'react'
+import { otroDia, nombreDelDia } from '../lib/diaChat.js'
 import { useApp } from '../context/AppContext.jsx'
 import { PageHeader } from '../components/ui/Primitives.jsx'
 import { Avatar } from '../components/ui/ImageUpload.jsx'
@@ -200,12 +201,7 @@ function ElegirMic() {
 }
 
 // ---------- Chat de texto de la sala (se lee y se escribe aunque no estés en la llamada) ----------
-const horaCorta = (ms) => {
-  const d = new Date(ms)
-  const hoy = new Date()
-  const hh = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
-  return d.toDateString() === hoy.toDateString() ? hh : `${d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })} ${hh}`
-}
+const horaCorta = (ms) => new Date(ms).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 
 function ChatSala() {
   const { state, currentUser } = useApp()
@@ -238,10 +234,13 @@ function ChatSala() {
         {mensajes.length === 0 && <div className="muted small llamada-chat-vacio">Todavía no hay mensajes. Lo que escribas acá lo ve el otro aunque no esté en la llamada.</div>}
         {mensajes.map((m, i) => {
           const ant = mensajes[i - 1]
-          const seguido = ant && ant.user === m.user && m.at - ant.at < 5 * 60 * 1000
+          const nuevoDia = otroDia(ant, m)
+          const seguido = !nuevoDia && ant.user === m.user && m.at - ant.at < 5 * 60 * 1000
           const nombre = state.partners[m.user]?.name || m.user
           return (
-            <div key={m.id} className={`llamada-msg ${seguido ? 'seguido' : ''} ${m.user === currentUser ? 'mio' : ''}`}>
+            <Fragment key={m.id}>
+            {nuevoDia && <div className="chat-dia"><span>{nombreDelDia(m.at)}</span></div>}
+            <div className={`llamada-msg ${seguido ? 'seguido' : ''} ${m.user === currentUser ? 'mio' : ''}`}>
               {!seguido && (
                 <div className="llamada-msg-cabeza">
                   <Avatar src={state.partners[m.user]?.photo} name={nombre} size={28} />
@@ -251,6 +250,7 @@ function ChatSala() {
               )}
               <div className="llamada-msg-texto">{m.texto}</div>
             </div>
+            </Fragment>
           )
         })}
       </div>

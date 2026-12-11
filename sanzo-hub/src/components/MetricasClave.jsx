@@ -168,10 +168,10 @@ export default function MetricasClave({ dias, diasAntes, titulo, sinAds, tint, c
             <div className="mc-card" key={m.k} tabIndex={0}>
               <div className="mc-label">
                 {m.label} <span className="mc-info">?</span>
-                {nivel && <span className={`mc-nivel ${nivel[1]}`}>{nivel[0]}</span>}
+                {nivel && <span className={`mc-punto ${nivel[1]}`} role="img" aria-label={nivel[0]} />}
               </div>
               <div className="mc-tip" role="tooltip">
-                <div className="mc-tip-titulo">{m.label}</div>
+                <div className="mc-tip-titulo">{m.label}{nivel && <span className={`mc-nivel ${nivel[1]}`}>{nivel[0]}</span>}</div>
                 <div>{m.que}</div>
                 <div className="mc-tip-apuntar"><b>A qué apuntar:</b> {m.apuntar}</div>
                 {extra && <div className="mc-tip-extra">{extra}</div>}

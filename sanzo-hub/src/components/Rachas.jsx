@@ -42,14 +42,28 @@ function Llama({ n, color, apagada }) {
   )
 }
 
-/** Encabezado del Inicio: dos fueguitos sin texto. Verde = días seguidos con venta, naranja = semanas publicando.
+// Bolsita con el número adentro, del mismo tamaño que los fueguitos.
+function Bolsa({ n }) {
+  return (
+    <svg className={`llama bolsa ${n ? '' : 'apagada'}`} viewBox="0 0 32 40" aria-hidden="true">
+      <path className="asa" d="M10.5 15V11a5.500 6 0 0 1 11 0v4" />
+      <path d="M5 13h22l2.200 22.500a3 3 0 0 1-3 3.500H5.800a3 3 0 0 1-3-3.500z" />
+      <text x="16" y="31" textAnchor="middle">{n}</text>
+    </svg>
+  )
+}
+
+/** Encabezado del Inicio: las ventas de hoy (bolsita) y dos fueguitos sin texto. Verde = días seguidos con venta, naranja = semanas publicando.
  * El azul (semanas seguidas con venta) se sacó a pedido de Santino (2026-12-09). */
-export function RachasChips() {
+export function RachasChips({ ventasHoy }) {
   const { state } = useApp()
   const today = todayISO()
   const rachas = useMemo(() => calcularRachas({ contentPosts: state.contentPosts, sales: state.sales, webOrders: state.webOrders, today }), [state.contentPosts, state.sales, state.webOrders, today])
   return (
     <span className="rachas-mini">
+      <span className="racha-llama" title={`Ventas de hoy: ${ventasHoy}`} role="img" aria-label={`Ventas de hoy: ${ventasHoy}`}>
+        <Bolsa n={ventasHoy} />
+      </span>
       {MINI.map((m) => {
         const r = rachas.find((x) => x.key === m.key)
         return (

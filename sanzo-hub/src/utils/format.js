@@ -1,4 +1,4 @@
-// Formato argentino: $ 1.250.500,00 — fechas DD/MM/AAAA
+// Formato argentino: $ 1.250.500 (sin centavos; negativos "− $ 500") — fechas DD/MM/AAAA
 
 const arsFmt = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const intFmt = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 })
@@ -8,7 +8,8 @@ export function fmtARS(n, { compact = false } = {}) {
   if (compact && Math.abs(v) >= 1_000_000) {
     return `$ ${(v / 1_000_000).toLocaleString('es-AR', { maximumFractionDigits: 2 })} M`
   }
-  return `$ ${arsFmt.format(v)}`
+  // Sin centavos: en pantalla solo hacen ruido.
+  return `${Math.round(v) < 0 ? '− ' : ''}$ ${intFmt.format(Math.abs(v))}`
 }
 
 export function fmtUSD(n) {

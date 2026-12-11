@@ -4,7 +4,8 @@
 //   en la sala (presence) y se pasan los mensajes para conectar las dos compus (broadcast).
 // - El estado vive acá arriba (no en la página), así se puede seguir hablando mientras se
 //   navega por otras secciones del hub.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, Fragment } from 'react'
+import { otroDia, nombreDelDia } from '../lib/diaChat.js'
 import { supabase, supabaseReady, STATE_TABLE } from '../lib/supabase.js'
 import { useApp } from '../context/AppContext.jsx'
 import { Avatar } from './ui/ImageUpload.jsx'
@@ -843,12 +844,15 @@ function PanelChat({ onCerrar, onAbrirSala }) {
       </div>
       <div className="chat-flotante-lista" ref={lista}>
         {mensajes.length === 0 && <div className="muted small" style={{ textAlign: 'center', margin: 'auto' }}>Todavía no hay mensajes.</div>}
-        {mensajes.slice(-60).map((m) => (
-          <div key={m.id} className={`chat-burbuja ${m.user === currentUser ? 'mia' : ''}`}>
-            {m.user !== currentUser && <span className="chat-burbuja-quien">{nombreDe(state.partners, m.user)}</span>}
-            <span className="chat-burbuja-texto">{m.texto}</span>
-            <span className="chat-burbuja-hora">{horaChat(m.at)}</span>
-          </div>
+        {mensajes.slice(-60).map((m, i, vistos) => (
+          <Fragment key={m.id}>
+            {otroDia(vistos[i - 1], m) && <div className="chat-dia"><span>{nombreDelDia(m.at)}</span></div>}
+            <div className={`chat-burbuja ${m.user === currentUser ? 'mia' : ''}`}>
+              {m.user !== currentUser && <span className="chat-burbuja-quien">{nombreDe(state.partners, m.user)}</span>}
+              <span className="chat-burbuja-texto">{m.texto}</span>
+              <span className="chat-burbuja-hora">{horaChat(m.at)}</span>
+            </div>
+          </Fragment>
         ))}
       </div>
       <form className="chat-flotante-form" onSubmit={mandar}>

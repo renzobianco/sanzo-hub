@@ -465,7 +465,16 @@ async function sonar(genero, setId, { desde = 0, de = null, autoplay = true } = 
   // Si el navegador no deja sonar solo (pasa cuando lo puso el otro y no tocaste la página), avisamos.
   clearTimeout(bloqueoTimer)
   bloqueoTimer = setTimeout(() => {
-    if (st.estado === 'cargando' || st.estado === 'pausado') set({ estado: 'bloqueado' })
+    if (st.estado !== 'cargando' && st.estado !== 'pausado') return
+    set({ estado: 'bloqueado' })
+    // Chrome no deja sonar hasta que toques la página: arranca con el primer clic o tecla, donde sea.
+    const seguir = () => {
+      window.removeEventListener('pointerdown', seguir)
+      window.removeEventListener('keydown', seguir)
+      if (st.estado === 'bloqueado') player?.playVideo()
+    }
+    window.addEventListener('pointerdown', seguir)
+    window.addEventListener('keydown', seguir)
   }, 6000)
 }
 

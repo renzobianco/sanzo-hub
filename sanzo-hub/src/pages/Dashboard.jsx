@@ -15,7 +15,6 @@ import { MENU_COLORS } from '../lib/menu.js'
 import { ChartsGrid } from './Graficos.jsx'
 import { comisionPedidoMP, ventasPorConjunto } from '../lib/rinde.js'
 import FestejoRecord from '../components/FestejoRecord.jsx'
-import { abrirPegarNota } from '../lib/pegarNota.js'
 import MercadoPagoCard from '../components/MercadoPagoCard.jsx'
 import { RachasChips } from '../components/Rachas.jsx'
 import MetricasClave from '../components/MetricasClave.jsx'
@@ -47,31 +46,8 @@ export default function Dashboard({ navigate }) {
   const [editing, setEditing] = useState(false)
 
   const pack = useMemo(() => packagingPerLine(settings), [settings])
-  const monthData = (mk) => computeMonth({ sales, expenses, products, rate: settings.exchangeRate, pack, mk, webOrders: state.webOrders, settings })
   const rangeData = (from, to) => computeRange({ sales, expenses, products, rate: settings.exchangeRate, pack, from, to, webOrders: state.webOrders, settings })
-  const m = useMemo(() => monthData(today.slice(0, 7)), [sales, expenses, products, settings, pack, state.webOrders, today]) // eslint-disable-line react-hooks/exhaustive-deps
-  const ads = useAdSpend(today.slice(0, 8) + '01', today, show('kpi_ads') || show('kpi_netoads') || show('lineas') || show('grafico'))
-  const netoAds = ads.spend === null ? null : m.neto - ads.spend
-  // Ventas reales (cargadas en Ventas) vs. lo que Meta atribuye a sus anuncios con el píxel, del mes:
-  // va compactado dentro de la tarjeta "Inversión recuperada".
-  const pixelMes = useAdsPixel(today.slice(0, 8) + '01', today, show('kpi_recupero'))
-  const hubSalesMes = useMemo(() => {
-    if (!show('kpi_recupero') && !show('kpi_unidades')) return null
-    const desde = today.slice(0, 8) + '01'
-    const inRangeS = sales.filter((s) => s.date >= desde && s.date <= today)
-    const key = (s) => `${s.date}|${(s.clientHandle || s.clientName || s.id || '').toLowerCase()}`
-    const byChannel = {}
-    for (const s of inRangeS) {
-      const c = (byChannel[s.channel || 'Sin canal'] ||= { keys: new Set(), ars: 0 })
-      c.keys.add(key(s))
-      c.ars += saleTotal(s)
-    }
-    return {
-      all: new Set(inRangeS.map(key)).size,
-      allARS: inRangeS.reduce((a, s) => a + saleTotal(s), 0),
-      channels: Object.entries(byChannel).map(([name, c]) => ({ name, n: c.keys.size, ars: c.ars })).sort((x, y) => y.n - x.n),
-    }
-  }, [sales, today, settings.homeHidden, settings.currentUser]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ads = useAdSpend(today.slice(0, 8) + '01', today, show('kpi_neto') || show('kpi_ads') || show('kpi_netoads') || show('lineas') || show('grafico'))
   // Lo de hoy, para la tarjeta Unidades vendidas: si el día viene dando positivo o negativo.
   const hoy = useMemo(() => rangeData(today, today), [sales, expenses, products, settings, pack, state.webOrders, today]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -106,9 +82,43 @@ export default function Dashboard({ navigate }) {
   // Meta no puede traer días que todavía no pasaron.
   const hastaHoy = per.to > today ? today : per.to
   const usaActual = vista === 'mes' && per.mk === per.curMk
-  const adsOtro = useAdSpend(per.from, hastaHoy, !usaActual && (show('lineas') || show('grafico')))
+  const adsOtro = useAdSpend(per.from, hastaHoy, !usaActual && ['lineas', 'grafico', 'metricas', 'kpi_neto', 'kpi_ads', 'kpi_netoads'].some(show))
   const adsPer = usaActual ? ads : adsOtro
   const mPer = useMemo(() => rangeData(per.from, per.to), [sales, expenses, products, settings, pack, state.webOrders, per.from, per.to]) // eslint-disable-line react-hooks/exhaustive-deps
+  const netoAds = adsPer.spend === null ? null : mPer.neto - adsPer.spend
+  // Cómo se nombra el período en los cuadraditos de arriba: "del mes", "de noviembre", "de hoy"…
+  const dePer = usaActual
+    ? 'del mes'
+    : vista === 'mes'
+    ? `de ${mesNombre(per.mk)}`
+    : vista === 'hoy'
+    ? 'de hoy'
+    : vista === 'ayer'
+    ? 'de ayer'
+    : vista === 'todo'
+    ? '(histórico)'
+    : typeof vista === 'number'
+    ? `· semana ${ROMANOS[vista]}`
+    : `· ${vista.slice(1)} días`
+  // Ventas reales (cargadas en Ventas) vs. lo que Meta atribuye a sus anuncios con el píxel, del mes:
+  // va compactado dentro de la tarjeta "Inversión recuperada". Del período elegido arriba.
+  const pixelPer = useAdsPixel(per.from, hastaHoy, show('kpi_recupero'))
+  const hubSalesPer = useMemo(() => {
+    if (!show('kpi_recupero') && !show('kpi_unidades')) return null
+    const inRangeS = sales.filter((s) => s.date >= per.from && s.date <= hastaHoy)
+    const key = (s) => `${s.date}|${(s.clientHandle || s.clientName || s.id || '').toLowerCase()}`
+    const byChannel = {}
+    for (const s of inRangeS) {
+      const c = (byChannel[s.channel || 'Sin canal'] ||= { keys: new Set(), ars: 0 })
+      c.keys.add(key(s))
+      c.ars += saleTotal(s)
+    }
+    return {
+      all: new Set(inRangeS.map(key)).size,
+      allARS: inRangeS.reduce((a, s) => a + saleTotal(s), 0),
+      channels: Object.entries(byChannel).map(([name, c]) => ({ name, n: c.keys.size, ars: c.ars })).sort((x, y) => y.n - x.n),
+    }
+  }, [sales, per.from, hastaHoy, settings.homeHidden, settings.currentUser]) // eslint-disable-line react-hooks/exhaustive-deps
   const porHora = vista === 'hoy' || vista === 'ayer'
   // Alerta: combos que en los últimos 7 días perdieron plata (lo que dejó no alcanzó para su publicidad).
   const desde7 = addDays(today, -6)
@@ -286,7 +296,7 @@ export default function Dashboard({ navigate }) {
               </ResponsiveContainer>
             </div>
           ) : (
-            <EmptyState compact title="Sin ventas en este período" text="Elegí otro período en Neto por combo, o cargá una venta." action={() => navigate('ventas')} actionLabel="Ir a Ventas" />
+            <EmptyState compact title="Sin ventas en este período" text="Elegí otro período arriba, o cargá una venta." action={() => navigate('ventas')} actionLabel="Ir a Ventas" />
           )}
           </div>
           {trendTotal > 0 && !porHora && (
@@ -336,12 +346,9 @@ export default function Dashboard({ navigate }) {
         <div className="page-header-musica">
           <Musica />
         </div>
-        <div className="page-header-actions">
+        <div className="page-header-actions inicio-acciones">
+          <RachasChips ventasHoy={hoy.cant} />
           <SanzoAgeChip today={today} />
-          <RachasChips />
-          <button className="btn btn-primary btn-sm" onClick={abrirPegarNota} title="Pegarle una nota a tu socio" aria-label="Pegar nota">
-            📌
-          </button>
           <button className="btn btn-soft btn-sm" onClick={() => setEditing(true)} title="Personalizar: elegir qué se ve en el Inicio" aria-label="Personalizar">
             <IconEye />
           </button>
@@ -349,29 +356,36 @@ export default function Dashboard({ navigate }) {
       </div>
 
       <div className="inicio-bloques">
+      {(visibleKpis > 0 || metricas || show('lineas')) && <div className="barra-periodo" style={{ order: -1 }}><BarraPeriodo periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} today={today} combos={Object.keys(mPer.porLinea)} /></div>}
       {visibleKpis > 0 && (
-        <div className="grid grid-kpi" style={{ order: orden('kpis') }}>
-          {show('kpi_ventas') && <Kpi key="kpi_ventas" tint={tint('kpi_ventas')} icon={IconTag} label="Ventas del mes" value={fmtARS(m.ventas)} foot={`${fmtNum(m.cant)} ${m.cant === 1 ? 'venta' : 'ventas'} este mes · sin envíos`} tone={m.ventas > 0 ? 'pos' : ''} />}
-          {show('kpi_costo') && <Kpi key="kpi_costo" tint={tint('kpi_costo')} icon={IconBox} label="Costo de lo vendido" value={fmtARS(m.costo + m.packaging)} foot={`Material ${fmtARS(m.costo, { compact: true })} + packaging ${fmtARS(m.packaging, { compact: true })}`} tone={m.costo > 0 ? 'neg' : ''} />}
-          {show('kpi_gastos') && <Kpi key="kpi_gastos" tint={tint('kpi_gastos')} icon={IconReceipt} label="Gastos del mes" value={fmtARS(m.gastos)} foot={m.gastos !== m.gastosOperativos ? `${fmtARS(m.gastos - m.gastosOperativos, { compact: true })} son stock y packaging (ya van en el costo)` : 'Convertidos al tipo de cambio cargado'} tone={m.gastos > 0 ? 'neg' : ''} />}
-          {show('kpi_neto') && <Kpi key="kpi_neto" tint={tint('kpi_neto')} icon={IconTrendUp} label="Ganancia neta del mes" value={fmtARS(m.neto)} foot="Ventas − costo, packaging y comisión MP/ML − gastos" tone={m.neto > 0 ? 'pos' : m.neto < 0 ? 'neg' : ''} />}
-          {show('kpi_ads') && <Kpi key="kpi_ads" tint={tint('kpi_ads')} icon={IconFlame} label="Publicidad del mes" value={ads.spend === null ? '—' : fmtARS(ads.spend)} foot={ads.loading ? 'Trayendo lo gastado en Meta…' : ads.spend === null ? 'No se pudo traer de Meta Ads' : 'Gastado en Meta Ads desde el 1°'} tone={ads.spend > 0 ? 'neg' : ''} />}
-          {show('kpi_netoads') && <Kpi key="kpi_netoads" tint={tint('kpi_netoads')} icon={IconWallet} label="Neto después de publicidad" value={netoAds === null ? '—' : fmtARS(netoAds)} foot="Ganancia neta − publicidad" tone={netoAds > 0 ? 'pos' : netoAds < 0 ? 'neg' : ''} />}
-          {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label="Unidades vendidas" value={fmtNum(m.unidades)} foot="Este mes, todos los productos"><VentasHoy hoy={hoy} pub={ads.loading ? undefined : ads.spend === null ? null : ads.porDia?.[today] || 0} /><UnidadesPorProducto sales={sales} products={products} mes={today.slice(0, 7)} /><VentasPorCanal hubSales={hubSalesMes} /></Kpi>}
+        <div style={{ order: orden('kpis') }}>
+        {/* Ventas, publicidad y neto con publicidad no se repiten acá: están en Métricas clave. */}
+        <div className="kpis-principales">
+          {!metricas && show('kpi_ventas') && <Kpi key="kpi_ventas" tint={tint('kpi_ventas')} icon={IconTag} label={`Ventas ${dePer}`} value={fmtARS(mPer.ventas)} foot={`${fmtNum(mPer.cant)} ${mPer.cant === 1 ? 'venta' : 'ventas'} · sin envíos`} tone={mPer.ventas > 0 ? 'pos' : ''} />}
+          {show('kpi_neto') && <Kpi key="kpi_neto" tint={tint('kpi_neto')} icon={IconTrendUp} label={`Ganancia neta ${dePer}`} value={netoAds === null ? '—' : fmtARS(netoAds)} foot={netoAds !== null ? 'Ya descontados costo, comisión, gastos y publicidad' : adsPer.loading ? 'Trayendo la publicidad de Meta…' : 'No se pudo traer la publicidad de Meta'} tone={netoAds > 0 ? 'pos' : netoAds < 0 ? 'neg' : ''} />}
+          {!metricas && show('kpi_ads') && <Kpi key="kpi_ads" tint={tint('kpi_ads')} icon={IconFlame} label={`Publicidad ${dePer}`} value={adsPer.spend === null ? '—' : fmtARS(adsPer.spend)} foot={adsPer.loading ? 'Trayendo lo gastado en Meta…' : adsPer.spend === null ? 'No se pudo traer de Meta Ads' : 'Gastado en Meta Ads'} tone={adsPer.spend > 0 ? 'neg' : ''} />}
+          {!metricas && !show('kpi_neto') && show('kpi_netoads') && <Kpi key="kpi_netoads" tint={tint('kpi_netoads')} icon={IconWallet} label={`Neto después de publicidad ${dePer}`} value={netoAds === null ? '—' : fmtARS(netoAds)} foot="Ganancia neta − publicidad" tone={netoAds > 0 ? 'pos' : netoAds < 0 ? 'neg' : ''} />}
+          {show('kpi_costo') && <Kpi key="kpi_costo" tint={tint('kpi_costo')} icon={IconBox} label={`Costo de lo vendido ${dePer}`} value={fmtARS(mPer.costo + mPer.packaging)} foot={`Material ${fmtARS(mPer.costo, { compact: true })} + packaging ${fmtARS(mPer.packaging, { compact: true })}`} tone={mPer.costo > 0 ? 'neg' : ''} />}
+          {show('kpi_gastos') && <Kpi key="kpi_gastos" tint={tint('kpi_gastos')} icon={IconReceipt} label={`Gastos ${dePer}`} value={fmtARS(mPer.gastos)} foot={mPer.gastos !== mPer.gastosOperativos ? `${fmtARS(mPer.gastos - mPer.gastosOperativos, { compact: true })} son stock y packaging (ya van en el costo)` : 'Convertidos al tipo de cambio cargado'} tone={mPer.gastos > 0 ? 'neg' : ''} />}
           {show('kpi_stock') && <Kpi key="kpi_stock" tint={tint('kpi_stock')} icon={IconCoins} label="Stock de kits" value={fmtNum(kit?.stock || 0)} foot={kit?.initialStock ? `de ${fmtNum(kit.initialStock)} del lote` : 'Cargá el lote en Productos'} tone={kit && kit.stock > 0 && kit.stock < settings.stockThreshold ? 'neg' : ''} />}
+        </div>
+        <div className="grid grid-kpi">
+          {show('kpi_unidades') && <Kpi key="kpi_unidades" tint={tint('kpi_unidades')} icon={IconBox} label={`Unidades vendidas ${dePer}`} value={fmtNum(mPer.unidades)} foot="Todos los productos"><VentasHoy hoy={hoy} pub={ads.loading ? undefined : ads.spend === null ? null : ads.porDia?.[today] || 0} /><VerMas texto="Ver por producto y canal"><UnidadesPorProducto sales={sales} products={products} desde={per.from} hasta={hastaHoy} /><VentasPorCanal hubSales={hubSalesPer} titulo={`Ventas ${dePer}`} /></VerMas></Kpi>}
           {show('kpi_seguidores') && <SeguidoresCard key="kpi_seguidores" followers={state.followers || []} today={today} tint={tint('kpi_seguidores')} />}
           {show('kpi_recupero') && (
             <Kpi key="kpi_recupero" tint={tint('kpi_recupero')} icon={IconWallet} label="Inversión recuperada" value={fmtPct(rec.pct)} foot={`Volvieron ${fmtARS(rec.profitARS, { compact: true })} de USD ${fmtNum(rec.investmentUSD)} · ventas − comisión, packaging, gastos${rec.conAds ? ' y publicidad' : adsTodo.loading ? ' (trayendo publicidad…)' : ' (sin publicidad: no se pudo traer de Meta)'}`} tone={rec.pct >= 100 ? 'pos' : ''} progress={rec.pct}>
-              <VentasAnuncios hubSales={hubSalesMes} pixel={pixelMes} conVentas={!show('kpi_unidades')} />
+              <VerMas texto="Ver si los anuncios rinden"><VentasAnuncios hubSales={hubSalesPer} pixel={pixelPer} conVentas={!show('kpi_unidades')} dePer={dePer} /></VerMas>
             </Kpi>
           )}
+        </div>
         </div>
       )}
 
 
-      {show('lineas') && <div style={{ order: orden('lineas') }}><NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} today={today} pack={pack} tint={tint('lineas')} navigate={navigate} graficos={integrado ? graficosPeriodo(true) : null} antes={antesNeto} ahora={{ ventas: mPer.ventas, neto: mPer.ventas - mPer.costo - mPer.packaging - mPer.comision - mPer.gastosOperativos - pubTotal, cant: mPer.cant }} /></div>}
 
-      {metricas && <div style={{ order: orden('metricas') }}><MetricasClave dias={metricas.dias} diasAntes={metricas.antes} titulo={per.titulo + ' (se cambia con los botones de Neto por combo)'} conjuntos={conjuntos} conjunto={conjuntoSel ? conjunto : ''} setConjunto={setConjunto} sinAds={adsPer.spend === null && !adsPer.loading} tint={tint('metricas')} /></div>}
+      {show('lineas') && <div style={{ order: orden('lineas') }}><NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} pack={pack} tint={tint('lineas')} navigate={navigate} graficos={integrado ? graficosPeriodo(true) : null} antes={antesNeto} ahora={{ ventas: mPer.ventas, neto: mPer.ventas - mPer.costo - mPer.packaging - mPer.comision - mPer.gastosOperativos - pubTotal, cant: mPer.cant }} /></div>}
+
+      {metricas && <div style={{ order: orden('metricas') }}><MetricasClave dias={metricas.dias} diasAntes={metricas.antes} titulo={per.titulo} conjuntos={conjuntos} conjunto={conjuntoSel ? conjunto : ''} setConjunto={setConjunto} sinAds={adsPer.spend === null && !adsPer.loading} tint={tint('metricas')} /></div>}
 
       {show('mp') && <div style={{ order: orden('mp') }}><MercadoPagoCard tint={tint('mp')} /></div>}
 
@@ -577,6 +591,19 @@ function ContentToday({ contentPosts, today, navigate }) {
         </>
       )}
     </div>
+  )
+}
+
+/** Parte de una tarjeta que se abre solo si la querés ver. */
+function VerMas({ texto, children }) {
+  const [abierto, setAbierto] = useState(false)
+  return (
+    <>
+      <button type="button" className="ver-mas" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
+        {abierto ? 'Ver menos ▴' : `${texto} ▾`}
+      </button>
+      {abierto && children}
+    </>
   )
 }
 
@@ -809,7 +836,7 @@ function SeguidoresCard({ followers, today, tint }) {
           </div>
         </>
       )}
-      <Bandeja />
+      <VerMas texto="Ver mensajes para responder"><Bandeja /></VerMas>
     </div>
   )
 }
@@ -927,13 +954,13 @@ function VentasHoy({ hoy, pub }) {
 
 // Ventas del mes (cantidad de compras) con una barra partida por canal: Tienda online, Mercado Libre, etc.
 // Va dentro de "Unidades vendidas" (pedido de Santino); si esa tarjeta está oculta, en "Inversión recuperada".
-function VentasPorCanal({ hubSales }) {
+function VentasPorCanal({ hubSales, titulo }) {
   if (!hubSales || !hubSales.all) return null
   const total = hubSales.channels.reduce((a, c) => a + c.n, 0) || 1
   return (
     <div className="recupero-ventas">
       <div className="recupero-ventas-head">
-        <span className="kpi-label" style={{ margin: 0 }}>Ventas del mes</span>
+        <span className="kpi-label" style={{ margin: 0 }}>{titulo}</span>
         <span className="recupero-ventas-num">{fmtNum(hubSales.all)}</span>
       </div>
       <div className="canal-barra" role="img" aria-label={hubSales.channels.map((c) => `${c.name}: ${c.n}`).join(', ')}>
@@ -954,13 +981,13 @@ function VentasPorCanal({ hubSales }) {
 
 // Debajo de la barra de "Inversión recuperada" (pedido de Santino, 6 dic 2026): las barras de ¿Es rentable?
 // de este mes (Chapitas y Kit) y abajo lo que Meta atribuye a sus anuncios con el píxel.
-function VentasAnuncios({ hubSales, pixel, conVentas }) {
+function VentasAnuncios({ hubSales, pixel, conVentas, dePer }) {
   if (!hubSales) return null
   return (
     <>
-      {conVentas && <VentasPorCanal hubSales={hubSales} />}
+      {conVentas && <VentasPorCanal hubSales={hubSales} titulo={`Ventas ${dePer}`} />}
       <div className="recupero-ventas">
-        <span className="kpi-label" style={{ margin: 0 }}>¿Es rentable? · este mes</span>
+        <span className="kpi-label" style={{ margin: 0 }}>¿Es rentable? {dePer === 'del mes' ? '· este mes' : dePer}</span>
         {pixel.loading ? <span className="muted small">Trayendo los anuncios…</span> : pixel.ads?.length && pixel.range ? <RentableLineas ads={pixel.ads} range={pixel.range} compacto /> : <span className="muted small">No se pudo traer de Meta.</span>}
         <div className="recupero-ventas-fila">
           <span title="Las compras que Meta atribuye a sus anuncios con el píxel">Compras que Meta atribuye a anuncios</span>
@@ -971,16 +998,16 @@ function VentasAnuncios({ hubSales, pixel, conVentas }) {
   )
 }
 
-function UnidadesPorProducto({ sales, products, mes }) {
+function UnidadesPorProducto({ sales, products, desde, hasta }) {
   const filas = useMemo(() => {
     const por = new Map()
-    for (const s of sales) if (String(s.date || '').startsWith(mes)) por.set(s.productId, (por.get(s.productId) || 0) + (Number(s.qty) || 0))
+    for (const s of sales) if (s.date >= desde && s.date <= hasta) por.set(s.productId, (por.get(s.productId) || 0) + (Number(s.qty) || 0))
     return [...por.entries()]
       .filter(([, q]) => q > 0)
       .map(([id, q]) => ({ id, q, nombre: products.find((p) => p.id === id)?.name || id }))
       .sort((a, b) => b.q - a.q)
       .slice(0, 8)
-  }, [sales, products, mes])
+  }, [sales, products, desde, hasta])
   if (!filas.length) return null
   const max = Math.max(...filas.map((f) => f.q))
   return (
@@ -1229,10 +1256,6 @@ function computeRange({ sales, expenses, products, rate, pack, from, to, webOrde
   const neto = ventas - costo - packaging - comision - gastosOperativos
   return { ventas, envios, gastos, gastosOperativos, gastosPackaging, costo, packaging, comision, neto, porLinea, unidades: sumUnits(ms), cant: countPurchases(ms) }
 }
-// Números de un mes (mk = 'AAAA-MM').
-function computeMonth({ mk, ...rest }) {
-  return computeRange({ ...rest, from: `${mk}-01`, to: `${mk}-31` })
-}
 
 function prevMonthKey(today) {
   const [y, mo] = today.slice(0, 7).split('-').map(Number)
@@ -1283,21 +1306,53 @@ function Compara({ label, ahora, antes, num }) {
   )
 }
 
-function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos, antes, ahora }) {
-  const { state, updateSettings } = useApp()
-  const lineasConInsumos = useMemo(() => new Set((state.settings.insumos || []).filter((i) => Number(i.costoUnitario) > 0).map((i) => i.linea).filter(Boolean)), [state.settings.insumos])
-  const { mes, setMes, vista, setVista, titulo, curMk, prevMk, solo, setSolo } = periodo
-  const [editPack, setEditPack] = useState(false)
+/** Botones de período del Inicio: mandan en los cuadraditos de arriba, Métricas clave y Neto por combo. */
+function BarraPeriodo({ periodo, today, combos }) {
+  const { mes, setMes, vista, setVista, curMk, prevMk, solo, setSolo } = periodo
   const mesCap = (k) => mesNombre(k).replace(/^./, (c) => c.toUpperCase())
   const semanaFutura = (i) => mes === 'actual' && weekRange(curMk, i).from > today
   const mesOSemana = vista === 'mes' || typeof vista === 'number'
+  const opciones = [...new Set(['kit', 'chapitas3x2', 'chapitas', ...combos])].sort((a, b) => ORDEN_LINEAS(a) - ORDEN_LINEAS(b) || a.localeCompare(b))
+  const chip = (on, onClick, label, disabled) => (
+    <button key={label} type="button" className={`chip-toggle ${on ? 'on' : ''}`} onClick={onClick} disabled={disabled} style={disabled ? { opacity: 0.4, cursor: 'default' } : undefined}>
+      {label}
+    </button>
+  )
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+      <select className={`select lineas-solo ${solo ? 'on' : ''}`} value={solo} onChange={(e) => setSolo(e.target.value)} title="Ver un solo combo en Neto por combo y sus gráficos">
+        <option value="">Todos los combos</option>
+        {opciones.map((k) => (
+          <option key={k} value={k}>
+            Solo {nombreLinea(k)}
+          </option>
+        ))}
+      </select>
+      {chip(vista === 'hoy', () => setVista('hoy'), 'Hoy')}
+      {chip(vista === 'ayer', () => setVista('ayer'), 'Ayer')}
+      {chip(vista === 'u7', () => setVista('u7'), '7 días')}
+      {chip(vista === 'u14', () => setVista('u14'), '14 días')}
+      {chip(vista === 'u30', () => setVista('u30'), '30 días')}
+      {chip(mesOSemana && mes === 'actual', () => { setMes('actual'); if (!mesOSemana || semanaFutura(vista)) setVista('mes') }, 'Este mes')}
+      {chip(mesOSemana && mes === 'anterior', () => { setMes('anterior'); if (!mesOSemana) setVista('mes') }, mesCap(prevMk))}
+      {chip(vista === 'todo', () => setVista('todo'), 'Histórico')}
+      <span style={{ width: 1, alignSelf: 'stretch', background: 'var(--border, #e5ddd3)', margin: '0 4px' }} />
+      {ROMANOS.map((r, i) =>
+        chip(vista === i, () => { if (!mesOSemana) setMes('actual'); setVista(vista === i ? 'mes' : i) }, `Sem ${r}`, (mesOSemana ? mes === 'actual' : true) && weekRange(curMk, i).from > today),
+      )}
+    </div>
+  )
+}
 
+function NetoPorLinea({ periodo, ads, m, pack, tint, navigate, graficos, antes, ahora }) {
+  const { state, updateSettings } = useApp()
+  const lineasConInsumos = useMemo(() => new Set((state.settings.insumos || []).filter((i) => Number(i.costoUnitario) > 0).map((i) => i.linea).filter(Boolean)), [state.settings.insumos])
+  const { titulo, solo, vista } = periodo
+  const [editPack, setEditPack] = useState(false)
   const sinAds = ads.spend === null
   const adsByLine = sinAds ? {} : adsPorLinea(ads.campaigns, m.porLinea)
   const vacia = { ventas: 0, costo: 0, packaging: 0, comision: 0 }
   const todas = [...new Set([...Object.keys(m.porLinea), ...Object.keys(adsByLine)])].sort((a, b) => ORDEN_LINEAS(a) - ORDEN_LINEAS(b) || a.localeCompare(b))
-  // Las que se pueden elegir: las del período más las de siempre, así no desaparece la que estás mirando.
-  const opciones = [...new Set(['kit', 'chapitas3x2', 'chapitas', ...todas])].sort((a, b) => ORDEN_LINEAS(a) - ORDEN_LINEAS(b) || a.localeCompare(b))
   const allRows = todas.map((key) => {
     const d = m.porLinea[key] || vacia
     const pub = adsByLine[key] || 0
@@ -1309,11 +1364,6 @@ function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos, 
   const total = sumLines - m.gastosOperativos
   const money = (v, neg) => (v ? `${neg ? '− ' : ''}${fmtARS(v)}` : '—')
   const setPack = (key, v) => updateSettings({ packagingPorLinea: { ...pack, [key]: Math.max(0, Number(v) || 0) } })
-  const chip = (on, onClick, label, disabled) => (
-    <button key={label} type="button" className={`chip-toggle ${on ? 'on' : ''}`} onClick={onClick} disabled={disabled} style={disabled ? { opacity: 0.4, cursor: 'default' } : undefined}>
-      {label}
-    </button>
-  )
   return (
     <div className={`card mt-24 ${tint.className}`} style={tint.style}>
       <div className="card-head">
@@ -1322,26 +1372,6 @@ function NetoPorLinea({ periodo, ads, m, today, pack, tint, navigate, graficos, 
           <div className="card-sub">{titulo}: lo que se vendió, menos material, packaging, comisión de Mercado Pago y publicidad de cada combo</div>
         </div>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <select className={`select lineas-solo ${solo ? 'on' : ''}`} value={solo} onChange={(e) => setSolo(e.target.value)} title="Ver un solo combo y compararlo entre semanas">
-            <option value="">Todos los combos</option>
-            {opciones.map((k) => (
-              <option key={k} value={k}>
-                Solo {nombreLinea(k)}
-              </option>
-            ))}
-          </select>
-          {chip(vista === 'hoy', () => setVista('hoy'), 'Hoy')}
-          {chip(vista === 'ayer', () => setVista('ayer'), 'Ayer')}
-          {chip(vista === 'u7', () => setVista('u7'), '7 días')}
-          {chip(vista === 'u14', () => setVista('u14'), '14 días')}
-          {chip(vista === 'u30', () => setVista('u30'), '30 días')}
-          {chip(mesOSemana && mes === 'actual', () => { setMes('actual'); if (!mesOSemana || semanaFutura(vista)) setVista('mes') }, 'Este mes')}
-          {chip(mesOSemana && mes === 'anterior', () => { setMes('anterior'); if (!mesOSemana) setVista('mes') }, mesCap(prevMk))}
-          {chip(vista === 'todo', () => setVista('todo'), 'Histórico')}
-          <span style={{ width: 1, alignSelf: 'stretch', background: 'var(--border, #e5ddd3)', margin: '0 4px' }} />
-          {ROMANOS.map((r, i) =>
-            chip(vista === i, () => { if (!mesOSemana) setMes('actual'); setVista(vista === i ? 'mes' : i) }, `Sem ${r}`, (mesOSemana ? mes === 'actual' : true) && weekRange(curMk, i).from > today),
-          )}
           <button className="btn btn-ghost btn-sm" onClick={() => navigate('ads')}>
             Ver Ads <IconChevronRight />
           </button>

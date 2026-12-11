@@ -47,15 +47,23 @@ function deCero(producto, settings) {
 export default function CalculadoraCapas() {
   const { state } = useApp()
   const [productId, setProductId] = useState('chapita')
+  // Minimizada o no: cada compu se acuerda.
+  const [abierta, setAbierta] = useState(() => localStorage.getItem('sanzo_calc_cerrada') !== '1')
+  const alternar = () => {
+    localStorage.setItem('sanzo_calc_cerrada', abierta ? '1' : '0')
+    setAbierta(!abierta)
+  }
   const producto = state.products.find((p) => p.id === productId) || state.products[0]
   if (!producto) return null
   return (
     <div className="card mb-16">
-      <div className="card-head" style={{ marginBottom: 12 }}>
+      <div className="card-head" style={{ marginBottom: abierta ? 12 : 0, alignItems: 'center' }}>
         <div>
           <div className="card-title">¿Cuánto gano por cada venta?</div>
-          <div className="card-sub">Sumá los costos capa por capa, destildá o cambiá lo que quieras y mirá cómo queda. Es una prueba: no cambia tus ventas ni tus gastos.</div>
+          {abierta && <div className="card-sub">Sumá los costos capa por capa, destildá o cambiá lo que quieras y mirá cómo queda. Es una prueba: no cambia tus ventas ni tus gastos.</div>}
         </div>
+        <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+        {abierta && (
         <select className="select" style={{ width: 'auto' }} value={producto.id} onChange={(e) => setProductId(e.target.value)} aria-label="Producto">
           {state.products.map((p) => (
             <option key={p.id} value={p.id}>
@@ -63,8 +71,13 @@ export default function CalculadoraCapas() {
             </option>
           ))}
         </select>
+        )}
+        <button type="button" className="btn btn-ghost btn-sm" onClick={alternar} aria-expanded={abierta}>
+          {abierta ? 'Minimizar ▴' : 'Abrir ▾'}
+        </button>
+        </div>
       </div>
-      <Cuenta key={producto.id} producto={producto} />
+      {abierta && <Cuenta key={producto.id} producto={producto} />}
     </div>
   )
 }
