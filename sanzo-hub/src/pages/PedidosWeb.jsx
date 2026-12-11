@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { PageHeader, ConfirmDialog, EmptyState, Segmented, Modal, Field } from '../components/ui/Primitives.jsx'
-import { IconCheck, IconX, IconPhone, IconRefresh, IconTrash, IconShip, IconDownload, IconAlert, IconUpload } from '../components/ui/Icons.jsx'
+import { IconCheck, IconX, IconPhone, IconRefresh, IconTrash, IconShip, IconDownload, IconAlert, IconUpload, IconSearch } from '../components/ui/Icons.jsx'
 import { esPdf, subirComprobante } from '../lib/comprobantes.js'
 import { bajarPdf, llamarCorreo } from '../lib/correo.js'
 import { PUNTOS_RETIRO, HORARIOS_RETIRO } from '../lib/entrega.js'
@@ -130,6 +130,7 @@ export default function PedidosWeb() {
   // Las ventas de Mercado Libre se ven en su pestaña; acá solo si quedaron para revisar.
   const orders = useMemo(() => state.webOrders.filter((o) => o.canal !== 'mercadolibre' || !o.aplicado), [state.webOrders])
   const [seg, setSeg] = useState('open')
+  const [q, setQ] = useState('')
   const [confirming, setConfirming] = useState(null)
   const [canceling, setCanceling] = useState(null)
   const [deleting, setDeleting] = useState(null)
@@ -158,7 +159,16 @@ export default function PedidosWeb() {
     done: (o) => o.aplicado,
     all: () => true,
   }
-  const filtered = sorted.filter(FILTROS[seg] || FILTROS.all)
+  // Buscador: para cuando escriben por WhatsApp preguntando por su pedido. Mientras se busca, ignora
+  // el filtro de estado (el pedido puede estar en cualquiera) y mira nombre, contacto, número y qué compró.
+  const queryActive = q.trim().length > 0
+  const matchesQuery = (o) => {
+    const c = o.cliente || {}
+    const items = (o.items || []).map((it) => it.nombre).join(' ')
+    const haystack = `${c.nombre || ''} ${c.email || ''} ${c.celular || ''} ${o.numero || ''} ${items}`.toLowerCase()
+    return haystack.includes(q.trim().toLowerCase())
+  }
+  const filtered = queryActive ? sorted.filter(matchesQuery) : sorted.filter(FILTROS[seg] || FILTROS.all)
 
   const mes = new Date().toISOString().slice(0, 7)
   const delMes = orders.filter((o) => (o.createdAt || '').startsWith(mes))
@@ -218,6 +228,15 @@ export default function PedidosWeb() {
               { value: 'all', label: 'Todos' },
             ]}
           />
+          <div className="search">
+            <IconSearch />
+            <input className="input" placeholder="Buscar cliente, pedido o qué compró…" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          {queryActive && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setQ('')}>
+              <IconX /> Limpiar
+            </button>
+          )}
         </div>
 
         {orders.length === 0 ? (
@@ -227,7 +246,9 @@ export default function PedidosWeb() {
             compact
             title="Nada por acá"
             text={
-              seg === 'open'
+              queryActive
+                ? 'No encontramos ningún pedido con ese nombre, teléfono o producto.'
+                : seg === 'open'
                 ? 'No hay pedidos pendientes. Todo al día.'
                 : seg === 'escritos'
                 ? 'Cuando le escribas a alguien que no pagó (botón verde de WhatsApp), queda acá hasta que pague.'
