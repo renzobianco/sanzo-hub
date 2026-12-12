@@ -737,6 +737,40 @@ export const carritoCombos = {
 export const resenas: { nombre: string; perro?: string; texto: string; video?: string; foto?: string }[] = [];
 
 // -----------------------------------------------------------------------------
+// Reseñas de Google Maps (debajo de los combos). Se actualizan solas cada 6 h con la API de
+// Google Places (GOOGLE_PLACES_API_KEY en Vercel). Google da como mucho 5 reseñas por consulta;
+// el promedio y la cantidad sí son los totales. Sin la clave (o si Google falla) se muestra
+// `respaldo`, una copia de las reseñas reales tomada a mano de la ficha.
+// -----------------------------------------------------------------------------
+export const resenasGoogle = {
+  /** Ficha "Sanzo" (Av. Scalabrini Ortiz 2083). Vacío → la sección no aparece. */
+  placeId: "ChIJ3d9axEC1vJURloVpbCPyDHs",
+  eyebrow: "Reseñas en Google",
+  titulo: "Lo que dicen",
+  verTodas: "Ver todas en Google",
+  dejarResena: "Dejá tu reseña",
+  /** Reseñas que no se muestran en la web (por nombre de autor, tal cual figura en Google). Ej: las de los dueños. */
+  ocultarAutores: ["SantyMiani"],
+  /** Copia de lo que había en Google el 12 dic 2026 (se usa solo si la API no responde). */
+  respaldo: {
+    promedio: 5,
+    cantidad: 17,
+    resenas: [
+      { autor: "Matias Romero", foto: "https://lh3.googleusercontent.com/a-/ALV-UjXC2BXV1GPLpA7x8NVz44xYroWlvxb-olVbOyf8pavNO_ms20hfnw=w72-h72-p-rp-mo-br100", estrellas: 5, cuando: "hace 7 horas", texto: "Muchas gracias por la buena atención, y muy buena la calidad de los productos" },
+      { autor: "Nacho nacho", foto: "https://lh3.googleusercontent.com/a-/ALV-UjXsC3cXsnmIPN2kyWLzACl3JavoghSHgwaB6R2AzevrxiY1VHmo=w72-h72-p-rp-mo-br100", estrellas: 5, cuando: "hace una semana", texto: "Excelente producto, y muy buena onda! Súper recomendable" },
+      { autor: "pedro tiscornia", foto: "https://lh3.googleusercontent.com/a/ACg8ocK7BmbLeUq-zYJjHudI5INIRnU_C1YPUkiolXBpfVLu1GcO_g=w72-h72-p-rp-mo-br100", estrellas: 5, cuando: "hace una semana", texto: "Excelente producto!! Me encantó el collar le quedó de 10" },
+      { autor: "nicolas flores budinek", foto: "https://lh3.googleusercontent.com/a/ACg8ocKIs1J5qEbDziJsNw9QhGQA-WpHqZ5GHJLpwXj2kthEwvQ4JYyV=w72-h72-p-rp-mo-br100", estrellas: 5, cuando: "hace una semana", texto: "mi perrito quedo muy feliz con las gorrita de sanzo🐶" },
+      {
+        autor: "SantyMiani",
+        estrellas: 5,
+        cuando: "hace una semana",
+        texto: "Sorprendido totalmente con la calidad y precio del producto. No se encuentra en ninguna otra tienda de Argentina. Mi perrito lo amó ❤️",
+      },
+    ],
+  },
+};
+
+// -----------------------------------------------------------------------------
 // Franja de confianza (garantías, envíos, pagos).
 // cuotasSinInteres: cantidad de cuotas SOLO si están activadas en Mercado Pago; null → no se muestra.
 // -----------------------------------------------------------------------------

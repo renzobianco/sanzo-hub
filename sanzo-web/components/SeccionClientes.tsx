@@ -8,7 +8,7 @@ import { clientes } from "@/data/products";
  * "+150 clientes satisfechos · y sumando" + tira tipo reels (fotos/videos de clientes) que corre sola de izquierda a derecha
  * usando los productos. Mientras no haya video, se ve la foto con un zoom lento.
  */
-export function SeccionClientes() {
+export function SeccionClientes({ valoracion }: { valoracion?: React.ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   // La tira solo se mueve mientras se ve: fuera de pantalla no gasta (scroll más fluido).
   const [enPantalla, setEnPantalla] = useState(false);
@@ -72,6 +72,8 @@ export function SeccionClientes() {
             {clientes.sumando}
           </p>
         )}
+        {/* Estrellas de Google Maps debajo del número (llega armada desde la página). */}
+        {valoracion && <div className="mt-5 flex justify-center">{valoracion}</div>}
         <p className="mt-6 text-[16px] font-light text-tinta/80">{clientes.bajada}</p>
       </div>
 
