@@ -66,8 +66,11 @@ export async function abrirRotulos(cuales, { marcar, onCambio, notify }) {
   const ventana = window.open('', '_blank')
   try {
     const blobs = await Promise.all(cuales.map((g) => bajarRotulo(g.rotulo)))
+    // Después de cada rótulo, una etiqueta aparte con qué lleva (para armar el paquete). Santino, 2026-12-12, opción A.
+    const { pdfEtiquetasRetiro } = await import('../lib/etiquetaRetiro.js')
+    const queLleva = await pdfEtiquetasRetiro(cuales, { envio: true }).catch(() => null)
     // Le saca la hoja de resumen de Fácil Uno (también con uno solo).
-    const pdf = await unirPdfs(blobs)
+    const pdf = await unirPdfs(blobs, queLleva ? [queLleva] : [])
     const url = URL.createObjectURL(pdf)
     if (ventana) ventana.location.href = url
     else window.location.href = url

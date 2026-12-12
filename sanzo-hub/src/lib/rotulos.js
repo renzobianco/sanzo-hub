@@ -196,16 +196,22 @@ export async function detectarRotulos(files, compras) {
 }
 
 /** Junta varios PDFs en uno solo (para imprimir todo de una), sin las hojas de resumen de Fácil Uno. */
-export async function unirPdfs(blobs) {
+export async function unirPdfs(blobs, despues = []) {
   const lib = await import('pdf-lib')
   const salida = await lib.PDFDocument.create()
-  for (const b of blobs) {
+  // `despues[i]`: hojas (PDF, bytes) que van justo después del rótulo i, como la etiqueta "Qué lleva".
+  const extras = despues.length ? await lib.PDFDocument.load(await new Blob([despues[0]]).arrayBuffer()) : null
+  for (const [n, b] of blobs.entries()) {
     const doc = await lib.PDFDocument.load(await b.arrayBuffer(), { ignoreEncryption: true })
     const todas = doc.getPageIndices()
     const sinResumen = todas.filter((i) => !esResumen(textoDePagina(lib, doc, doc.getPage(i))))
     // Si todo fuera "resumen" (no debería), se deja el PDF entero.
     const paginas = await salida.copyPages(doc, sinResumen.length ? sinResumen : todas)
     paginas.forEach((p) => salida.addPage(p))
+    if (extras && n < extras.getPageCount()) {
+      const [hoja] = await salida.copyPages(extras, [n])
+      salida.addPage(hoja)
+    }
   }
   return new Blob([await salida.save()], { type: 'application/pdf' })
 }
