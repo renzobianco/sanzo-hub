@@ -126,11 +126,11 @@ export async function InsigniaGoogle({ className = "" }: { className?: string })
   const datos = await traerResenasGoogle();
   if (!datos) return null;
   return (
-    <a href="#resenas-google" className={`inline-flex items-center gap-2.5 rounded-full bg-crema px-4 py-2 ${className}`}>
+    <a href="#resenas-google" className={`inline-flex items-center gap-2 rounded-full bg-crema px-3.5 py-2 sm:gap-2.5 sm:px-4 ${className}`}>
       <LogoGoogle className="h-4 w-4" />
       <span className="text-[15px] leading-none">{datos.promedio.toFixed(1).replace(".", ",")}</span>
       <Estrellas valor={datos.promedio} tamano={13} />
-      <span className="text-[11px] uppercase tracking-marca text-tinta/70">
+      <span className="whitespace-nowrap text-[10px] uppercase tracking-[0.12em] text-tinta/70 sm:text-[11px] sm:tracking-marca">
         {datos.cantidad} {datos.cantidad === 1 ? "reseña" : "reseñas"} en Google
       </span>
     </a>
