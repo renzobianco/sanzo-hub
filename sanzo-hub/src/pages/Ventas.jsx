@@ -14,6 +14,7 @@ import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
 import Rotulos, { cargarRotulo, abrirRotulos } from '../components/Rotulos.jsx'
 import SubirRotulos from '../components/SubirRotulos.jsx'
+import { ChipCobro } from '../lib/cobro.jsx'
 import Retiros from '../components/Retiros.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
@@ -891,9 +892,9 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
 
       <div className="venta-total">
         <div className="strong">{fmtARS(g.total)}</div>
-        {g.pago === 'Efectivo' && g.destino?.retira ? (
-          <div className="pago-tag efectivo" title="Todavía no cobraste: cobrale en efectivo cuando lo retire">
-            💵 Cobrar efectivo
+        {g.destino?.retira ? (
+          <div style={{ marginTop: 3 }}>
+            <ChipCobro g={g} />
           </div>
         ) : (
           <div className="cell-sub">{g.pago}</div>

@@ -5,6 +5,7 @@ import { Modal } from './ui/Primitives.jsx'
 import { fmtARS, fmtDate, todayISO } from '../utils/format.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { BotonesCelu, arrastrable, soltable } from './CalendarioVistas.jsx'
+import { cobroDe, ChipCobro, NotasPedido } from '../lib/cobro.jsx'
 
 /** Compras que retiran en persona y todavía no pasaron a buscarla. */
 export function retirosPendientes(compras) {
@@ -14,17 +15,20 @@ export function retirosPendientes(compras) {
 const nombreDe = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
 
 export function RetiroPill({ g, onOpen }) {
+  // Si te tiene que pagar, el retiro sale en rojo con 💵: se ve de un vistazo en el calendario.
+  const cobro = cobroDe(g)
   return (
     <span
       {...arrastrable({ tipo: 'retiro', key: g.key })}
-      className={`cal-post cal-retiro ${g.despachada ? 'listo' : ''}`}
-      title={`Retira ${nombreDe(g)}${g.retiroHora ? ` a las ${g.retiroHora}` : ''} · ${g.despachada ? 'listo para retirar' : 'todavía por preparar'}`}
+      className={`cal-post cal-retiro ${g.despachada ? 'listo' : ''} ${cobro.falta ? 'cobrar' : ''}`}
+      title={`Retira ${nombreDe(g)}${g.retiroHora ? ` a las ${g.retiroHora}` : ''} · ${g.despachada ? 'listo para retirar' : 'todavía por preparar'} · ${cobro.texto}`}
       onClick={(e) => {
         e.stopPropagation()
         onOpen(g)
       }}
     >
-      <span aria-hidden="true">🛍️</span>
+      {/* 💵 adelante (no al final: en el mes se corta el nombre y no se vería). */}
+      <span aria-hidden="true">{cobro.falta ? '💵' : '🛍️'}</span>
       <span className="txt">
         {g.retiroHora ? `${g.retiroHora} ` : ''}
         {nombreDe(g)}
@@ -55,19 +59,28 @@ export function RetiroModal({ g, onClose, onGuardar }) {
   return (
     <Modal open onClose={onClose} title={`Retira ${nombreDe(g)}`} subtitle={g.pedido?.numero ? `Pedido ${g.pedido.numero}` : g.canal}>
       <div className="retiro-modal">
-        <div className="retiro-que">
-          {g.items.map((it, i) => (
-            <div key={i}>
-              {it.cant > 1 ? `${it.cant}× ` : ''}
-              {it.nombre}
-              {it.opcion ? ` (${it.opcion})` : ''}
-              {it.personalizacion ? <span className="muted"> · {it.personalizacion}</span> : null}
-            </div>
-          ))}
+        {/* Lo primero y bien grande: si te tiene que pagar o no. El detalle del pedido queda plegado. */}
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <ChipCobro g={g} grande />
+          {g.retiroHora && <span className="small">🕒 {g.retiroHora}</span>}
         </div>
-        <div className="small">
-          <b>{fmtARS(g.total)}</b> · {g.pago || 'sin medio de pago'} · {g.destino?.linea}
-        </div>
+        <NotasPedido g={g} />
+        <details className="retiro-detalle">
+          <summary>
+            Qué lleva · {fmtARS(g.total)}
+          </summary>
+          <div className="retiro-que" style={{ marginTop: 6 }}>
+            {g.items.map((it, i) => (
+              <div key={i}>
+                {it.cant > 1 ? `${it.cant}× ` : ''}
+                {it.nombre}
+                {it.opcion ? ` (${it.opcion})` : ''}
+                {it.personalizacion ? <span className="muted"> · {it.personalizacion}</span> : null}
+              </div>
+            ))}
+          </div>
+          {g.destino?.linea && <div className="small muted">{g.destino.linea}</div>}
+        </details>
         <div className={`small ${g.despachada ? 'pos' : 'warn'}`}>{g.despachada ? '✓ Listo para retirar' : '⏳ Todavía por preparar'}</div>
 
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
@@ -81,7 +94,7 @@ export function RetiroModal({ g, onClose, onGuardar }) {
           </label>
         </div>
 
-        {fecha && <BotonesCelu evento={{ titulo: `Retira ${nombreDe(g)}${g.pedido?.numero ? ` (${g.pedido.numero})` : ''}`, fecha, hora, duracion: 30, detalle: g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : ''}${it.nombre}`).join(', ') + ` · ${g.pago || ''}`, avisoMin: 60 }} />}
+        {fecha && <BotonesCelu evento={{ titulo: `Retira ${nombreDe(g)}${g.pedido?.numero ? ` (${g.pedido.numero})` : ''}`, fecha, hora, duracion: 30, detalle: g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : ''}${it.nombre}`).join(', ') + ` · ${cobroDe(g).texto}`, avisoMin: 60 }} />}
 
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-primary" disabled={!fecha} onClick={() => onGuardar({ retiroFecha: fecha, retiroHora: hora }, `Retiro de ${nombreDe(g)}: ${fmtDate(fecha)}${hora ? ` a las ${hora}` : ''}`)}>

@@ -6,6 +6,7 @@ import { fmtDate, todayISO, addDays, parseISO } from '../utils/format.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { mensajeSeguimiento, mensajeRetiroListo, mensajeRecordatorioRetiro, mandarMailSeguimiento, linkFacil, SEGUIMIENTO_CORREO, mensajePedirFoto, mensajeCupon, cuponDe } from '../lib/seguimiento.js'
 import { bajarRotulo, leerSeguimiento, esCodigoCorreo } from '../lib/rotulos.js'
+import { ChipCobro, NotasPedido } from '../lib/cobro.jsx'
 
 const DIAS = 30 // los ya avisados (o ya retirados) de hace más de un mes no se muestran
 // Los retiros recién pasan por Seguimiento desde que existe la pestaña: los marcados antes ya los habían retirado.
@@ -295,6 +296,7 @@ function Envios({ compras, lista, onCambio, onEntregado }) {
                       {g.seguimiento && !g.seguimientoFacil ? ' · sin link de Fácil Uno (va el del Correo)' : ''}
                       {g.date ? ` · compró ${hace(g.date)}` : ''}
                     </div>
+                    <NotasPedido g={g} />
                   </div>
                   {g.seguimiento && g.rotuloDeOtro ? (
                     <span className="muted small">Confirmá el rótulo para avisarle</span>
@@ -405,6 +407,10 @@ function Retiros({ lista, onCambio }) {
                       {g.destino?.linea || 'Retira en persona'}
                       {g.date ? ` · compró ${hace(g.date)}` : ''}
                     </div>
+                    <div style={{ marginTop: 4 }}>
+                      <ChipCobro g={g} grande />
+                    </div>
+                    <NotasPedido g={g} />
                     {g.retiradoEl && <FotoResena g={g} onCambio={onCambio} />}
                   </div>
                   {!g.retiradoEl && (
