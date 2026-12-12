@@ -14,7 +14,9 @@ import { Reveal } from "./Reveal";
 import { verContenido } from "@/lib/meta/cliente";
 
 const GAP = 10; // px entre tarjetas
-const N = combos.length;
+// El Combo Manada (3x2 de chapitas) va en su propia sección grande, al lado del kit (Santino, 2026-12-12).
+const lista = combos.filter((c) => !c.chapitas);
+const N = lista.length;
 // Tres vueltas de combos seguidas: siempre se arranca y se vuelve a la del medio, así es circular
 // (después de Sol asoma Paseo, y antes de Paseo, Sol).
 const VUELTAS = [0, 1, 2];
@@ -57,7 +59,7 @@ export function SeccionCombos() {
   // En la compu solo está la vuelta del medio: la tarjeta N es la primera de la pista.
   const vueltas = pc ? [1] : VUELTAS;
   const corrido = pc ? N : 0;
-  const tarjetas = vueltas.flatMap((v) => combos.map((combo, i) => ({ combo, i, pos: v * N + i })));
+  const tarjetas = vueltas.flatMap((v) => lista.map((combo, i) => ({ combo, i, pos: v * N + i })));
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 768px)");
@@ -76,7 +78,7 @@ export function SeccionCombos() {
   // Arranca en Estilo (la vuelta del medio), sin animación. También al pasar de celu a compu.
   // Con ?combo=<id> (lo pone /combos para los anuncios de chapitas) arranca en ese combo.
   useLayoutEffect(() => {
-    const pedido = combos.findIndex((c) => c.id === new URLSearchParams(window.location.search).get("combo"));
+    const pedido = lista.findIndex((c) => c.id === new URLSearchParams(window.location.search).get("combo"));
     const inicio = N + Math.max(0, pedido);
     const el = pista.current;
     if (el) el.scrollLeft = (inicio - corrido) * paso();
@@ -116,7 +118,7 @@ export function SeccionCombos() {
     return () => io.disconnect();
   }, []);
   useEffect(() => {
-    if (enPantalla) verContenido(combos[activo].id);
+    if (enPantalla) verContenido(lista[activo].id);
   }, [enPantalla, activo]);
 
   // La primera vez que entra en pantalla, un amague corto hacia el costado: "esto se desliza".
@@ -154,7 +156,7 @@ export function SeccionCombos() {
           {/* Solapas: los 4 combos a la vista; mueven el carrusel y siguen al que está en el medio. */}
           {/* Solapas finas: los nombres como texto y una rayita que crece debajo del elegido. */}
           <div role="tablist" aria-label="Combos" className="sin-scrollbar mb-4 flex justify-center gap-5 overflow-x-auto">
-            {combos.map((c, i) => (
+            {lista.map((c, i) => (
               <button
                 key={c.id}
                 type="button"
@@ -261,7 +263,7 @@ export function SeccionCombos() {
 
           {/* Puntitos: cuántos hay y en cuál estás. */}
           <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
-            {combos.map((c, i) => (
+            {lista.map((c, i) => (
               <span key={c.id} className={`h-[3px] rounded-full transition-all duration-500 ${i === activo ? "w-6 bg-tinta" : "w-2.5 bg-tinta/25"}`} />
             ))}
           </div>
