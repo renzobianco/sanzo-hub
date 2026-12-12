@@ -7556,3 +7556,5 @@ h2 { letter-spacing: -0.015em; }
 /* Retiro en el Calendario: rojo si te tiene que pagar, para verlo de un vistazo. */
 .cal-retiro.cobrar { background: var(--terra) !important; color: #fff !important; font-weight: 600; }
 .retiro-modal .retiro-detalle summary { cursor: pointer; font-size: 13px; color: var(--ink-soft, inherit); }
+/* Rótulo ya impreso en la fila del pedido: verde claro y bien visible. */
+.venta-rotulo.hecho.impreso { font-size: 13px; font-weight: 600; padding: 5px 12px 5px 9px; color: var(--green); background: var(--green-soft); border: 1.5px solid var(--green); }
