@@ -1,18 +1,19 @@
 import { Palabras } from "./Palabras";
 import { Reveal } from "./Reveal";
-import { CarruselAuto } from "./CarruselAuto";
 import { resenasGoogle } from "@/data/products";
 import { traerResenasGoogle } from "@/lib/resenasGoogle";
 
 /**
  * Reseñas reales de la ficha de Google Maps: promedio, cantidad y las últimas reseñas
- * (cada tarjeta abre esa reseña en Google), que van pasando solas. Se actualiza sola (ver lib/resenasGoogle.ts).
+ * (cada tarjeta abre esa reseña en Google), en una tira que corre sola. Se actualiza sola (ver lib/resenasGoogle.ts).
  */
 export async function SeccionResenasGoogle() {
   const datos = await traerResenasGoogle();
   if (!datos || datos.resenas.length === 0) return null;
   const { promedio, cantidad, resenas, linkTodas, linkDejar } = datos;
   const promedioTexto = promedio.toFixed(1).replace(".", ",");
+  // Media tira = las reseñas repetidas hasta tener al menos 8 tarjetas, así nunca queda un hueco en pantallas anchas.
+  const tira = Array.from({ length: Math.ceil(8 / resenas.length) }, () => resenas).flat();
 
   return (
     <section id="resenas-google" aria-labelledby="resenas-google-titulo" className="bg-crema py-16 md:py-24">
@@ -34,32 +35,37 @@ export async function SeccionResenasGoogle() {
         </a>
       </Reveal>
 
-      <CarruselAuto className="sin-scrollbar mx-auto flex max-w-7xl snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 md:gap-4 md:px-8">
-        {resenas.map((r, i) => (
-          <li key={`${r.autor}-${i}`} className="w-[82%] shrink-0 snap-start sm:w-[45%] md:w-[30%] lg:w-[23%]">
-            <a
-              href={r.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex h-full flex-col rounded-2xl bg-lino p-5 transition-transform duration-300 ease-suave active:scale-[0.98]"
-            >
-              <span className="flex items-center gap-3">
-                <Avatar nombre={r.autor} foto={r.foto} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px]">{r.autor}</span>
-                  <span className="flex items-center gap-2 text-[11px] text-tinta/60">
-                    <Estrellas valor={r.estrellas} tamano={12} />
-                    {r.cuando}
+      {/* Tira que corre sola sin parar (contenido repetido para que no tenga corte). Se frena mientras la
+          tocás o pasás el mouse; con "reducir movimiento" queda quieta y se desliza a mano. */}
+      <div className="sin-scrollbar overflow-hidden motion-reduce:overflow-x-auto">
+        <ul className="flex w-max animate-cinta-lenta gap-3 px-1.5 pb-2 hover:[animation-play-state:paused] active:[animation-play-state:paused] motion-reduce:animate-none md:gap-4">
+          {[...tira, ...tira].map((r, i) => (
+            <li key={`${r.autor}-${i}`} aria-hidden={i >= tira.length} className="w-[17rem] shrink-0 md:w-[21rem]">
+              <a
+                href={r.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                tabIndex={i >= tira.length ? -1 : undefined}
+                className="flex h-full flex-col rounded-2xl bg-lino p-5"
+              >
+                <span className="flex items-center gap-3">
+                  <Avatar nombre={r.autor} foto={r.foto} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px]">{r.autor}</span>
+                    <span className="flex items-center gap-2 text-[11px] text-tinta/60">
+                      <Estrellas valor={r.estrellas} tamano={12} />
+                      {r.cuando}
+                    </span>
                   </span>
+                  <LogoGoogle className="h-4 w-4 shrink-0" />
                 </span>
-                <LogoGoogle className="h-4 w-4 shrink-0" />
-              </span>
-              <span className="mt-4 line-clamp-5 flex-1 text-[15px] leading-relaxed">“{r.texto}”</span>
-              <span className="mt-4 text-[11px] uppercase tracking-marca text-marron">Ver en Google ↗</span>
-            </a>
-          </li>
-        ))}
-      </CarruselAuto>
+                <span className="mt-4 line-clamp-5 flex-1 text-[15px] leading-relaxed">“{r.texto}”</span>
+                <span className="mt-4 text-[11px] uppercase tracking-marca text-marron">Ver en Google ↗</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3 px-4">
         <a href={linkTodas} target="_blank" rel="noopener noreferrer" className="btn-borde px-6 py-3 text-[12px]">
@@ -121,18 +127,3 @@ export function LogoGoogle({ className }: { className?: string }) {
   );
 }
 
-/** Insignia chica "G 5,0 ★★★★★ · 17 reseñas en Google" que lleva a la sección de reseñas. */
-export async function InsigniaGoogle({ className = "" }: { className?: string }) {
-  const datos = await traerResenasGoogle();
-  if (!datos) return null;
-  return (
-    <a href="#resenas-google" className={`inline-flex items-center gap-2 rounded-full bg-crema px-3.5 py-2 sm:gap-2.5 sm:px-4 ${className}`}>
-      <LogoGoogle className="h-4 w-4" />
-      <span className="text-[15px] leading-none">{datos.promedio.toFixed(1).replace(".", ",")}</span>
-      <Estrellas valor={datos.promedio} tamano={13} />
-      <span className="whitespace-nowrap text-[10px] uppercase tracking-[0.12em] text-tinta/70 sm:text-[11px] sm:tracking-marca">
-        {datos.cantidad} {datos.cantidad === 1 ? "reseña" : "reseñas"} en Google
-      </span>
-    </a>
-  );
-}

@@ -6,15 +6,17 @@ import { SeccionProductos } from "@/components/SeccionProductos";
 import { SeccionClientes } from "@/components/SeccionClientes";
 import { SeccionResenas } from "@/components/SeccionResenas";
 import { SeccionPreguntas } from "@/components/SeccionPreguntas";
-import { InsigniaGoogle, SeccionResenasGoogle } from "@/components/SeccionResenasGoogle";
+import { SeccionResenasGoogle } from "@/components/SeccionResenasGoogle";
+import { traerResenasGoogle } from "@/lib/resenasGoogle";
 
 // Las reseñas de Google se vuelven a pedir cada 6 h (lib/resenasGoogle.ts → CADA).
 export const revalidate = 21600;
 
-export default function Inicio() {
+export default async function Inicio() {
+  const google = await traerResenasGoogle();
   return (
     <>
-      <Hero />
+      <Hero google={google && { promedio: google.promedio, cantidad: google.cantidad }} />
       <Cinta />
       {/* La tienda primero: kit, combos e individuales. */}
       <div>
@@ -23,7 +25,7 @@ export default function Inicio() {
         <SeccionResenasGoogle />
         <SeccionProductos />
       </div>
-      <SeccionClientes valoracion={<InsigniaGoogle />} />
+      <SeccionClientes />
       <SeccionResenas />
       <SeccionPreguntas />
     </>
