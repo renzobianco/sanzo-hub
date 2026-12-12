@@ -18,6 +18,7 @@ import Retiros from '../components/Retiros.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
 import AvisarEnvios, { cuantosSinAvisar } from '../components/AvisarEnvios.jsx'
+import { COMBOS, PREFIJO_COMBO, comboDe, piezasCombo, lineasCombo } from '../data/combos.js'
 
 const emptyForm = (products) => ({
   date: todayISO(),
@@ -85,6 +86,21 @@ const horaDe = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-AR', { hour:
 // (misma regla que el conteo de ventas: un combo = 1, 1 por persona por día).
 const haceDiasFacil = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
 
+// Lo que llevó una venta cargada a mano: cada producto en su línea, y un combo como una sola ("1× Combo Sol").
+function itemsCargados(lineas, productName) {
+  const items = []
+  const combos = new Set()
+  for (const s of lineas) {
+    if (s.combo && s.compraId) {
+      if (combos.has(s.compraId)) continue
+      combos.add(s.compraId)
+      const piezas = lineas.filter((x) => x.compraId === s.compraId).map((x) => `${Number(x.qty) / (Number(s.comboCant) || 1) > 1 ? `${Number(x.qty) / (Number(s.comboCant) || 1)} ` : ''}${productName(x.productId)}`)
+      items.push({ cant: Number(s.comboCant) || 1, nombre: s.combo, opcion: piezas.join(' + '), personalizacion: '' })
+    } else items.push({ cant: Number(s.qty) || 1, nombre: productName(s.productId), opcion: '', personalizacion: '' })
+  }
+  return items
+}
+
 export function armarCompras(sales, webOrders, productName) {
   const pedidos = new Map(webOrders.map((o) => [o.id, o]))
   const map = new Map()
@@ -102,7 +118,7 @@ export function armarCompras(sales, webOrders, productName) {
       // Qué pidió: del pedido web tal cual lo eligió (un kit es una línea, no seis piezas); si no, las ventas cargadas.
       const items = pedido?.items?.length
         ? pedido.items.map((it) => ({ cant: Number(it.cantidad) || 1, nombre: it.nombre, opcion: it.opcion || '', personalizacion: it.personalizacion || '', vista: it.vista || '', ubicacion: it.ubicacion || [], imagenes: it.imagenes || (it.imagen ? [{ pieza: '', url: it.imagen }] : []) }))
-        : lineas.map((s) => ({ cant: Number(s.qty) || 1, nombre: productName(s.productId), opcion: '', personalizacion: '' }))
+        : itemsCargados(lineas, productName)
       let destino = null
       if (pedido) destino = destinoPedido(pedido)
       else {
@@ -409,7 +425,11 @@ export default function Ventas() {
   }
 
   const onSave = (data, id) => {
-    if (id) {
+    if (Array.isArray(data)) {
+      // Un combo: una venta por pieza, todas de la misma compra (cuenta como 1 venta).
+      for (const linea of data) addSale(linea)
+      notify(`${data[0].combo} registrado como 1 venta. Stock descontado de cada pieza.`)
+    } else if (id) {
       updateSale(id, data)
       notify('Venta actualizada')
     } else {
@@ -1179,13 +1199,18 @@ function SaleForm({ sale, products, onClose, onSave }) {
   const [err, setErr] = useState('')
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
   const product = products.find((p) => p.id === f.productId)
+  const combo = comboDe(f.productId)
 
   const onProduct = (id) => {
     const p = products.find((x) => x.id === id)
-    setF((x) => ({ ...x, productId: id, unitPrice: !sale && p?.priceARS ? p.priceARS : x.unitPrice }))
+    const c = comboDe(id)
+    setF((x) => ({ ...x, productId: id, unitPrice: !sale && (c?.precio || p?.priceARS) ? c?.precio || p.priceARS : x.unitPrice }))
   }
 
-  const availableStock = (Number(product?.stock) || 0) + (sale && sale.productId === f.productId ? Number(sale.qty) || 0 : 0)
+  // Un combo alcanza para tantos como permita la pieza que menos queda.
+  const stockDe = (id) => Number(products.find((p) => p.id === id)?.stock) || 0
+  const stockCombo = (c) => Math.min(...piezasCombo(c).map((x) => Math.floor(stockDe(x.productId) / x.porCombo)))
+  const availableStock = combo ? stockCombo(combo) : (Number(product?.stock) || 0) + (sale && sale.productId === f.productId ? Number(sale.qty) || 0 : 0)
   const overStock = Number(f.qty) > availableStock
   const total = (Number(f.qty) || 0) * (Number(f.unitPrice) || 0) + (Number(f.shipping) || 0)
 
@@ -1211,6 +1236,11 @@ function SaleForm({ sale, products, onClose, onSave }) {
       origen: f.origen || '',
       notes: f.notes.trim(),
     }
+    if (combo) {
+      const compraId = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+      const { productId: _p, qty: _q, unitPrice: _u, ...base } = data
+      return onSave(lineasCombo(combo, { cant: data.qty, precio: data.unitPrice, products, compraId, base }))
+    }
     onSave(data, sale?.id)
   }
 
@@ -1223,17 +1253,29 @@ function SaleForm({ sale, products, onClose, onSave }) {
           </Field>
           <Field label="Producto">
             <select className="select" value={f.productId} onChange={(e) => onProduct(e.target.value)}>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} · stock {fmtNum(p.stock)}
-                </option>
-              ))}
+              <optgroup label="Productos">
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · stock {fmtNum(p.stock)}
+                  </option>
+                ))}
+              </optgroup>
+              {/* Combos solo al cargar una venta nueva: después cada pieza se edita por separado. */}
+              {!sale && (
+                <optgroup label="Combos (cuentan como 1 venta)">
+                  {COMBOS.map((c) => (
+                    <option key={c.id} value={PREFIJO_COMBO + c.id}>
+                      {c.nombre} · alcanza para {fmtNum(Math.max(0, stockCombo(c)))}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </Field>
-          <Field label="Cantidad" hint={product ? `Disponible: ${fmtNum(availableStock)}` : ''}>
+          <Field label="Cantidad" hint={product || combo ? `Disponible: ${fmtNum(Math.max(0, availableStock))}` : ''}>
             <input className={`input ${overStock ? 'error' : ''}`} type="number" min="1" step="1" value={f.qty} onChange={(e) => set('qty', e.target.value)} />
           </Field>
-          <Field label="Precio unitario (ARS)">
+          <Field label={combo ? 'Precio del combo (ARS)' : 'Precio unitario (ARS)'} hint={combo ? `Se reparte entre ${combo.incluye.length === 2 ? 'las 2 piezas' : `las ${combo.incluye.length} piezas`}` : ''}>
             <MoneyInput value={f.unitPrice} onChange={(e) => set('unitPrice', e.target.value)} placeholder="0,00" />
           </Field>
           <Field label="Canal de venta">

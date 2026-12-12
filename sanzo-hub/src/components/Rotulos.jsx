@@ -15,21 +15,36 @@ const quien = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
 
 const queLleva = (g) => g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : ''}${it.nombre}${it.opcion ? ` ${it.opcion}` : ''}`).join(' · ')
 
-/** Sube el PDF del rótulo de un pedido y lo deja anotado en la venta. Devuelve true si quedó cargado. */
-export async function cargarRotulo(g, file, onCambio, notify) {
+/**
+ * Sube el PDF del rótulo de un pedido y lo deja anotado en la venta, con su código de seguimiento y su link
+ * de Fácil Uno. Devuelve true si quedó cargado. `confirmado`: la persona ya revisó que el PDF es de este
+ * pedido (al subir varios juntos), así que no se marca como "de otra persona" aunque el nombre no coincida.
+ * El código se guarda SIEMPRE que se pueda leer: si no, el pedido llega a Avisar sin link ni mail.
+ */
+export async function cargarRotulo(g, file, onCambio, notify, { confirmado = false } = {}) {
   try {
     const etiqueta = [quien(g), g.pedido?.numero].filter(Boolean).join(' ')
-    const [path, { codigo, facil, coincide }] = await Promise.all([subirRotulo(file, etiqueta), leerSeguimiento(file, g.nombre)])
+    const [path, { codigo, facil, coincide }] = await Promise.all([subirRotulo(file, etiqueta), leerSeguimiento(file, g.nombre, { confiar: true })])
     if (g.rotulo) borrarRotulos([g.rotulo]).catch(() => {})
+    const deOtro = !coincide && !confirmado
     // El código de seguimiento sale del rótulo: queda cargado en el pedido para avisarle al cliente.
     const nuevoCodigo = codigo && codigo !== g.seguimiento
-    onCambio(g, { rotulo: path, rotuloImpreso: '', rotuloOculto: false, rotuloPedido: g.rotuloPedido || todayISO(), rotuloDeOtro: !coincide, ...(nuevoCodigo ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}), ...(facil ? { seguimientoFacil: facil } : {}) })
-    if (!coincide) notify(`Ojo: ese PDF no parece ser el rótulo de ${quien(g)} (no aparece su nombre). Fijate si subiste el de otra persona.`, 'error')
-    else notify(codigo ? `Rótulo de ${quien(g)} cargado, con su seguimiento ${codigo}` : `Rótulo de ${quien(g)} cargado`)
-    return true
+    onCambio(g, {
+      rotulo: path,
+      rotuloImpreso: '',
+      rotuloOculto: false,
+      rotuloPedido: g.rotuloPedido || todayISO(),
+      rotuloDeOtro: deOtro,
+      ...(nuevoCodigo ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}),
+      ...(facil ? { seguimientoFacil: facil } : {}),
+    })
+    if (deOtro) notify(`Ojo: ese PDF no parece ser el rótulo de ${quien(g)} (no aparece su nombre). Fijate si subiste el de otra persona; en Avisar podés confirmar que es de ${quien(g)}.`, 'error')
+    else if (!codigo) notify(`Rótulo de ${quien(g)} cargado, pero no pude leer su código de seguimiento: cargalo a mano en 4 Avisar.`, 'error')
+    else notify(`Rótulo de ${quien(g)} cargado, con su seguimiento ${codigo}`)
+    return { ok: true, codigo }
   } catch (e) {
     notify('No se pudo subir el rótulo: ' + e.message, 'error')
-    return false
+    return { ok: false }
   }
 }
 
@@ -103,7 +118,7 @@ export default function Rotulos({ compras, onCambio }) {
   const subir = async (g, file) => {
     if (!file) return
     setOcupado(g.key)
-    const ok = await cargarRotulo(g, file, onCambio, notify)
+    const { ok } = await cargarRotulo(g, file, onCambio, notify)
     if (ok && elegidos) setElegidos(new Set([...elegidos, g.key]))
     setOcupado('')
   }

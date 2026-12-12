@@ -34,13 +34,20 @@ export default function SubirRotulos({ compras, onCambio, onListo }) {
     setOcupado('Guardando…')
     const listos = []
     const fallaron = []
+    const sinCodigo = []
     for (const r of asignados) {
       const g = compras.find((x) => x.key === r.para)
-      if (g && (await cargarRotulo(g, r.file, onCambio, () => {}))) listos.push(g.key)
-      else fallaron.push(r.archivo)
+      // Ya se confirmó en esta ventana de quién es cada PDF: el código se guarda aunque el nombre no coincida.
+      const res = g ? await cargarRotulo(g, r.file, onCambio, () => {}, { confirmado: true }) : { ok: false }
+      if (!res.ok) fallaron.push(r.archivo)
+      else {
+        listos.push(g.key)
+        if (!res.codigo) sinCodigo.push(g.nombre || r.archivo)
+      }
     }
     if (fallaron.length) notify(`No se pudieron subir: ${fallaron.join(', ')}`, 'error')
-    else notify(listos.length === 1 ? 'Rótulo cargado' : `${listos.length} rótulos cargados`)
+    else if (sinCodigo.length) notify(`Cargados, pero no pude leer el código de seguimiento de ${sinCodigo.join(', ')}: cargalo a mano en 4 Avisar.`, 'error')
+    else notify(listos.length === 1 ? 'Rótulo cargado, con su seguimiento' : `${listos.length} rótulos cargados, cada uno con su seguimiento`)
     onListo?.(listos)
     setLeidos(null)
     setOcupado('')
