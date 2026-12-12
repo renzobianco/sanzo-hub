@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { IconCheck, IconPrinter } from './ui/Icons.jsx'
+import { IconCheck, IconPrinter, IconX } from './ui/Icons.jsx'
+import { useApp } from '../context/AppContext.jsx'
 import { fmtDate } from '../utils/format.js'
-import { ChipCobro, NotasPedido } from '../lib/cobro.jsx'
+import { NotasPedido } from '../lib/cobro.jsx'
 import { useArrastrarTildar } from '../lib/arrastrarTildar.js'
 
 // Los que retiran en persona: se eligen cuáles y salen todas las etiquetas juntas, una tras otra,
@@ -14,7 +15,14 @@ const queLleva = (g) => g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : '
  * `lista`: las compras que retiran y todavía no se retiraron.
  * `onImprimir(cuales)`: arma el PDF con las etiquetas (y las marca impresas). `armando`: mientras se arma.
  */
-export default function Retiros({ lista, onImprimir, armando }) {
+export default function Retiros({ lista: todas, onImprimir, armando, onCambio }) {
+  const { notify } = useApp()
+  // La X saca la etiqueta de esta lista (como en Rótulos de envío). Santino, 2026-12-12.
+  const lista = todas.filter((g) => !g.etiquetaOculta)
+  const sacar = (g) => {
+    onCambio(g, { etiquetaOculta: true })
+    notify(`${quien(g)} salió de la lista de etiquetas`)
+  }
   const [elegidos, setElegidos] = useState(null) // null → las que todavía no tienen la etiqueta impresa
   const marcados = elegidos ?? new Set(lista.filter((g) => !g.etiquetaRetiro).map((g) => g.key))
   const aImprimir = lista.filter((g) => marcados.has(g.key))
@@ -58,7 +66,6 @@ export default function Retiros({ lista, onImprimir, armando }) {
             <div className="rotulo-quien">
               <b>{quien(g)}</b>
               {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
-              <ChipCobro g={g} grande />
               {g.etiquetaRetiro && (
                 <span className="rotulo-impreso">
                   <IconCheck /> Impresa {fmtDate(g.etiquetaRetiro).slice(0, 5)}
@@ -70,6 +77,9 @@ export default function Retiros({ lista, onImprimir, armando }) {
               </div>
               <NotasPedido g={g} />
             </div>
+            <button type="button" className="btn btn-icon" onClick={(e) => { e.preventDefault(); sacar(g) }} aria-label="Sacar de la lista" title="Sacar de la lista (ya no hace falta imprimirla)">
+              <IconX />
+            </button>
           </label>
         ))}
       </div>
