@@ -240,8 +240,9 @@ export default function Ventas() {
   })
   const [periodo, setPeriodo] = useState(buscado ? 'todo' : '7d')
   // Lo mismo que muestra la lista de Rótulos: despachadas por correo que no se sacaron con la X (las impresas siguen hasta que las saques).
-  // Los que ya tienen su rótulo cargado no pasan por «3 Rótulos»: ahí quedan solo los que falta cargar o imprimir.
-  const enListaFacil = (g) => !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && (g.despachada ? (g.rotulo ? !g.rotuloImpreso : (g.despachadaEl || '') >= haceDiasFacil(14)) : !!g.rotuloPedido && !g.rotulo)
+  // «3 Rótulos» junta TODOS los rótulos cargados sin imprimir (de cualquier día, despachados o no), para
+  // poder imprimirlos juntos en un solo PDF cuando quieras, más los que falta subir.
+  const enListaFacil = (g) => !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && (g.rotulo ? !g.rotuloImpreso : g.despachada ? (g.despachadaEl || '') >= haceDiasFacil(14) : !!g.rotuloPedido)
   // Los que se tildaron para sacarles el rótulo.
   const [paraRotulo, setParaRotulo] = useState(() => new Set())
   const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'terminadas' | 'retiros' | 'listo' | 'seguimiento'
@@ -579,6 +580,16 @@ export default function Ventas() {
             <IconPrinter />
             <span style={{ flex: 1 }}>
               <b>Rótulos:</b> {fmtNum(paraFacil.filter((g) => g.rotulo).length)} de {fmtNum(paraFacil.length)} ya están hechos. Subí los PDF de Fácil Uno, todos juntos, y te muestro de quién es cada uno.
+              {porCopiar.some((g) => g.rotulo) && (
+                <>
+                  {' '}
+                  Para imprimir juntos los que fuiste cargando en distintos momentos, andá a{' '}
+                  <button type="button" className="venta-rotulo-link" onClick={() => setDespacho('listo')}>
+                    3 Rótulos
+                  </button>
+                  .
+                </>
+              )}
             </span>
             <SubirRotulos compras={paraAsignar} onCambio={guardarEnPedido} onListo={(keys) => setParaRotulo(new Set(keys))} />
             {sinRotulo.length > 0 && (

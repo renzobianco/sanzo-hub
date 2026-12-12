@@ -98,8 +98,9 @@ export default function Rotulos({ compras, onCambio }) {
       !g.destino?.retira &&
       !g.destino?.ml &&
       !g.rotuloOculto &&
-      // Despachados recientes, y los que se pidieron por adelantado.
-      (g.despachada ? (g.rotulo ? !g.rotuloImpreso : (g.despachadaEl || '') >= haceDias(DIAS_PARA_ATRAS)) : !!g.rotuloPedido && !g.rotulo),
+      // Todo rótulo cargado y sin imprimir (de cualquier día, despachado o no), los despachados recientes
+      // a los que les falta el PDF y los que se pidieron por adelantado. Misma regla que enListaFacil de Ventas.
+      (g.rotulo ? !g.rotuloImpreso : g.despachada ? (g.despachadaEl || '') >= haceDias(DIAS_PARA_ATRAS) : !!g.rotuloPedido),
   )
   const conPdf = lista.filter((g) => g.rotulo)
   const faltan = lista.length - conPdf.length
@@ -157,8 +158,8 @@ export default function Rotulos({ compras, onCambio }) {
         <div style={{ flex: 1 }}>
           <b>Rótulos</b>{' '}
           <span className="muted small">
-            {faltan ? `Subí el PDF de Fácil Uno de cada pedido (faltan ${faltan}). ` : ''}
-            Elegí cuáles imprimir; la X saca un pedido de la lista.
+            Acá están todos los rótulos que cargaste y falta imprimir, de cualquier día. Tildá los que quieras (o todos con la casilla de arriba) y salen en un solo PDF.
+            {faltan ? ` A ${faltan === 1 ? '1 pedido le falta' : `${faltan} pedidos les falta`} subir el PDF.` : ''} La X saca un pedido de la lista.
           </span>
         </div>
         <button className="btn btn-primary btn-sm" disabled={!!ocupado || !aImprimir.length} onClick={() => abrir(aImprimir, { marcar: true })}>
