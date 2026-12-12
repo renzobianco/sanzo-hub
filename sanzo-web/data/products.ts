@@ -1085,7 +1085,7 @@ export const ofertaChapita = {
       id: "Circular", texto: "Circular", imagen: "/productos/chapitas/circular.jpg", zona: { x: 256, y: 390, ancho: 185, alto: 140 },
       linea: "/productos/chapitas/linea/circular.jpg",
       recorte: { src: "/productos/chapitas/recortes/circular.webp", ancho: 481, alto: 716 }, zonaRecorte: { x: 0.5, y: 0.665, ancho: 0.68, alto: 0.4 },
-      argolla: { x: 0.516, y: 0.07, d: 0.55 },
+      argolla: { x: 0.526, y: 0.11, d: 0.55 },
     },
     {
       id: "Placa", texto: "Placa", imagen: "/productos/chapitas/rectangular.jpg", zona: { x: 266, y: 365, ancho: 180, alto: 200 },
