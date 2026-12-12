@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { IconCheck, IconPrinter, IconX } from './ui/Icons.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { fmtDate } from '../utils/format.js'
-import { ChipCobro, NotasPedido } from '../lib/cobro.jsx'
+import { NotasPedido } from '../lib/cobro.jsx'
 import { useArrastrarTildar } from '../lib/arrastrarTildar.js'
 
 // Los que retiran en persona: se eligen cuáles y salen todas las etiquetas juntas, una tras otra,
@@ -66,7 +66,6 @@ export default function Retiros({ lista: todas, onImprimir, armando, onCambio })
             <div className="rotulo-quien">
               <b>{quien(g)}</b>
               {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
-              <ChipCobro g={g} grande />
               {g.etiquetaRetiro && (
                 <span className="rotulo-impreso">
                   <IconCheck /> Impresa {fmtDate(g.etiquetaRetiro).slice(0, 5)}
