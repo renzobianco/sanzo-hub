@@ -32,7 +32,8 @@ export default function InsumosPackaging() {
     const p = state.products.find((x) => x.id === productId)
     if (!p) return
     const ahora = num(p.stock) + cantidad
-    updateProduct(p.id, { stock: ahora, initialStock: ahora }) // arranca un lote nuevo
+    // Arranca un lote nuevo; si había vendidas sin stock (negativo), el lote es lo que se compró.
+    updateProduct(p.id, { stock: ahora, initialStock: Math.max(0, num(p.stock)) + cantidad })
     addItem('stockLog', { productId: p.id, delta: cantidad, reason: 'Ingreso de mercadería', note: '', by: state.settings.currentUser })
     addItem('expenses', {
       date: todayISO(),

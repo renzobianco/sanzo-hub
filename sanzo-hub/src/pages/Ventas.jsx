@@ -1356,7 +1356,7 @@ function SaleForm({ sale, products, onClose, onSave }) {
 
         {overStock && (
           <div className="banner warn" style={{ marginTop: 16, marginBottom: 0 }}>
-            <IconAlert /> Estás vendiendo más unidades de las que hay en stock ({fmtNum(availableStock)}). Podés guardar igual (por ejemplo, para una preventa) y el stock queda en cero.
+            <IconAlert /> Estás vendiendo más unidades de las que hay en stock ({fmtNum(availableStock)}). Podés guardar igual (por ejemplo, mientras llega el reestock): el stock queda en negativo y se descuenta solo cuando cargues la mercadería nueva.
           </div>
         )}
         {err && <div className="form-error" style={{ marginTop: 14 }}>{err}</div>}
