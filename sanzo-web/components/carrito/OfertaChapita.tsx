@@ -715,7 +715,8 @@ function VistaChapita({
           fill
           sizes="(min-width: 640px) 40vw, 70vw"
           className="animate-fundido object-contain"
-          style={atras ? { transform: "scaleX(-1)" } : undefined}
+          // Atrás es más mate (sin el pulido de adelante): menos contraste y los reflejos apagados.
+          style={atras ? { transform: "scaleX(-1)", filter: "contrast(0.62) brightness(1.04) blur(0.4px)" } : undefined}
           priority
         />
         <div
