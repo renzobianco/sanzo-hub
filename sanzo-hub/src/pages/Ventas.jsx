@@ -14,10 +14,12 @@ import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
 import Rotulos, { cargarRotulo, abrirRotulos } from '../components/Rotulos.jsx'
 import SubirRotulos from '../components/SubirRotulos.jsx'
+import { ChipCobro } from '../lib/cobro.jsx'
 import Retiros from '../components/Retiros.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
 import AvisarEnvios, { cuantosSinAvisar } from '../components/AvisarEnvios.jsx'
+import { COMBOS, PREFIJO_COMBO, comboDe, piezasCombo, lineasCombo } from '../data/combos.js'
 
 const emptyForm = (products) => ({
   date: todayISO(),
@@ -35,7 +37,7 @@ const emptyForm = (products) => ({
   notes: '',
 })
 
-const FILTROS_VACIOS = { q: '', productId: '', channel: '', payment: '', entrega: '', from: '', to: '' }
+const FILTROS_VACIOS = { q: '', payment: '', entrega: '', from: '', to: '' }
 
 // Rango de fechas de cada atajo (desde, hasta) en formato AAAA-MM-DD.
 function rangoPeriodo(periodo) {
@@ -85,6 +87,21 @@ const horaDe = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-AR', { hour:
 // (misma regla que el conteo de ventas: un combo = 1, 1 por persona por día).
 const haceDiasFacil = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
 
+// Lo que llevó una venta cargada a mano: cada producto en su línea, y un combo como una sola ("1× Combo Sol").
+function itemsCargados(lineas, productName) {
+  const items = []
+  const combos = new Set()
+  for (const s of lineas) {
+    if (s.combo && s.compraId) {
+      if (combos.has(s.compraId)) continue
+      combos.add(s.compraId)
+      const piezas = lineas.filter((x) => x.compraId === s.compraId).map((x) => `${Number(x.qty) / (Number(s.comboCant) || 1) > 1 ? `${Number(x.qty) / (Number(s.comboCant) || 1)} ` : ''}${productName(x.productId)}`)
+      items.push({ cant: Number(s.comboCant) || 1, nombre: s.combo, opcion: piezas.join(' + '), personalizacion: '' })
+    } else items.push({ cant: Number(s.qty) || 1, nombre: productName(s.productId), opcion: '', personalizacion: '' })
+  }
+  return items
+}
+
 export function armarCompras(sales, webOrders, productName) {
   const pedidos = new Map(webOrders.map((o) => [o.id, o]))
   const map = new Map()
@@ -102,7 +119,7 @@ export function armarCompras(sales, webOrders, productName) {
       // Qué pidió: del pedido web tal cual lo eligió (un kit es una línea, no seis piezas); si no, las ventas cargadas.
       const items = pedido?.items?.length
         ? pedido.items.map((it) => ({ cant: Number(it.cantidad) || 1, nombre: it.nombre, opcion: it.opcion || '', personalizacion: it.personalizacion || '', vista: it.vista || '', ubicacion: it.ubicacion || [], imagenes: it.imagenes || (it.imagen ? [{ pieza: '', url: it.imagen }] : []) }))
-        : lineas.map((s) => ({ cant: Number(s.qty) || 1, nombre: productName(s.productId), opcion: '', personalizacion: '' }))
+        : itemsCargados(lineas, productName)
       let destino = null
       if (pedido) destino = destinoPedido(pedido)
       else {
@@ -224,8 +241,9 @@ export default function Ventas() {
   })
   const [periodo, setPeriodo] = useState(buscado ? 'todo' : '7d')
   // Lo mismo que muestra la lista de Rótulos: despachadas por correo que no se sacaron con la X (las impresas siguen hasta que las saques).
-  // Los que ya tienen su rótulo cargado no pasan por «3 Rótulos»: ahí quedan solo los que falta cargar o imprimir.
-  const enListaFacil = (g) => !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && (g.despachada ? (g.rotulo ? !g.rotuloImpreso : (g.despachadaEl || '') >= haceDiasFacil(14)) : !!g.rotuloPedido && !g.rotulo)
+  // «3 Rótulos» junta TODOS los rótulos cargados sin imprimir (de cualquier día, despachados o no), para
+  // poder imprimirlos juntos en un solo PDF cuando quieras, más los que falta subir.
+  const enListaFacil = (g) => !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && (g.rotulo ? !g.rotuloImpreso : g.despachada ? (g.despachadaEl || '') >= haceDiasFacil(14) : !!g.rotuloPedido)
   // Los que se tildaron para sacarles el rótulo.
   const [paraRotulo, setParaRotulo] = useState(() => new Set())
   const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'terminadas' | 'retiros' | 'listo' | 'seguimiento'
@@ -241,20 +259,19 @@ export default function Ventas() {
   // Fechas a mano (Más filtros) pisan el atajo.
   const [desde, hasta] = filters.from || filters.to ? [filters.from || null, filters.to || null] : rangoPeriodo(periodo)
 
-  const delPeriodo = useMemo(() => {
+  // Los filtros de arriba (producto, canal, pago, búsqueda) para una línea de venta, sin mirar la fecha.
+  const pasaFiltros = (s) => {
     const q = filters.q.trim().toLowerCase()
-    return sales.filter((s) => {
-      if (filters.productId && s.productId !== filters.productId) return false
-      if (filters.channel && s.channel !== filters.channel) return false
-      if (filters.payment && s.payment !== filters.payment) return false
-      if (!inRange(s.date, desde, hasta)) return false
-      if (q) {
-        const hay = `${s.clientName || ''} ${s.clientHandle || ''} ${s.notes || ''} ${s.nota || ''} ${s.destino || ''} ${productName(s.productId)} ${s.payment || ''}`.toLowerCase()
-        if (!hay.includes(q)) return false
-      }
-      return true
-    })
-  }, [sales, filters, products, desde, hasta])
+    if (filters.payment && s.payment !== filters.payment) return false
+    if (q) {
+      const hay = `${s.clientName || ''} ${s.clientHandle || ''} ${s.notes || ''} ${s.nota || ''} ${s.destino || ''} ${productName(s.productId)} ${s.payment || ''}`.toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  }
+  const hayFiltros = !!(filters.q.trim() || filters.payment || filters.entrega)
+
+  const delPeriodo = useMemo(() => sales.filter((s) => pasaFiltros(s) && inRange(s.date, desde, hasta)), [sales, filters, products, desde, hasta])
 
   const comprasPeriodo = useMemo(() => armarCompras(delPeriodo, webOrders || [], productName), [delPeriodo, webOrders, products])
   // Para los rótulos: todos los despachados, sin importar el período elegido.
@@ -303,12 +320,17 @@ export default function Ventas() {
       ? retiros
       : comprasPeriodo.filter((g) => (despacho === 'pendiente' ? enProceso(g) : despacho === 'terminadas' ? terminada(g) : despacho === 'listo' ? enListaFacil(g) : true))
   ).filter(coincideEntrega)
+  // Retiros, 3 Rótulos y 4 Avisar miran todas las compras (no el período), pero sí respetan los filtros de arriba: pago, búsqueda y entrega.
+  const todasFiltradas = hayFiltros ? todasCompras.filter((g) => g.lineas.some(pasaFiltros) && coincideEntrega(g)) : todasCompras
   const pendientes = comprasPeriodo.filter(enProceso)
   const terminadas = comprasPeriodo.filter(terminada)
   const llegaron = comprasPeriodo.filter((g) => g.despachada && llegó(g))
   const enCamino = comprasPeriodo.filter((g) => g.despachada && !g.destino?.retira && !llegó(g))
   // "Copiar en Fácil Uno": despachadas por correo que todavía están en la lista de rótulos (no se sacaron ni se imprimieron).
   const porCopiar = todasCompras.filter(enListaFacil)
+  // Paso 3 cuenta las dos cosas para imprimir: rótulos de envío y etiquetas de retiro que faltan.
+  const etiquetasFaltan = retiros.filter((g) => !g.etiquetaRetiro)
+  const paraPaso3 = porCopiar.length + etiquetasFaltan.length
   // Los que se mandan por correo (pedidos web, sin los que retiran en persona).
   const paraFacil = compras.filter((g) => !g.despachada && g.pedido && !g.destino?.retira && !g.destino?.ml)
   const [copiadoFacil, setCopiadoFacil] = useState(false)
@@ -329,6 +351,8 @@ export default function Ventas() {
   const listosSinImprimir = paraFacil.filter((g) => g.rotulo && !g.rotuloImpreso)
   // Sin nada tildado, el botón de imprimir toma todos los que ya están listos y no se imprimieron.
   const aImprimir = elegidas.length ? elegidas.filter((g) => g.rotulo) : listosSinImprimir
+  // Los ya impresos nunca entran solos: solo si los tildás a mano, y el botón avisa que se reimprimen.
+  const reimpresos = aImprimir.filter((g) => g.rotuloImpreso).length
   const sinRotulo = elegidas.filter((g) => !g.rotulo)
   const guardarEnPedido = (g, patch) => updateSale(g.lineas[0].id, patch)
   const alternarRotulo = (key) =>
@@ -409,7 +433,11 @@ export default function Ventas() {
   }
 
   const onSave = (data, id) => {
-    if (id) {
+    if (Array.isArray(data)) {
+      // Un combo: una venta por pieza, todas de la misma compra (cuenta como 1 venta).
+      for (const linea of data) addSale(linea)
+      notify(`${data[0].combo} registrado como 1 venta. Stock descontado de cada pieza.`)
+    } else if (id) {
       updateSale(id, data)
       notify('Venta actualizada')
     } else {
@@ -457,7 +485,7 @@ export default function Ventas() {
         <Stat label="Ventas" value={fmtNum(nCompras)} sub={nombrePeriodo} onClick={() => setDespacho('')} />
         <Stat paso={1} label="Pendientes" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Por hacer' : 'Todo hecho'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
         <Stat paso={2} label="En proceso" value={fmtNum(terminadas.length)} sub={terminadas.length ? 'Hechas, para Fácil Uno' : 'Ninguna esperando'} tone={terminadas.length ? 'warn' : ''} onClick={() => setDespacho('terminadas')} />
-        <Stat paso={3} label="Rótulos" value={fmtNum(porCopiar.length)} sub={porCopiar.length ? 'Para imprimir' : 'Nada pendiente'} tone={porCopiar.length ? 'warn' : ''} onClick={() => setDespacho('listo')} />
+        <Stat paso={3} label="Rótulos" value={fmtNum(paraPaso3)} sub={paraPaso3 ? [porCopiar.length && `${porCopiar.length} de envío`, etiquetasFaltan.length && `${etiquetasFaltan.length} de retiro`].filter(Boolean).join(' · ') : 'Nada pendiente'} tone={paraPaso3 ? 'warn' : ''} onClick={() => setDespacho('listo')} />
         <Stat paso={4} label="Avisar" value={fmtNum(sinAvisar)} sub={sinAvisar ? 'Sin avisar al cliente' : 'Todos avisados'} tone={sinAvisar ? 'warn' : 'pos'} onClick={() => setDespacho('seguimiento')} />
         <Stat paso={5} label="Llegaron bien" value={fmtNum(llegaron.length)} sub="Entregadas o retiradas" tone={llegaron.length ? 'pos' : ''} />
       </div>
@@ -471,7 +499,7 @@ export default function Ventas() {
               { value: 'pendiente', label: <Paso n={1}>Pendientes{pendientes.length ? ` (${pendientes.length})` : ''}</Paso> },
               { value: 'terminadas', label: <Paso n={2}>En proceso{terminadas.length ? ` (${terminadas.length})` : ''}</Paso> },
               { value: 'retiros', label: `Retiros${retiros.length ? ` (${retiros.length})` : ''}` },
-              { value: 'listo', label: <Paso n={3}>Rótulos{porCopiar.length ? ` (${porCopiar.length})` : ''}</Paso> },
+              { value: 'listo', label: <Paso n={3}>Rótulos{paraPaso3 ? ` (${paraPaso3})` : ''}</Paso> },
               { value: 'seguimiento', label: <Paso n={4}>Avisar{sinAvisar ? ` (${sinAvisar})` : ''}</Paso> },
               { value: '', label: 'Todas' },
             ]}
@@ -491,20 +519,7 @@ export default function Ventas() {
         </div>
         {masFiltros && (
           <div className="toolbar">
-            <select className="select" value={filters.productId} onChange={(e) => setFilters({ ...filters, productId: e.target.value })}>
-              <option value="">Todos los productos</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <select className="select" value={filters.channel} onChange={(e) => setFilters({ ...filters, channel: e.target.value })}>
-              <option value="">Todos los canales</option>
-              {CHANNELS.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
+            {/* Solo pago y entrega: producto y canal se sacaron para que sea más simple (Santino, 2026-12-12). */}
             <select className="select" value={filters.payment} onChange={(e) => setFilters({ ...filters, payment: e.target.value })}>
               <option value="">Todos los medios de pago</option>
               {PAYMENT_METHODS.map((c) => (
@@ -558,7 +573,17 @@ export default function Ventas() {
           <div className="banner ventas-banner">
             <IconPrinter />
             <span style={{ flex: 1 }}>
-              <b>Rótulos:</b> {fmtNum(paraFacil.filter((g) => g.rotulo).length)} de {fmtNum(paraFacil.length)} ya están hechos. Subí los PDF de Fácil Uno, todos juntos, y te muestro de quién es cada uno.
+              <b>📦 Rótulos de envío:</b> {fmtNum(paraFacil.filter((g) => g.rotulo).length)} de {fmtNum(paraFacil.length)} ya están hechos. Subí los PDF de Fácil Uno, todos juntos, y te muestro de quién es cada uno.
+              {(porCopiar.some((g) => g.rotulo) || etiquetasFaltan.length > 0) && (
+                <>
+                  {' '}
+                  Para imprimir juntos los rótulos que fuiste cargando (y, aparte, las etiquetas de retiro), andá a{' '}
+                  <button type="button" className="venta-rotulo-link" onClick={() => setDespacho('listo')}>
+                    3 Rótulos
+                  </button>
+                  .
+                </>
+              )}
             </span>
             <SubirRotulos compras={paraAsignar} onCambio={guardarEnPedido} onListo={(keys) => setParaRotulo(new Set(keys))} />
             {sinRotulo.length > 0 && (
@@ -569,6 +594,7 @@ export default function Ventas() {
             {aImprimir.length > 0 && (
               <button className="btn btn-primary btn-sm" onClick={imprimirElegidos}>
                 <IconPrinter /> Imprimir {aImprimir.length === 1 ? '1 rótulo' : `${aImprimir.length} rótulos`}
+                {reimpresos > 0 && ` (${reimpresos === 1 ? '1 ya impreso, se reimprime' : `${reimpresos} ya impresos, se reimprimen`})`}
               </button>
             )}
           </div>
@@ -576,16 +602,18 @@ export default function Ventas() {
 
         {copiadoFacil && <PasosFacil />}
 
-        {despacho === 'retiros' && <Retiros lista={retiros} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} />}
+        {despacho === 'retiros' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} />}
         {despacho === 'listo' && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
             <SubirRotulos compras={paraAsignar} onCambio={guardarEnPedido} />
           </div>
         )}
-        {despacho === 'listo' && <Rotulos compras={todasCompras} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
+        {despacho === 'listo' && <Rotulos compras={todasFiltradas} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
+        {/* Abajo, aparte y en otro PDF: las etiquetas de retiro (nuestras, para las bolsas). Nunca se mezclan con los rótulos del Correo. */}
+        {despacho === 'listo' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} />}
         {despacho === 'seguimiento' && (
           <AvisarEnvios
-            compras={todasCompras}
+            compras={todasFiltradas}
             onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)}
             onEntregado={(g) => g.lineas.forEach((s) => updateSale(s.id, { status: 'Entregado', entregadoAt: todayISO() }))}
           />
@@ -759,11 +787,20 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
   return (
     <div className={`venta ${g.despachada ? 'listo' : ''}`}>
       <div className="venta-quien">
+        {/* Los que retiran no llevan rótulo del Correo: llevan nuestra etiqueta de retiro (otra cosa, otro PDF). */}
+        {onEtiqueta && (
+          <div className="venta-rotulo-fila">
+            <button type="button" className={`venta-rotulo etiqueta ${g.etiquetaRetiro ? 'impreso' : ''}`} onClick={onEtiqueta} title={g.etiquetaRetiro ? 'Ya se imprimió. Tocá para imprimirla de nuevo.' : 'Imprimir la etiqueta para la bolsa'}>
+              {g.etiquetaRetiro ? `🛍 Etiqueta de retiro impresa el ${fmtDate(g.etiquetaRetiro).slice(0, 5)}` : '🛍 Etiqueta de retiro: sin imprimir'}
+            </button>
+          </div>
+        )}
         {rotulo && (
           <div className="venta-rotulo-fila">
-            <label className={`venta-rotulo ${g.rotulo ? 'hecho' : ''} ${rotulo.elegido ? 'on' : ''}`}>
+            {/* Ya impreso: cartel verde bien visible, para no volver a imprimirlo por error. */}
+            <label className={`venta-rotulo ${g.rotulo ? 'hecho' : ''} ${g.rotulo && g.rotuloImpreso ? 'impreso' : ''} ${rotulo.elegido ? 'on' : ''}`} title={g.rotuloImpreso ? 'Ya se imprimió. Si lo tildás, se vuelve a imprimir.' : undefined}>
               <input type="checkbox" className="rotulo-check" checked={rotulo.elegido} onChange={rotulo.alternar} />
-              {g.rotulo ? (g.rotuloImpreso ? 'Rótulo impreso ✓' : 'Rótulo listo ✓') : g.rotuloPedido ? 'Falta subir el PDF' : 'Sin rótulo'}
+              {g.rotulo ? (g.rotuloImpreso ? `🖨 Rótulo de envío impreso el ${fmtDate(g.rotuloImpreso).slice(0, 5)} · envío hecho` : '📦 Rótulo de envío listo ✓') : g.rotuloPedido ? '📦 Rótulo de envío: falta subir el PDF' : '📦 Sin rótulo de envío'}
             </label>
             {g.rotulo ? (
               <button type="button" className="venta-rotulo-link" onClick={rotulo.ver}>
@@ -860,9 +897,9 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
 
       <div className="venta-total">
         <div className="strong">{fmtARS(g.total)}</div>
-        {g.pago === 'Efectivo' && g.destino?.retira ? (
-          <div className="pago-tag efectivo" title="Todavía no cobraste: cobrale en efectivo cuando lo retire">
-            💵 Cobrar efectivo
+        {g.destino?.retira ? (
+          <div style={{ marginTop: 3 }}>
+            <ChipCobro g={g} />
           </div>
         ) : (
           <div className="cell-sub">{g.pago}</div>
@@ -1179,13 +1216,18 @@ function SaleForm({ sale, products, onClose, onSave }) {
   const [err, setErr] = useState('')
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
   const product = products.find((p) => p.id === f.productId)
+  const combo = comboDe(f.productId)
 
   const onProduct = (id) => {
     const p = products.find((x) => x.id === id)
-    setF((x) => ({ ...x, productId: id, unitPrice: !sale && p?.priceARS ? p.priceARS : x.unitPrice }))
+    const c = comboDe(id)
+    setF((x) => ({ ...x, productId: id, unitPrice: !sale && (c?.precio || p?.priceARS) ? c?.precio || p.priceARS : x.unitPrice }))
   }
 
-  const availableStock = (Number(product?.stock) || 0) + (sale && sale.productId === f.productId ? Number(sale.qty) || 0 : 0)
+  // Un combo alcanza para tantos como permita la pieza que menos queda.
+  const stockDe = (id) => Number(products.find((p) => p.id === id)?.stock) || 0
+  const stockCombo = (c) => Math.min(...piezasCombo(c).map((x) => Math.floor(stockDe(x.productId) / x.porCombo)))
+  const availableStock = combo ? stockCombo(combo) : (Number(product?.stock) || 0) + (sale && sale.productId === f.productId ? Number(sale.qty) || 0 : 0)
   const overStock = Number(f.qty) > availableStock
   const total = (Number(f.qty) || 0) * (Number(f.unitPrice) || 0) + (Number(f.shipping) || 0)
 
@@ -1211,6 +1253,11 @@ function SaleForm({ sale, products, onClose, onSave }) {
       origen: f.origen || '',
       notes: f.notes.trim(),
     }
+    if (combo) {
+      const compraId = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+      const { productId: _p, qty: _q, unitPrice: _u, ...base } = data
+      return onSave(lineasCombo(combo, { cant: data.qty, precio: data.unitPrice, products, compraId, base }))
+    }
     onSave(data, sale?.id)
   }
 
@@ -1223,17 +1270,29 @@ function SaleForm({ sale, products, onClose, onSave }) {
           </Field>
           <Field label="Producto">
             <select className="select" value={f.productId} onChange={(e) => onProduct(e.target.value)}>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} · stock {fmtNum(p.stock)}
-                </option>
-              ))}
+              <optgroup label="Productos">
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · stock {fmtNum(p.stock)}
+                  </option>
+                ))}
+              </optgroup>
+              {/* Combos solo al cargar una venta nueva: después cada pieza se edita por separado. */}
+              {!sale && (
+                <optgroup label="Combos (cuentan como 1 venta)">
+                  {COMBOS.map((c) => (
+                    <option key={c.id} value={PREFIJO_COMBO + c.id}>
+                      {c.nombre} · alcanza para {fmtNum(Math.max(0, stockCombo(c)))}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </Field>
-          <Field label="Cantidad" hint={product ? `Disponible: ${fmtNum(availableStock)}` : ''}>
+          <Field label="Cantidad" hint={product || combo ? `Disponible: ${fmtNum(Math.max(0, availableStock))}` : ''}>
             <input className={`input ${overStock ? 'error' : ''}`} type="number" min="1" step="1" value={f.qty} onChange={(e) => set('qty', e.target.value)} />
           </Field>
-          <Field label="Precio unitario (ARS)">
+          <Field label={combo ? 'Precio del combo (ARS)' : 'Precio unitario (ARS)'} hint={combo ? `Se reparte entre ${combo.incluye.length === 2 ? 'las 2 piezas' : `las ${combo.incluye.length} piezas`}` : ''}>
             <MoneyInput value={f.unitPrice} onChange={(e) => set('unitPrice', e.target.value)} placeholder="0,00" />
           </Field>
           <Field label="Canal de venta">

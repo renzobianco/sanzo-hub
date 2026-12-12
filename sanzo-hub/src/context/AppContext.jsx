@@ -520,7 +520,10 @@ export function AppProvider({ children }) {
       const next = { ...prev, ...patch, updatedAt: new Date().toISOString() }
       // Devuelve lo de antes y descuenta lo nuevo (si es un kit, pieza por pieza).
       const stockOps = mergeStockOps([...stockTargets(prev.productId, Number(prev.qty) || 0), ...stockTargets(next.productId, -(Number(next.qty) || 0))])
-      setState((s) => ({ ...s, products: applyStockLocal(s.products, stockOps), sales: s.sales.map((x) => (x.id === id ? next : x)) }))
+      // Queda anotado ya mismo (sin esperar al próximo render): si llegan dos cambios seguidos a la misma
+      // venta (ej. subir el rótulo y marcarla despachada), el segundo no pisa al primero.
+      stateRef.current = { ...stateRef.current, sales: stateRef.current.sales.map((x) => (x.id === id ? next : x)) }
+      setState((s) => ({ ...s, products: applyStockLocal(s.products, stockOps), sales: s.sales.map((x) => (x.id === id ? { ...x, ...patch, updatedAt: next.updatedAt } : x)) }))
       ;(async () => {
         const { error } = await supabase.from(TABLES.sales).update({ payload: next, updated_at: next.updatedAt }).eq('id', id)
         if (error) notify('No se pudo actualizar la venta: ' + error.message, 'error')

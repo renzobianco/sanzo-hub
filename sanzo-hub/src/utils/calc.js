@@ -23,6 +23,8 @@ export function purchaseKey(s) {
   const c = clientKey(s.clientName, s.clientHandle)
   if (c) return `${c}|${s.date}`
   if (s.webOrderId) return `o:${s.webOrderId}`
+  // Combo cargado a mano sin cliente: sus piezas son una sola compra.
+  if (s.compraId) return `k:${s.compraId}`
   return `s:${s.id}`
 }
 

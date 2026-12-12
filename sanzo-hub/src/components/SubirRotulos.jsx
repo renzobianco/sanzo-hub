@@ -1,6 +1,6 @@
 // Subir de una vez los PDF de Fácil Uno (se bajan de a uno y sin el nombre del cliente). El búnker lee cada
 // uno, propone de quién es y NO guarda nada hasta que se confirma: un rótulo mal puesto es un envío mal hecho.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { Modal } from './ui/Primitives.jsx'
 import { IconUpload } from './ui/Icons.jsx'
@@ -14,7 +14,10 @@ export default function SubirRotulos({ compras, onCambio, onListo }) {
   const [leidos, setLeidos] = useState(null) // [{ file, archivo, g, seguro, motivo, para }]
   const [ocupado, setOcupado] = useState('')
 
-  const elegir = async (files) => {
+  const elegir = async (todos) => {
+    const files = todos.filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name))
+    const otros = todos.length - files.length
+    if (otros) notify(otros === 1 ? `Ignoré 1 archivo que no es PDF (${todos.find((f) => !files.includes(f)).name}).` : `Ignoré ${otros} archivos que no son PDF.`, 'error')
     if (!files.length) return
     setOcupado('Leyendo…')
     try {
@@ -27,6 +30,48 @@ export default function SubirRotulos({ compras, onCambio, onListo }) {
     setOcupado('')
   }
 
+  // Arrastrar los PDF desde el explorador de Windows a cualquier parte de la pantalla, en vez de elegirlos.
+  const [arrastrando, setArrastrando] = useState(false)
+  const elegirRef = useRef(elegir)
+  elegirRef.current = elegir
+  const libre = !leidos && !ocupado
+  useEffect(() => {
+    if (!libre) return
+    let dentro = 0
+    const conArchivos = (e) => [...(e.dataTransfer?.types || [])].includes('Files')
+    const entra = (e) => {
+      if (!conArchivos(e)) return
+      dentro++
+      setArrastrando(true)
+    }
+    const sale = (e) => {
+      if (!conArchivos(e)) return
+      dentro = Math.max(0, dentro - 1)
+      if (!dentro) setArrastrando(false)
+    }
+    const encima = (e) => {
+      if (conArchivos(e)) e.preventDefault() // si no, el navegador abre el PDF en vez de soltarlo acá
+    }
+    const suelta = (e) => {
+      if (!conArchivos(e)) return
+      e.preventDefault()
+      dentro = 0
+      setArrastrando(false)
+      elegirRef.current([...e.dataTransfer.files])
+    }
+    window.addEventListener('dragenter', entra)
+    window.addEventListener('dragleave', sale)
+    window.addEventListener('dragover', encima)
+    window.addEventListener('drop', suelta)
+    return () => {
+      window.removeEventListener('dragenter', entra)
+      window.removeEventListener('dragleave', sale)
+      window.removeEventListener('dragover', encima)
+      window.removeEventListener('drop', suelta)
+      setArrastrando(false)
+    }
+  }, [libre])
+
   const asignados = (leidos || []).filter((r) => r.para)
   const repetidos = new Set(asignados.map((r) => r.para).filter((k, i, a) => a.indexOf(k) !== i))
 
@@ -34,13 +79,20 @@ export default function SubirRotulos({ compras, onCambio, onListo }) {
     setOcupado('Guardando…')
     const listos = []
     const fallaron = []
+    const sinCodigo = []
     for (const r of asignados) {
       const g = compras.find((x) => x.key === r.para)
-      if (g && (await cargarRotulo(g, r.file, onCambio, () => {}))) listos.push(g.key)
-      else fallaron.push(r.archivo)
+      // Ya se confirmó en esta ventana de quién es cada PDF: el código se guarda aunque el nombre no coincida.
+      const res = g ? await cargarRotulo(g, r.file, onCambio, () => {}, { confirmado: true }) : { ok: false }
+      if (!res.ok) fallaron.push(r.archivo)
+      else {
+        listos.push(g.key)
+        if (!res.codigo) sinCodigo.push(g.nombre || r.archivo)
+      }
     }
     if (fallaron.length) notify(`No se pudieron subir: ${fallaron.join(', ')}`, 'error')
-    else notify(listos.length === 1 ? 'Rótulo cargado' : `${listos.length} rótulos cargados`)
+    else if (sinCodigo.length) notify(`Cargados, pero no pude leer el código de seguimiento de ${sinCodigo.join(', ')}: cargalo a mano en 4 Avisar.`, 'error')
+    else notify(listos.length === 1 ? 'Rótulo cargado, con su seguimiento' : `${listos.length} rótulos cargados, cada uno con su seguimiento`)
     onListo?.(listos)
     setLeidos(null)
     setOcupado('')
@@ -50,7 +102,16 @@ export default function SubirRotulos({ compras, onCambio, onListo }) {
 
   return (
     <>
-      <label className="btn btn-sm" title="Podés elegir varios PDF a la vez">
+      {arrastrando && (
+        <div className="soltar-pdfs" aria-hidden="true">
+          <div>
+            <IconUpload />
+            <b>Soltá acá los PDF de Fácil Uno</b>
+            <span>Uno o varios. Antes de guardar te muestro de quién es cada uno.</span>
+          </div>
+        </div>
+      )}
+      <label className="btn btn-sm" title="Podés elegir varios PDF a la vez, o arrastrarlos desde la carpeta y soltarlos en la pantalla">
         <IconUpload /> {ocupado || 'Subir PDF de Fácil Uno'}
         <input
           type="file"

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { IconCheck, IconUpload, IconX, IconEye } from './ui/Icons.jsx'
 import { fmtDate, todayISO } from '../utils/format.js'
+import { useArrastrarTildar } from '../lib/arrastrarTildar.js'
 import { listarRotulos, subirRotulo, bajarRotulo, borrarRotulos, unirPdfs, leerSeguimiento, PENDIENTES } from '../lib/rotulos.js'
 
 // El PDF para imprimir es siempre el rótulo tal cual viene de Fácil Uno (solo se le saca la hoja de resumen).
@@ -15,21 +16,36 @@ const quien = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
 
 const queLleva = (g) => g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : ''}${it.nombre}${it.opcion ? ` ${it.opcion}` : ''}`).join(' · ')
 
-/** Sube el PDF del rótulo de un pedido y lo deja anotado en la venta. Devuelve true si quedó cargado. */
-export async function cargarRotulo(g, file, onCambio, notify) {
+/**
+ * Sube el PDF del rótulo de un pedido y lo deja anotado en la venta, con su código de seguimiento y su link
+ * de Fácil Uno. Devuelve true si quedó cargado. `confirmado`: la persona ya revisó que el PDF es de este
+ * pedido (al subir varios juntos), así que no se marca como "de otra persona" aunque el nombre no coincida.
+ * El código se guarda SIEMPRE que se pueda leer: si no, el pedido llega a Avisar sin link ni mail.
+ */
+export async function cargarRotulo(g, file, onCambio, notify, { confirmado = false } = {}) {
   try {
     const etiqueta = [quien(g), g.pedido?.numero].filter(Boolean).join(' ')
-    const [path, { codigo, facil, coincide }] = await Promise.all([subirRotulo(file, etiqueta), leerSeguimiento(file, g.nombre)])
+    const [path, { codigo, facil, coincide }] = await Promise.all([subirRotulo(file, etiqueta), leerSeguimiento(file, g.nombre, { confiar: true })])
     if (g.rotulo) borrarRotulos([g.rotulo]).catch(() => {})
+    const deOtro = !coincide && !confirmado
     // El código de seguimiento sale del rótulo: queda cargado en el pedido para avisarle al cliente.
     const nuevoCodigo = codigo && codigo !== g.seguimiento
-    onCambio(g, { rotulo: path, rotuloImpreso: '', rotuloOculto: false, rotuloPedido: g.rotuloPedido || todayISO(), rotuloDeOtro: !coincide, ...(nuevoCodigo ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}), ...(facil ? { seguimientoFacil: facil } : {}) })
-    if (!coincide) notify(`Ojo: ese PDF no parece ser el rótulo de ${quien(g)} (no aparece su nombre). Fijate si subiste el de otra persona.`, 'error')
-    else notify(codigo ? `Rótulo de ${quien(g)} cargado, con su seguimiento ${codigo}` : `Rótulo de ${quien(g)} cargado`)
-    return true
+    onCambio(g, {
+      rotulo: path,
+      rotuloImpreso: '',
+      rotuloOculto: false,
+      rotuloPedido: g.rotuloPedido || todayISO(),
+      rotuloDeOtro: deOtro,
+      ...(nuevoCodigo ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}),
+      ...(facil ? { seguimientoFacil: facil } : {}),
+    })
+    if (deOtro) notify(`Ojo: ese PDF no parece ser el rótulo de ${quien(g)} (no aparece su nombre). Fijate si subiste el de otra persona; en Avisar podés confirmar que es de ${quien(g)}.`, 'error')
+    else if (!codigo) notify(`Rótulo de ${quien(g)} cargado, pero no pude leer su código de seguimiento: cargalo a mano en 4 Avisar.`, 'error')
+    else notify(`Rótulo de ${quien(g)} cargado, con su seguimiento ${codigo}`)
+    return { ok: true, codigo }
   } catch (e) {
     notify('No se pudo subir el rótulo: ' + e.message, 'error')
-    return false
+    return { ok: false }
   }
 }
 
@@ -83,27 +99,33 @@ export default function Rotulos({ compras, onCambio }) {
       !g.destino?.retira &&
       !g.destino?.ml &&
       !g.rotuloOculto &&
-      // Despachados recientes, y los que se pidieron por adelantado.
-      (g.despachada ? (g.rotulo ? !g.rotuloImpreso : (g.despachadaEl || '') >= haceDias(DIAS_PARA_ATRAS)) : !!g.rotuloPedido && !g.rotulo),
+      // Todo rótulo cargado y sin imprimir (de cualquier día, despachado o no), los despachados recientes
+      // a los que les falta el PDF y los que se pidieron por adelantado. Misma regla que enListaFacil de Ventas.
+      (g.rotulo ? !g.rotuloImpreso : g.despachada ? (g.despachadaEl || '') >= haceDias(DIAS_PARA_ATRAS) : !!g.rotuloPedido),
   )
   const conPdf = lista.filter((g) => g.rotulo)
   const faltan = lista.length - conPdf.length
   const marcados = elegidos ?? new Set(conPdf.filter((g) => !g.rotuloImpreso).map((g) => g.key))
   const aImprimir = conPdf.filter((g) => marcados.has(g.key))
 
-  const alternar = (g) => {
-    const s = new Set(marcados)
-    if (s.has(g.key)) s.delete(g.key)
-    else s.add(g.key)
-    setElegidos(s)
-  }
+  // Tildar varios arrastrando el mouse por las filas.
+  const { fila, casilla } = useArrastrarTildar(
+    (key) => marcados.has(key),
+    (key, si) =>
+      setElegidos((prev) => {
+        const s = new Set(prev ?? marcados)
+        if (si) s.add(key)
+        else s.delete(key)
+        return s
+      }),
+  )
   const todos = aImprimir.length === conPdf.length && conPdf.length > 0
   const alternarTodos = () => setElegidos(new Set(todos ? [] : conPdf.map((g) => g.key)))
 
   const subir = async (g, file) => {
     if (!file) return
     setOcupado(g.key)
-    const ok = await cargarRotulo(g, file, onCambio, notify)
+    const { ok } = await cargarRotulo(g, file, onCambio, notify)
     if (ok && elegidos) setElegidos(new Set([...elegidos, g.key]))
     setOcupado('')
   }
@@ -122,9 +144,9 @@ export default function Rotulos({ compras, onCambio }) {
 
   if (estado === 'sin-bucket') {
     return (
-      <div className="rotulos">
+      <div className="rotulos rotulos-envio">
         <div className="rotulos-cabeza">
-          <b>Rótulos</b>
+          <b>📦 Rótulos de envío · Correo (Fácil Uno)</b>
           <span className="muted small">No se pudo conectar con el almacenamiento de archivos. Recargá la página; si sigue, avisá.</span>
         </div>
       </div>
@@ -134,16 +156,16 @@ export default function Rotulos({ compras, onCambio }) {
   if (!lista.length) return null
 
   return (
-    <div className="rotulos">
+    <div className="rotulos rotulos-envio">
       <div className="rotulos-cabeza">
         {conPdf.length > 0 && (
           <input type="checkbox" className="rotulo-check" checked={todos} onChange={alternarTodos} title={todos ? 'No elegir ninguno' : 'Elegir todos'} />
         )}
         <div style={{ flex: 1 }}>
-          <b>Rótulos</b>{' '}
+          <b>📦 Rótulos de envío · Correo (Fácil Uno)</b>{' '}
           <span className="muted small">
-            {faltan ? `Subí el PDF de Fácil Uno de cada pedido (faltan ${faltan}). ` : ''}
-            Elegí cuáles imprimir; la X saca un pedido de la lista.
+            Acá están todos los rótulos que cargaste y falta imprimir, de cualquier día. Tildá los que quieras (o todos con la casilla de arriba) y salen en un solo PDF.
+            {faltan ? ` A ${faltan === 1 ? '1 pedido le falta' : `${faltan} pedidos les falta`} subir el PDF.` : ''} La X saca un pedido de la lista.
           </span>
         </div>
         <button className="btn btn-primary btn-sm" disabled={!!ocupado || !aImprimir.length} onClick={() => abrir(aImprimir, { marcar: true })}>
@@ -153,13 +175,13 @@ export default function Rotulos({ compras, onCambio }) {
 
       <div className="rotulos-lista">
         {lista.map((g) => (
-          <div key={g.key} className={`rotulo ${g.rotuloImpreso ? 'impreso' : ''}`}>
+          <div key={g.key} className={`rotulo ${g.rotuloImpreso ? 'impreso' : ''}`} {...fila(g.key, { deshabilitada: !g.rotulo })}>
             <input
               type="checkbox"
               className="rotulo-check"
               checked={marcados.has(g.key) && !!g.rotulo}
               disabled={!g.rotulo}
-              onChange={() => alternar(g)}
+              {...casilla(g.key)}
               title={g.rotulo ? 'Imprimir este' : 'Primero subí su PDF'}
             />
             <div className="rotulo-quien">
