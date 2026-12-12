@@ -501,7 +501,6 @@ export default function Ventas() {
             options={[
               { value: 'pendiente', label: <Paso n={1}>Pendientes{pendientes.length ? ` (${pendientes.length})` : ''}</Paso> },
               { value: 'terminadas', label: <Paso n={2}>En proceso{terminadas.length ? ` (${terminadas.length})` : ''}</Paso> },
-              { value: 'retiros', label: `Retiros${retiros.length ? ` (${retiros.length})` : ''}` },
               { value: 'listo', label: <Paso n={3}>Rótulos{paraPaso3 ? ` (${paraPaso3})` : ''}</Paso> },
               { value: 'seguimiento', label: <Paso n={4}>Avisar{sinAvisar ? ` (${sinAvisar})` : ''}</Paso> },
               { value: '', label: 'Todas' },
