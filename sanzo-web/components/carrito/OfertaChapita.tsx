@@ -592,7 +592,10 @@ function VistaChapita({
   const mayusculas = letrasChapita.find((f) => f.id === letra)?.mayusculas;
   const { ancho, alto } = t.recorte;
   const z = atras ? { ...t.zonaRecorte, x: 1 - t.zonaRecorte.x } : t.zonaRecorte;
-  const arg = atras ? { ...t.argolla, x: 1 - t.argolla.x } : t.argolla;
+  // Las fotos nuevas ya traen la argolla puesta; la dibujada solo va si la forma no la trae.
+  const arg = t.argolla && (atras ? { ...t.argolla, x: 1 - t.argolla.x } : t.argolla);
+  // Atrás con foto propia (acero satinado); si no, la de adelante espejada y más mate.
+  const fotoAtras = atras ? t.recorteAtras : undefined;
   const n = nombre.trim().replace(/\s+/g, " ");
   const tel = telefono.trim().replace(/\s+/g, " ");
   // Con imagen, en la vista va un círculo con "Tu imagen" del tamaño que tendría (la imagen no se procesa acá).
@@ -609,7 +612,8 @@ function VistaChapita({
   // En las chapitas anchas (huesito) la imagen va a la izquierda y el texto a la derecha, así nada queda diminuto.
   // El corazón tiene poco lugar: un poco más grande todo.
   const conTexto = foto && hayTexto;
-  const alLado = conTexto && ancho > alto;
+  // Lado a lado cuando la zona del grabado es bien apaisada (el huesito).
+  const alLado = conTexto && z.ancho * ancho > 1.6 * z.alto * alto;
   const extra = t.id === "Corazón" ? 1.12 : 1;
   const altoFoto = !foto ? 0 : !hayTexto ? zAlto * 0.95 : alLado ? Math.min(zAlto * 0.9, z.ancho * 0.38) : zAlto * 0.58 * extra;
   const anchoFoto = foto ? Math.min(z.ancho * (alLado ? 0.45 : 0.95), altoFoto * (alLado ? 1 : 1.05)) : 0;
@@ -637,7 +641,7 @@ function VistaChapita({
   }
   const cqw = (parte: number) => `${parte * 100}cqw`;
   // La argolla sobresale arriba de la foto: se suma ese lugar al alto de la vista.
-  const sobra = Math.max(0, arg.d - (arg.y * alto) / ancho); // en partes del ancho
+  const sobra = arg ? Math.max(0, arg.d - (arg.y * alto) / ancho) : 0; // en partes del ancho
   const altoTotal = alto / ancho + sobra;
 
   const lineaN = lineaNombre && (
@@ -667,22 +671,24 @@ function VistaChapita({
       aria-live="polite"
     >
       {/* La argolla va entera detrás de la chapita: nada de la argolla por encima (Santino, 2026-12-12). */}
-      <div
-        className="absolute"
-        style={{ left: `${(arg.x - arg.d / 2) * 100}%`, top: 0, width: `${arg.d * 100}%`, aspectRatio: "1" }}
-      >
-        <Argolla />
-      </div>
+      {arg && (
+        <div
+          className="absolute"
+          style={{ left: `${(arg.x - arg.d / 2) * 100}%`, top: 0, width: `${arg.d * 100}%`, aspectRatio: "1" }}
+        >
+          <Argolla />
+        </div>
+      )}
       <div className="absolute inset-x-0 bottom-0 [container-type:inline-size]" style={{ aspectRatio: `${ancho} / ${alto}` }}>
         <Image
-          key={t.id}
-          src={t.recorte.src}
+          key={`${t.id}-${atras ? "atras" : "frente"}`}
+          src={fotoAtras ?? t.recorte.src}
           alt={`Chapita ${t.texto}${atras ? ", parte de atrás" : ""}`}
           fill
           sizes="(min-width: 640px) 40vw, 70vw"
           className="object-contain"
           // Atrás es más mate (sin el pulido de adelante): menos contraste y los reflejos apagados.
-          style={atras ? { transform: "scaleX(-1)", filter: "contrast(0.7) brightness(1.03)" } : undefined}
+          style={atras && !fotoAtras ? { transform: "scaleX(-1)", filter: "contrast(0.7) brightness(1.03)" } : undefined}
           priority
         />
         <div

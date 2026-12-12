@@ -1072,26 +1072,26 @@ export const ofertaChapita = {
     {
       id: "Huesito", texto: "Huesito", imagen: "/productos/chapitas/huesito.jpg", zona: { x: 300, y: 380, ancho: 250, alto: 120 },
       linea: "/productos/chapitas/linea/huesito.jpg",
-      recorte: { src: "/productos/chapitas/recortes/huesito.webp", ancho: 750, alto: 566 }, zonaRecorte: { x: 0.505, y: 0.575, ancho: 0.62, alto: 0.34 },
-      argolla: { x: 0.508, y: 0.13, d: 0.35 },
+      recorte: { src: "/productos/chapitas/recortes/huesito-frente.webp", ancho: 800, alto: 805 }, recorteAtras: "/productos/chapitas/recortes/huesito-atras.webp",
+      zonaRecorte: { x: 0.505, y: 0.681, ancho: 0.62, alto: 0.255 },
     },
     {
       id: "Corazón", texto: "Corazón", imagen: "/productos/chapitas/corazon.jpg", zona: { x: 278, y: 350, ancho: 185, alto: 120 },
       linea: "/productos/chapitas/linea/corazon.jpg",
-      recorte: { src: "/productos/chapitas/recortes/corazon.webp", ancho: 512, alto: 684 }, zonaRecorte: { x: 0.5, y: 0.56, ancho: 0.62, alto: 0.32 },
-      argolla: { x: 0.479, y: 0.115, d: 0.52 },
+      recorte: { src: "/productos/chapitas/recortes/corazon-frente.webp", ancho: 595, alto: 1008 }, recorteAtras: "/productos/chapitas/recortes/corazon-atras.webp",
+      zonaRecorte: { x: 0.5, y: 0.655, ancho: 0.62, alto: 0.251 },
     },
     {
       id: "Circular", texto: "Circular", imagen: "/productos/chapitas/circular.jpg", zona: { x: 256, y: 390, ancho: 185, alto: 140 },
       linea: "/productos/chapitas/linea/circular.jpg",
-      recorte: { src: "/productos/chapitas/recortes/circular.webp", ancho: 481, alto: 716 }, zonaRecorte: { x: 0.5, y: 0.665, ancho: 0.68, alto: 0.4 },
-      argolla: { x: 0.524, y: 0.11, d: 0.55 },
+      recorte: { src: "/productos/chapitas/recortes/circular-frente.webp", ancho: 541, alto: 1009 }, recorteAtras: "/productos/chapitas/recortes/circular-atras.webp",
+      zonaRecorte: { x: 0.5, y: 0.734, ancho: 0.68, alto: 0.318 },
     },
     {
       id: "Placa", texto: "Placa", imagen: "/productos/chapitas/rectangular.jpg", zona: { x: 266, y: 365, ancho: 180, alto: 200 },
       linea: "/productos/chapitas/linea/placa.jpg",
-      recorte: { src: "/productos/chapitas/recortes/placa.webp", ancho: 448, alto: 900 }, zonaRecorte: { x: 0.5, y: 0.58, ancho: 0.74, alto: 0.62 },
-      argolla: { x: 0.516, y: 0.1, d: 0.59 },
+      recorte: { src: "/productos/chapitas/recortes/placa-frente.webp", ancho: 422, alto: 1012 }, recorteAtras: "/productos/chapitas/recortes/placa-atras.webp",
+      zonaRecorte: { x: 0.5, y: 0.648, ancho: 0.74, alto: 0.52 },
     },
   ] as {
     id: string;
@@ -1102,7 +1102,9 @@ export const ofertaChapita = {
     recorte: { src: string; ancho: number; alto: number };
     zonaRecorte: { x: number; y: number; ancho: number; alto: number };
     /** La argolla doble que pasa por el pasador: centro del pasador (x) y dónde la cruza (y), en partes del ancho/alto; d = diámetro en partes del ancho. */
-    argolla: { x: number; y: number; d: number };
+    argolla?: { x: number; y: number; d: number };
+    /** Foto de la parte de atrás (con la argolla ya puesta, como la de adelante). Sin ella, atrás es la de adelante espejada. */
+    recorteAtras?: string;
   }[],
 };
 
