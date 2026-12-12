@@ -1,11 +1,12 @@
 import { Palabras } from "./Palabras";
 import { Reveal } from "./Reveal";
+import { CarruselAuto } from "./CarruselAuto";
 import { resenasGoogle } from "@/data/products";
 import { traerResenasGoogle } from "@/lib/resenasGoogle";
 
 /**
  * Reseñas reales de la ficha de Google Maps: promedio, cantidad y las últimas reseñas
- * (cada tarjeta abre esa reseña en Google). Se actualiza sola (ver lib/resenasGoogle.ts).
+ * (cada tarjeta abre esa reseña en Google), que van pasando solas. Se actualiza sola (ver lib/resenasGoogle.ts).
  */
 export async function SeccionResenasGoogle() {
   const datos = await traerResenasGoogle();
@@ -33,7 +34,7 @@ export async function SeccionResenasGoogle() {
         </a>
       </Reveal>
 
-      <ul className="sin-scrollbar mx-auto flex max-w-7xl snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 md:gap-4 md:px-8">
+      <CarruselAuto className="sin-scrollbar mx-auto flex max-w-7xl snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 md:gap-4 md:px-8">
         {resenas.map((r, i) => (
           <li key={`${r.autor}-${i}`} className="w-[82%] shrink-0 snap-start sm:w-[45%] md:w-[30%] lg:w-[23%]">
             <a
@@ -58,7 +59,7 @@ export async function SeccionResenasGoogle() {
             </a>
           </li>
         ))}
-      </ul>
+      </CarruselAuto>
 
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3 px-4">
         <a href={linkTodas} target="_blank" rel="noopener noreferrer" className="btn-borde px-6 py-3 text-[12px]">
