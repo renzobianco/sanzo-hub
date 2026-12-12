@@ -320,7 +320,8 @@ export default function Ventas() {
   }
   // Ventas → Retiros: los que faltan retirar y, con «Todos», también los retirados del último mes; por punto de retiro.
   const [filtroRet, setFiltroRet, filtrarRet] = useFiltroRetiros()
-  const retirosTodos = [...retiros, ...paraRetiro(todasCompras).filter((g) => g.retiradoEl && !retiros.includes(g))]
+  // Ordenados por fecha como el resto: la lista se agrupa por días seguidos y, desordenada, repetía días (y filas).
+  const retirosTodos = [...retiros, ...paraRetiro(todasCompras).filter((g) => g.retiradoEl && !retiros.includes(g))].sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')))
   const compras = (
     despacho === 'retiros'
       ? filtrarRet(retirosTodos)
