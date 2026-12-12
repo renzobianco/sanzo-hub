@@ -12,7 +12,7 @@ import { BUSCAR_VENTAS_KEY } from '../components/Buscador.jsx'
 import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
-import Rotulos, { cargarRotulo, abrirRotulos } from '../components/Rotulos.jsx'
+import Rotulos, { cargarRotulo, abrirRotulos, rotuloEnLista } from '../components/Rotulos.jsx'
 import SubirRotulos from '../components/SubirRotulos.jsx'
 import { ChipCobro } from '../lib/cobro.jsx'
 import Retiros from '../components/Retiros.jsx'
@@ -149,6 +149,8 @@ export function armarCompras(sales, webOrders, productName) {
         origen: lineas.map((s) => s.origen).find(Boolean) || pedido?.cliente?.comoNosConociste || '',
         rotulo: lineas.map((s) => s.rotulo).find(Boolean) || '',
         rotuloImpreso: lineas.map((s) => s.rotuloImpreso).find(Boolean) || '',
+        // El seguimiento mostró que el paquete ya se movió: sale de «3 Rótulos».
+        rotuloMovido: lineas.map((s) => s.rotuloMovido).find(Boolean) || '',
         rotuloOculto: lineas.some((s) => s.rotuloOculto),
         // Rótulo adelantado: se pidió antes de despachar (mientras la chapita todavía se está haciendo).
         rotuloPedido: lineas.map((s) => s.rotuloPedido).find(Boolean) || '',
@@ -243,7 +245,7 @@ export default function Ventas() {
   // Lo mismo que muestra la lista de Rótulos: despachadas por correo que no se sacaron con la X (las impresas siguen hasta que las saques).
   // «3 Rótulos» junta TODOS los rótulos cargados sin imprimir (de cualquier día, despachados o no), para
   // poder imprimirlos juntos en un solo PDF cuando quieras, más los que falta subir.
-  const enListaFacil = (g) => !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && (g.rotulo ? !g.rotuloImpreso : g.despachada ? (g.despachadaEl || '') >= haceDiasFacil(14) : !!g.rotuloPedido)
+  const enListaFacil = (g) => rotuloEnLista(g, haceDiasFacil(14))
   // Los que se tildaron para sacarles el rótulo.
   const [paraRotulo, setParaRotulo] = useState(() => new Set())
   const [despacho, setDespacho] = useState('') // '' | 'pendiente' | 'terminadas' | 'retiros' | 'listo' | 'seguimiento'

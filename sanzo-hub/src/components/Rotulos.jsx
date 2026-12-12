@@ -9,7 +9,18 @@ import { listarRotulos, subirRotulo, bajarRotulo, borrarRotulos, unirPdfs, leerS
 // La versión "térmica" (recortada, con "Qué lleva" abajo) salía más larga y la app de la impresora la achicaba
 // para que entre: los códigos de barras quedaban finitos y el Correo los rechazaba. Renzo, 2026-12-09.
 
-const DIAS_PARA_ATRAS = 14 // despachados más viejos que esto no aparecen (salvo que tengan un PDF sin imprimir)
+const DIAS_PARA_ATRAS = 14 // despachados sin PDF más viejos que esto no aparecen
+
+/** El seguimiento de Fácil Uno dice que el paquete ya salió (cualquier estado que no sea "preparando"). */
+export const seMovio = (estado) => !!estado && !/prepar|pendiente|generad|cread/i.test(estado)
+
+/**
+ * Qué pedidos van en «3 Rótulos → Rótulos de envío» (Ventas usa lo mismo para el número del paso):
+ * con rótulo, hasta que el paquete se mueve en el Correo o se saca con la X, aunque ya esté impreso;
+ * sin rótulo, los despachados desde `desde` y los que se pidieron por adelantado.
+ */
+export const rotuloEnLista = (g, desde) =>
+  !g.destino?.retira && !g.destino?.ml && !g.rotuloOculto && (g.rotulo ? !g.rotuloMovido && !g.entregada : g.despachada ? (g.despachadaEl || '') >= desde : !!g.rotuloPedido)
 
 const haceDias = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
 const quien = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
@@ -63,7 +74,7 @@ export async function abrirRotulos(cuales, { marcar, onCambio, notify }) {
     if (marcar) {
       const hoy = todayISO()
       for (const g of cuales) onCambio(g, { rotuloImpreso: hoy })
-      notify(cuales.length === 1 ? 'Rótulo listo para imprimir' : `${cuales.length} rótulos en un solo PDF, listos para imprimir`)
+      notify(cuales.length === 1 ? 'Rótulo listo para imprimir (quedó marcado como impreso; se puede deshacer)' : `${cuales.length} rótulos en un solo PDF, marcados como impresos (se puede deshacer)`)
     }
     return true
   } catch (e) {
@@ -99,10 +110,26 @@ export default function Rotulos({ compras, onCambio }) {
       !g.destino?.retira &&
       !g.destino?.ml &&
       !g.rotuloOculto &&
-      // Todo rótulo cargado y sin imprimir (de cualquier día, despachado o no), los despachados recientes
-      // a los que les falta el PDF y los que se pidieron por adelantado. Misma regla que enListaFacil de Ventas.
-      (g.rotulo ? !g.rotuloImpreso : g.despachada ? (g.despachadaEl || '') >= haceDias(DIAS_PARA_ATRAS) : !!g.rotuloPedido),
+      // Todo rótulo cargado sigue acá (impreso o no) hasta que el seguimiento de Fácil Uno muestra que el
+      // paquete se movió: imprimir no lo saca (Santino: a veces se imprime para ver algo y el que lo despacha es
+      // otro). Más los despachados recientes a los que les falta el PDF y los pedidos por adelantado.
+      rotuloEnLista(g, haceDias(DIAS_PARA_ATRAS)),
   )
+
+  // Seguimiento de Fácil Uno de los que ya tienen código: si el paquete ya se movió, sale solo de la lista.
+  const conCodigo = lista.filter((g) => g.rotulo && g.seguimientoFacil).map((g) => g.seguimientoFacil).sort().join(',')
+  useEffect(() => {
+    if (!conCodigo) return
+    fetch(`/api/seguimiento?codigos=${encodeURIComponent(conCodigo)}`)
+      .then((r) => r.json())
+      .then(({ estados }) => {
+        const movidos = lista.filter((g) => g.rotulo && seMovio(estados?.[g.seguimientoFacil]?.estado))
+        for (const g of movidos) onCambio(g, { rotuloMovido: todayISO() })
+        if (movidos.length) notify(movidos.length === 1 ? `El paquete de ${quien(movidos[0])} ya se movió en el Correo: salió de Rótulos` : `${movidos.length} paquetes ya se movieron en el Correo: salieron de Rótulos`)
+      })
+      .catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conCodigo])
   const conPdf = lista.filter((g) => g.rotulo)
   const faltan = lista.length - conPdf.length
   const marcados = elegidos ?? new Set(conPdf.filter((g) => !g.rotuloImpreso).map((g) => g.key))
@@ -137,6 +164,11 @@ export default function Rotulos({ compras, onCambio }) {
     setOcupado('')
   }
 
+  const deshacerImpreso = (g) => {
+    onCambio(g, { rotuloImpreso: '' })
+    notify(`El rótulo de ${quien(g)} vuelve a estar sin imprimir`)
+  }
+
   const sacar = (g) => {
     onCambio(g, { rotuloOculto: true })
     notify(`${quien(g)} salió de la lista de rótulos`)
@@ -164,8 +196,8 @@ export default function Rotulos({ compras, onCambio }) {
         <div style={{ flex: 1 }}>
           <b>📦 Rótulos de envío · Correo (Fácil Uno)</b>{' '}
           <span className="muted small">
-            Acá están todos los rótulos que cargaste y falta imprimir, de cualquier día. Tildá los que quieras (o todos con la casilla de arriba) y salen en un solo PDF.
-            {faltan ? ` A ${faltan === 1 ? '1 pedido le falta' : `${faltan} pedidos les falta`} subir el PDF.` : ''} La X saca un pedido de la lista.
+            Todos los rótulos cargados, de cualquier día. Vienen tildados los que falta imprimir: tocá Imprimir y salen en un solo PDF. Imprimir no los saca de acá (si fue sin querer, tocá «deshacer»): cada uno sale solo cuando el seguimiento muestra que el paquete ya se movió en el Correo.
+            {faltan ? ` A ${faltan === 1 ? '1 pedido le falta' : `${faltan} pedidos les falta`} subir el PDF.` : ''} La X lo saca a mano.
           </span>
         </div>
         <button className="btn btn-primary btn-sm" disabled={!!ocupado || !aImprimir.length} onClick={() => abrir(aImprimir, { marcar: true })}>
@@ -191,7 +223,10 @@ export default function Rotulos({ compras, onCambio }) {
               {g.rotuloDeOtro && <span className="rotulo-de-otro">Este PDF parece de otra persona</span>}
               {g.rotuloImpreso && (
                 <span className="rotulo-impreso">
-                  <IconCheck /> Impreso {fmtDate(g.rotuloImpreso).slice(0, 5)}
+                  <IconCheck /> Impreso {fmtDate(g.rotuloImpreso).slice(0, 5)}{' '}
+                  <button type="button" className="venta-rotulo-link" onClick={() => deshacerImpreso(g)} title="Si no se llegó a imprimir, vuelve a quedar para imprimir">
+                    deshacer
+                  </button>
                 </span>
               )}
               <div className="muted small">
