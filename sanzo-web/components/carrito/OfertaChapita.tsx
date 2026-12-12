@@ -694,17 +694,10 @@ function VistaChapita({
       }}
       aria-live="polite"
     >
-      {/* La argolla va detrás de la foto: así queda pasada por el pasador. */}
+      {/* La argolla va entera detrás de la chapita: nada de la argolla por encima (Santino, 2026-12-12). */}
       <div
         className="absolute"
         style={{ left: `${(arg.x - arg.d / 2) * 100}%`, top: 0, width: `${arg.d * 100}%`, aspectRatio: "1" }}
-      >
-        <Argolla />
-      </div>
-      {/* La parte de abajo de la argolla va por delante del pasador: así se ve que lo atraviesa. */}
-      <div
-        className="pointer-events-none absolute z-10"
-        style={{ left: `${(arg.x - arg.d / 2) * 100}%`, top: 0, width: `${arg.d * 100}%`, aspectRatio: "1", clipPath: "inset(80% 0 0 0)" }}
       >
         <Argolla />
       </div>
