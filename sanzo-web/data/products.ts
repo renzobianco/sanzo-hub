@@ -1036,6 +1036,8 @@ export const ofertaChapita = {
   botonCombo: "Agregar al carrito",
   no: "No, gracias",
   maxNombre: 12,
+  /** Debajo de la vista: con qué se engancha al collar (la argolla doble, dibujada en la vista). */
+  argolla: "viene con argolla doble",
   /**
    * Opción de grabar la foto de su perro: después de comprar nos la manda por WhatsApp y la pasamos a
    * grabado láser. En la vista previa se ve `ejemplo` (carita en línea, PNG blanco transparente).
@@ -1071,21 +1073,25 @@ export const ofertaChapita = {
       id: "Huesito", texto: "Huesito", imagen: "/productos/chapitas/huesito.jpg", zona: { x: 300, y: 380, ancho: 250, alto: 120 },
       linea: "/productos/chapitas/linea/huesito.jpg",
       recorte: { src: "/productos/chapitas/recortes/huesito.webp", ancho: 750, alto: 566 }, zonaRecorte: { x: 0.505, y: 0.575, ancho: 0.62, alto: 0.34 },
+      argolla: { x: 0.508, y: 0.075, d: 0.23 },
     },
     {
       id: "Corazón", texto: "Corazón", imagen: "/productos/chapitas/corazon.jpg", zona: { x: 278, y: 350, ancho: 185, alto: 120 },
       linea: "/productos/chapitas/linea/corazon.jpg",
       recorte: { src: "/productos/chapitas/recortes/corazon.webp", ancho: 512, alto: 684 }, zonaRecorte: { x: 0.5, y: 0.56, ancho: 0.62, alto: 0.32 },
+      argolla: { x: 0.479, y: 0.066, d: 0.33 },
     },
     {
       id: "Circular", texto: "Circular", imagen: "/productos/chapitas/circular.jpg", zona: { x: 256, y: 390, ancho: 185, alto: 140 },
       linea: "/productos/chapitas/linea/circular.jpg",
       recorte: { src: "/productos/chapitas/recortes/circular.webp", ancho: 481, alto: 716 }, zonaRecorte: { x: 0.5, y: 0.665, ancho: 0.68, alto: 0.4 },
+      argolla: { x: 0.516, y: 0.063, d: 0.35 },
     },
     {
       id: "Placa", texto: "Placa", imagen: "/productos/chapitas/rectangular.jpg", zona: { x: 266, y: 365, ancho: 180, alto: 200 },
       linea: "/productos/chapitas/linea/placa.jpg",
       recorte: { src: "/productos/chapitas/recortes/placa.webp", ancho: 448, alto: 900 }, zonaRecorte: { x: 0.5, y: 0.58, ancho: 0.74, alto: 0.62 },
+      argolla: { x: 0.516, y: 0.056, d: 0.37 },
     },
   ] as {
     id: string;
@@ -1095,6 +1101,8 @@ export const ofertaChapita = {
     linea: string;
     recorte: { src: string; ancho: number; alto: number };
     zonaRecorte: { x: number; y: number; ancho: number; alto: number };
+    /** La argolla doble que pasa por el pasador: centro del pasador (x) y dónde la cruza (y), en partes del ancho/alto; d = diámetro en partes del ancho. */
+    argolla: { x: number; y: number; d: number };
   }[],
 };
 

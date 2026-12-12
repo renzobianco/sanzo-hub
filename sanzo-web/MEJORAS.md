@@ -524,3 +524,10 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 
 - `/combos?combo=<id>` hace que el carrusel de combos arranque en ese combo (sin el parámetro sigue arrancando en Estilo).
 - Los anuncios de chapitas ya apuntan a `/combos` y no se editan (se perdería el aprendizaje en Meta): si el `utm_content` es de chapitas (`d-3x2`, `e-cu`, `chapitas-3x2`…), `/combos` agrega solo `combo=combo-manada`. Los demás (`carta`, `carrusel-bf`) siguen igual.
+
+## 2026-12-12 — Chapita grabada adelante y atrás, con la argolla a la vista (Santino)
+
+- El grabado de la chapita ahora tiene 4 pasos: Forma, Adelante, Atrás y Letra. Atrás es opcional: un teléfono y/o un texto corto (hasta 20, ej. "Si me perdí, llamá"). En la vista se da vuelta la chapita con "Adelante / Atrás" (la de atrás es la foto espejada) y en el paso Atrás se ve sola esa cara.
+- Con imagen adelante (su carita u otra), el teléfono va sí o sí atrás porque no entra bien: adelante queda imagen + nombre. Si ya había puesto el teléfono adelante y después elige imagen, se pasa solo atrás. Carritos viejos con imagen y teléfono adelante: el teléfono pasa atrás.
+- En el pedido va como "… · Atrás: Si me perdí, llamá · Atrás: Tel. 11 2345 6789" (antes de la letra). En el hub (Ventas) la chapita se ve con sus dos caras, "Adelante" y "Atrás", y lo de atrás aparte.
+- La vista dibuja la argolla doble (split ring) pasada por el pasador, del tamaño de la real (`argolla` en cada forma de `ofertaChapita.tipos`), y abajo dice "viene con argolla doble".
