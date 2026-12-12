@@ -557,39 +557,11 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
 }
 
 /**
- * La argolla doble (split ring) con la que viene la chapita, como la real: dos vueltas de alambre de acero
- * pegadas, con la punta de la vuelta de arriba a la vista. viewBox 100 × 100, el aro centrado.
+ * La argolla doble (split ring) con la que viene la chapita: foto real de acero (sin fondo), ocupa toda la caja.
  */
 function Argolla() {
-  const gid = useId().replace(/:/g, "");
-  // Las dos vueltas: la de afuera casi cerrada (deja ver dónde termina), la de adentro entera.
-  const r1 = 44;
-  const r2 = 38.5;
-  const arco = (r: number, desde: number, hasta: number) => {
-    const p = (a: number) => [50 + r * Math.cos((a * Math.PI) / 180), 50 + r * Math.sin((a * Math.PI) / 180)].map((v) => v.toFixed(2)).join(" ");
-    return `M ${p(desde)} A ${r} ${r} 0 1 1 ${p(hasta)}`;
-  };
-  return (
-    <svg viewBox="0 0 100 100" className="h-full w-full overflow-visible" aria-hidden="true">
-      <defs>
-        <linearGradient id={`${gid}-acero`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#f2f0ec" />
-          <stop offset="0.28" stopColor="#9d9893" />
-          <stop offset="0.5" stopColor="#e4e1dc" />
-          <stop offset="0.72" stopColor="#85807b" />
-          <stop offset="1" stopColor="#d6d2cc" />
-        </linearGradient>
-      </defs>
-      {/* Contorno oscuro finito para que se despegue del lino. */}
-      <circle cx="50" cy="50" r={r2} fill="none" stroke="#5f5a55" strokeWidth="6.4" />
-      <path d={arco(r1, -58, -82)} fill="none" stroke="#5f5a55" strokeWidth="6.4" strokeLinecap="round" />
-      <circle cx="50" cy="50" r={r2} fill="none" stroke={`url(#${gid}-acero)`} strokeWidth="4.8" />
-      <path d={arco(r1, -58, -82)} fill="none" stroke={`url(#${gid}-acero)`} strokeWidth="4.8" strokeLinecap="round" />
-      {/* Brillo del alambre. */}
-      <path d={arco(r1 + 0.9, 200, 160)} fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="1.1" strokeLinecap="round" />
-      <path d={arco(r2 - 0.9, 30, -10)} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="0.9" strokeLinecap="round" />
-    </svg>
-  );
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/productos/chapitas/argolla.webp" alt="" aria-hidden="true" className="h-full w-full object-contain" draggable={false} />;
 }
 
 /**
