@@ -701,6 +701,13 @@ function VistaChapita({
       >
         <Argolla />
       </div>
+      {/* La parte de abajo de la argolla va por delante del pasador: así se ve que lo atraviesa. */}
+      <div
+        className="pointer-events-none absolute z-10"
+        style={{ left: `${(arg.x - arg.d / 2) * 100}%`, top: 0, width: `${arg.d * 100}%`, aspectRatio: "1", clipPath: "inset(80% 0 0 0)" }}
+      >
+        <Argolla />
+      </div>
       <div className="absolute inset-x-0 bottom-0 [container-type:inline-size]" style={{ aspectRatio: `${ancho} / ${alto}` }}>
         <Image
           key={t.id}
@@ -710,7 +717,7 @@ function VistaChapita({
           sizes="(min-width: 640px) 40vw, 70vw"
           className="animate-fundido object-contain"
           // Atrás es más mate (sin el pulido de adelante): menos contraste y los reflejos apagados.
-          style={atras ? { transform: "scaleX(-1)", filter: "contrast(0.62) brightness(1.04) blur(0.4px)" } : undefined}
+          style={atras ? { transform: "scaleX(-1)", filter: "contrast(0.7) brightness(1.03)" } : undefined}
           priority
         />
         <div
