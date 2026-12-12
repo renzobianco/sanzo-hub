@@ -34,11 +34,11 @@ export default function Retiros({ lista, onImprimir, armando }) {
   if (!lista.length) return null
 
   return (
-    <div className="rotulos">
+    <div className="rotulos rotulos-retiro">
       <div className="rotulos-cabeza">
         <input type="checkbox" className="rotulo-check" checked={todos} onChange={alternarTodos} title={todos ? 'No elegir ninguna' : 'Elegir todas'} />
         <div style={{ flex: 1 }}>
-          <b>Retiros</b> <span className="muted small">Elegí qué etiquetas imprimir: salen todas juntas, una tras otra.</span>
+          <b>🛍 Etiquetas de retiro · para armar las bolsas de los que pasan a buscar</b> <span className="muted small">Son nuestras (no van al Correo). Elegí cuáles imprimir: salen todas juntas, una tras otra, en la térmica.</span>
         </div>
         <button className="btn btn-primary btn-sm" disabled={armando || !aImprimir.length} onClick={imprimir}>
           <IconPrinter /> {armando ? 'Armando PDF…' : aImprimir.length ? `Imprimir ${aImprimir.length === 1 ? '1 etiqueta' : `${aImprimir.length} etiquetas`}` : 'Elegí cuáles imprimir'}

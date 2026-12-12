@@ -7558,3 +7558,9 @@ h2 { letter-spacing: -0.015em; }
 .retiro-modal .retiro-detalle summary { cursor: pointer; font-size: 13px; color: var(--ink-soft, inherit); }
 /* Rótulo ya impreso en la fila del pedido: verde claro y bien visible. */
 .venta-rotulo.hecho.impreso { font-size: 13px; font-weight: 600; padding: 5px 12px 5px 9px; color: var(--green); background: var(--green-soft); border: 1.5px solid var(--green); }
+/* Paso 3: dos bloques que no se mezclan. Envíos (Correo) en azul, retiros (nuestras bolsas) en verde. */
+.rotulos.rotulos-envio { border-left: 4px solid #4a86c5; }
+.rotulos.rotulos-retiro { border-left: 4px solid var(--green); }
+.rotulos + .rotulos { margin-top: 16px; }
+.venta-rotulo.etiqueta { border-color: var(--green); background: transparent; font: inherit; font-size: 12px; color: inherit; }
+.venta-rotulo.etiqueta.impreso { font-weight: 600; color: var(--green); background: var(--green-soft); border-width: 1.5px; }

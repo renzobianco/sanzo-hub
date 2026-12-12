@@ -138,9 +138,9 @@ export default function Rotulos({ compras, onCambio }) {
 
   if (estado === 'sin-bucket') {
     return (
-      <div className="rotulos">
+      <div className="rotulos rotulos-envio">
         <div className="rotulos-cabeza">
-          <b>Rótulos</b>
+          <b>📦 Rótulos de envío · Correo (Fácil Uno)</b>
           <span className="muted small">No se pudo conectar con el almacenamiento de archivos. Recargá la página; si sigue, avisá.</span>
         </div>
       </div>
@@ -150,13 +150,13 @@ export default function Rotulos({ compras, onCambio }) {
   if (!lista.length) return null
 
   return (
-    <div className="rotulos">
+    <div className="rotulos rotulos-envio">
       <div className="rotulos-cabeza">
         {conPdf.length > 0 && (
           <input type="checkbox" className="rotulo-check" checked={todos} onChange={alternarTodos} title={todos ? 'No elegir ninguno' : 'Elegir todos'} />
         )}
         <div style={{ flex: 1 }}>
-          <b>Rótulos</b>{' '}
+          <b>📦 Rótulos de envío · Correo (Fácil Uno)</b>{' '}
           <span className="muted small">
             Acá están todos los rótulos que cargaste y falta imprimir, de cualquier día. Tildá los que quieras (o todos con la casilla de arriba) y salen en un solo PDF.
             {faltan ? ` A ${faltan === 1 ? '1 pedido le falta' : `${faltan} pedidos les falta`} subir el PDF.` : ''} La X saca un pedido de la lista.

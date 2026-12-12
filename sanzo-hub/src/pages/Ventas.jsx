@@ -328,6 +328,9 @@ export default function Ventas() {
   const enCamino = comprasPeriodo.filter((g) => g.despachada && !g.destino?.retira && !llegó(g))
   // "Copiar en Fácil Uno": despachadas por correo que todavía están en la lista de rótulos (no se sacaron ni se imprimieron).
   const porCopiar = todasCompras.filter(enListaFacil)
+  // Paso 3 cuenta las dos cosas para imprimir: rótulos de envío y etiquetas de retiro que faltan.
+  const etiquetasFaltan = retiros.filter((g) => !g.etiquetaRetiro)
+  const paraPaso3 = porCopiar.length + etiquetasFaltan.length
   // Los que se mandan por correo (pedidos web, sin los que retiran en persona).
   const paraFacil = compras.filter((g) => !g.despachada && g.pedido && !g.destino?.retira && !g.destino?.ml)
   const [copiadoFacil, setCopiadoFacil] = useState(false)
@@ -482,7 +485,7 @@ export default function Ventas() {
         <Stat label="Ventas" value={fmtNum(nCompras)} sub={nombrePeriodo} onClick={() => setDespacho('')} />
         <Stat paso={1} label="Pendientes" value={fmtNum(pendientes.length)} sub={pendientes.length ? 'Por hacer' : 'Todo hecho'} tone={pendientes.length ? 'warn' : 'pos'} onClick={() => setDespacho('pendiente')} />
         <Stat paso={2} label="En proceso" value={fmtNum(terminadas.length)} sub={terminadas.length ? 'Hechas, para Fácil Uno' : 'Ninguna esperando'} tone={terminadas.length ? 'warn' : ''} onClick={() => setDespacho('terminadas')} />
-        <Stat paso={3} label="Rótulos" value={fmtNum(porCopiar.length)} sub={porCopiar.length ? 'Para imprimir' : 'Nada pendiente'} tone={porCopiar.length ? 'warn' : ''} onClick={() => setDespacho('listo')} />
+        <Stat paso={3} label="Rótulos" value={fmtNum(paraPaso3)} sub={paraPaso3 ? [porCopiar.length && `${porCopiar.length} de envío`, etiquetasFaltan.length && `${etiquetasFaltan.length} de retiro`].filter(Boolean).join(' · ') : 'Nada pendiente'} tone={paraPaso3 ? 'warn' : ''} onClick={() => setDespacho('listo')} />
         <Stat paso={4} label="Avisar" value={fmtNum(sinAvisar)} sub={sinAvisar ? 'Sin avisar al cliente' : 'Todos avisados'} tone={sinAvisar ? 'warn' : 'pos'} onClick={() => setDespacho('seguimiento')} />
         <Stat paso={5} label="Llegaron bien" value={fmtNum(llegaron.length)} sub="Entregadas o retiradas" tone={llegaron.length ? 'pos' : ''} />
       </div>
@@ -496,7 +499,7 @@ export default function Ventas() {
               { value: 'pendiente', label: <Paso n={1}>Pendientes{pendientes.length ? ` (${pendientes.length})` : ''}</Paso> },
               { value: 'terminadas', label: <Paso n={2}>En proceso{terminadas.length ? ` (${terminadas.length})` : ''}</Paso> },
               { value: 'retiros', label: `Retiros${retiros.length ? ` (${retiros.length})` : ''}` },
-              { value: 'listo', label: <Paso n={3}>Rótulos{porCopiar.length ? ` (${porCopiar.length})` : ''}</Paso> },
+              { value: 'listo', label: <Paso n={3}>Rótulos{paraPaso3 ? ` (${paraPaso3})` : ''}</Paso> },
               { value: 'seguimiento', label: <Paso n={4}>Avisar{sinAvisar ? ` (${sinAvisar})` : ''}</Paso> },
               { value: '', label: 'Todas' },
             ]}
@@ -570,11 +573,11 @@ export default function Ventas() {
           <div className="banner ventas-banner">
             <IconPrinter />
             <span style={{ flex: 1 }}>
-              <b>Rótulos:</b> {fmtNum(paraFacil.filter((g) => g.rotulo).length)} de {fmtNum(paraFacil.length)} ya están hechos. Subí los PDF de Fácil Uno, todos juntos, y te muestro de quién es cada uno.
-              {porCopiar.some((g) => g.rotulo) && (
+              <b>📦 Rótulos de envío:</b> {fmtNum(paraFacil.filter((g) => g.rotulo).length)} de {fmtNum(paraFacil.length)} ya están hechos. Subí los PDF de Fácil Uno, todos juntos, y te muestro de quién es cada uno.
+              {(porCopiar.some((g) => g.rotulo) || etiquetasFaltan.length > 0) && (
                 <>
                   {' '}
-                  Para imprimir juntos los que fuiste cargando en distintos momentos, andá a{' '}
+                  Para imprimir juntos los rótulos que fuiste cargando (y, aparte, las etiquetas de retiro), andá a{' '}
                   <button type="button" className="venta-rotulo-link" onClick={() => setDespacho('listo')}>
                     3 Rótulos
                   </button>
@@ -606,6 +609,8 @@ export default function Ventas() {
           </div>
         )}
         {despacho === 'listo' && <Rotulos compras={todasFiltradas} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
+        {/* Abajo, aparte y en otro PDF: las etiquetas de retiro (nuestras, para las bolsas). Nunca se mezclan con los rótulos del Correo. */}
+        {despacho === 'listo' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} />}
         {despacho === 'seguimiento' && (
           <AvisarEnvios
             compras={todasFiltradas}
@@ -782,12 +787,20 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
   return (
     <div className={`venta ${g.despachada ? 'listo' : ''}`}>
       <div className="venta-quien">
+        {/* Los que retiran no llevan rótulo del Correo: llevan nuestra etiqueta de retiro (otra cosa, otro PDF). */}
+        {onEtiqueta && (
+          <div className="venta-rotulo-fila">
+            <button type="button" className={`venta-rotulo etiqueta ${g.etiquetaRetiro ? 'impreso' : ''}`} onClick={onEtiqueta} title={g.etiquetaRetiro ? 'Ya se imprimió. Tocá para imprimirla de nuevo.' : 'Imprimir la etiqueta para la bolsa'}>
+              {g.etiquetaRetiro ? `🛍 Etiqueta de retiro impresa el ${fmtDate(g.etiquetaRetiro).slice(0, 5)}` : '🛍 Etiqueta de retiro: sin imprimir'}
+            </button>
+          </div>
+        )}
         {rotulo && (
           <div className="venta-rotulo-fila">
             {/* Ya impreso: cartel verde bien visible, para no volver a imprimirlo por error. */}
             <label className={`venta-rotulo ${g.rotulo ? 'hecho' : ''} ${g.rotulo && g.rotuloImpreso ? 'impreso' : ''} ${rotulo.elegido ? 'on' : ''}`} title={g.rotuloImpreso ? 'Ya se imprimió. Si lo tildás, se vuelve a imprimir.' : undefined}>
               <input type="checkbox" className="rotulo-check" checked={rotulo.elegido} onChange={rotulo.alternar} />
-              {g.rotulo ? (g.rotuloImpreso ? `🖨 Rótulo impreso el ${fmtDate(g.rotuloImpreso).slice(0, 5)} · envío hecho` : 'Rótulo listo ✓') : g.rotuloPedido ? 'Falta subir el PDF' : 'Sin rótulo'}
+              {g.rotulo ? (g.rotuloImpreso ? `🖨 Rótulo de envío impreso el ${fmtDate(g.rotuloImpreso).slice(0, 5)} · envío hecho` : '📦 Rótulo de envío listo ✓') : g.rotuloPedido ? '📦 Rótulo de envío: falta subir el PDF' : '📦 Sin rótulo de envío'}
             </label>
             {g.rotulo ? (
               <button type="button" className="venta-rotulo-link" onClick={rotulo.ver}>
