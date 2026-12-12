@@ -125,6 +125,26 @@ export function mergeStockOps(ops) {
   return [...by.entries()].filter(([, d]) => d !== 0).map(([productId, delta]) => ({ productId, delta }))
 }
 
+// Stock real, que puede quedar en negativo (vendidas sin stock, ej. chapitas mientras llega el reestock).
+// La base frena el stock en 0 (adjust_product_stock), así que el Hub no usa ese número: parte de una foto
+// del stock (stockBase en stockBaseAt), le resta lo vendido después y le suma los pedidos recibidos después.
+// Si se cargan 50 cuando está en −2, queda en 48. Santino, 2026-12-12.
+export function conStockReal(products, sales = [], orders = []) {
+  return products.map((p) => {
+    if (p.isKit || !p.stockBaseAt) return p
+    let n = num(p.stockBase)
+    for (const s of sales) {
+      if ((s.createdAt || '') <= p.stockBaseAt) continue
+      for (const t of stockTargets(s.productId, s.qty)) if (t.productId === p.id) n -= t.delta
+    }
+    for (const o of orders) {
+      if (!o.stockAppliedAt || o.stockAppliedAt <= p.stockBaseAt) continue
+      for (const it of o.items || []) for (const t of stockTargets(it.productId, it.qty)) if (t.productId === p.id) n += t.delta
+    }
+    return { ...p, stock: n, stockGuardado: p.stock }
+  })
+}
+
 // Completa el kit a partir de sus piezas: stock = la pieza que menos queda (cuántos kits se
 // pueden armar), lote = el lote más chico entre las piezas, costo = suma de costos de las piezas.
 export function withKitFromPieces(products) {
@@ -185,7 +205,7 @@ export function inventoryValue(products, rate) {
   let units = 0
   for (const p of products) {
     if (p.isKit) continue
-    const stock = num(p.stock)
+    const stock = Math.max(0, num(p.stock)) // vendidas sin stock no restan valor
     units += stock
     atCost += stock * num(p.costUSD) * num(rate)
     atPrice += stock * num(p.priceARS)
