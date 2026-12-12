@@ -135,8 +135,11 @@ function armarMail(numero: string, c: DatosCheckout, t: Totales, pago: string, t
       (l.personalizacion ? ` — PERSONALIZADO: ${textoPersonalizacion(l.personalizacion)}` : ""),
     imagenes: l.personalizacion
       ? imagenesPersonalizacion(l.personalizacion).map((i) => ({ pieza: i.pieza, url: i.url ?? "FALTA LA IMAGEN: la manda por WhatsApp" }))
-      : l.imagen
-        ? [{ pieza: "Chapita", url: l.imagen }]
+      : l.imagen || l.imagenAtras
+        ? [
+            ...(l.imagen ? [{ pieza: l.imagenAtras ? "Chapita adelante" : "Chapita", url: l.imagen }] : []),
+            ...(l.imagenAtras ? [{ pieza: "Chapita atrás", url: l.imagenAtras }] : []),
+          ]
         : [],
     cantidad: l.cantidad,
     unitario: formatearPrecio(l.unitario),
@@ -206,9 +209,11 @@ export async function POST(req: Request) {
   const lineas: LineaCarrito[] = (Array.isArray(body.lineas) ? body.lineas : []).slice(0, 30).map((l) => ({
     key: "",
     productoId: str(l?.productoId, 60),
-    opcion: str(l?.opcion, 80) || undefined,
+    // Chapita grabada de los dos lados: la opción puede pasar los 100 caracteres (antes se cortaba en 80 y el pedido no pasaba).
+    opcion: str(l?.opcion, 300) || undefined,
     personalizacion: limpiarPersonalizacion(l?.personalizacion),
     imagen: imagenNuestra(l?.imagen),
+    imagenAtras: imagenNuestra(l?.imagenAtras),
     cantidad: Number(l?.cantidad) || 1,
   }));
 

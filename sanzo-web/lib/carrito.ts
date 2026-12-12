@@ -14,6 +14,8 @@ export interface LineaCarrito {
   personalizacion?: Personalizacion;
   /** Chapita: la imagen que subió para grabar (link público de Supabase Storage). Va con el pedido y se ve en el Hub. */
   imagen?: string;
+  /** Chapita grabada atrás con imagen: la de atrás (la de adelante va en `imagen`). */
+  imagenAtras?: string;
   cantidad: number;
 }
 
@@ -64,9 +66,10 @@ export interface Totales {
 
 export const MAX_CANTIDAD = 10;
 
-export function claveLinea(productoId: string, opcion?: string, personalizacion?: Personalizacion, imagen?: string) {
+export function claveLinea(productoId: string, opcion?: string, personalizacion?: Personalizacion, imagen?: string, imagenAtras?: string) {
   let base = opcion ? `${productoId}__${opcion}` : productoId;
   if (imagen) base += `__${imagen.slice(-24)}`;
+  if (imagenAtras) base += `__a${imagenAtras.slice(-24)}`;
   return personalizacion ? `${base}__${clavePersonalizacion(personalizacion)}` : base;
 }
 

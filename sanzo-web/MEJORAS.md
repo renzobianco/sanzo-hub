@@ -531,3 +531,10 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - Con imagen adelante (su carita u otra), el teléfono va sí o sí atrás porque no entra bien: adelante queda imagen + nombre. Si ya había puesto el teléfono adelante y después elige imagen, se pasa solo atrás. Carritos viejos con imagen y teléfono adelante: el teléfono pasa atrás.
 - En el pedido va como "… · Atrás: Si me perdí, llamá · Atrás: Tel. 11 2345 6789" (antes de la letra). En el hub (Ventas) la chapita se ve con sus dos caras, "Adelante" y "Atrás", y lo de atrás aparte.
 - La vista dibuja la argolla doble (split ring) pasada por el pasador, del tamaño de la real (`argolla` en cada forma de `ofertaChapita.tipos`), y abajo dice "viene con argolla doble".
+
+## 2026-12-12 — Chapita: arreglo de pedidos con adelante y atrás, imagen en cualquier cara (Santino)
+
+- Arreglo: el servidor cortaba la opción del pedido en 80 caracteres. Con nombre y teléfono adelante y atrás pasa ese largo, la chapita quedaba inválida y el pedido no salía. Ahora el corte es en 300.
+- Atrás tiene lo mismo que adelante: imagen (su carita u otra), nombre o texto y teléfono. Regla: en la cara que lleva imagen no va el teléfono; va en la otra (si escribió el teléfono y después elige imagen, se pasa solo a la otra cara). Con imagen de los dos lados no entra el teléfono.
+- La imagen de atrás viaja aparte (`imagenAtras` en la línea) y llega al hub como "Chapita atrás"; la de adelante como "Chapita adelante".
+- Vista: "Adelante / Atrás / Las dos". En el paso Letra se ven las dos caras juntas. La de atrás se ve más mate.

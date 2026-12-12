@@ -140,8 +140,8 @@ export function AgregarAlCarrito({ producto, etiqueta = "Agregar", irAlCheckout,
     if (producto.chapitas) {
       const total = producto.chapitas;
       const pedir = (n: number) =>
-        pedirGrabado((grabado, imagen) => {
-          agregar(chapita.id, grabado, { abrir: false, imagen });
+        pedirGrabado((grabado, imagen, imagenAtras) => {
+          agregar(chapita.id, grabado, { abrir: false, imagen, imagenAtras });
           if (n < total) pedir(n + 1);
           else seguir();
         }, `Chapita ${n} de ${total}`);
@@ -151,8 +151,8 @@ export function AgregarAlCarrito({ producto, etiqueta = "Agregar", irAlCheckout,
     // Chapita suelta o combo que la trae: primero se elige el grabado, y va en la opción
     // ("Corazón · Coco" en la suelta, "M · Corazón · Coco" en el combo).
     if (llevaChapita(producto)) {
-      pedirGrabado((grabado, imagen) => {
-        agregar(producto.id, valor ? `${valor} · ${grabado}` : grabado, { abrir: false, personalizacion: pers, imagen });
+      pedirGrabado((grabado, imagen, imagenAtras) => {
+        agregar(producto.id, valor ? `${valor} · ${grabado}` : grabado, { abrir: false, personalizacion: pers, imagen, imagenAtras });
         seguir();
       });
       return true;

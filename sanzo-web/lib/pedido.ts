@@ -6,7 +6,7 @@ import type { MedioPago } from "./transferencia";
 /** Lo que el checkout manda a /api/pedido. Los precios se recalculan en el servidor. */
 export interface PedidoEntrada {
   cliente: DatosCheckout;
-  lineas: { productoId: string; opcion?: string; personalizacion?: Personalizacion; imagen?: string; cantidad: number }[];
+  lineas: { productoId: string; opcion?: string; personalizacion?: Personalizacion; imagen?: string; imagenAtras?: string; cantidad: number }[];
   /** Cómo eligió pagar. Sin dato = Mercado Pago (como antes). */
   medioPago?: MedioPago;
   /** Código de descuento (GRACIAS-…): el servidor lo vuelve a validar. */

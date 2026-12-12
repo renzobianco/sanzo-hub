@@ -65,7 +65,7 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
   const cqw = (x) => `${x * 100}cqw`
   let tamN = tamNombre
   let tamT = tamTel
-  if (atras) {
+  if (atras && !foto) {
     tamT = Math.min(zAlto * (n ? 0.3 : 0.42), z.ancho / (Math.max(tel.length, 6) * 0.5))
     tamN = Math.min(zAlto * (tel ? 0.2 : 0.4), z.ancho / (Math.max(n.length, 4) * 0.55))
   }
@@ -95,14 +95,17 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
 
 /** Separa la opción de la chapita: "Huesito · Loki · Tel. 11… · Letra Máquina · Tamaño 145 %" (en combos, antes va el talle). */
 function leerChapita(partes) {
-  const r = { forma: '', nombre: '', tel: '', letra: '', tam: 1, foto: false, etiquetas: [], atrasTexto: '', atrasTel: '' }
+  const r = { forma: '', nombre: '', tel: '', letra: '', tam: 1, foto: false, etiquetas: [], atrasTexto: '', atrasTel: '', atrasFoto: false }
   for (const x of partes) {
     if (FORMAS.includes(x)) r.forma = x
     // Parte de atrás (web, dic 2026): "Atrás: Si me perdí, llamá" / "Atrás: Tel. 11 2345 6789".
     else if (x.startsWith('Atrás: ')) {
       const v = x.slice(7)
       if (v.startsWith('Tel. ')) r.atrasTel = v.slice(5)
-      else r.atrasTexto = v
+      else if (v === 'Con su foto' || v === 'Con tu imagen') {
+        r.atrasFoto = true
+        r.etiquetas.unshift(v === 'Con su foto' ? '📷 Atrás: nos manda la foto de su perro' : '🖼️ Atrás: nos manda su imagen')
+      } else r.atrasTexto = v
     }
     else if (x.startsWith('Tel. ')) r.tel = x.slice(5)
     else if (x.startsWith('Letra ')) {
@@ -171,12 +174,15 @@ export default function ItemPedido({
     const c = leerChapita(partes)
     const esSolo = /chapita/i.test(nombre)
     // Igual que en Pedidos web: la imagen que subió para grabar (en combos, la de la chapita si viene por pieza).
-    const imgs = c.foto ? imagenes.filter((m) => m && m.url) : []
-    const imgChapita = (imgs.find((m) => /chapita/i.test(m.pieza || '')) || imgs[0])?.url || ''
-    const etiquetas = imgChapita ? c.etiquetas.filter((t) => !/^(📷|🖼️) Nos manda/.test(t)) : c.etiquetas
+    const imgs = c.foto || c.atrasFoto ? imagenes.filter((m) => m && m.url) : []
+    // Adelante y atrás pueden traer cada una su imagen ("Chapita adelante" / "Chapita atrás").
+    const imgAtras = c.atrasFoto ? imgs.find((m) => /atr[aá]s/i.test(m.pieza || ''))?.url || '' : ''
+    const delante = imgs.filter((m) => !/atr[aá]s/i.test(m.pieza || ''))
+    const imgChapita = c.foto ? (delante.find((m) => /chapita/i.test(m.pieza || '')) || delante[0])?.url || '' : ''
+    const etiquetas = c.etiquetas.filter((t) => !((imgChapita && /^(📷|🖼️) Nos manda/.test(t)) || (imgAtras && /^(📷|🖼️) Atrás:/.test(t))))
     return (
       <div className="item-pedido item-chapita">
-        {c.atrasTexto || c.atrasTel ? (
+        {c.atrasTexto || c.atrasTel || c.atrasFoto ? (
           // Grabada de los dos lados: adelante y atrás, una al lado de la otra.
           <div className="chapita-caras">
             <figure>
@@ -184,7 +190,7 @@ export default function ItemPedido({
               <figcaption>Adelante</figcaption>
             </figure>
             <figure>
-              <VistaChapita atras forma={c.forma} nombre={c.atrasTexto} tel={c.atrasTel} letra={c.letra} alto={110} maxAncho={110} />
+              <VistaChapita atras forma={c.forma} nombre={c.atrasTexto} tel={c.atrasTel} letra={c.letra} foto={imgAtras || c.atrasFoto} alto={110} maxAncho={110} />
               <figcaption>Atrás</figcaption>
             </figure>
           </div>

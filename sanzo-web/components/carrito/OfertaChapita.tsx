@@ -17,13 +17,22 @@ const TAM_LETRA_CHAPITA = 1.2;
 /** Pasos del grabado, como en el personalizador de los parches. */
 const PASOS = ["Forma", "Adelante", "Atrás", "Letra"];
 /** Paso de cada campo con error, para volver ahí. */
+type Lado = "adelante" | "atras";
+type ImagenTipo = "" | "carita" | "otra";
+interface Cara {
+  imagenTipo: ImagenTipo;
+  imagen: { nombre: string; estado: "subiendo" | "ok" | "error"; url?: string } | null;
+  nombre: string;
+  telefono: string;
+}
+const caraVacia = (): Cara => ({ imagenTipo: "", imagen: null, nombre: "", telefono: "" });
 const PASO_DE: Record<string, string> = { tipo: "Forma", nombre: "Adelante", telefono: "Adelante", atrasTexto: "Atrás", atrasTelefono: "Atrás" };
 
 interface Props {
   abierta: boolean;
   /** Sumó la chapita: llega el texto del grabado ("Corazón · Coco · Tel. 11 2345 6789"). */
   /** `imagen`: link de la imagen que subió para grabar (si subió una). */
-  onSumar: (texto: string, imagen?: string) => void;
+  onSumar: (texto: string, imagen?: string, imagenAtras?: string) => void;
   onNo: () => void;
   /** "oferta": cartel al comprar (con Agregar y precio). "combo": la chapita viene en el combo (o se compra suelta), directo a personalizar. */
   modo?: "oferta" | "combo";
@@ -46,20 +55,17 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
   const id = useId();
   const [paso, setPaso] = useState<"cartel" | "personalizar">("cartel");
   const [tipo, setTipo] = useState(oferta.tipos[0]?.id ?? "");
-  // Imagen grabada: ninguna, la cara de su perro u otra. La que suben se guarda tal cual y llega al Hub con el pedido
-  // (en la vista previa solo se ve un círculo con "Tu imagen").
-  const [imagenTipo, setImagenTipo] = useState<"" | "carita" | "otra">("");
-  const [imagen, setImagen] = useState<{ nombre: string; estado: "subiendo" | "ok" | "error"; url?: string } | null>(null);
-  const subida = useRef<Promise<string | undefined> | null>(null);
+  // Cada cara (adelante y atrás) lleva lo mismo: imagen (ninguna, su carita u otra), nombre y teléfono
+  // (Santino, 2026-12-12). La imagen que suben se guarda tal cual y llega al Hub con el pedido (en la vista solo se
+  // ve un círculo con "Tu imagen"). Con imagen en una cara, el teléfono no entra bien: va en la otra.
+  const [caras, setCaras] = useState<Record<Lado, Cara>>({ adelante: caraVacia(), atras: caraVacia() });
+  const subidas = useRef<Partial<Record<Lado, Promise<string | undefined>>>>({});
   const [guardando, setGuardando] = useState(false);
-  const foto = imagenTipo === "carita";
-  const [nombre, setNombre] = useState("");
-  const [telefono, setTelefono] = useState("");
-  // Atrás (Santino, 2026-12-12): se puede grabar también la parte de atrás. Con imagen adelante, el teléfono va acá.
-  const [atrasTexto, setAtrasTexto] = useState("");
-  const [atrasTelefono, setAtrasTelefono] = useState("");
-  // Qué cara se ve en la vista: sigue al paso, y se puede dar vuelta tocando "Adelante / Atrás".
-  const [caraVista, setCaraVista] = useState<"adelante" | "atras">("adelante");
+  const ad = caras.adelante;
+  const at = caras.atras;
+  const cambiarCara = (lado: Lado, cambios: Partial<Cara>) => setCaras((c) => ({ ...c, [lado]: { ...c[lado], ...cambios } }));
+  // Qué se ve en la vista: una cara, o las dos juntas (en el último paso, para ver cómo queda).
+  const [caraVista, setCaraVista] = useState<Lado | "ambas">("adelante");
   const [letra, setLetra] = useState(letrasChapita[0]?.id ?? "jost");
   // Tamaño de letra fijo (Santino, 2026-12-03): 120 %, que queda bien en todas las formas. Solo se elige el tipo de letra.
   const tamLetra = TAM_LETRA_CHAPITA;
@@ -83,9 +89,21 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
     } else if (!abierta && d.open) d.close();
   }, [abierta, modo, regalo]);
 
+  const grabado = () => ({
+    tipo,
+    foto: ad.imagenTipo === "carita",
+    imagen: ad.imagenTipo === "otra",
+    nombre: ad.nombre,
+    telefono: ad.telefono,
+    atrasFoto: at.imagenTipo === "carita",
+    atrasImagen: at.imagenTipo === "otra",
+    atrasTexto: at.nombre,
+    atrasTelefono: at.telefono,
+  });
+
   /** Revisa lo que hay que grabar; si falta algo, vuelve a ese paso y marca el campo. */
   function revisar() {
-    const e = validarGrabado({ tipo, foto, imagen: imagenTipo === "otra", nombre, telefono, atrasTexto, atrasTelefono });
+    const e = validarGrabado(grabado());
     setErrores(e);
     const campo = Object.keys(e)[0];
     if (!campo) return true;
@@ -94,10 +112,10 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
     return false;
   }
 
-  /** Cambia de paso y da vuelta la vista: en "Atrás" se ve la parte de atrás. */
+  /** Cambia de paso y da vuelta la vista: en "Atrás" se ve la parte de atrás y en "Letra" las dos. */
   function cambiarPaso(i: number) {
     setPasoGrabado(i);
-    setCaraVista(PASOS[i] === "Atrás" ? "atras" : "adelante");
+    setCaraVista(PASOS[i] === "Atrás" ? "atras" : PASOS[i] === "Letra" ? "ambas" : "adelante");
   }
 
   /** Ir a un paso: para pasar a "Letra" lo de adelante y atrás tiene que estar completo. */
@@ -106,46 +124,182 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
     cambiarPaso(i);
   }
 
-  /** Elegir imagen adelante: si ya había puesto teléfono adelante, se pasa solo atrás (adelante no entra bien). */
-  function elegirImagen(v: "" | "carita" | "otra") {
-    setImagenTipo(v);
+  /** Elegir imagen en una cara: si ya había puesto teléfono ahí, se pasa solo a la otra (si la otra no tiene imagen). */
+  function elegirImagen(lado: Lado, v: ImagenTipo) {
     setErrores({});
-    if (v && telefono.trim()) {
-      if (!atrasTelefono.trim()) setAtrasTelefono(telefono);
-      setTelefono("");
-    }
+    const otro: Lado = lado === "adelante" ? "atras" : "adelante";
+    setCaras((c) => {
+      const n = { ...c, [lado]: { ...c[lado], imagenTipo: v } };
+      if (v && c[lado].telefono.trim()) {
+        if (!c[otro].imagenTipo && !c[otro].telefono.trim()) n[otro] = { ...c[otro], telefono: c[lado].telefono };
+        n[lado] = { ...n[lado], telefono: "" };
+      }
+      if (!v) n[lado] = { ...n[lado], imagen: null };
+      return n;
+    });
+    if (!v) delete subidas.current[lado];
   }
 
   async function sumar() {
     if (!revisar()) return;
-    // Si la imagen todavía se está subiendo, la esperamos (el botón dice "Guardando imagen…").
-    let url = imagen?.url;
-    if (imagenTipo && subida.current) {
-      setGuardando(true);
-      url = await subida.current;
-      setGuardando(false);
-    }
-    onSumar(textoGrabado({ tipo, foto, imagen: imagenTipo === "otra", nombre, telefono, atrasTexto, atrasTelefono, letra, tamLetra }), imagenTipo ? url : undefined);
+    // Si alguna imagen todavía se está subiendo, la esperamos (el botón dice "Guardando imagen…").
+    setGuardando(true);
+    const url = ad.imagenTipo ? await (subidas.current.adelante ?? Promise.resolve(ad.imagen?.url)) : undefined;
+    const urlAtras = at.imagenTipo ? await (subidas.current.atras ?? Promise.resolve(at.imagen?.url)) : undefined;
+    setGuardando(false);
+    onSumar(textoGrabado({ ...grabado(), letra, tamLetra }), url, urlAtras);
   }
 
   /** La imagen se sube tal cual (sin vista previa): la pasamos a grabado nosotros. */
-  function subirImagen(archivo?: File) {
+  function subirImagen(lado: Lado, archivo?: File) {
     if (!archivo) return;
-    setImagen({ nombre: archivo.name, estado: "subiendo" });
-    subida.current = (async () => {
+    cambiarCara(lado, { imagen: { nombre: archivo.name, estado: "subiendo" } });
+    subidas.current[lado] = (async () => {
       try {
         const datos = new FormData();
         datos.append("imagen", await imagenParaSubir(archivo));
         const res = await fetch("/api/imagen", { method: "POST", body: datos });
         const json = (await res.json()) as { ok: boolean; url?: string };
         if (!json.ok || !json.url) throw new Error("Sin link");
-        setImagen({ nombre: archivo.name, estado: "ok", url: json.url });
+        cambiarCara(lado, { imagen: { nombre: archivo.name, estado: "ok", url: json.url } });
         return json.url;
       } catch {
-        setImagen({ nombre: archivo.name, estado: "error" });
+        cambiarCara(lado, { imagen: { nombre: archivo.name, estado: "error" } });
         return undefined;
       }
     })();
+  }
+
+  /** El formulario de una cara: imagen, nombre y teléfono (el teléfono no va si esa cara lleva imagen). */
+  function formCara(lado: Lado) {
+    const c = caras[lado];
+    const otra = caras[lado === "adelante" ? "atras" : "adelante"];
+    const pre = lado === "adelante" ? "" : "atras";
+    const campo = (n: "nombre" | "telefono") => (pre ? `${pre}${n === "nombre" ? "Texto" : "Telefono"}` : n) as keyof ErroresGrabado;
+    const maxNombre = lado === "adelante" ? oferta.maxNombre : MAX_ATRAS;
+    return (
+      <>
+        {lado === "atras" && <p className="text-[13px] leading-relaxed text-tinta/65">Opcional: grabá también la parte de atrás. Si la querés lisa, seguí.</p>}
+        <fieldset>
+          <legend className="eyebrow mb-3">¿Lleva imagen?</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                ["", oferta.foto.opciones.ninguna],
+                ["carita", oferta.foto.opciones.carita],
+                ["otra", oferta.foto.opciones.otra],
+              ] as const
+            ).map(([v, texto]) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => elegirImagen(lado, v)}
+                className={`h-11 border text-[10px] uppercase tracking-[0.12em] transition-colors ${c.imagenTipo === v ? "border-tinta bg-tinta text-crema" : "border-tinta/20"}`}
+              >
+                {texto}
+              </button>
+            ))}
+          </div>
+          {c.imagenTipo && (
+            <div className="mt-3 animate-entrada">
+              <p className="text-[12px] leading-relaxed text-tinta/70">{c.imagenTipo === "carita" ? oferta.foto.detalleCarita : oferta.foto.detalleOtra}</p>
+              <label className="btn mt-3 flex w-full cursor-pointer items-center justify-center border border-dashed border-tinta/60 py-3 text-[11px] text-tinta">
+                {c.imagen ? "Cambiar imagen" : oferta.foto.elegir}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    subirImagen(lado, e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              {c.imagen && (
+                <p className="mt-2 flex items-center gap-2 text-[12px] leading-relaxed text-tinta/70" aria-live="polite">
+                  {c.imagen.estado === "subiendo" && (
+                    <>
+                      <span aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin rounded-full border border-tinta/30 border-t-tinta" />
+                      Subiendo {c.imagen.nombre}…
+                    </>
+                  )}
+                  {c.imagen.estado === "ok" && (
+                    <>
+                      <span aria-hidden="true" className="text-marron">✓</span>
+                      <span className="min-w-0 truncate">{c.imagen.nombre} cargada</span>
+                    </>
+                  )}
+                  {c.imagen.estado === "error" && <span className="text-marron">{oferta.foto.sinSubir}</span>}
+                </p>
+              )}
+            </div>
+          )}
+        </fieldset>
+
+        <div>
+          <p className="mb-3 text-[13px] text-tinta/65">{c.imagenTipo ? "Si querés, sumale su nombre debajo." : "Grabá su nombre, tu teléfono o los dos."}</p>
+          <label htmlFor={`${id}-${campo("nombre")}`} className="etiqueta flex justify-between">
+            <span>{lado === "adelante" ? "Su nombre" : "Nombre o texto"}</span>
+            <span className="text-tinta/50">
+              {c.nombre.length}/{maxNombre}
+            </span>
+          </label>
+          <input
+            id={`${id}-${campo("nombre")}`}
+            className="campo mt-1.5"
+            maxLength={maxNombre}
+            autoComplete="off"
+            autoCapitalize={lado === "adelante" ? "words" : "sentences"}
+            enterKeyHint="next"
+            placeholder={lado === "adelante" ? "Ej. Kala" : "Ej. Si me perdí, llamá"}
+            value={c.nombre}
+            onChange={(e) => {
+              cambiarCara(lado, { nombre: e.target.value });
+              setErrores((x) => ({ ...x, [campo("nombre")]: undefined, nombre: undefined }));
+            }}
+            aria-invalid={!!errores[campo("nombre")]}
+          />
+          {errores[campo("nombre")] && <p className="mt-1.5 text-sm text-marron">{errores[campo("nombre")]}</p>}
+        </div>
+
+        {c.imagenTipo ? (
+          // Con imagen, el teléfono no entra bien en esa cara: va en la otra (Santino, 2026-12-12).
+          <p className="border-l-2 border-marron/50 pl-3 text-[12px] leading-relaxed text-tinta/70">
+            {otra.imagenTipo ? (
+              "Con imagen de los dos lados no entra el teléfono. Si lo querés, sacale la imagen a uno de los lados."
+            ) : (
+              <>
+                ¿Querés tu teléfono? Con imagen no entra bien, así que va <strong className="font-normal text-tinta">{lado === "adelante" ? "atrás" : "adelante"}</strong>
+                {lado === "adelante" ? ": lo ponés en el paso siguiente." : "."}
+              </>
+            )}
+          </p>
+        ) : (
+          <div>
+            <label htmlFor={`${id}-${campo("telefono")}`} className="etiqueta">
+              Tu teléfono
+            </label>
+            <input
+              id={`${id}-${campo("telefono")}`}
+              className="campo mt-1.5"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              enterKeyHint="done"
+              maxLength={16}
+              placeholder="11 2345 6789"
+              value={c.telefono}
+              onChange={(e) => {
+                cambiarCara(lado, { telefono: e.target.value });
+                setErrores((x) => ({ ...x, [campo("telefono")]: undefined, nombre: undefined }));
+              }}
+              aria-invalid={!!errores[campo("telefono")]}
+            />
+            {errores[campo("telefono")] && <p className="mt-1.5 text-sm text-marron">{errores[campo("telefono")]}</p>}
+          </div>
+        )}
+      </>
+    );
   }
 
   const elegido = tipoChapita(tipo) ?? oferta.tipos[0];
@@ -238,10 +392,18 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
           {/* La vista queda fija arriba para ver los cambios mientras elige. */}
           <div className="shrink-0 bg-lino px-4 pt-4 sm:row-span-2 sm:flex sm:flex-col sm:justify-center sm:px-8 sm:pt-6">
             <div className="flex h-[30dvh] items-center justify-center [--alto-vista:30dvh] sm:h-[52vh] sm:[--alto-vista:52vh]">
-              {caraVista === "atras" ? (
-                <VistaChapita key="atras" atras tipo={tipo} imagenTipo="" nombre={atrasTexto} telefono={atrasTelefono} letra={letra} tamLetra={tamLetra} />
+              {caraVista === "ambas" ? (
+                // Las dos caras juntas, para ver cómo queda la chapita entera.
+                <div className="flex h-full w-full items-center justify-center gap-3 [--alto-vista:26dvh] sm:[--alto-vista:44vh]">
+                  {(["adelante", "atras"] as const).map((l) => (
+                    <div key={l} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                      <VistaChapita atras={l === "atras"} tipo={tipo} imagenTipo={caras[l].imagenTipo} nombre={caras[l].nombre} telefono={caras[l].telefono} letra={letra} tamLetra={tamLetra} />
+                      <span className="text-[9px] uppercase tracking-[0.16em] text-tinta/55">{l === "adelante" ? "Adelante" : "Atrás"}</span>
+                    </div>
+                  ))}
+                </div>
               ) : (
-                <VistaChapita key="adelante" tipo={tipo} imagenTipo={imagenTipo} nombre={nombre} telefono={telefono} letra={letra} tamLetra={tamLetra} />
+                <VistaChapita key={caraVista} atras={caraVista === "atras"} tipo={tipo} imagenTipo={caras[caraVista].imagenTipo} nombre={caras[caraVista].nombre} telefono={caras[caraVista].telefono} letra={letra} tamLetra={tamLetra} />
               )}
             </div>
             {/* Dar vuelta la chapita para ver la otra cara. */}
@@ -251,13 +413,15 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                   [
                     ["adelante", "Adelante"],
                     ["atras", "Atrás"],
+                    ["ambas", "Las dos"],
                   ] as const
                 ).map(([v, texto]) => (
                   <button
                     key={v}
                     type="button"
                     aria-pressed={caraVista === v}
-                    onClick={() => setCaraVista(v)}
+                    // Adelante / Atrás llevan a ese paso (con su formulario); "Las dos" solo muestra las dos caras.
+                    onClick={() => (v === "ambas" ? setCaraVista(v) : cambiarPaso(PASOS.indexOf(v === "adelante" ? "Adelante" : "Atrás")))}
                     className={`rounded-full px-3.5 py-1 text-[10px] uppercase tracking-[0.14em] transition-colors ${caraVista === v ? "bg-tinta text-crema" : "text-tinta/60"}`}
                   >
                     {texto}
@@ -327,178 +491,8 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                 </fieldset>
               )}
 
-              {PASOS[pasoGrabado] === "Adelante" && (
-                <>
-                  <fieldset>
-                    <legend className="eyebrow mb-3">¿Lleva imagen?</legend>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(
-                        [
-                          ["", oferta.foto.opciones.ninguna],
-                          ["carita", oferta.foto.opciones.carita],
-                          ["otra", oferta.foto.opciones.otra],
-                        ] as const
-                      ).map(([v, texto]) => (
-                        <button
-                          key={v}
-                          type="button"
-                          onClick={() => elegirImagen(v)}
-                          className={`h-11 border text-[10px] uppercase tracking-[0.12em] transition-colors ${imagenTipo === v ? "border-tinta bg-tinta text-crema" : "border-tinta/20"}`}
-                        >
-                          {texto}
-                        </button>
-                      ))}
-                    </div>
-                    {imagenTipo && (
-                      <div className="mt-3 animate-entrada">
-                        <p className="text-[12px] leading-relaxed text-tinta/70">{imagenTipo === "carita" ? oferta.foto.detalleCarita : oferta.foto.detalleOtra}</p>
-                        <label className="btn mt-3 flex w-full cursor-pointer items-center justify-center border border-dashed border-tinta/60 py-3 text-[11px] text-tinta">
-                          {imagen ? "Cambiar imagen" : oferta.foto.elegir}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="sr-only"
-                            onChange={(e) => {
-                              subirImagen(e.target.files?.[0]);
-                              e.target.value = "";
-                            }}
-                          />
-                        </label>
-                        {imagen && (
-                          <p className="mt-2 flex items-center gap-2 text-[12px] leading-relaxed text-tinta/70" aria-live="polite">
-                            {imagen.estado === "subiendo" && (
-                              <>
-                                <span aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin rounded-full border border-tinta/30 border-t-tinta" />
-                                Subiendo {imagen.nombre}…
-                              </>
-                            )}
-                            {imagen.estado === "ok" && (
-                              <>
-                                <span aria-hidden="true" className="text-marron">✓</span>
-                                <span className="min-w-0 truncate">{imagen.nombre} cargada</span>
-                              </>
-                            )}
-                            {imagen.estado === "error" && <span className="text-marron">{oferta.foto.sinSubir}</span>}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </fieldset>
-
-                  <div>
-                    <p className="mb-3 text-[13px] text-tinta/65">
-                      {imagenTipo ? "Si querés, sumale su nombre debajo." : "Grabá su nombre, tu teléfono o los dos."}
-                    </p>
-                    <label htmlFor={`${id}-nombre`} className="etiqueta flex justify-between">
-                      <span>Su nombre</span>
-                      <span className="text-tinta/50">
-                        {nombre.length}/{oferta.maxNombre}
-                      </span>
-                    </label>
-                    <input
-                      id={`${id}-nombre`}
-                      className="campo mt-1.5"
-                      maxLength={oferta.maxNombre}
-                      autoComplete="off"
-                      autoCapitalize="words"
-                      enterKeyHint="next"
-                      placeholder="Ej. Kala"
-                      value={nombre}
-                      onChange={(e) => {
-                        setNombre(e.target.value);
-                        setErrores((x) => ({ ...x, nombre: undefined }));
-                      }}
-                      aria-invalid={!!errores.nombre}
-                    />
-                    {errores.nombre && <p className="mt-1.5 text-sm text-marron">{errores.nombre}</p>}
-                  </div>
-
-                  {imagenTipo ? (
-                    // Con imagen, el teléfono no entra bien adelante: va sí o sí atrás (Santino, 2026-12-12).
-                    <p className="border-l-2 border-marron/50 pl-3 text-[12px] leading-relaxed text-tinta/70">
-                      ¿Querés tu teléfono? Con imagen adelante no entra bien, así que va <strong className="font-normal text-tinta">atrás</strong>: lo ponés en el paso siguiente.
-                    </p>
-                  ) : (
-                  <div>
-                    <label htmlFor={`${id}-telefono`} className="etiqueta">
-                      Tu teléfono
-                    </label>
-                    <input
-                      id={`${id}-telefono`}
-                      className="campo mt-1.5"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      enterKeyHint="done"
-                      maxLength={16}
-                      placeholder="11 2345 6789"
-                      value={telefono}
-                      onChange={(e) => {
-                        setTelefono(e.target.value);
-                        setErrores((x) => ({ ...x, telefono: undefined, nombre: undefined }));
-                      }}
-                      aria-invalid={!!errores.telefono}
-                    />
-                    {errores.telefono && <p className="mt-1.5 text-sm text-marron">{errores.telefono}</p>}
-                  </div>
-                  )}
-                </>
-              )}
-
-              {PASOS[pasoGrabado] === "Atrás" && (
-                <>
-                  <p className="text-[13px] leading-relaxed text-tinta/65">
-                    {imagenTipo
-                      ? "Atrás va tu teléfono, así si se pierde te pueden llamar. Es opcional."
-                      : "Opcional: grabá también la parte de atrás. Si la querés lisa, seguí."}
-                  </p>
-                  <div>
-                    <label htmlFor={`${id}-atrasTelefono`} className="etiqueta">
-                      Tu teléfono
-                    </label>
-                    <input
-                      id={`${id}-atrasTelefono`}
-                      className="campo mt-1.5"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      enterKeyHint="next"
-                      maxLength={16}
-                      placeholder="11 2345 6789"
-                      value={atrasTelefono}
-                      onChange={(e) => {
-                        setAtrasTelefono(e.target.value);
-                        setErrores((x) => ({ ...x, atrasTelefono: undefined, nombre: undefined }));
-                      }}
-                      aria-invalid={!!errores.atrasTelefono}
-                    />
-                    {errores.atrasTelefono && <p className="mt-1.5 text-sm text-marron">{errores.atrasTelefono}</p>}
-                  </div>
-                  <div>
-                    <label htmlFor={`${id}-atrasTexto`} className="etiqueta flex justify-between">
-                      <span>Un texto</span>
-                      <span className="text-tinta/50">
-                        {atrasTexto.length}/{MAX_ATRAS}
-                      </span>
-                    </label>
-                    <input
-                      id={`${id}-atrasTexto`}
-                      className="campo mt-1.5"
-                      maxLength={MAX_ATRAS}
-                      autoComplete="off"
-                      enterKeyHint="done"
-                      placeholder="Ej. Si me perdí, llamá"
-                      value={atrasTexto}
-                      onChange={(e) => {
-                        setAtrasTexto(e.target.value);
-                        setErrores((x) => ({ ...x, atrasTexto: undefined, nombre: undefined }));
-                      }}
-                      aria-invalid={!!errores.atrasTexto}
-                    />
-                    {errores.atrasTexto && <p className="mt-1.5 text-sm text-marron">{errores.atrasTexto}</p>}
-                  </div>
-                </>
-              )}
+              {PASOS[pasoGrabado] === "Adelante" && formCara("adelante")}
+              {PASOS[pasoGrabado] === "Atrás" && formCara("atras")}
 
               {PASOS[pasoGrabado] === "Letra" && (
                 <fieldset>
@@ -509,7 +503,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                   <div className="grid grid-cols-3 gap-2">
                     {letrasChapita.map((f) => {
                       const { familia: fam, peso } = familia(f.id);
-                      const muestra = nombre.trim() || "Kala";
+                      const muestra = ad.nombre.trim() || at.nombre.trim() || "Kala";
                       return (
                         <label key={f.id} className="min-w-0 cursor-pointer">
                           <input type="radio" name={`${id}-letra`} value={f.id} checked={letra === f.id} onChange={() => setLetra(f.id)} className="peer sr-only" />
@@ -664,7 +658,7 @@ function VistaChapita({
     altoTexto * (lineaNombre ? 0.3 : 0.5),
     z.ancho / (Math.max(lineaTel.length, 6) * 0.52),
   );
-  if (atras) {
+  if (atras && !foto) {
     // Atrás lo importante es el teléfono: grande, y el texto chico arriba.
     tamTel = Math.min(zAlto * (lineaNombre ? 0.3 : 0.42), z.ancho / (Math.max(lineaTel.length, 6) * 0.5));
     tamNombre = Math.min(zAlto * (lineaTel ? 0.2 : 0.4), z.ancho / (Math.max(lineaNombre.length, 4) * 0.55));
@@ -707,6 +701,13 @@ function VistaChapita({
       >
         <Argolla />
       </div>
+      {/* La parte de abajo de la argolla va por delante del pasador: así se ve que lo atraviesa. */}
+      <div
+        className="pointer-events-none absolute z-10"
+        style={{ left: `${(arg.x - arg.d / 2) * 100}%`, top: 0, width: `${arg.d * 100}%`, aspectRatio: "1", clipPath: "inset(80% 0 0 0)" }}
+      >
+        <Argolla />
+      </div>
       <div className="absolute inset-x-0 bottom-0 [container-type:inline-size]" style={{ aspectRatio: `${ancho} / ${alto}` }}>
         <Image
           key={t.id}
@@ -715,7 +716,8 @@ function VistaChapita({
           fill
           sizes="(min-width: 640px) 40vw, 70vw"
           className="animate-fundido object-contain"
-          style={atras ? { transform: "scaleX(-1)" } : undefined}
+          // Atrás es más mate (sin el pulido de adelante): menos contraste y los reflejos apagados.
+          style={atras ? { transform: "scaleX(-1)", filter: "contrast(0.7) brightness(1.03)" } : undefined}
           priority
         />
         <div

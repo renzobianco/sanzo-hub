@@ -17,6 +17,9 @@ export interface Grabado {
   /** Atrás de la chapita (opcional): un texto corto (otro nombre, "Si me perdí, llamá") y/o el teléfono. */
   atrasTexto?: string;
   atrasTelefono?: string;
+  /** Imagen atrás (Santino, 2026-12-12: "atrás la imagen o al revés"): la cara de su perro u otra imagen. */
+  atrasFoto?: boolean;
+  atrasImagen?: boolean;
 }
 
 export type ErroresGrabado = Partial<Record<"tipo" | "nombre" | "telefono" | "atrasTexto" | "atrasTelefono", string>>;
@@ -80,15 +83,17 @@ export function validarGrabado(g: Grabado): ErroresGrabado {
   const tel = limpiarTelefono(g.telefono);
   const atrasTexto = limpiarNombre(g.atrasTexto ?? "");
   const atrasTel = limpiarTelefono(g.atrasTelefono ?? "");
-  if (!g.foto && !g.imagen && !nombre && !tel && !atrasTexto && !atrasTel) {
+  const atrasConImagen = !!(g.atrasFoto || g.atrasImagen);
+  if (!g.foto && !g.imagen && !nombre && !tel && !atrasTexto && !atrasTel && !atrasConImagen) {
     e.nombre = "Elegí una imagen, poné su nombre o tu teléfono.";
     return e;
   }
   // Con imagen adelante, el teléfono no entra bien: va sí o sí atrás (Santino, 2026-12-12).
   if ((g.foto || g.imagen) && tel) e.telefono = "Con imagen, el teléfono va atrás.";
+  if (atrasConImagen && atrasTel) e.atrasTelefono = "Con imagen, el teléfono va adelante.";
   if (atrasTexto.length > MAX_ATRAS) e.atrasTexto = `Hasta ${MAX_ATRAS} caracteres.`;
   else if (atrasTexto && !TEXTO_ATRAS.test(atrasTexto)) e.atrasTexto = "Hay un símbolo que no se puede grabar.";
-  if (atrasTel) {
+  if (atrasTel && !e.atrasTelefono) {
     const digitos = atrasTel.replace(/\D/g, "").length;
     if (!TELEFONO.test(atrasTel) || digitos < 8 || digitos > 13) e.atrasTelefono = "Revisá el teléfono (ej. 11 2345 6789).";
   }
@@ -114,6 +119,7 @@ export function textoGrabado(g: Grabado) {
     g.foto ? FOTO : g.imagen && IMAGEN,
     nombre,
     tel && `${TEL}${tel}`,
+    g.atrasFoto ? `${ATRAS}${FOTO}` : g.atrasImagen ? `${ATRAS}${IMAGEN}` : "",
     atrasTexto && `${ATRAS}${atrasTexto}`,
     atrasTel && `${ATRAS}${TEL}${atrasTel}`,
     letra && `${LETRA}${letra.nombre}`,
@@ -144,9 +150,11 @@ export function normalizarOpcionChapita(opcion?: string): string | null {
   const atras = conAtras.filter((p) => p.startsWith(ATRAS)).map((p) => p.slice(ATRAS.length));
   const partes = conAtras.filter((p) => !p.startsWith(ATRAS));
   if (conAtras.findIndex((p) => p.startsWith(ATRAS)) !== -1 && conAtras.findIndex((p) => p.startsWith(ATRAS)) < partes.length) return null;
+  const atrasFoto = atras.includes(FOTO);
+  const atrasImagen = atras.includes(IMAGEN);
   const atrasTels = atras.filter((p) => p.startsWith(TEL));
-  const atrasTextos = atras.filter((p) => !p.startsWith(TEL));
-  if (atrasTels.length > 1 || atrasTextos.length > 1) return null;
+  const atrasTextos = atras.filter((p) => !p.startsWith(TEL) && p !== FOTO && p !== IMAGEN);
+  if (atrasTels.length > 1 || atrasTextos.length > 1 || (atrasFoto && atrasImagen)) return null;
   const foto = partes[0] === FOTO;
   const imagen = partes[0] === IMAGEN;
   const resto = foto || imagen ? partes.slice(1) : partes;
@@ -154,7 +162,7 @@ export function normalizarOpcionChapita(opcion?: string): string | null {
   const tels = resto.filter((p) => p.startsWith(TEL));
   const nombres = resto.filter((p) => !p.startsWith(TEL));
   if (tels.length > 1 || nombres.length > 1) return null;
-  const g: Grabado = { tipo, foto, imagen, nombre: nombres[0] ?? "", telefono: tels[0]?.slice(TEL.length) ?? "", letra: letra?.id, tamLetra, atrasTexto: atrasTextos[0], atrasTelefono: atrasTels[0]?.slice(TEL.length) };
+  const g: Grabado = { tipo, foto, imagen, nombre: nombres[0] ?? "", telefono: tels[0]?.slice(TEL.length) ?? "", letra: letra?.id, tamLetra, atrasTexto: atrasTextos[0], atrasTelefono: atrasTels[0]?.slice(TEL.length), atrasFoto, atrasImagen };
   // Carritos de antes (imagen y teléfono adelante): el teléfono pasa atrás en vez de perder la chapita.
   if ((foto || imagen) && g.telefono && !g.atrasTelefono) {
     g.atrasTelefono = g.telefono;
@@ -190,7 +198,8 @@ export function normalizarOpcionComboChapita(combo: Producto, opcion?: string): 
 
 /** Lleva una chapita con la cara de su perro u otra imagen (hay que pedírsela por WhatsApp). */
 export function chapitaConFoto(producto: Producto, opcion?: string) {
-  return llevaChapita(producto) && !!opcion && opcion.split(SEP).some((p) => p.trim() === FOTO || p.trim() === IMAGEN);
+  const marcas = [FOTO, IMAGEN, `${ATRAS}${FOTO}`, `${ATRAS}${IMAGEN}`];
+  return llevaChapita(producto) && !!opcion && opcion.split(SEP).some((p) => marcas.includes(p.trim()));
 }
 
 /** Foto para la línea del carrito/checkout: en la chapita, la forma elegida sobre el lino; en el resto, la primera foto. */

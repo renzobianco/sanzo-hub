@@ -226,7 +226,7 @@ export function SugerenciaManada({ sueltas }: { sueltas: number }) {
       <p className="mt-3 text-sm text-tinta/75">{sueltas >= 2 ? t.falta1 : t.falta2}</p>
       <button
         type="button"
-        onClick={() => pedirGrabado((grabado, imagen) => agregar(chapita.id, grabado, { abrir: false, imagen }))}
+        onClick={() => pedirGrabado((grabado, imagen, imagenAtras) => agregar(chapita.id, grabado, { abrir: false, imagen, imagenAtras }))}
         className="btn-borde mt-3 w-full py-3 text-[11px]"
       >
         {t.boton}
