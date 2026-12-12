@@ -2,6 +2,7 @@ import { Hero } from "@/components/Hero";
 import { Cinta } from "@/components/Cinta";
 import { SeccionKit } from "@/components/SeccionKit";
 import { SeccionCombos } from "@/components/SeccionCombos";
+import { SeccionManada } from "@/components/SeccionManada";
 import { SeccionProductos } from "@/components/SeccionProductos";
 import { SeccionClientes } from "@/components/SeccionClientes";
 import { SeccionResenas } from "@/components/SeccionResenas";
@@ -21,6 +22,8 @@ export default async function Inicio() {
       {/* La tienda primero: kit, combos e individuales. */}
       <div>
         <SeccionKit />
+        {/* Lo que más se vende, con el mismo peso: kit y 3x2 de chapitas; abajo el resto de los combos. */}
+        <SeccionManada />
         <SeccionCombos />
         <SeccionResenasGoogle />
         <SeccionProductos />

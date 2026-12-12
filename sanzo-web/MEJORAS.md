@@ -524,3 +524,9 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 
 - `/combos?combo=<id>` hace que el carrusel de combos arranque en ese combo (sin el parámetro sigue arrancando en Estilo).
 - Los anuncios de chapitas ya apuntan a `/combos` y no se editan (se perdería el aprendizaje en Meta): si el `utm_content` es de chapitas (`d-3x2`, `e-cu`, `chapitas-3x2`…), `/combos` agrega solo `combo=combo-manada`. Los demás (`carta`, `carrusel-bf`) siguen igual.
+
+## 2026-12-12 — Kit y 3x2 de chapitas con el mismo peso en el inicio (Santino)
+
+- Es lo que más se vende: debajo del kit va ahora la sección grande del Combo Manada (`components/SeccionManada.tsx`), armada igual que la del kit (galería 4:5, nombre grande, por separado tachado, precio grande con "Ahorrás", las 4 formas, garantía, efectivo y el botón "Armar mis 3 chapitas"). En la compu la foto va a la derecha para alternar con el kit.
+- El carrusel de combos queda abajo con los demás (sin el Manada).
+- Anuncios: no se toca nada en Meta. /kit sigue cayendo en el título del kit. /combos con UTM de chapitas (o `?combo=combo-manada`) ahora cae en el título del Combo Manada (`#manada-titulo`, mismo margen que `#kit-titulo`); el resto de /combos sigue en el carrusel. Las UTM y el fbclid se mantienen.
