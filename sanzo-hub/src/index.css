@@ -4565,6 +4565,44 @@ table.table {
   }
 }
 
+/* Chapita grabada de los dos lados: adelante y atrás juntas */
+.chapita-caras {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.chapita-caras figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.chapita-caras figcaption {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.item-atras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.item-atras-titulo {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.12));
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
 /* Chapita como en la web: foto sin fondo y el grabado encima */
 .item-chapita {
   align-items: center;

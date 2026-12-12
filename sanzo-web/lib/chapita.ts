@@ -14,11 +14,19 @@ export interface Grabado {
   letra?: string;
   /** Tamaño de la letra: 0,5 a 2 veces el de siempre, sin pasar los bordes (vacío o 1 = el de siempre). */
   tamLetra?: number;
+  /** Atrás de la chapita (opcional): un texto corto (otro nombre, "Si me perdí, llamá") y/o el teléfono. */
+  atrasTexto?: string;
+  atrasTelefono?: string;
 }
 
-export type ErroresGrabado = Partial<Record<"tipo" | "nombre" | "telefono", string>>;
+export type ErroresGrabado = Partial<Record<"tipo" | "nombre" | "telefono" | "atrasTexto" | "atrasTelefono", string>>;
 
 const NOMBRE = /^[\p{L}\p{N} .'-]+$/u;
+/** Atrás entra una frase corta: también signos de pregunta, exclamación, coma y dos puntos. */
+const TEXTO_ATRAS = /^[\p{L}\p{N} .,:;'¿?¡!-]+$/u;
+export const MAX_ATRAS = 20;
+/** Lo de atrás va marcado: "… · Atrás: Kala" / "… · Atrás: Tel. 11 2345 6789". */
+const ATRAS = "Atrás: ";
 const TELEFONO = /^[\d +-]+$/;
 const SEP = " · ";
 /** El teléfono va marcado para no confundirlo con un nombre: "Corazón · Coco · Tel. 11 2345 6789". */
@@ -70,13 +78,23 @@ export function validarGrabado(g: Grabado): ErroresGrabado {
   }
   const nombre = limpiarNombre(g.nombre);
   const tel = limpiarTelefono(g.telefono);
-  if (!g.foto && !g.imagen && !nombre && !tel) {
+  const atrasTexto = limpiarNombre(g.atrasTexto ?? "");
+  const atrasTel = limpiarTelefono(g.atrasTelefono ?? "");
+  if (!g.foto && !g.imagen && !nombre && !tel && !atrasTexto && !atrasTel) {
     e.nombre = "Elegí una imagen, poné su nombre o tu teléfono.";
     return e;
   }
+  // Con imagen adelante, el teléfono no entra bien: va sí o sí atrás (Santino, 2026-12-12).
+  if ((g.foto || g.imagen) && tel) e.telefono = "Con imagen, el teléfono va atrás.";
+  if (atrasTexto.length > MAX_ATRAS) e.atrasTexto = `Hasta ${MAX_ATRAS} caracteres.`;
+  else if (atrasTexto && !TEXTO_ATRAS.test(atrasTexto)) e.atrasTexto = "Hay un símbolo que no se puede grabar.";
+  if (atrasTel) {
+    const digitos = atrasTel.replace(/\D/g, "").length;
+    if (!TELEFONO.test(atrasTel) || digitos < 8 || digitos > 13) e.atrasTelefono = "Revisá el teléfono (ej. 11 2345 6789).";
+  }
   if (nombre.length > ofertaChapita.maxNombre) e.nombre = `Hasta ${ofertaChapita.maxNombre} letras.`;
   else if (nombre && !NOMBRE.test(nombre)) e.nombre = "Usá solo letras y números.";
-  if (tel) {
+  if (tel && !e.telefono) {
     const digitos = tel.replace(/\D/g, "").length;
     if (!TELEFONO.test(tel) || digitos < 8 || digitos > 13) e.telefono = "Revisá el teléfono (ej. 11 2345 6789).";
   }
@@ -88,8 +106,19 @@ export function textoGrabado(g: Grabado) {
   const nombre = limpiarNombre(g.nombre);
   const tel = limpiarTelefono(g.telefono);
   const letra = g.letra && g.letra !== LETRA_BASE ? letrasChapita.find((f) => f.id === g.letra) : undefined;
+  const atrasTexto = limpiarNombre(g.atrasTexto ?? "");
+  const atrasTel = limpiarTelefono(g.atrasTelefono ?? "");
   const tam = nombre || tel ? textoTam(tamLetraValido(g.tamLetra)) : "";
-  return [g.tipo, g.foto ? FOTO : g.imagen && IMAGEN, nombre, tel && `${TEL}${tel}`, letra && `${LETRA}${letra.nombre}`, tam].filter(Boolean).join(SEP);
+  return [
+    g.tipo,
+    g.foto ? FOTO : g.imagen && IMAGEN,
+    nombre,
+    tel && `${TEL}${tel}`,
+    atrasTexto && `${ATRAS}${atrasTexto}`,
+    atrasTel && `${ATRAS}${TEL}${atrasTel}`,
+    letra && `${LETRA}${letra.nombre}`,
+    tam,
+  ].filter(Boolean).join(SEP);
 }
 
 /** Revisa la opción que llega del carrito (o del pedido). Devuelve el texto limpio o null si no sirve. */
@@ -110,15 +139,27 @@ export function normalizarOpcionChapita(opcion?: string): string | null {
   const conLetra = !!ultima?.startsWith(LETRA);
   const letra = conLetra ? letrasChapita.find((f) => `${LETRA}${f.nombre}` === ultima) : undefined;
   if (conLetra && !letra) return null;
-  const partes = conLetra ? todas.slice(0, -1) : todas;
+  const conAtras = conLetra ? todas.slice(0, -1) : todas;
+  // Lo de atrás va después de lo de adelante: un texto y/o un teléfono, como mucho uno de cada uno.
+  const atras = conAtras.filter((p) => p.startsWith(ATRAS)).map((p) => p.slice(ATRAS.length));
+  const partes = conAtras.filter((p) => !p.startsWith(ATRAS));
+  if (conAtras.findIndex((p) => p.startsWith(ATRAS)) !== -1 && conAtras.findIndex((p) => p.startsWith(ATRAS)) < partes.length) return null;
+  const atrasTels = atras.filter((p) => p.startsWith(TEL));
+  const atrasTextos = atras.filter((p) => !p.startsWith(TEL));
+  if (atrasTels.length > 1 || atrasTextos.length > 1) return null;
   const foto = partes[0] === FOTO;
   const imagen = partes[0] === IMAGEN;
   const resto = foto || imagen ? partes.slice(1) : partes;
-  if (!tipoChapita(tipo) || resto.length > 2 || (!foto && !imagen && resto.length === 0)) return null;
+  if (!tipoChapita(tipo) || resto.length > 2 || (!foto && !imagen && resto.length === 0 && atras.length === 0)) return null;
   const tels = resto.filter((p) => p.startsWith(TEL));
   const nombres = resto.filter((p) => !p.startsWith(TEL));
   if (tels.length > 1 || nombres.length > 1) return null;
-  const g: Grabado = { tipo, foto, imagen, nombre: nombres[0] ?? "", telefono: tels[0]?.slice(TEL.length) ?? "", letra: letra?.id, tamLetra };
+  const g: Grabado = { tipo, foto, imagen, nombre: nombres[0] ?? "", telefono: tels[0]?.slice(TEL.length) ?? "", letra: letra?.id, tamLetra, atrasTexto: atrasTextos[0], atrasTelefono: atrasTels[0]?.slice(TEL.length) };
+  // Carritos de antes (imagen y teléfono adelante): el teléfono pasa atrás en vez de perder la chapita.
+  if ((foto || imagen) && g.telefono && !g.atrasTelefono) {
+    g.atrasTelefono = g.telefono;
+    g.telefono = "";
+  }
   if (Object.keys(validarGrabado(g)).length > 0) return null;
   return textoGrabado(g);
 }

@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import { trabarScroll } from "@/lib/scroll";
 import { chapita, ofertaChapita as oferta } from "@/data/products";
-import { letrasChapita, tipoChapita, textoGrabado, validarGrabado, type ErroresGrabado } from "@/lib/chapita";
+import { MAX_ATRAS, letrasChapita, tipoChapita, textoGrabado, validarGrabado, type ErroresGrabado } from "@/lib/chapita";
 import { familia } from "@/lib/fuentes";
 import { imagenParaSubir } from "@/lib/laser";
 import { formatearPrecio } from "@/lib/formato";
@@ -15,7 +15,9 @@ import { EfectivoChapita, GarantiaChapita } from "../GarantiaChapita";
 const TAM_LETRA_CHAPITA = 1.2;
 
 /** Pasos del grabado, como en el personalizador de los parches. */
-const PASOS = ["Forma", "Qué grabamos", "Letra"];
+const PASOS = ["Forma", "Adelante", "Atrás", "Letra"];
+/** Paso de cada campo con error, para volver ahí. */
+const PASO_DE: Record<string, string> = { tipo: "Forma", nombre: "Adelante", telefono: "Adelante", atrasTexto: "Atrás", atrasTelefono: "Atrás" };
 
 interface Props {
   abierta: boolean;
@@ -53,6 +55,11 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
   const foto = imagenTipo === "carita";
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
+  // Atrás (Santino, 2026-12-12): se puede grabar también la parte de atrás. Con imagen adelante, el teléfono va acá.
+  const [atrasTexto, setAtrasTexto] = useState("");
+  const [atrasTelefono, setAtrasTelefono] = useState("");
+  // Qué cara se ve en la vista: sigue al paso, y se puede dar vuelta tocando "Adelante / Atrás".
+  const [caraVista, setCaraVista] = useState<"adelante" | "atras">("adelante");
   const [letra, setLetra] = useState(letrasChapita[0]?.id ?? "jost");
   // Tamaño de letra fijo (Santino, 2026-12-03): 120 %, que queda bien en todas las formas. Solo se elige el tipo de letra.
   const tamLetra = TAM_LETRA_CHAPITA;
@@ -67,6 +74,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
     if (abierta && !d.open) {
       setErrores({});
       setPasoGrabado(0);
+      setCaraVista("adelante");
       // Black Friday con el kit: la chapita es gratis, así que va directo a grabarla (Renzo, 2026-11-27).
       setPaso(modo === "combo" || regalo ? "personalizar" : "cartel");
       liberar.current?.();
@@ -77,19 +85,35 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
 
   /** Revisa lo que hay que grabar; si falta algo, vuelve a ese paso y marca el campo. */
   function revisar() {
-    const e = validarGrabado({ tipo, foto, imagen: imagenTipo === "otra", nombre, telefono });
+    const e = validarGrabado({ tipo, foto, imagen: imagenTipo === "otra", nombre, telefono, atrasTexto, atrasTelefono });
     setErrores(e);
     const campo = Object.keys(e)[0];
     if (!campo) return true;
-    setPasoGrabado(PASOS.indexOf(campo === "tipo" ? "Forma" : "Qué grabamos"));
+    cambiarPaso(PASOS.indexOf(PASO_DE[campo] ?? "Adelante"));
     window.setTimeout(() => document.getElementById(`${id}-${campo}`)?.focus(), 50);
     return false;
   }
 
-  /** Ir a un paso: para pasar de "Qué grabamos" en adelante tiene que estar completo. */
-  function irAPaso(i: number) {
-    if (i > PASOS.indexOf("Qué grabamos") && !revisar()) return;
+  /** Cambia de paso y da vuelta la vista: en "Atrás" se ve la parte de atrás. */
+  function cambiarPaso(i: number) {
     setPasoGrabado(i);
+    setCaraVista(PASOS[i] === "Atrás" ? "atras" : "adelante");
+  }
+
+  /** Ir a un paso: para pasar a "Letra" lo de adelante y atrás tiene que estar completo. */
+  function irAPaso(i: number) {
+    if (i > PASOS.indexOf("Atrás") && !revisar()) return;
+    cambiarPaso(i);
+  }
+
+  /** Elegir imagen adelante: si ya había puesto teléfono adelante, se pasa solo atrás (adelante no entra bien). */
+  function elegirImagen(v: "" | "carita" | "otra") {
+    setImagenTipo(v);
+    setErrores({});
+    if (v && telefono.trim()) {
+      if (!atrasTelefono.trim()) setAtrasTelefono(telefono);
+      setTelefono("");
+    }
   }
 
   async function sumar() {
@@ -101,7 +125,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
       url = await subida.current;
       setGuardando(false);
     }
-    onSumar(textoGrabado({ tipo, foto, imagen: imagenTipo === "otra", nombre, telefono, letra, tamLetra }), imagenTipo ? url : undefined);
+    onSumar(textoGrabado({ tipo, foto, imagen: imagenTipo === "otra", nombre, telefono, atrasTexto, atrasTelefono, letra, tamLetra }), imagenTipo ? url : undefined);
   }
 
   /** La imagen se sube tal cual (sin vista previa): la pasamos a grabado nosotros. */
@@ -214,14 +238,41 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
           {/* La vista queda fija arriba para ver los cambios mientras elige. */}
           <div className="shrink-0 bg-lino px-4 pt-4 sm:row-span-2 sm:flex sm:flex-col sm:justify-center sm:px-8 sm:pt-6">
             <div className="flex h-[30dvh] items-center justify-center [--alto-vista:30dvh] sm:h-[52vh] sm:[--alto-vista:52vh]">
-              <VistaChapita tipo={tipo} imagenTipo={imagenTipo} nombre={nombre} telefono={telefono} letra={letra} tamLetra={tamLetra} />
+              {caraVista === "atras" ? (
+                <VistaChapita key="atras" atras tipo={tipo} imagenTipo="" nombre={atrasTexto} telefono={atrasTelefono} letra={letra} tamLetra={tamLetra} />
+              ) : (
+                <VistaChapita key="adelante" tipo={tipo} imagenTipo={imagenTipo} nombre={nombre} telefono={telefono} letra={letra} tamLetra={tamLetra} />
+              )}
             </div>
-            <p className="pb-3 pt-3 text-center text-[11px] text-tinta/60">{elegido.texto} · grabado láser</p>
+            {/* Dar vuelta la chapita para ver la otra cara. */}
+            <div className="mt-2 flex justify-center">
+              <div className="inline-flex rounded-full border border-tinta/20 p-0.5" role="group" aria-label="Qué cara ver">
+                {(
+                  [
+                    ["adelante", "Adelante"],
+                    ["atras", "Atrás"],
+                  ] as const
+                ).map(([v, texto]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={caraVista === v}
+                    onClick={() => setCaraVista(v)}
+                    className={`rounded-full px-3.5 py-1 text-[10px] uppercase tracking-[0.14em] transition-colors ${caraVista === v ? "bg-tinta text-crema" : "text-tinta/60"}`}
+                  >
+                    {texto}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="pb-3 pt-2 text-center text-[11px] text-tinta/60">
+              {elegido.texto} · grabado láser · {oferta.argolla}
+            </p>
           </div>
 
           <div className="relative flex-1 overflow-y-auto px-4 py-6 sm:col-start-2 sm:row-start-2 sm:px-6">
             {/* Pasos: uno por pantalla, se tocan para ir a cualquiera. */}
-            <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Pasos">
+            <div className="grid grid-cols-4 gap-1.5" role="tablist" aria-label="Pasos">
               {PASOS.map((p, i) => (
                 <button
                   key={p}
@@ -276,7 +327,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                 </fieldset>
               )}
 
-              {PASOS[pasoGrabado] === "Qué grabamos" && (
+              {PASOS[pasoGrabado] === "Adelante" && (
                 <>
                   <fieldset>
                     <legend className="eyebrow mb-3">¿Lleva imagen?</legend>
@@ -291,10 +342,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                         <button
                           key={v}
                           type="button"
-                          onClick={() => {
-                            setImagenTipo(v);
-                            setErrores({});
-                          }}
+                          onClick={() => elegirImagen(v)}
                           className={`h-11 border text-[10px] uppercase tracking-[0.12em] transition-colors ${imagenTipo === v ? "border-tinta bg-tinta text-crema" : "border-tinta/20"}`}
                         >
                           {texto}
@@ -339,7 +387,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
 
                   <div>
                     <p className="mb-3 text-[13px] text-tinta/65">
-                      {imagenTipo ? "Si querés, sumale su nombre y tu teléfono." : "Grabá su nombre, tu teléfono o los dos."}
+                      {imagenTipo ? "Si querés, sumale su nombre debajo." : "Grabá su nombre, tu teléfono o los dos."}
                     </p>
                     <label htmlFor={`${id}-nombre`} className="etiqueta flex justify-between">
                       <span>Su nombre</span>
@@ -365,6 +413,12 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                     {errores.nombre && <p className="mt-1.5 text-sm text-marron">{errores.nombre}</p>}
                   </div>
 
+                  {imagenTipo ? (
+                    // Con imagen, el teléfono no entra bien adelante: va sí o sí atrás (Santino, 2026-12-12).
+                    <p className="border-l-2 border-marron/50 pl-3 text-[12px] leading-relaxed text-tinta/70">
+                      ¿Querés tu teléfono? Con imagen adelante no entra bien, así que va <strong className="font-normal text-tinta">atrás</strong>: lo ponés en el paso siguiente.
+                    </p>
+                  ) : (
                   <div>
                     <label htmlFor={`${id}-telefono`} className="etiqueta">
                       Tu teléfono
@@ -386,6 +440,62 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                       aria-invalid={!!errores.telefono}
                     />
                     {errores.telefono && <p className="mt-1.5 text-sm text-marron">{errores.telefono}</p>}
+                  </div>
+                  )}
+                </>
+              )}
+
+              {PASOS[pasoGrabado] === "Atrás" && (
+                <>
+                  <p className="text-[13px] leading-relaxed text-tinta/65">
+                    {imagenTipo
+                      ? "Atrás va tu teléfono, así si se pierde te pueden llamar. Es opcional."
+                      : "Opcional: grabá también la parte de atrás. Si la querés lisa, seguí."}
+                  </p>
+                  <div>
+                    <label htmlFor={`${id}-atrasTelefono`} className="etiqueta">
+                      Tu teléfono
+                    </label>
+                    <input
+                      id={`${id}-atrasTelefono`}
+                      className="campo mt-1.5"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      enterKeyHint="next"
+                      maxLength={16}
+                      placeholder="11 2345 6789"
+                      value={atrasTelefono}
+                      onChange={(e) => {
+                        setAtrasTelefono(e.target.value);
+                        setErrores((x) => ({ ...x, atrasTelefono: undefined, nombre: undefined }));
+                      }}
+                      aria-invalid={!!errores.atrasTelefono}
+                    />
+                    {errores.atrasTelefono && <p className="mt-1.5 text-sm text-marron">{errores.atrasTelefono}</p>}
+                  </div>
+                  <div>
+                    <label htmlFor={`${id}-atrasTexto`} className="etiqueta flex justify-between">
+                      <span>Un texto</span>
+                      <span className="text-tinta/50">
+                        {atrasTexto.length}/{MAX_ATRAS}
+                      </span>
+                    </label>
+                    <input
+                      id={`${id}-atrasTexto`}
+                      className="campo mt-1.5"
+                      maxLength={MAX_ATRAS}
+                      autoComplete="off"
+                      enterKeyHint="done"
+                      placeholder="Ej. Si me perdí, llamá"
+                      value={atrasTexto}
+                      onChange={(e) => {
+                        setAtrasTexto(e.target.value);
+                        setErrores((x) => ({ ...x, atrasTexto: undefined, nombre: undefined }));
+                      }}
+                      aria-invalid={!!errores.atrasTexto}
+                    />
+                    {errores.atrasTexto && <p className="mt-1.5 text-sm text-marron">{errores.atrasTexto}</p>}
                   </div>
                 </>
               )}
@@ -431,7 +541,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
             )}
             <div className="flex gap-2">
               {pasoGrabado > 0 && (
-                <button type="button" onClick={() => setPasoGrabado((p) => p - 1)} className="btn w-28 shrink-0 border border-tinta/30 py-4 text-tinta">
+                <button type="button" onClick={() => cambiarPaso(pasoGrabado - 1)} className="btn w-28 shrink-0 border border-tinta/30 py-4 text-tinta">
                   Atrás
                 </button>
               )}
@@ -453,9 +563,46 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
 }
 
 /**
+ * La argolla doble (split ring) con la que viene la chapita, como la real: dos vueltas de alambre de acero
+ * pegadas, con la punta de la vuelta de arriba a la vista. viewBox 100 × 100, el aro centrado.
+ */
+function Argolla() {
+  const gid = useId().replace(/:/g, "");
+  // Las dos vueltas: la de afuera casi cerrada (deja ver dónde termina), la de adentro entera.
+  const r1 = 44;
+  const r2 = 38.5;
+  const arco = (r: number, desde: number, hasta: number) => {
+    const p = (a: number) => [50 + r * Math.cos((a * Math.PI) / 180), 50 + r * Math.sin((a * Math.PI) / 180)].map((v) => v.toFixed(2)).join(" ");
+    return `M ${p(desde)} A ${r} ${r} 0 1 1 ${p(hasta)}`;
+  };
+  return (
+    <svg viewBox="0 0 100 100" className="h-full w-full overflow-visible" aria-hidden="true">
+      <defs>
+        <linearGradient id={`${gid}-acero`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f2f0ec" />
+          <stop offset="0.28" stopColor="#9d9893" />
+          <stop offset="0.5" stopColor="#e4e1dc" />
+          <stop offset="0.72" stopColor="#85807b" />
+          <stop offset="1" stopColor="#d6d2cc" />
+        </linearGradient>
+      </defs>
+      {/* Contorno oscuro finito para que se despegue del lino. */}
+      <circle cx="50" cy="50" r={r2} fill="none" stroke="#5f5a55" strokeWidth="6.4" />
+      <path d={arco(r1, -58, -82)} fill="none" stroke="#5f5a55" strokeWidth="6.4" strokeLinecap="round" />
+      <circle cx="50" cy="50" r={r2} fill="none" stroke={`url(#${gid}-acero)`} strokeWidth="4.8" />
+      <path d={arco(r1, -58, -82)} fill="none" stroke={`url(#${gid}-acero)`} strokeWidth="4.8" strokeLinecap="round" />
+      {/* Brillo del alambre. */}
+      <path d={arco(r1 + 0.9, 200, 160)} fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="1.1" strokeLinecap="round" />
+      <path d={arco(r2 - 0.9, 30, -10)} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="0.9" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/**
  * La chapita elegida, sin fondo, con el grabado encima en vivo. El texto se ubica y se achica con `zonaRecorte`
  * (partes del ancho y alto del recorte; cqw = parte del ancho de la vista). Grabado láser sobre acero: gris
- * oscuro mate, apenas hundido.
+ * oscuro mate, apenas hundido. Arriba, la argolla doble que pasa por el pasador (así ven con qué les llega).
+ * `atras`: la parte de atrás (la foto espejada); ahí el texto va chico arriba y el teléfono grande abajo.
  */
 function VistaChapita({
   tipo,
@@ -464,6 +611,7 @@ function VistaChapita({
   telefono,
   letra,
   tamLetra = 1,
+  atras = false,
 }: {
   tipo: string;
   imagenTipo: "" | "carita" | "otra";
@@ -471,20 +619,22 @@ function VistaChapita({
   telefono: string;
   letra: string;
   tamLetra?: number;
+  atras?: boolean;
 }) {
   const t = tipoChapita(tipo) ?? oferta.tipos[0];
   const { familia: fam, peso } = familia(letra);
   const mayusculas = letrasChapita.find((f) => f.id === letra)?.mayusculas;
   const { ancho, alto } = t.recorte;
-  const z = t.zonaRecorte;
+  const z = atras ? { ...t.zonaRecorte, x: 1 - t.zonaRecorte.x } : t.zonaRecorte;
+  const arg = atras ? { ...t.argolla, x: 1 - t.argolla.x } : t.argolla;
   const n = nombre.trim().replace(/\s+/g, " ");
   const tel = telefono.trim().replace(/\s+/g, " ");
   // Con imagen, en la vista va un círculo con "Tu imagen" del tamaño que tendría (la imagen no se procesa acá).
   const foto = !!imagenTipo;
   const vacio = !foto && !n && !tel;
-  // Sin nada elegido, un ejemplo apagado para que se entienda dónde va.
-  const lineaNombre = vacio ? "Kala" : n;
-  const lineaTel = vacio ? "" : tel;
+  // Sin nada elegido, un ejemplo apagado para que se entienda dónde va (atrás: un teléfono).
+  const lineaNombre = vacio ? (atras ? "" : "Kala") : n;
+  const lineaTel = vacio ? (atras ? "11 2345 6789" : "") : tel;
   const hayTexto = !!(lineaNombre || lineaTel);
 
   // Todo en partes del ancho del recorte (1 = todo el ancho).
@@ -500,67 +650,100 @@ function VistaChapita({
   const anchoTexto = alLado ? z.ancho - anchoFoto - 0.06 : z.ancho;
   const altoTexto = foto ? zAlto * 0.4 : zAlto;
   // El tamaño de siempre (fijo en 120 %), sin pasar los bordes de la chapita.
-  const tamNombre = conTexto
+  let tamNombre = conTexto
     ? Math.min(zAlto * (alLado ? 0.42 : 0.22 * extra), anchoTexto / (Math.max(lineaNombre.length, 2) * 0.56))
     : Math.min(
     Math.min(altoTexto * (lineaTel ? 0.42 : 0.55), z.ancho / (Math.max(lineaNombre.length, 3) * 0.6)) * tamLetra,
     altoTexto * (lineaTel ? 0.6 : 0.9),
     z.ancho / (Math.max(lineaNombre.length, 2) * 0.56),
   );
-  const tamTel = conTexto
+  let tamTel = conTexto
     ? Math.min(zAlto * (alLado ? 0.2 : 0.11 * extra), anchoTexto / (Math.max(lineaTel.length, 6) * 0.55))
     : Math.min(
     Math.min(altoTexto * (lineaNombre ? 0.2 : 0.3), z.ancho / (Math.max(lineaTel.length, 6) * 0.56)) * tamLetra,
     altoTexto * (lineaNombre ? 0.3 : 0.5),
     z.ancho / (Math.max(lineaTel.length, 6) * 0.52),
   );
+  if (atras) {
+    // Atrás lo importante es el teléfono: grande, y el texto chico arriba.
+    tamTel = Math.min(zAlto * (lineaNombre ? 0.3 : 0.42), z.ancho / (Math.max(lineaTel.length, 6) * 0.5));
+    tamNombre = Math.min(zAlto * (lineaTel ? 0.2 : 0.4), z.ancho / (Math.max(lineaNombre.length, 4) * 0.55));
+  }
   const cqw = (parte: number) => `${parte * 100}cqw`;
+  // La argolla sobresale arriba de la foto: se suma ese lugar al alto de la vista.
+  const sobra = Math.max(0, arg.d - (arg.y * alto) / ancho); // en partes del ancho
+  const altoTotal = alto / ancho + sobra;
+
+  const lineaN = lineaNombre && (
+    <span
+      key="n"
+      className="whitespace-nowrap"
+      style={{ fontSize: cqw(tamNombre), fontFamily: fam, fontWeight: peso, letterSpacing: mayusculas ? "0.06em" : undefined }}
+    >
+      {mayusculas ? lineaNombre.toUpperCase() : lineaNombre}
+    </span>
+  );
+  const lineaT = lineaTel && (
+    <span key="t" className="whitespace-nowrap tracking-[0.04em]" style={{ fontSize: cqw(tamTel) }}>
+      {lineaTel}
+    </span>
+  );
 
   return (
     <div
-      className="relative [container-type:inline-size]"
-      // Entra entera en la vista: las altas (placa) por el alto, las anchas (huesito) por el ancho.
+      className="relative"
+      // Entra entera en la vista (con la argolla): las altas (placa) por el alto, las anchas (huesito) por el ancho.
       style={{
-        width: `min(100%, calc(var(--alto-vista) * ${ancho / alto}))`,
-        aspectRatio: `${ancho} / ${alto}`,
+        width: `min(100%, calc(var(--alto-vista) / ${altoTotal}))`,
+        aspectRatio: `1 / ${altoTotal}`,
         filter: "drop-shadow(0 6px 10px rgb(37 29 22 / 0.18))",
       }}
       aria-live="polite"
     >
-      <Image key={t.id} src={t.recorte.src} alt={`Chapita ${t.texto}`} fill sizes="(min-width: 640px) 40vw, 70vw" className="animate-fundido object-contain" priority />
+      {/* La argolla va detrás de la foto: así queda pasada por el pasador. */}
       <div
-        className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center text-center leading-[1.1] ${alLado ? "flex-row" : "flex-col"}`}
-        style={{
-          left: `${z.x * 100}%`,
-          top: `${z.y * 100}%`,
-          width: cqw(z.ancho),
-          gap: cqw(alLado ? 0.05 : conTexto ? zAlto * 0.02 : zAlto * 0.04),
-          // Grabado láser sobre acero: gris casi negro, mate y nítido (como las chapitas reales).
-          color: "rgba(30, 28, 27, 0.88)",
-          textShadow: "0 0 0.4px rgba(30,28,27,0.6)",
-          opacity: vacio ? 0.45 : 1,
-        }}
+        className="absolute"
+        style={{ left: `${(arg.x - arg.d / 2) * 100}%`, top: 0, width: `${arg.d * 100}%`, aspectRatio: "1" }}
       >
-        {foto && (
-          <span
-            className="flex aspect-square shrink-0 items-center justify-center rounded-full border border-dashed text-center leading-none"
-            style={{ width: cqw(anchoFoto), borderColor: "rgba(30, 28, 27, 0.55)", fontSize: cqw(anchoFoto * 0.16) }}
-          >
-            Tu imagen
+        <Argolla />
+      </div>
+      <div className="absolute inset-x-0 bottom-0 [container-type:inline-size]" style={{ aspectRatio: `${ancho} / ${alto}` }}>
+        <Image
+          key={t.id}
+          src={t.recorte.src}
+          alt={`Chapita ${t.texto}${atras ? ", parte de atrás" : ""}`}
+          fill
+          sizes="(min-width: 640px) 40vw, 70vw"
+          className="animate-fundido object-contain"
+          style={atras ? { transform: "scaleX(-1)" } : undefined}
+          priority
+        />
+        <div
+          className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center text-center leading-[1.1] ${alLado ? "flex-row" : "flex-col"}`}
+          style={{
+            left: `${z.x * 100}%`,
+            top: `${z.y * 100}%`,
+            width: cqw(z.ancho),
+            gap: cqw(alLado ? 0.05 : conTexto ? zAlto * 0.02 : zAlto * 0.04),
+            // Grabado láser sobre acero: gris casi negro, mate y nítido (como las chapitas reales).
+            color: "rgba(30, 28, 27, 0.88)",
+            textShadow: "0 0 0.4px rgba(30,28,27,0.6)",
+            opacity: vacio ? (atras ? 0.3 : 0.45) : 1,
+          }}
+        >
+          {foto && (
+            <span
+              className="flex aspect-square shrink-0 items-center justify-center rounded-full border border-dashed text-center leading-none"
+              style={{ width: cqw(anchoFoto), borderColor: "rgba(30, 28, 27, 0.55)", fontSize: cqw(anchoFoto * 0.16) }}
+            >
+              Tu imagen
+            </span>
+          )}
+          <span className="flex flex-col items-center" style={{ gap: cqw(zAlto * 0.03) }}>
+            {lineaN}
+            {lineaT}
           </span>
-        )}
-        <span className={`flex flex-col items-center`} style={{ gap: cqw(zAlto * 0.03) }}>
-          {lineaNombre && (
-            <span className="whitespace-nowrap" style={{ fontSize: cqw(tamNombre), fontFamily: fam, fontWeight: peso, letterSpacing: mayusculas ? "0.06em" : undefined }}>
-              {mayusculas ? lineaNombre.toUpperCase() : lineaNombre}
-            </span>
-          )}
-          {lineaTel && (
-            <span className="whitespace-nowrap tracking-[0.04em]" style={{ fontSize: cqw(tamTel) }}>
-              {lineaTel}
-            </span>
-          )}
-        </span>
+        </div>
       </div>
     </div>
   );
