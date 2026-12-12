@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { IconCheck, IconPrinter } from './ui/Icons.jsx'
+import { IconCheck, IconPrinter, IconX } from './ui/Icons.jsx'
+import { useApp } from '../context/AppContext.jsx'
 import { fmtDate } from '../utils/format.js'
 import { ChipCobro, NotasPedido } from '../lib/cobro.jsx'
 import { useArrastrarTildar } from '../lib/arrastrarTildar.js'
@@ -14,16 +15,14 @@ const queLleva = (g) => g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : '
  * `lista`: las compras que retiran y todavía no se retiraron.
  * `onImprimir(cuales)`: arma el PDF con las etiquetas (y las marca impresas). `armando`: mientras se arma.
  */
-export default function Retiros({ lista: todas, onImprimir, armando }) {
-  // Ocultar las que ya tienen la etiqueta impresa (se recuerda en esta compu). Santino, 2026-12-12.
-  const [ocultar, setOcultar] = useState(() => localStorage.getItem('sanzo_retiros_ocultar_impresas') === '1')
-  const alternarOcultar = () => {
-    const v = !ocultar
-    setOcultar(v)
-    localStorage.setItem('sanzo_retiros_ocultar_impresas', v ? '1' : '0')
+export default function Retiros({ lista: todas, onImprimir, armando, onCambio }) {
+  const { notify } = useApp()
+  // La X saca la etiqueta de esta lista (como en Rótulos de envío). Santino, 2026-12-12.
+  const lista = todas.filter((g) => !g.etiquetaOculta)
+  const sacar = (g) => {
+    onCambio(g, { etiquetaOculta: true })
+    notify(`${quien(g)} salió de la lista de etiquetas`)
   }
-  const impresas = todas.filter((g) => g.etiquetaRetiro).length
-  const lista = ocultar ? todas.filter((g) => !g.etiquetaRetiro) : todas
   const [elegidos, setElegidos] = useState(null) // null → las que todavía no tienen la etiqueta impresa
   const marcados = elegidos ?? new Set(lista.filter((g) => !g.etiquetaRetiro).map((g) => g.key))
   const aImprimir = lista.filter((g) => marcados.has(g.key))
@@ -46,7 +45,7 @@ export default function Retiros({ lista: todas, onImprimir, armando }) {
     setElegidos(new Set())
   }
 
-  if (!todas.length) return null
+  if (!lista.length) return null
 
   return (
     <div className="rotulos rotulos-retiro">
@@ -55,17 +54,11 @@ export default function Retiros({ lista: todas, onImprimir, armando }) {
         <div style={{ flex: 1 }}>
           <b>🛍 Etiquetas de retiro · para armar las bolsas de los que pasan a buscar</b> <span className="muted small">Son nuestras (no van al Correo). Elegí cuáles imprimir: salen todas juntas, una tras otra, en la térmica.</span>
         </div>
-        {impresas > 0 && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={alternarOcultar} title="Esconder o mostrar las etiquetas que ya imprimiste">
-            {ocultar ? `Mostrar las ${impresas} impresas` : `Ocultar las ${impresas} impresas`}
-          </button>
-        )}
         <button className="btn btn-primary btn-sm" disabled={armando || !aImprimir.length} onClick={imprimir}>
           <IconPrinter /> {armando ? 'Armando PDF…' : aImprimir.length ? `Imprimir ${aImprimir.length === 1 ? '1 etiqueta' : `${aImprimir.length} etiquetas`}` : 'Elegí cuáles imprimir'}
         </button>
       </div>
 
-      {!lista.length && <div className="muted small" style={{ padding: '8px 4px' }}>Ya imprimiste todas.</div>}
       <div className="rotulos-lista">
         {lista.map((g) => (
           <label key={g.key} className={`rotulo ${g.etiquetaRetiro ? 'impreso' : ''}`} {...fila(g.key)}>
@@ -85,6 +78,9 @@ export default function Retiros({ lista: todas, onImprimir, armando }) {
               </div>
               <NotasPedido g={g} />
             </div>
+            <button type="button" className="btn btn-icon" onClick={(e) => { e.preventDefault(); sacar(g) }} aria-label="Sacar de la lista" title="Sacar de la lista (ya no hace falta imprimirla)">
+              <IconX />
+            </button>
           </label>
         ))}
       </div>

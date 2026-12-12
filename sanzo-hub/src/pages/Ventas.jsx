@@ -170,6 +170,7 @@ export function armarCompras(sales, webOrders, productName) {
         retiroHora: lineas.map((s) => s.retiroHora).find(Boolean) || '',
         recordadoRetiro: lineas.map((s) => s.recordadoRetiro).find(Boolean) || '',
         etiquetaRetiro: lineas.map((s) => s.etiquetaRetiro).find(Boolean) || '',
+        etiquetaOculta: lineas.some((s) => s.etiquetaOculta),
         pedidoFotoAt: lineas.map((s) => s.pedidoFotoAt).find(Boolean) || '',
         fotoRecibidaAt: lineas.map((s) => s.fotoRecibidaAt).find(Boolean) || '',
         entregada: lineas.every((s) => s.status === 'Entregado'),
@@ -331,7 +332,7 @@ export default function Ventas() {
   // "Copiar en Fácil Uno": despachadas por correo que todavía están en la lista de rótulos (no se sacaron ni se imprimieron).
   const porCopiar = todasCompras.filter(enListaFacil)
   // Paso 3 cuenta las dos cosas para imprimir: rótulos de envío y etiquetas de retiro que faltan.
-  const etiquetasFaltan = retiros.filter((g) => !g.etiquetaRetiro)
+  const etiquetasFaltan = retiros.filter((g) => !g.etiquetaRetiro && !g.etiquetaOculta)
   const paraPaso3 = porCopiar.length + etiquetasFaltan.length
   // Los que se mandan por correo (pedidos web, sin los que retiran en persona).
   const paraFacil = compras.filter((g) => !g.despachada && g.pedido && !g.destino?.retira && !g.destino?.ml)
@@ -396,7 +397,7 @@ export default function Ventas() {
   const nombrePeriodo = filters.from || filters.to ? 'en esas fechas' : { '7d': 'en los últimos 7 días', mes: 'este mes', mesAnt: 'el mes anterior', todo: 'en total' }[periodo]
 
   // Etiquetas para la bolsa de los que retiran en persona (térmica de 48 mm): nombre, pedido, fecha, qué lleva y si falta cobrar.
-  const retirosSinEtiqueta = pendientes.filter((g) => g.destino?.retira && !g.etiquetaRetiro)
+  const retirosSinEtiqueta = pendientes.filter((g) => g.destino?.retira && !g.etiquetaRetiro && !g.etiquetaOculta)
   const [armandoEtiquetas, setArmandoEtiquetas] = useState(false)
   const imprimirEtiquetas = async (cuales) => {
     // La pestaña se abre antes de esperar el PDF, si no el navegador la bloquea.
@@ -604,7 +605,7 @@ export default function Ventas() {
 
         {copiadoFacil && <PasosFacil />}
 
-        {despacho === 'retiros' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} />}
+        {despacho === 'retiros' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} onCambio={guardarEnPedido} />}
         {despacho === 'listo' && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
             <SubirRotulos compras={paraAsignar} onCambio={guardarEnPedido} />
@@ -612,7 +613,7 @@ export default function Ventas() {
         )}
         {despacho === 'listo' && <Rotulos compras={todasFiltradas} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
         {/* Abajo, aparte y en otro PDF: las etiquetas de retiro (nuestras, para las bolsas). Nunca se mezclan con los rótulos del Correo. */}
-        {despacho === 'listo' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} />}
+        {despacho === 'listo' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} onCambio={guardarEnPedido} />}
         {despacho === 'seguimiento' && (
           <AvisarEnvios
             compras={todasFiltradas}
