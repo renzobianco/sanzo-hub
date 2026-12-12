@@ -6,7 +6,7 @@ import { SeccionProductos } from "@/components/SeccionProductos";
 import { SeccionClientes } from "@/components/SeccionClientes";
 import { SeccionResenas } from "@/components/SeccionResenas";
 import { SeccionPreguntas } from "@/components/SeccionPreguntas";
-import { SeccionResenasGoogle } from "@/components/SeccionResenasGoogle";
+import { InsigniaGoogle, SeccionResenasGoogle } from "@/components/SeccionResenasGoogle";
 
 // Las reseñas de Google se vuelven a pedir cada 6 h (lib/resenasGoogle.ts → CADA).
 export const revalidate = 21600;
@@ -23,7 +23,7 @@ export default function Inicio() {
         <SeccionResenasGoogle />
         <SeccionProductos />
       </div>
-      <SeccionClientes />
+      <SeccionClientes valoracion={<InsigniaGoogle />} />
       <SeccionResenas />
       <SeccionPreguntas />
     </>
