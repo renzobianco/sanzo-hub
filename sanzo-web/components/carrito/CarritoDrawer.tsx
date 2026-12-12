@@ -63,7 +63,7 @@ export function CarritoDrawer() {
   const faltanRegalo = regaloKit ? Math.max(0, kits - chapitasEnCarrito(lineas)) : 0;
   const primerKit = lineas.find((l) => l.producto.tipo === "kit")?.key;
   const grabarRegalo = () =>
-    pedirGrabado((grabado, imagen) => agregar(chapita.id, grabado, { abrir: false, imagen, precioMeta: 0 }), "Chapita de regalo del kit");
+    pedirGrabado((grabado, imagen, imagenAtras) => agregar(chapita.id, grabado, { abrir: false, imagen, imagenAtras, precioMeta: 0 }), "Chapita de regalo del kit");
   const sumarUno = (l: (typeof lineas)[number]) => {
     cambiarCantidad(l.key, l.cantidad + 1);
     // Un kit más sin su chapita: se graba ya.

@@ -19,7 +19,7 @@ export function faltaTerceraChapita(lineas: LineaResuelta[]) {
 export function FaltaTercera({ lineas }: { lineas: LineaResuelta[] }) {
   const { agregar, pedirGrabado } = useCarrito();
   if (!faltaTerceraChapita(lineas)) return null;
-  const grabar = () => pedirGrabado((grabado, imagen) => agregar(chapita.id, grabado, { abrir: false, imagen }), "Tu 3ra chapita (gratis por el 3x2)");
+  const grabar = () => pedirGrabado((grabado, imagen, imagenAtras) => agregar(chapita.id, grabado, { abrir: false, imagen, imagenAtras }), "Tu 3ra chapita (gratis por el 3x2)");
   return (
     <div role="alert" className="space-y-3 border border-marron bg-marron/5 p-4 text-sm">
       <p className="font-medium text-tinta">Te falta personalizar tu 3ra chapita 🎁</p>
