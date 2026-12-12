@@ -31,7 +31,11 @@ export const RE_SEGUIMIENTO = /T&T\s+([A-Z]{2}\d{9}[A-Z]{2})/
 // Número de seguimiento de Fácil Uno, impreso como "TN 201311A69ALLCGC001" (su página: facil.uno/seguimiento/…).
 export const RE_FACIL = /^TN\s+([A-Z0-9]{12,30})$/
 
+// Escapes de un string de PDF: \\n, \\(, \\\\ y los octales (\\355 = í), que es como vienen los nombres con tilde.
+const ESCAPES = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' }
+export const desescapar = (s) => s.replace(/\\([0-7]{1,3}|[\s\S])/g, (_, c) => (/^[0-7]/.test(c) ? String.fromCharCode(parseInt(c, 8)) : (ESCAPES[c] ?? c)))
+
 /** Textos sueltos de una página (los "(...)" de los operadores Tj/TJ). */
 export function textosDePagina(lib, doc, pagina) {
-  return [...textoDePagina(lib, doc, pagina).matchAll(/\(((?:\\.|[^\\)])*)\)/g)].map((m) => m[1].replace(/\\(.)/g, '$1'))
+  return [...textoDePagina(lib, doc, pagina).matchAll(/\(((?:\\.|[^\\)])*)\)/g)].map((m) => desescapar(m[1]).replace(/\u0000/g, ''))
 }

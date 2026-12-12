@@ -6,6 +6,7 @@ import { fmtDate, todayISO, addDays, parseISO } from '../utils/format.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { mensajeSeguimiento, mensajeRetiroListo, mensajeRecordatorioRetiro, mandarMailSeguimiento, linkFacil, SEGUIMIENTO_CORREO, mensajePedirFoto, mensajeCupon, cuponDe } from '../lib/seguimiento.js'
 import { bajarRotulo, leerSeguimiento, esCodigoCorreo } from '../lib/rotulos.js'
+import { ChipCobro, NotasPedido } from '../lib/cobro.jsx'
 
 const DIAS = 30 // los ya avisados (o ya retirados) de hace más de un mes no se muestran
 // Los retiros recién pasan por Seguimiento desde que existe la pestaña: los marcados antes ya los habían retirado.
@@ -154,17 +155,31 @@ function Envios({ compras, lista, onCambio, onEntregado }) {
     for (const g of faltan) {
       leidos.current.add(g.rotulo)
       bajarRotulo(g.rotulo)
-        .then((pdf) => leerSeguimiento(pdf, g.nombre))
+        .then((pdf) => leerSeguimiento(pdf, g.nombre, { confiar: true }))
         .then(({ codigo, facil, coincide }) => {
-          if (!coincide) onCambio(g, { rotuloDeOtro: true })
-          else if (codigo && codigo !== g.seguimiento) onCambio(g, { seguimiento: codigo, seguimientoFacil: facil, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' })
-          else if (facil && facil !== g.seguimientoFacil) onCambio(g, { seguimientoFacil: facil })
+          // El código se guarda igual; si el nombre no coincide queda marcado y no se manda hasta confirmarlo.
+          const patch = { ...(coincide ? {} : { rotuloDeOtro: true }), ...(codigo && codigo !== g.seguimiento ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}), ...(facil && facil !== g.seguimientoFacil ? { seguimientoFacil: facil } : {}) }
+          if (Object.keys(patch).length) onCambio(g, patch)
         })
         .catch(() => {})
     }
   }, [compras, onCambio])
 
-  const puedeMail = (g) => esCodigoCorreo(g.seguimiento) && g.email && g.pedido?.numero
+  const puedeMail = (g) => !g.rotuloDeOtro && esCodigoCorreo(g.seguimiento) && g.email && g.pedido?.numero
+
+  // «Sí, es de esta persona»: saca la marca y, si le faltaba, lee el código del rótulo sin mirar el nombre.
+  const [confirmando, setConfirmando] = useState('')
+  const confirmarRotulo = async (g) => {
+    setConfirmando(g.key)
+    try {
+      const { codigo, facil } = g.rotulo ? await leerSeguimiento(await bajarRotulo(g.rotulo), g.nombre, { confiar: true }) : {}
+      onCambio(g, { rotuloDeOtro: false, ...(codigo && codigo !== g.seguimiento ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}), ...(facil ? { seguimientoFacil: facil } : {}) })
+      if (!codigo && !g.seguimiento) notify(`No pude leer el código del rótulo de ${quien(g)}: cargalo a mano.`, 'error')
+    } catch (e) {
+      notify('No se pudo leer el rótulo: ' + e.message, 'error')
+    }
+    setConfirmando('')
+  }
   const conMail = lista.filter((g) => puedeMail(g) && !g.avisadoMail)
   const aMandar = conMail.filter((g) => elegidos.has(g.key))
   const todos = conMail.length > 0 && aMandar.length === conMail.length
@@ -266,15 +281,26 @@ function Envios({ compras, lista, onCambio, onEntregado }) {
                         g.seguimiento && <span className="aviso-pill no">Sin avisar</span>
                       )}
                     </div>
-                    {g.rotuloDeOtro && <div className="rotulo-de-otro">El rótulo que subiste parece de otra persona: cambialo en Copiar en Fácil Uno</div>}
+                    {g.rotuloDeOtro && (
+                      <div className="rotulo-de-otro">
+                        En el rótulo que subiste no aparece su nombre. Si es el suyo, confirmalo para poder avisarle; si no, subí el correcto en el pedido.{' '}
+                        <button type="button" className="btn btn-sm" disabled={confirmando === g.key} onClick={() => confirmarRotulo(g)}>
+                          {confirmando === g.key ? 'Leyendo…' : `Sí, es de ${(g.nombre || 'esta persona').split(' ')[0]}`}
+                        </button>
+                      </div>
+                    )}
                     <EstadoEnvio g={g} info={estados[g.seguimientoFacil]} />
                     {g.entregada && <FotoResena g={g} onCambio={onCambio} />}
                     <div className="muted small">
                       {g.seguimiento || (g.rotulo && !g.rotuloDeOtro ? 'Leyendo el código del rótulo…' : 'Sin código')}
+                      {g.seguimiento && !g.seguimientoFacil ? ' · sin link de Fácil Uno (va el del Correo)' : ''}
                       {g.date ? ` · compró ${hace(g.date)}` : ''}
                     </div>
+                    <NotasPedido g={g} />
                   </div>
-                  {g.seguimiento ? (
+                  {g.seguimiento && g.rotuloDeOtro ? (
+                    <span className="muted small">Confirmá el rótulo para avisarle</span>
+                  ) : g.seguimiento ? (
                     <>
                       <button className="btn btn-sm btn-ghost" onClick={() => copiar(g)} title="Copiar el mensaje con el código para pegarlo donde quieras">
                         {copiado === g.key ? <><IconCheck /> Copiado</> : 'Copiar mensaje'}
@@ -298,7 +324,7 @@ function Envios({ compras, lista, onCambio, onEntregado }) {
                     <>
                       <input
                         className="input seguimiento-input"
-                        placeholder="Código (o subí el rótulo en Copiar en Fácil Uno)"
+                        placeholder="Código (o subí el rótulo en el pedido)"
                         value={codigos[g.key] || ''}
                         onChange={(e) => setCodigos({ ...codigos, [g.key]: e.target.value })}
                         onKeyDown={(e) => e.key === 'Enter' && guardarCodigo(g)}
@@ -381,6 +407,10 @@ function Retiros({ lista, onCambio }) {
                       {g.destino?.linea || 'Retira en persona'}
                       {g.date ? ` · compró ${hace(g.date)}` : ''}
                     </div>
+                    <div style={{ marginTop: 4 }}>
+                      <ChipCobro g={g} grande />
+                    </div>
+                    <NotasPedido g={g} />
                     {g.retiradoEl && <FotoResena g={g} onCambio={onCambio} />}
                   </div>
                   {!g.retiradoEl && (

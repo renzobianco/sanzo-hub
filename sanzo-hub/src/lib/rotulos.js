@@ -68,15 +68,19 @@ export async function borrarRotulos(paths) {
   if (error) throw error
 }
 
-const normalizar = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const normalizar = (t) => String(t || '').replace(/\u0000/g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 export const esCodigoCorreo = (c) => /^[A-Z]{2}\d{9}[A-Z]{2}$/.test(String(c || ''))
 
-/** Qué parte de las palabras del nombre (de más de 2 letras) aparecen en el texto del rótulo: 0 a 1. */
+/**
+ * Qué parte de las palabras del nombre (de más de 2 letras) aparecen en el texto del rótulo: 0 a 1.
+ * También vale si aparecen pegadas o cortadas en pedazos (el PDF a veces parte las palabras).
+ */
 function parecido(nombre, texto) {
-  const palabras = normalizar(nombre).split(/\s+/).filter((w) => w.length > 2)
+  const palabras = normalizar(nombre).split(/[^a-z0-9]+/).filter((w) => w.length > 2)
   if (!palabras.length) return 1
-  return palabras.filter((w) => texto.includes(w)).length / palabras.length
+  const pegado = texto.replace(/[^a-z0-9]/g, '')
+  return palabras.filter((w) => texto.includes(w) || pegado.includes(w)).length / palabras.length
 }
 
 /**
@@ -85,8 +89,11 @@ function parecido(nombre, texto) {
  * Si el PDF trae varios rótulos, elige el del destinatario que más se parece a `nombre`.
  * `coincide` es false cuando el rótulo es de otra persona (ej. se subió el PDF equivocado):
  * en ese caso no se devuelve código, para no mandarle a un cliente el seguimiento de otro.
+ *
+ * Con `confiar` (la persona eligió a mano a qué pedido va el PDF), el código se lee aunque el nombre no
+ * coincida (`coincide` dice igual si coincide): antes se descartaba y el pedido quedaba sin código, sin link y sin mail.
  */
-export async function leerSeguimiento(file, nombre = '') {
+export async function leerSeguimiento(file, nombre = '', { confiar = false } = {}) {
   try {
     const lib = await import('pdf-lib')
     const doc = await lib.PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true })
@@ -99,6 +106,8 @@ export async function leerSeguimiento(file, nombre = '') {
     }
     if (!rotulos.length) return { codigo: '', facil: '', coincide: true }
     const mejor = Math.max(...rotulos.map((r) => r.nota))
+    // Un solo rótulo en el PDF y la persona dijo que es de este pedido: es ese.
+    if (confiar && rotulos.length === 1) return { codigo: rotulos[0].codigo, facil: rotulos[0].facil, coincide: mejor >= 0.5 }
     if (mejor < 0.5) return { codigo: '', facil: '', coincide: false }
     const elegidos = rotulos.filter((r) => r.nota === mejor)
     const distintos = [...new Set(elegidos.map((r) => r.codigo))]

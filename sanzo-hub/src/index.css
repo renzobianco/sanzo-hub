@@ -7581,3 +7581,29 @@ h2 { letter-spacing: -0.015em; }
 .subir-rotulo-cabeza span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 .listo-enviar { font-size: 12px; font-weight: 600; color: var(--green); white-space: nowrap; }
+
+/* ---------- ¿Me tiene que pagar? (lib/cobro.jsx) ---------- */
+.cobro-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 1.3; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.cobro-chip.ok { color: var(--green); background: var(--green-soft); }
+.cobro-chip.dudoso { color: var(--ink-soft, #8a7a6c); background: rgba(138, 122, 108, 0.12); }
+.cobro-chip.falta { color: #fff; background: var(--terra); font-weight: 700; }
+.cobro-chip.grande { font-size: 13.5px; padding: 4px 11px; }
+.cobro-chip.falta.grande { font-size: 15px; padding: 6px 13px; }
+.pedido-notas { display: grid; gap: 3px; margin-top: 4px; }
+.pedido-nota { font-size: 12.5px; padding: 3px 8px; border-radius: 6px; background: rgba(230, 190, 80, 0.18); border-left: 3px solid #d9a92f; white-space: pre-wrap; }
+/* Retiro en el Calendario: rojo si te tiene que pagar, para verlo de un vistazo. */
+.cal-retiro.cobrar { background: var(--terra) !important; color: #fff !important; font-weight: 600; }
+.retiro-modal .retiro-detalle summary { cursor: pointer; font-size: 13px; color: var(--ink-soft, inherit); }
+/* Rótulo ya impreso en la fila del pedido: verde claro y bien visible. */
+.venta-rotulo.hecho.impreso { font-size: 13px; font-weight: 600; padding: 5px 12px 5px 9px; color: var(--green); background: var(--green-soft); border: 1.5px solid var(--green); }
+/* Paso 3: dos bloques que no se mezclan. Envíos (Correo) en azul, retiros (nuestras bolsas) en verde. */
+.rotulos.rotulos-envio { border-left: 4px solid #4a86c5; }
+.rotulos.rotulos-retiro { border-left: 4px solid var(--green); }
+.rotulos + .rotulos { margin-top: 16px; }
+.venta-rotulo.etiqueta { border-color: var(--green); background: transparent; font: inherit; font-size: 12px; color: inherit; }
+.venta-rotulo.etiqueta.impreso { font-weight: 600; color: var(--green); background: var(--green-soft); border-width: 1.5px; }
+/* Zona para soltar los PDF de Fácil Uno arrastrados desde Windows (SubirRotulos). */
+.soltar-pdfs { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: rgba(42, 33, 27, 0.45); pointer-events: none; }
+.soltar-pdfs > div { display: grid; justify-items: center; gap: 8px; padding: 48px 64px; border: 3px dashed #4a86c5; border-radius: 22px; background: var(--white); font-size: 15px; text-align: center; }
+.soltar-pdfs b { font-size: 24px; }
+.soltar-pdfs svg { width: 40px; height: 40px; color: #4a86c5; }
