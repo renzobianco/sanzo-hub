@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { IconCheck, IconUpload, IconX, IconEye } from './ui/Icons.jsx'
 import { fmtDate, todayISO } from '../utils/format.js'
+import { useArrastrarTildar } from '../lib/arrastrarTildar.js'
 import { listarRotulos, subirRotulo, bajarRotulo, borrarRotulos, unirPdfs, leerSeguimiento, PENDIENTES } from '../lib/rotulos.js'
 
 // El PDF para imprimir es siempre el rótulo tal cual viene de Fácil Uno (solo se le saca la hoja de resumen).
@@ -107,12 +108,17 @@ export default function Rotulos({ compras, onCambio }) {
   const marcados = elegidos ?? new Set(conPdf.filter((g) => !g.rotuloImpreso).map((g) => g.key))
   const aImprimir = conPdf.filter((g) => marcados.has(g.key))
 
-  const alternar = (g) => {
-    const s = new Set(marcados)
-    if (s.has(g.key)) s.delete(g.key)
-    else s.add(g.key)
-    setElegidos(s)
-  }
+  // Tildar varios arrastrando el mouse por las filas.
+  const { fila, casilla } = useArrastrarTildar(
+    (key) => marcados.has(key),
+    (key, si) =>
+      setElegidos((prev) => {
+        const s = new Set(prev ?? marcados)
+        if (si) s.add(key)
+        else s.delete(key)
+        return s
+      }),
+  )
   const todos = aImprimir.length === conPdf.length && conPdf.length > 0
   const alternarTodos = () => setElegidos(new Set(todos ? [] : conPdf.map((g) => g.key)))
 
@@ -169,13 +175,13 @@ export default function Rotulos({ compras, onCambio }) {
 
       <div className="rotulos-lista">
         {lista.map((g) => (
-          <div key={g.key} className={`rotulo ${g.rotuloImpreso ? 'impreso' : ''}`}>
+          <div key={g.key} className={`rotulo ${g.rotuloImpreso ? 'impreso' : ''}`} {...fila(g.key, { deshabilitada: !g.rotulo })}>
             <input
               type="checkbox"
               className="rotulo-check"
               checked={marcados.has(g.key) && !!g.rotulo}
               disabled={!g.rotulo}
-              onChange={() => alternar(g)}
+              {...casilla(g.key)}
               title={g.rotulo ? 'Imprimir este' : 'Primero subí su PDF'}
             />
             <div className="rotulo-quien">

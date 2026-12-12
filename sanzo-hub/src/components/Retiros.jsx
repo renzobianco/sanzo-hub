@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { IconCheck, IconPrinter } from './ui/Icons.jsx'
 import { fmtDate } from '../utils/format.js'
 import { ChipCobro, NotasPedido } from '../lib/cobro.jsx'
+import { useArrastrarTildar } from '../lib/arrastrarTildar.js'
 
 // Los que retiran en persona: se eligen cuáles y salen todas las etiquetas juntas, una tras otra,
 // igual que en Rótulos. Renzo, 2026-12-10.
@@ -19,12 +20,17 @@ export default function Retiros({ lista, onImprimir, armando }) {
   const aImprimir = lista.filter((g) => marcados.has(g.key))
   const todos = lista.length > 0 && aImprimir.length === lista.length
 
-  const alternar = (g) => {
-    const s = new Set(marcados)
-    if (s.has(g.key)) s.delete(g.key)
-    else s.add(g.key)
-    setElegidos(s)
-  }
+  // Tildar varias arrastrando el mouse por las filas.
+  const { fila, casilla } = useArrastrarTildar(
+    (key) => marcados.has(key),
+    (key, si) =>
+      setElegidos((prev) => {
+        const s = new Set(prev ?? marcados)
+        if (si) s.add(key)
+        else s.delete(key)
+        return s
+      }),
+  )
   const alternarTodos = () => setElegidos(new Set(todos ? [] : lista.map((g) => g.key)))
   const imprimir = async () => {
     await onImprimir(aImprimir)
@@ -47,8 +53,8 @@ export default function Retiros({ lista, onImprimir, armando }) {
 
       <div className="rotulos-lista">
         {lista.map((g) => (
-          <label key={g.key} className={`rotulo ${g.etiquetaRetiro ? 'impreso' : ''}`}>
-            <input type="checkbox" className="rotulo-check" checked={marcados.has(g.key)} onChange={() => alternar(g)} title="Imprimir esta" />
+          <label key={g.key} className={`rotulo ${g.etiquetaRetiro ? 'impreso' : ''}`} {...fila(g.key)}>
+            <input type="checkbox" className="rotulo-check" checked={marcados.has(g.key)} {...casilla(g.key)} title="Imprimir esta (o arrastrá por varias)" />
             <div className="rotulo-quien">
               <b>{quien(g)}</b>
               {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
