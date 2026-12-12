@@ -40,7 +40,8 @@ const LETRAS = {
   'A mano': { familia: "'Caveat', cursive", peso: 600 },
 }
 
-export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', tam = 1, foto = false, alto = 130, maxAncho = 140 }) {
+/** `atras`: la parte de atrás (foto espejada); ahí el teléfono va grande y el texto chico arriba, como en la web. */
+export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', tam = 1, foto = false, alto = 130, maxAncho = 140, atras = false }) {
   const t = RECORTES[forma] || RECORTES.Circular
   const f = LETRAS[letra] || LETRAS.Moderna
   const { ancho: an, alto: al, z } = t
@@ -62,9 +63,15 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
     z.ancho / (Math.max(tel.length, 6) * 0.52),
   )
   const cqw = (x) => `${x * 100}cqw`
+  let tamN = tamNombre
+  let tamT = tamTel
+  if (atras) {
+    tamT = Math.min(zAlto * (n ? 0.3 : 0.42), z.ancho / (Math.max(tel.length, 6) * 0.5))
+    tamN = Math.min(zAlto * (tel ? 0.2 : 0.4), z.ancho / (Math.max(n.length, 4) * 0.55))
+  }
   return (
     <div className="vista-chapita" style={{ width: Math.min(maxAncho, (alto * an) / al), aspectRatio: `${an} / ${al}` }}>
-      <img src={t.src} alt={`Chapita ${forma}`} loading="lazy" />
+      <img src={t.src} alt={`Chapita ${forma}${atras ? ' (atrás)' : ''}`} loading="lazy" style={atras ? { transform: 'scaleX(-1)' } : undefined} />
       <div
         className="vista-chapita-texto"
         style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: cqw(z.ancho), gap: cqw(zAlto * 0.04) }}
@@ -78,9 +85,9 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
           </span>
         ))}
         {n && (
-          <span style={{ fontSize: cqw(tamNombre), fontFamily: f.familia, fontWeight: f.peso, letterSpacing: f.mayus ? '0.04em' : undefined }}>{n}</span>
+          <span style={{ fontSize: cqw(tamN), fontFamily: f.familia, fontWeight: f.peso, letterSpacing: f.mayus ? '0.04em' : undefined }}>{n}</span>
         )}
-        {tel && <span style={{ fontSize: cqw(tamTel), letterSpacing: '0.04em', fontFamily: "'Jost', sans-serif" }}>{tel}</span>}
+        {tel && <span style={{ fontSize: cqw(tamT), letterSpacing: '0.04em', fontFamily: "'Jost', sans-serif" }}>{tel}</span>}
       </div>
     </div>
   )
@@ -88,9 +95,15 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
 
 /** Separa la opción de la chapita: "Huesito · Loki · Tel. 11… · Letra Máquina · Tamaño 145 %" (en combos, antes va el talle). */
 function leerChapita(partes) {
-  const r = { forma: '', nombre: '', tel: '', letra: '', tam: 1, foto: false, etiquetas: [] }
+  const r = { forma: '', nombre: '', tel: '', letra: '', tam: 1, foto: false, etiquetas: [], atrasTexto: '', atrasTel: '' }
   for (const x of partes) {
     if (FORMAS.includes(x)) r.forma = x
+    // Parte de atrás (web, dic 2026): "Atrás: Si me perdí, llamá" / "Atrás: Tel. 11 2345 6789".
+    else if (x.startsWith('Atrás: ')) {
+      const v = x.slice(7)
+      if (v.startsWith('Tel. ')) r.atrasTel = v.slice(5)
+      else r.atrasTexto = v
+    }
     else if (x.startsWith('Tel. ')) r.tel = x.slice(5)
     else if (x.startsWith('Letra ')) {
       r.letra = x.slice(6)
@@ -107,7 +120,7 @@ function leerChapita(partes) {
     else r.etiquetas.push(x)
   }
   // La letra de la marca (Moderna) no se escribe en el pedido: si graba nombre o teléfono, es esa.
-  if (!r.letra && (r.nombre || r.tel)) r.etiquetas.push(`Letra ${letraLightburn('Moderna')}`)
+  if (!r.letra && (r.nombre || r.tel || r.atrasTexto || r.atrasTel)) r.etiquetas.push(`Letra ${letraLightburn('Moderna')}`)
   return r
 }
 
@@ -163,7 +176,21 @@ export default function ItemPedido({
     const etiquetas = imgChapita ? c.etiquetas.filter((t) => !/^(📷|🖼️) Nos manda/.test(t)) : c.etiquetas
     return (
       <div className="item-pedido item-chapita">
-        <VistaChapita forma={c.forma} nombre={c.nombre} tel={c.tel} letra={c.letra} tam={c.tam} foto={imgChapita || c.foto} />
+        {c.atrasTexto || c.atrasTel ? (
+          // Grabada de los dos lados: adelante y atrás, una al lado de la otra.
+          <div className="chapita-caras">
+            <figure>
+              <VistaChapita forma={c.forma} nombre={c.nombre} tel={c.tel} letra={c.letra} tam={c.tam} foto={imgChapita || c.foto} alto={110} maxAncho={110} />
+              <figcaption>Adelante</figcaption>
+            </figure>
+            <figure>
+              <VistaChapita atras forma={c.forma} nombre={c.atrasTexto} tel={c.atrasTel} letra={c.letra} alto={110} maxAncho={110} />
+              <figcaption>Atrás</figcaption>
+            </figure>
+          </div>
+        ) : (
+          <VistaChapita forma={c.forma} nombre={c.nombre} tel={c.tel} letra={c.letra} tam={c.tam} foto={imgChapita || c.foto} />
+        )}
         <div style={{ minWidth: 0 }}>
           <div className="item-titulo">
             {veces}
@@ -175,6 +202,17 @@ export default function ItemPedido({
           {c.tel && (
             <div className="item-tel">
               <IconPhone /> {c.tel}
+            </div>
+          )}
+          {(c.atrasTexto || c.atrasTel) && (
+            <div className="item-atras">
+              <span className="item-atras-titulo">Atrás</span>
+              {c.atrasTexto && <span>{c.atrasTexto}</span>}
+              {c.atrasTel && (
+                <span className="item-tel" style={{ marginTop: 0 }}>
+                  <IconPhone /> {c.atrasTel}
+                </span>
+              )}
             </div>
           )}
           {(etiquetas.length > 0 || personalizacion) && (
