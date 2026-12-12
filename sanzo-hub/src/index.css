@@ -7607,3 +7607,12 @@ h2 { letter-spacing: -0.015em; }
 .soltar-pdfs > div { display: grid; justify-items: center; gap: 8px; padding: 48px 64px; border: 3px dashed #4a86c5; border-radius: 22px; background: var(--white); font-size: 15px; text-align: center; }
 .soltar-pdfs b { font-size: 24px; }
 .soltar-pdfs svg { width: 40px; height: 40px; color: #4a86c5; }
+
+/* Filtro de retiros en persona (Ventas → Retiros y 4 Avisar → Retiros) */
+.filtro-retiros { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--caramel) 6%, transparent); }
+.filtro-retiros-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.filtro-retiros-titulo { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.filtro-retiros-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 13px; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.filtro-retiros-chip:hover { border-color: var(--caramel); }
+.filtro-retiros-chip.on { background: var(--caramel); border-color: var(--caramel); color: #fff; font-weight: 600; }
+.filtro-retiros-n { font-size: 11px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); }

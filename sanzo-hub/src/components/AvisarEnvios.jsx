@@ -7,6 +7,7 @@ import { linkWhatsapp } from '../lib/whatsapp.js'
 import { mensajeSeguimiento, mensajeRetiroListo, mensajeRecordatorioRetiro, mandarMailSeguimiento, linkFacil, SEGUIMIENTO_CORREO, mensajePedirFoto, mensajeCupon, cuponDe } from '../lib/seguimiento.js'
 import { bajarRotulo, leerSeguimiento, esCodigoCorreo } from '../lib/rotulos.js'
 import { ChipCobro, NotasPedido } from '../lib/cobro.jsx'
+import FiltroRetiros, { useFiltroRetiros } from './FiltroRetiros.jsx'
 
 const DIAS = 30 // los ya avisados (o ya retirados) de hace más de un mes no se muestran
 // Los retiros recién pasan por Seguimiento desde que existe la pestaña: los marcados antes ya los habían retirado.
@@ -103,6 +104,7 @@ export default function AvisarEnvios({ compras, onCambio, onEntregado }) {
   const retirosFaltan = retiros.filter(retiroSinAvisar).length
   // Arranca en la que tiene algo pendiente.
   const [tipo, setTipo] = useState(() => (!enviosFaltan && retirosFaltan ? 'retiros' : 'envios'))
+  const [filtroRet, setFiltroRet, filtrarRet] = useFiltroRetiros()
   return (
     <div className="seguimientos">
       <div className="seguimientos-tipo">
@@ -115,7 +117,14 @@ export default function AvisarEnvios({ compras, onCambio, onEntregado }) {
           ]}
         />
       </div>
-      {tipo === 'envios' ? <Envios compras={compras} lista={envios} onCambio={onCambio} onEntregado={onEntregado} /> : <Retiros lista={retiros} onCambio={onCambio} />}
+      {tipo === 'envios' ? (
+        <Envios compras={compras} lista={envios} onCambio={onCambio} onEntregado={onEntregado} />
+      ) : (
+        <>
+          <FiltroRetiros filtro={filtroRet} onCambio={setFiltroRet} lista={retiros} />
+          <Retiros lista={filtrarRet(retiros)} onCambio={onCambio} />
+        </>
+      )}
     </div>
   )
 }
