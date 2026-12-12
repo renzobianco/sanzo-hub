@@ -18,8 +18,7 @@ import { ChipCobro } from '../lib/cobro.jsx'
 import Retiros from '../components/Retiros.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
-import AvisarEnvios, { cuantosSinAvisar, paraRetiro } from '../components/AvisarEnvios.jsx'
-import FiltroRetiros, { useFiltroRetiros } from '../components/FiltroRetiros.jsx'
+import AvisarEnvios, { cuantosSinAvisar } from '../components/AvisarEnvios.jsx'
 import { COMBOS, PREFIJO_COMBO, comboDe, piezasCombo, lineasCombo } from '../data/combos.js'
 
 const emptyForm = (products) => ({
@@ -318,13 +317,9 @@ export default function Ventas() {
     if (filters.entrega === 'llegado') return g.despachada && llegó(g)
     return true
   }
-  // Ventas → Retiros: los que faltan retirar y, con «Todos», también los retirados del último mes; por punto de retiro.
-  const [filtroRet, setFiltroRet, filtrarRet] = useFiltroRetiros()
-  // Ordenados por fecha como el resto: la lista se agrupa por días seguidos y, desordenada, repetía días (y filas).
-  const retirosTodos = [...retiros, ...paraRetiro(todasCompras).filter((g) => g.retiradoEl && !retiros.includes(g))].sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')))
   const compras = (
     despacho === 'retiros'
-      ? filtrarRet(retirosTodos)
+      ? retiros
       : comprasPeriodo.filter((g) => (despacho === 'pendiente' ? enProceso(g) : despacho === 'terminadas' ? terminada(g) : despacho === 'listo' ? enListaFacil(g) : true))
   ).filter(coincideEntrega)
   // Retiros, 3 Rótulos y 4 Avisar miran todas las compras (no el período), pero sí respetan los filtros de arriba: pago, búsqueda y entrega.
@@ -609,8 +604,7 @@ export default function Ventas() {
 
         {copiadoFacil && <PasosFacil />}
 
-        {despacho === 'retiros' && <FiltroRetiros filtro={filtroRet} onCambio={setFiltroRet} lista={retirosTodos.filter((g) => todasFiltradas.includes(g))} />}
-        {despacho === 'retiros' && <Retiros lista={filtrarRet(todasFiltradas.filter(enRetiro))} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} />}
+        {despacho === 'retiros' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} />}
         {despacho === 'listo' && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
             <SubirRotulos compras={paraAsignar} onCambio={guardarEnPedido} />
