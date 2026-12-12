@@ -4,6 +4,7 @@ import { PageHeader, EmptyState, ConfirmDialog } from '../components/ui/Primitiv
 import { IconRefresh, IconSend, IconCheck, IconEdit, IconTrash } from '../components/ui/Icons.jsx'
 import { supabase, STATE_TABLE } from '../lib/supabase.js'
 import { fmtARS, fmtNum } from '../utils/format.js'
+import { COMBOS, PREFIJO_COMBO, comboDe, lineasCombo } from '../data/combos.js'
 
 // Mercado Libre: las ventas entran solas (sanzo-web /api/ml/aviso → Pedidos web con canal "mercadolibre"
 // → ventas con canal "Mercado Libre"). Acá se ve si la cuenta está conectada, se pueden traer a mano las
@@ -295,8 +296,9 @@ function datosDe(o, sales) {
   const v = sales.find((s) => s.webOrderId === o.id) || o.ventas?.[0] || {}
   return {
     numero: o.id.replace(/^ML-/, ''),
-    productId: v.productId,
-    qty: v.qty || 1,
+    // Un combo se vuelve a mostrar como combo (sus piezas son varias ventas del mismo pedido).
+    productId: o.items?.[0]?.comboId ? PREFIJO_COMBO + o.items[0].comboId : v.productId,
+    qty: o.items?.[0]?.comboId ? o.items[0].cantidad || 1 : v.qty || 1,
     precio: escrito(v.unitPrice),
     comision: escrito(o.comisionML),
     fecha: v.date || String(o.createdAt || '').slice(0, 10),
@@ -325,6 +327,9 @@ function CargarAMano({ editando, onTerminar }) {
     if (!numero || !precio) return notify('Falta el número de venta o el precio', 'error')
     const id = `ML-${numero}`
     if (id !== editando?.id && (state.webOrders || []).some((o) => o.id === id)) return notify('Esa venta ya está cargada', 'error')
+    const combo = comboDe(f.productId)
+    // Un combo son varias ventas: para cambiarlo o pasar a/desde combo, más simple borrarla y cargarla de nuevo.
+    if (editando && (combo || editando.items?.[0]?.comboId)) return notify('Para corregir un combo, borrá esta venta y cargala de nuevo', 'error')
     // Corregir sin cambiar el número: se actualiza lo que ya está (el stock se reacomoda solo).
     if (editando && id === editando.id) {
       const nombreProd = productos.find((p) => p.id === f.productId)?.name || f.productId
@@ -348,8 +353,17 @@ function CargarAMano({ editando, onTerminar }) {
     }
     setGuardando(true)
     try {
-      const nombreProd = productos.find((p) => p.id === f.productId)?.name || f.productId
+      const nombreProd = combo ? combo.nombre : productos.find((p) => p.id === f.productId)?.name || f.productId
       const total = precio * qty
+      const nombreCliente = f.nombre.trim() || 'Comprador de ML'
+      const notas = `Mercado Libre ${numero}${combo ? ` · ${combo.nombre}` : ''}${f.personalizado ? ' · Personalizado' : ''}`
+      const base = { shipping: 0, channel: 'Mercado Libre', payment: 'Mercado Libre', status: 'Pagado', clientName: nombreCliente, clientHandle: '', origen: 'mercadolibre', notes: notas }
+      // Un combo (ej. Combo Sol) entra como una venta por pieza, con el precio repartido: descuenta el stock de
+      // cada una y, como son del mismo pedido, cuenta como 1 sola venta.
+      const ventas = (combo
+        ? lineasCombo(combo, { cant: qty, precio, products: productos, compraId: id, base })
+        : [{ ...base, productId: f.productId, qty, unitPrice: precio }]
+      ).map((v, i) => ({ id: `${id}-${i + 1}`, ...v }))
       const link = `https://www.mercadolibre.com.ar/ventas/${numero}/detalle`
       const payload = {
         numero: id,
@@ -359,30 +373,15 @@ function CargarAMano({ editando, onTerminar }) {
         medioPago: 'mercadolibre',
         aplicado: false,
         pagoOnline: true,
-        cliente: { nombre: f.nombre.trim() || 'Comprador de ML', entrega: 'mercadolibre' },
-        items: [{ nombre: nombreProd, opcion: '', personalizacion: f.personalizado ? 'Personalizado (se coordina por mensaje en ML)' : '', cantidad: qty, subtotal: total }],
+        cliente: { nombre: nombreCliente, entrega: 'mercadolibre' },
+        items: [{ nombre: nombreProd, opcion: combo ? combo.incluye.map((x) => productos.find((p) => p.id === x)?.name || x).join(' + ') : '', ...(combo ? { comboId: combo.id } : {}), personalizacion: f.personalizado ? 'Personalizado (se coordina por mensaje en ML)' : '', cantidad: qty, subtotal: total }],
         subtotal: total,
         ahorro: 0,
         envio: 'Envío por Mercado Libre',
         total,
         comisionML: comision,
         ml: { ordenes: [Number(numero)], comprador: '', cargoPorVender: comision, costoEnvio: 0, link, aMano: true },
-        ventas: [
-          {
-            id: `${id}-1`,
-            productId: f.productId,
-            qty,
-            unitPrice: precio,
-            shipping: 0,
-            channel: 'Mercado Libre',
-            payment: 'Mercado Libre',
-            status: 'Pagado',
-            clientName: f.nombre.trim() || 'Comprador de ML',
-            clientHandle: '',
-            origen: 'mercadolibre',
-            notes: `Mercado Libre ${numero}${f.personalizado ? ' · Personalizado' : ''}`,
-          },
-        ],
+        ventas,
       }
       const ahora = new Date().toISOString()
       const { error } = await supabase.from('sanzo_web_orders').insert({ id, payload, updated_at: ahora })
@@ -391,7 +390,7 @@ function CargarAMano({ editando, onTerminar }) {
       if (e2) throw e2
       if (data !== 'ok') throw new Error(data)
       // La base pone la fecha de hoy: si la venta fue otro día, se corrige.
-      const { data: filas } = await supabase.from('sanzo_sales').select('id,payload').eq('id', `${id}-1`)
+      const { data: filas } = await supabase.from('sanzo_sales').select('id,payload').in('id', ventas.map((v) => v.id))
       for (const r of filas || []) {
         if (r.payload.date !== f.fecha) await supabase.from('sanzo_sales').update({ payload: { ...r.payload, date: f.fecha }, updated_at: ahora }).eq('id', r.id)
       }
@@ -432,11 +431,20 @@ function CargarAMano({ editando, onTerminar }) {
             <label className="small">
               Producto
               <select className="select" value={f.productId} onChange={(e) => set('productId', e.target.value)}>
-                {productos.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
+                <optgroup label="Productos">
+                  {productos.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Combos (cuentan como 1 venta)">
+                  {COMBOS.map((c) => (
+                    <option key={c.id} value={PREFIJO_COMBO + c.id}>
+                      {c.nombre}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </label>
             <label className="small">
@@ -444,7 +452,7 @@ function CargarAMano({ editando, onTerminar }) {
               <input className="input" type="number" min="1" value={f.qty} onChange={(e) => set('qty', e.target.value)} />
             </label>
             <label className="small">
-              Precio (por unidad)
+              {comboDe(f.productId) ? 'Precio del combo (por unidad)' : 'Precio (por unidad)'}
               <input className="input" inputMode="decimal" value={f.precio} onChange={(e) => set('precio', e.target.value)} placeholder="21.999" />
               {f.precio && <span className="muted">= {fmtARS(plata(f.precio))}</span>}
             </label>
