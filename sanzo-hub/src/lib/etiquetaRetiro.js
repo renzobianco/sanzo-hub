@@ -51,8 +51,12 @@ export function textoPedido(g) {
 
 const nombreDe = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
 
-/** Devuelve los bytes de un PDF con una etiqueta por compra, cada una del ancho del rótulo de Fácil Uno. */
-export async function pdfEtiquetasRetiro(compras) {
+/**
+ * Devuelve los bytes de un PDF con una etiqueta por compra, cada una del ancho del rótulo de Fácil Uno.
+ * Con `envio`: la etiqueta "Qué lleva" que sale aparte, después de cada rótulo de envío (opción A, Santino
+ * 2026-12-12): nombre, pedido y qué lleva, sin cobro ni teléfono (el rótulo ya lo tiene).
+ */
+export async function pdfEtiquetasRetiro(compras, { envio = false } = {}) {
   const lib = await import('pdf-lib')
   const doc = await lib.PDFDocument.create()
   const negrita = await doc.embedFont(lib.StandardFonts.HelveticaBold)
@@ -73,12 +77,13 @@ export async function pdfEtiquetasRetiro(compras) {
 
     // Renzo, 2026-12-10: letra más chica, etiqueta mucho más corta (mismo ancho).
     add(nombreDe(g).toUpperCase(), 15, { sangria: '' })
-    const datos = [g.pedido?.numero && `Pedido ${g.pedido.numero}`, g.celular && `Tel. ${g.celular}`].filter(Boolean).join(' · ')
+    const datos = [g.pedido?.numero && `Pedido ${g.pedido.numero}`, !envio && g.celular && `Tel. ${g.celular}`].filter(Boolean).join(' · ')
     if (datos) add(datos, 10, { antes: 2 })
     // Cómo pagó (Transferencia, Efectivo, Mercado Pago…): Renzo, 2026-12-10.
-    if (g.pago) add(`Pagó con ${g.pago}`, 10, { antes: 1 })
-    textoPedido(g).forEach((l, i) => add(l, 10, { antes: i === 0 ? 8 : 2, linea: i === 0 }))
-    if (g.lineas?.some((s) => s.status === 'Señado')) add('SEÑADO · COBRAR RESTO', 10, { antes: 5, invertido: true })
+    if (g.pago && !envio) add(`Pagó con ${g.pago}`, 10, { antes: 1 })
+    if (envio) add('QUÉ LLEVA', 10, { antes: 8, linea: true })
+    textoPedido(g).forEach((l, i) => add(l, 10, { antes: envio ? 2 : i === 0 ? 8 : 2, linea: !envio && i === 0 }))
+    if (!envio && g.lineas?.some((s) => s.status === 'Señado')) add('SEÑADO · COBRAR RESTO', 10, { antes: 5, invertido: true })
 
     const altoDe = (x) => x.tam * 1.2 + (x.invertido ? 4 : 0)
     const alto = MARGEN + r.reduce((a, x) => a + x.antes + altoDe(x), 0) + MARGEN
