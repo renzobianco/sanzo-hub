@@ -83,7 +83,7 @@ export function gananciaPorProducto({ sales, products, rate, pack, settings, web
         gananciaUnidad: f.unidades ? ganancia / f.unidades : 0,
         margen: f.ventas > 0 ? (ganancia / f.ventas) * 100 : 0,
         porDia,
-        diasStock: f.stock === null ? null : porDia > 0 ? f.stock / porDia : Infinity,
+        diasStock: f.stock === null ? null : porDia > 0 ? Math.max(0, f.stock) / porDia : Infinity,
         sinCosto: !costUnit.get(f.id),
       }
     })

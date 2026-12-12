@@ -96,15 +96,16 @@ export default function Productos() {
                     {fmtNum(p.stock)}
                     {low && Number(p.initialStock) > 0 && <IconAlert style={{ width: 18, height: 18 }} />}
                   </div>
+                  {Number(p.stock) < 0 && <div className="small" style={{ color: 'var(--terra)', fontWeight: 600 }}>{fmtNum(-p.stock)} vendidas sin stock: se descuentan solas del próximo reestock</div>}
                   <div className="muted small">{p.isKit ? 'los que se arman con las piezas' : `inicial: ${fmtNum(p.initialStock)}`}</div>
                 </div>
                 {!p.isKit && (
                 <div className="qty-control">
-                  <button onClick={() => updateProduct(p.id, (x) => ({ stock: Math.max(0, Number(x.stock) - 1) }))} aria-label="Restar 1">
+                  <button onClick={() => updateProduct(p.id, { stock: Number(p.stock) - 1 })} aria-label="Restar 1">
                     <IconMinus style={{ width: 14, height: 14 }} />
                   </button>
                   <span>{fmtNum(p.stock)}</span>
-                  <button onClick={() => updateProduct(p.id, (x) => ({ stock: Number(x.stock) + 1 }))} aria-label="Sumar 1">
+                  <button onClick={() => updateProduct(p.id, { stock: Number(p.stock) + 1 })} aria-label="Sumar 1">
                     <IconPlus style={{ width: 14, height: 14 }} />
                   </button>
                 </div>
@@ -210,7 +211,9 @@ function ProductForm({ product, rate, onClose, onSave }) {
   const submit = (e) => {
     e.preventDefault()
     if (product.isKit) return onSave({ priceARS: Number(f.priceARS) || 0 })
-    onSave({ ...conCostoNuevo(product, Number(f.costUSD) || 0, f.desde || todayISO()), priceARS: Number(f.priceARS) || 0, stock: Math.max(0, Math.round(Number(f.stock) || 0)), initialStock: Math.max(0, Math.round(Number(f.initialStock) || 0)) })
+    // El stock solo se manda si lo cambiaste (puede ser negativo: vendidas sin stock). Mandarlo toma una foto nueva.
+    const stock = Math.round(Number(f.stock) || 0)
+    onSave({ ...conCostoNuevo(product, Number(f.costUSD) || 0, f.desde || todayISO()), priceARS: Number(f.priceARS) || 0, ...(stock !== Number(product.stock) ? { stock } : {}), initialStock: Math.max(0, Math.round(Number(f.initialStock) || 0)) })
   }
   return (
     <Modal open onClose={onClose} title={product.name} subtitle={product.isKit ? 'El kit son las 6 piezas juntas: su costo y su stock salen de cada pieza. Acá solo cambiás el precio.' : 'Costo con flete prorrateado, precio de venta y stock.'}>
@@ -235,7 +238,7 @@ function ProductForm({ product, rate, onClose, onSave }) {
             <MoneyInput value={f.priceARS} onChange={(e) => set('priceARS', e.target.value)} />
           </Field>
           <Field label="Stock actual">
-            <input className="input" type="number" min="0" step="1" value={f.stock} onChange={(e) => set('stock', e.target.value)} />
+            <input className="input" type="number" step="1" value={f.stock} onChange={(e) => set('stock', e.target.value)} />
           </Field>
           <Field label="Stock inicial (tamaño del lote)">
             <input className="input" type="number" min="0" step="1" value={f.initialStock} onChange={(e) => set('initialStock', e.target.value)} />

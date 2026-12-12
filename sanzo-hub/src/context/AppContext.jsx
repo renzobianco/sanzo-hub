@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { buildInitialState, DATA_VERSION, PRODUCT_DEFS } from '../data/defaults.js'
 import { todayISO, uid } from '../utils/format.js'
-import { mergeStockOps, stockTargets, withKitFromPieces } from '../utils/calc.js'
+import { mergeStockOps, stockTargets, withKitFromPieces, conStockReal } from '../utils/calc.js'
 import { supabase, supabaseReady, TABLES, COLLECTION_TABLES, PRODUCTS_TABLE, STATE_TABLE, MEDIA_BUCKET } from '../lib/supabase.js'
 import { BrandMark } from '../components/ui/Icons.jsx'
 import { fetchDolarQuotes, loadLastKnownDolar, DOLAR_CACHE_MS } from '../services/dolar.js'
@@ -464,7 +464,9 @@ export function AppProvider({ children }) {
     (id, patch) => {
       const prev = stateRef.current.products.find((p) => p.id === id)
       if (!prev) return
-      const next = { ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }
+      const cambios = typeof patch === 'function' ? patch(prev) : patch
+      // Stock cargado a mano: pasa a ser la nueva foto del stock real (ver conStockReal en calc.js).
+      const next = { ...prev, ...cambios, ...('stock' in cambios ? { stockBase: Number(cambios.stock) || 0, stockBaseAt: new Date().toISOString() } : {}) }
       setState((s) => ({ ...s, products: s.products.map((p) => (p.id === id ? next : p)) }))
       supabase
         .from(PRODUCTS_TABLE)
@@ -473,6 +475,16 @@ export function AppProvider({ children }) {
     },
     [reportError],
   )
+
+  // Primera vez: a cada producto sin foto de stock se le toma la de ahora (lo que diga la base), para que
+  // desde acá pueda bajar de 0. Solo con los datos de Supabase ya cargados (no la caché vieja).
+  const fotoTomada = useRef(false)
+  useEffect(() => {
+    if (fotoTomada.current || !remoteLoaded) return
+    fotoTomada.current = true
+    const ahora = new Date().toISOString()
+    for (const p of stateRef.current.products) if (!p.isKit && !p.stockBaseAt) updateProduct(p.id, { stockBase: Number(p.stock) || 0, stockBaseAt: ahora })
+  }, [remoteLoaded, updateProduct])
 
   // ---- fases (metas del negocio) ----
   const savePhases = useCallback(
@@ -639,6 +651,8 @@ export function AppProvider({ children }) {
         status: 'Recibido',
         receivedAt: order.receivedAt || todayISO(),
         stockApplied: order.stockApplied || !!addStock,
+        // Cuándo sumó al stock: el stock real (conStockReal) suma los pedidos recibidos después de su foto.
+        ...(willAddStock ? { stockAppliedAt: new Date().toISOString() } : {}),
         expenseApplied: order.expenseApplied || !!addExpense,
       }
       setState((s) => ({
@@ -808,7 +822,7 @@ export function AppProvider({ children }) {
 
   const value = useMemo(
     () => ({
-      state: { ...state, products: withKitFromPieces(state.products), settings: { ...state.settings, currentUser } },
+      state: { ...state, products: withKitFromPieces(conStockReal(state.products, state.sales, state.orders)), settings: { ...state.settings, currentUser } },
       currentUser,
       setCurrentUser,
       online,
