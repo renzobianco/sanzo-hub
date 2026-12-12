@@ -708,7 +708,7 @@ function VistaChapita({
           alt={`Chapita ${t.texto}${atras ? ", parte de atrás" : ""}`}
           fill
           sizes="(min-width: 640px) 40vw, 70vw"
-          className="animate-fundido object-contain"
+          className="object-contain"
           // Atrás es más mate (sin el pulido de adelante): menos contraste y los reflejos apagados.
           style={atras ? { transform: "scaleX(-1)", filter: "contrast(0.7) brightness(1.03)" } : undefined}
           priority
