@@ -420,7 +420,8 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                     key={v}
                     type="button"
                     aria-pressed={caraVista === v}
-                    onClick={() => setCaraVista(v)}
+                    // Adelante / Atrás llevan a ese paso (con su formulario); "Las dos" solo muestra las dos caras.
+                    onClick={() => (v === "ambas" ? setCaraVista(v) : cambiarPaso(PASOS.indexOf(v === "adelante" ? "Adelante" : "Atrás")))}
                     className={`rounded-full px-3.5 py-1 text-[10px] uppercase tracking-[0.14em] transition-colors ${caraVista === v ? "bg-tinta text-crema" : "text-tinta/60"}`}
                   >
                     {texto}
