@@ -642,8 +642,7 @@ export default function Ventas() {
           <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
             {sinRotuloEnvio.length > 0 && (
               <span className="muted small" style={{ flex: 1 }}>
-                {sinRotuloEnvio.length === 1 ? '1 envío no tiene' : `${sinRotuloEnvio.length} envíos no tienen`} rótulo todavía:{' '}
-                {sinRotuloEnvio.map((g) => (g.nombre || g.pedido?.numero || '').trim()).join(', ')}.
+                📦 {sinRotuloEnvio.length === 1 ? '1 envío no tiene' : `${sinRotuloEnvio.length} envíos no tienen`} rótulo todavía. Copialos a Fácil Uno (de a uno abajo, o todos juntos), bajá los PDF y subilos todos de una: se asigna solo cada nombre.
               </span>
             )}
             {sinRotuloEnvio.length > 0 && (
@@ -654,7 +653,7 @@ export default function Ventas() {
             <SubirRotulos compras={paraAsignar} onCambio={guardarEnPedido} />
           </div>
         )}
-        {despacho === 'listo' && <Rotulos compras={todasFiltradas} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
+        {despacho === 'listo' && <Rotulos compras={todasFiltradas} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} datos={(g) => <DatosEnvio pedido={g.pedido} g={g} />} />}
         {/* Abajo, aparte y en otro PDF: las etiquetas de retiro (nuestras, para las bolsas). Nunca se mezclan con los rótulos del Correo. */}
         {despacho === 'listo' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} onCambio={guardarEnPedido} />}
         {despacho === 'seguimiento' && (

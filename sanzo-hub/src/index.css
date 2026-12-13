@@ -7616,3 +7616,8 @@ h2 { letter-spacing: -0.015em; }
 .filtro-retiros-chip:hover { border-color: var(--caramel); }
 .filtro-retiros-chip.on { background: var(--caramel); border-color: var(--caramel); color: #fff; font-weight: 600; }
 .filtro-retiros-n { font-size: 11px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); }
+
+/* 3 Rótulos: los datos para Fácil Uno debajo de cada envío sin rótulo (Santino, 2026-12-13). */
+.rotulo { flex-wrap: wrap; }
+.rotulo-datos { flex-basis: 100%; padding-left: 30px; }
+.rotulo-datos .envio-datos { margin: 4px 0 0; }
