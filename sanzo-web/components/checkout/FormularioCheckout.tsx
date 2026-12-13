@@ -13,6 +13,7 @@ import { algoPersonalizado, esPersonalizable, sinImagen, textoPersonalizacion } 
 import { Personalizar } from "../personalizar/Personalizar";
 import { PagoTarjeta } from "./PagoTarjeta";
 import { ElegirSucursal } from "./ElegirSucursal";
+import { DireccionRapida, type DatosDireccion } from "./DireccionRapida";
 import { datosVacios, validarCheckout, type DatosCheckout } from "@/lib/validacion";
 import { chapitaConFoto, esChapita } from "@/lib/chapita";
 import { useCarrito } from "../carrito/CarritoProvider";
@@ -119,6 +120,9 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
   // "Usar mi ubicación": dónde está el celu (para el mapa de sucursales) y cómo va la búsqueda.
   const [gps, setGps] = useState<{ lat: number; lng: number } | null>(null);
   const [ubicando, setUbicando] = useState<"" | "buscando" | "listo" | "error">("");
+  const [origenPunto, setOrigenPunto] = useState<"gps" | "casa">("gps");
+  // Los campos de la dirección se ven solo si los pide, si falta algo o si hay un error.
+  const [editarDireccion, setEditarDireccion] = useState(false);
 
   // Completar con lo que ya cargó antes (queda guardado en su navegador) y con lo que eligió en el
   // carrito (provincia, código postal, domicilio o sucursal), que manda porque define el envío.
@@ -157,6 +161,12 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
 
   const errores = useMemo(() => validarCheckout(d), [d]);
   const mostrar = (c: Campo) => (intentado || tocados[c] ? errores[c] : undefined);
+  const direccionCompleta = [d.calle, d.altura, d.localidad, d.provincia, d.codigoPostal].every((v) => v.trim());
+  const camposAbiertos =
+    editarDireccion || (!direccionCompleta && !!(d.calle || d.altura || d.localidad).trim()) || (intentado && (["calle", "altura", "provincia", "localidad", "codigoPostal"] as Campo[]).some((c) => errores[c]));
+  const resumenDireccion = direccionCompleta
+    ? `${d.calle} ${d.altura}${d.entrega === "domicilio" && d.pisoDepto ? `, ${d.pisoDepto}` : ""} · ${d.localidad === "CABA" || !d.localidad ? "" : `${d.localidad}, `}${d.provincia === "Ciudad Autónoma de Buenos Aires" ? "CABA" : d.provincia} · CP ${d.codigoPostal.toUpperCase()}`
+    : "";
 
   function set<C extends Campo>(c: C, v: DatosCheckout[C]) {
     const next = { ...d, [c]: v };
@@ -180,37 +190,46 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
     if (m === "efectivo" && d.entrega !== "retiro") set("entrega", "retiro");
   }
 
+  /** Completa la dirección con lo que encontró (buscador o ubicación). Si falta algo, abre los campos. */
+  function completarDireccion(a: Partial<DatosDireccion>, origen: "gps" | "casa" = "casa") {
+    if (typeof a.lat === "number" && typeof a.lng === "number") {
+      setGps({ lat: a.lat, lng: a.lng });
+      setOrigenPunto(origen);
+    }
+    setD((x) => {
+      const next = {
+        ...x,
+        calle: a.calle || x.calle,
+        altura: a.altura || x.altura,
+        localidad: a.localidad || x.localidad,
+        codigoPostal: a.cp || x.codigoPostal,
+        provincia: a.provincia || x.provincia,
+      };
+      if (next.provincia !== x.provincia) {
+        next.sucursalNombre = "";
+        next.sucursalDireccion = "";
+      }
+      setUbicacion({ provincia: next.provincia, cp: next.codigoPostal, entrega: next.entrega, puntoRetiro: next.puntoRetiro });
+      if (![next.calle, next.altura, next.localidad, next.provincia, next.codigoPostal].every((v) => v.trim())) setEditarDireccion(true);
+      return next;
+    });
+  }
+
   function usarUbicacion() {
     if (!navigator.geolocation) return setUbicando("error");
     setUbicando("buscando");
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const punto = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        setGps(punto);
+        let datos: Partial<DatosDireccion> = {};
         try {
           const j = await fetch(`/api/ubicar?lat=${punto.lat}&lng=${punto.lng}`).then((r) => r.json());
-          if (j.ok) {
-            setD((x) => {
-              const next = {
-                ...x,
-                calle: j.calle || x.calle,
-                altura: j.altura || x.altura,
-                localidad: j.localidad || x.localidad,
-                codigoPostal: j.cp || x.codigoPostal,
-                provincia: j.provincia || x.provincia,
-              };
-              if (next.provincia !== x.provincia) {
-                next.sucursalNombre = "";
-                next.sucursalDireccion = "";
-              }
-              setUbicacion({ provincia: next.provincia, cp: next.codigoPostal, entrega: next.entrega, puntoRetiro: next.puntoRetiro });
-              return next;
-            });
-          }
-          setUbicando("listo");
+          if (j.ok) datos = j;
         } catch {
-          setUbicando("listo");
+          // queda solo el punto para el mapa
         }
+        completarDireccion({ ...datos, ...punto }, "gps");
+        setUbicando("listo");
       },
       () => setUbicando("error"),
       { enableHighAccuracy: true, timeout: 10000 },
@@ -225,7 +244,8 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
     setErrorEnvio("");
     const primero = ORDEN.find((c) => errores[c]);
     if (primero) {
-      document.getElementById(`f-${primero}`)?.focus();
+      if (["calle", "altura", "provincia", "localidad", "codigoPostal"].includes(primero)) setEditarDireccion(true);
+      setTimeout(() => document.getElementById(`f-${primero}`)?.focus(), 0);
       return;
     }
     if (totales.lineas.length === 0) return;
@@ -575,37 +595,26 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
           </fieldset>
         )}
 
-        <Grupo titulo={d.entrega === "domicilio" ? "Dirección de entrega" : d.entrega === "retiro" ? "Algo más" : "¿Dónde retirás?"}>
+        <Grupo titulo={d.entrega === "domicilio" ? "¿A dónde te lo mandamos?" : d.entrega === "retiro" ? "Algo más" : "¿Dónde lo retirás?"}>
           {d.entrega !== "retiro" && (
             <div className="sm:col-span-2">
-              <button
-                type="button"
-                onClick={usarUbicacion}
-                className="flex w-full items-center justify-center gap-2 rounded-lg border border-tinta px-4 py-3.5 text-[15px] transition-colors active:bg-lino/60"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
-                  <circle cx="12" cy="9.5" r="2.5" />
-                </svg>
-                {ubicando === "buscando" ? "Buscando dónde estás…" : "Usar mi ubicación"}
-              </button>
-              <p className="mt-1.5 text-[13px] leading-snug text-tinta/65">
-                {ubicando === "listo"
-                  ? "Listo. Revisá que la dirección esté bien y corregila si hace falta."
-                  : ubicando === "error"
-                    ? "No pudimos ver tu ubicación. Completá la dirección a mano."
-                    : "Completamos tu dirección solos. O escribila abajo."}
-              </p>
+              {d.entrega === "sucursal" && (
+                <p className="mb-3 text-[14px] leading-relaxed text-tinta/75">Poné tu dirección y te mostramos las sucursales del Correo más cerca.</p>
+              )}
+              <DireccionRapida
+                resumen={resumenDireccion}
+                placeholder={d.entrega === "sucursal" ? "Tu dirección, ej. Av. Cabildo 2000" : "Calle y altura, ej. Av. Cabildo 2000"}
+                onElegir={completarDireccion}
+                onUbicacion={usarUbicacion}
+                ubicando={ubicando}
+                editando={camposAbiertos}
+                onEditar={() => setEditarDireccion(true)}
+              />
             </div>
           )}
-          {d.entrega === "sucursal" && (
-            <p className="text-[14px] leading-relaxed text-tinta/75">
-              Poné la dirección de tu casa (no la de la sucursal): el Correo la pide para hacer el envío. Abajo elegís en el mapa la sucursal donde lo retirás.
-            </p>
-          )}
-          {d.entrega !== "retiro" && (
+          {d.entrega !== "retiro" && camposAbiertos && (
             <>
-              <Campo id="calle" label={d.entrega === "sucursal" ? "Calle de tu casa" : "Calle"} error={mostrar("calle")}>
+              <Campo id="calle" label="Calle" error={mostrar("calle")}>
                 <input
                   id="f-calle"
                   className="campo"
@@ -629,33 +638,6 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                   aria-describedby={mostrar("altura") ? "e-altura" : undefined}
                 />
               </Campo>
-            </>
-          )}
-          {d.entrega === "domicilio" && (
-            <>
-              <Campo id="pisoDepto" label="Piso / depto" opcional>
-                <input
-                  id="f-pisoDepto"
-                  className="campo"
-                  autoComplete="address-line2"
-                  value={d.pisoDepto}
-                  onChange={(e) => set("pisoDepto", e.target.value)}
-                />
-              </Campo>
-              <Campo id="referencia" label="Punto de referencia" opcional>
-                <input
-                  id="f-referencia"
-                  className="campo"
-                  placeholder="Ej. portón verde"
-                  value={d.referencia}
-                  onChange={(e) => set("referencia", e.target.value)}
-                />
-              </Campo>
-            </>
-          )}
-
-          {d.entrega !== "retiro" && (
-            <>
           <Campo id="provincia" label="Provincia" error={mostrar("provincia")}>
             <select
               id="f-provincia"
@@ -675,7 +657,6 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
               ))}
             </select>
           </Campo>
-
           <Campo id="localidad" label="Localidad" error={mostrar("localidad")}>
             <input
               id="f-localidad"
@@ -702,6 +683,30 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
               aria-describedby={mostrar("codigoPostal") ? "e-codigoPostal" : undefined}
             />
           </Campo>
+            </>
+          )}
+          {d.entrega === "domicilio" && (
+            <>
+              <Campo id="pisoDepto" label="Piso / depto" opcional>
+                <input
+                  id="f-pisoDepto"
+                  className="campo"
+                  autoComplete="address-line2"
+                  value={d.pisoDepto}
+                  onChange={(e) => set("pisoDepto", e.target.value)}
+                />
+              </Campo>
+              <Campo id="referencia" label="Punto de referencia" opcional>
+                <input
+                  id="f-referencia"
+                  className="campo"
+                  placeholder="Ej. portón verde"
+                  value={d.referencia}
+                  onChange={(e) => set("referencia", e.target.value)}
+                />
+              </Campo>
+            </>
+          )}
           {d.entrega === "sucursal" && (
             <div className="sm:col-span-2">
               <p className="etiqueta">Elegí la sucursal</p>
@@ -717,10 +722,12 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                 }
                 error={mostrar("sucursalNombre")}
                 gps={gps}
+                textoPunto={origenPunto === "casa" ? "Cerca de tu casa" : undefined}
               />
+              <p className="mt-3 text-[13px] leading-snug text-tinta/60">
+                Tu dirección la pide el Correo para el rótulo. El paquete va a la sucursal que elijas.
+              </p>
             </div>
-          )}
-            </>
           )}
           <fieldset className="sm:col-span-2">
             <legend className="etiqueta">
