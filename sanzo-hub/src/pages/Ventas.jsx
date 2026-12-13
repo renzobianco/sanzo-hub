@@ -12,7 +12,7 @@ import { BUSCAR_VENTAS_KEY } from '../components/Buscador.jsx'
 import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
-import Rotulos, { cargarRotulo, abrirRotulos, rotuloEnLista } from '../components/Rotulos.jsx'
+import Rotulos, { queLleva, envioDe as envioRotulo, cargarRotulo, abrirRotulos, rotuloEnLista } from '../components/Rotulos.jsx'
 import SubirRotulos from '../components/SubirRotulos.jsx'
 import { ChipCobro } from '../lib/cobro.jsx'
 import Retiros from '../components/Retiros.jsx'
@@ -397,14 +397,24 @@ export default function Ventas() {
   const paraAsignar = todasCompras.filter((g) => g.pedido && !g.destino?.retira && !g.destino?.ml && (!g.despachada || enListaFacil(g)))
   // En «En proceso», si hay pedidos tildados, «Ya salieron» marca solo esos.
   const aDespachar = despacho === 'terminadas' && elegidas.length ? elegidas : compras
-  const hacerRotulos = () => {
-    copiarFacil(sinRotulo)
+  // Copia la tabla, abre Fácil Uno y deja esos pedidos en «3 Rótulos» esperando su PDF.
+  const cargarEnFacil = (lista) => {
+    copiarFacil(lista)
     abrirFacil()
     const hoy = todayISO()
-    for (const g of sinRotulo) guardarEnPedido(g, { rotuloPedido: hoy, rotuloOculto: false })
-    setParaRotulo(new Set())
-    notify(`${sinRotulo.length === 1 ? 'Copiado 1 pedido' : `Copiados ${sinRotulo.length} pedidos`}. Pegalo en Fácil Uno y subí el PDF en el pedido.`)
+    for (const g of lista) guardarEnPedido(g, { rotuloPedido: g.rotuloPedido || hoy, rotuloOculto: false })
+    notify(`${lista.length === 1 ? 'Copiado 1 pedido' : `Copiados ${lista.length} pedidos`}. Pegalo en Fácil Uno, bajá el PDF y arrastralo acá.`)
   }
+  const hacerRotulos = () => {
+    cargarEnFacil(sinRotulo)
+    setParaRotulo(new Set())
+  }
+  // 3 Rótulos, abajo: todos los pedidos web por correo que todavía no salieron, para cargarlos en Fácil Uno de a uno.
+  const pedidosEnvio = paraAsignar
+    .filter((g) => !g.despachada && !g.entregada && (todasFiltradas === todasCompras || todasFiltradas.includes(g)))
+    .sort((a, b) => (a.date + (a.createdAt || '')).localeCompare(b.date + (b.createdAt || '')))
+  // Los envíos por correo que todavía no tienen rótulo (hechos o no), para cargarlos desde 3 Rótulos.
+  const sinRotuloEnvio = paraAsignar.filter((g) => !g.rotulo && !g.despachada && (todasFiltradas === todasCompras || todasFiltradas.includes(g)))
 
   // Agrupadas por día, para ver de un vistazo de cuándo es cada una.
   const porDia = useMemo(() => {
@@ -631,13 +641,26 @@ export default function Ventas() {
 
         {despacho === 'retiros' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} onCambio={guardarEnPedido} />}
         {despacho === 'listo' && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
+          // Todo desde 3 Rótulos (Santino, 2026-12-13): el cartel de rótulos de envío del paso 1, con copiar los que
+          // faltan a Fácil Uno, subir todos los PDF de una (asigna cada nombre) e imprimir. Los retiros no van acá.
+          <div className="banner ventas-banner">
+            <IconPrinter />
+            <span style={{ flex: 1 }}>
+              <b>📦 Rótulos de envío:</b> {fmtNum(pedidosEnvio.filter((g) => g.rotulo).length)} de {fmtNum(pedidosEnvio.length)} ya están hechos.
+              {sinRotuloEnvio.length > 0 ? ' Copiá los que faltan a Fácil Uno, bajá los PDF y subilos todos de una: se asigna solo cada nombre.' : ' Subí los PDF de Fácil Uno, todos juntos, y te muestro de quién es cada uno.'}
+            </span>
+            {sinRotuloEnvio.length > 0 && (
+              <button className="btn btn-sm" onClick={() => cargarEnFacil(sinRotuloEnvio)}>
+                {copiadoFacil ? <><IconCheck /> Copiado: pegalo en Fácil Uno</> : `Copiar ${sinRotuloEnvio.length} ${sinRotuloEnvio.length === 1 ? 'pendiente' : 'pendientes'} a Fácil Uno`}
+              </button>
+            )}
             <SubirRotulos compras={paraAsignar} onCambio={guardarEnPedido} />
           </div>
         )}
         {despacho === 'listo' && <Rotulos compras={todasFiltradas} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
-        {/* Abajo, aparte y en otro PDF: las etiquetas de retiro (nuestras, para las bolsas). Nunca se mezclan con los rótulos del Correo. */}
+        {/* Arriba lo que se imprime (rótulos y, aparte y en otro PDF, las etiquetas de retiro, que se pueden minimizar); abajo los pedidos para Fácil Uno. Santino, 2026-12-13. */}
         {despacho === 'listo' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} onCambio={guardarEnPedido} />}
+        {despacho === 'listo' && <PedidosFacil lista={pedidosEnvio} onCopiarFaltan={cargarEnFacil} />}
         {despacho === 'seguimiento' && (
           <AvisarEnvios
             compras={todasFiltradas}
@@ -646,7 +669,8 @@ export default function Ventas() {
           />
         )}
 
-        {despacho === 'seguimiento' ? null : sales.length === 0 ? (
+        {/* En 3 Rótulos alcanza con la lista de rótulos (nombre, qué pidió, envío y total): sin el detalle de cada venta. Santino, 2026-12-13. */}
+        {despacho === 'seguimiento' || despacho === 'listo' ? null : sales.length === 0 ? (
           <EmptyState title="Todavía no hay ventas" text="Cuando llegue el lote y hagas la primera venta, cargala acá. El stock se descuenta solo." action={() => setModal('new')} actionLabel="Cargar la primera venta" />
         ) : compras.length === 0 ? (
           <EmptyState
@@ -1155,6 +1179,67 @@ function IconNota(props) {
       <path d="M15 20v-5h5" />
       <path d="M8 9h8M8 13h5" />
     </svg>
+  )
+}
+
+/**
+ * 3 Rótulos, abajo (Santino, 2026-12-13): los pedidos por correo que todavía no salieron, en tarjetas chicas para
+ * cargarlos en Fácil Uno de a uno con las dos pantallas: quién, qué pidió (resumen), envío, total, si ya tiene
+ * rótulo y los datos para copiar. Sin fotos de las chapitas ni cuánto nos queda.
+ */
+function PedidosFacil({ lista, onCopiarFaltan }) {
+  if (!lista.length) return null
+  return (
+    <div className="pedidos-facil">
+      <div className="pedidos-facil-titulo">
+        <b>🚚 Pedidos para cargar en Fácil Uno</b>{' '}
+        <span className="muted small">
+          {lista.length === 1 ? '1 envío por Correo' : `${lista.length} envíos por Correo`} que todavía no salieron (sin retiros ni Mercado Libre). Copiá cada uno, revisalo en Fácil Uno y despachalo.
+        </span>
+        {lista.some((g) => !g.rotulo) && (
+          <button className="btn btn-sm" style={{ marginLeft: 8 }} onClick={() => onCopiarFaltan(lista.filter((g) => !g.rotulo))}>
+            Copiar los {lista.filter((g) => !g.rotulo).length} sin rótulo a Fácil Uno
+          </button>
+        )}
+      </div>
+      {lista.map((g) => {
+        const c = g.pedido?.cliente || {}
+        const sucursal = g.entrega === 'sucursal'
+        return (
+          <div key={g.key} className={`pedido-facil ${g.entrega || ''} ${g.rotulo ? 'con-rotulo' : ''}`}>
+            <div className="pedido-facil-cabeza">
+              <div className="pedido-facil-quien">
+                <div>
+                  <b>{(g.nombre || '').trim() || 'Sin nombre'}</b>
+                  {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
+                  <span className={`pedido-facil-estado ${g.rotulo ? 'ok' : ''}`}>{g.rotulo ? '✓ Rótulo cargado' : 'Sin rótulo'}</span>
+                </div>
+                <div className="muted small">{queLleva(g)}</div>
+              </div>
+              {/* Sucursal o domicilio, con su color; abajo, lo que hay que mirar para Fácil Uno. Santino, 2026-12-13. */}
+              <div className="pedido-facil-donde">
+                {g.entrega && <span className={`entrega-tag ${g.entrega}`}>{ENTREGAS[g.entrega]}</span>}
+                {sucursal ? (
+                  <div className="pedido-facil-clave">{c.referencia ? <>Prefiere: <b>{c.referencia}</b></> : 'No eligió sucursal: la más cercana a su casa'}</div>
+                ) : (
+                  <div className="pedido-facil-clave">{[c.calle, c.altura && !String(c.calle || '').includes(String(c.altura)) && c.altura, c.pisoDepto].filter(Boolean).join(' ') || g.destino?.linea || '—'}</div>
+                )}
+                <div className="small">
+                  CP <b className="pedido-facil-cp">{c.codigoPostal ? String(c.codigoPostal).toUpperCase() : '—'}</b>
+                  {[c.localidad, c.provincia].filter(Boolean).length > 0 && ` · ${[c.localidad, c.provincia].filter(Boolean).join(', ')}`}
+                  {sucursal && c.calle && <span className="muted"> · su casa: {[c.calle, c.altura].filter(Boolean).join(' ')}</span>}
+                </div>
+              </div>
+              <div className="pedido-facil-plata">
+                <div><span className="muted small">Envío</span> <b>{envioRotulo(g) || '—'}</b></div>
+                <div><span className="muted small">Total</span> <b>{fmtARS(g.total)}</b></div>
+              </div>
+            </div>
+            <DatosEnvio pedido={g.pedido} g={g} />
+          </div>
+        )
+      })}
+    </div>
   )
 }
 

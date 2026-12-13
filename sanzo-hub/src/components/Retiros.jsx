@@ -19,6 +19,14 @@ export default function Retiros({ lista: todas, onImprimir, armando, onCambio })
   const { notify } = useApp()
   // La X saca la etiqueta de esta lista (como en Rótulos de envío). Santino, 2026-12-12.
   const lista = todas.filter((g) => !g.etiquetaOculta)
+  // Minimizar el bloque (se recuerda en esta compu). Santino, 2026-12-13.
+  const [chico, setChico] = useState(() => localStorage.getItem('sanzo_etiquetas_retiro_min') === '1')
+  const alternarChico = () => {
+    setChico((v) => {
+      localStorage.setItem('sanzo_etiquetas_retiro_min', v ? '0' : '1')
+      return !v
+    })
+  }
   const sacar = (g) => {
     onCambio(g, { etiquetaOculta: true })
     notify(`${quien(g)} salió de la lista de etiquetas`)
@@ -54,12 +62,15 @@ export default function Retiros({ lista: todas, onImprimir, armando, onCambio })
         <div style={{ flex: 1 }}>
           <b>🛍 Etiquetas de retiro · para armar las bolsas de los que pasan a buscar</b> <span className="muted small">Son nuestras (no van al Correo). Elegí cuáles imprimir: salen todas juntas, una tras otra, en la térmica.</span>
         </div>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={alternarChico} title={chico ? 'Mostrar la lista' : 'Minimizar'}>
+          {chico ? `Mostrar (${lista.length})` : 'Minimizar'}
+        </button>
         <button className="btn btn-primary btn-sm" disabled={armando || !aImprimir.length} onClick={imprimir}>
           <IconPrinter /> {armando ? 'Armando PDF…' : aImprimir.length ? `Imprimir ${aImprimir.length === 1 ? '1 etiqueta' : `${aImprimir.length} etiquetas`}` : 'Elegí cuáles imprimir'}
         </button>
       </div>
 
-      <div className="rotulos-lista">
+      {!chico && <div className="rotulos-lista">
         {lista.map((g) => (
           <label key={g.key} className={`rotulo ${g.etiquetaRetiro ? 'impreso' : ''}`} {...fila(g.key)}>
             <input type="checkbox" className="rotulo-check" checked={marcados.has(g.key)} {...casilla(g.key)} title="Imprimir esta (o arrastrá por varias)" />
@@ -82,7 +93,7 @@ export default function Retiros({ lista: todas, onImprimir, armando, onCambio })
             </button>
           </label>
         ))}
-      </div>
+      </div>}
     </div>
   )
 }
