@@ -4313,7 +4313,7 @@ table.table {
 }
 .venta {
   display: grid;
-  grid-template-columns: minmax(130px, 1fr) minmax(280px, 2.3fr) minmax(160px, 1.3fr) 190px 174px;
+  grid-template-columns: minmax(130px, 1fr) minmax(320px, 3fr) minmax(200px, 1.4fr) 174px;
   gap: 18px;
   align-items: start;
   padding: 14px 2px;
@@ -7650,5 +7650,9 @@ h2 { letter-spacing: -0.015em; }
 .venta-que, .venta-que .item-pedido, .venta-que .item-pedido > div { min-width: 0; }
 .venta-que .item-chapita { flex-wrap: wrap; }
 .venta-que .item-chapita > div:last-child { flex: 1 1 150px; }
-.venta-que .item-chapita:has(.chapita-caras) { flex-direction: column; align-items: flex-start; }
-.venta-que .item-chapita:has(.chapita-caras) > div:last-child { width: 100%; flex: none; }
+.venta-que .item-chapita:has(.chapita-caras) { flex-wrap: nowrap; }
+.venta-que .item-chapita:has(.chapita-caras) .chapita-caras { flex-shrink: 0; }
+
+/* Precio arriba y dirección abajo, en la misma columna (Santino, 2026-12-13). */
+.venta-lado { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.venta-donde-abajo { text-align: left; padding-top: 10px; border-top: 1px dashed var(--line); }

@@ -938,51 +938,54 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
         ))}
       </div>
 
-      <div className="venta-donde">
-        {g.destino ? (
-          <>
-            <IconPin className="venta-pin" />
-            <div>
-              {g.entrega && <span className={`entrega-tag ${g.entrega}`}>{ENTREGAS[g.entrega]}</span>}
-              <div>{g.destino.linea || '—'}</div>
-              {g.destino.lugar && <div className="cell-sub">{g.destino.lugar}</div>}
-            </div>
-          </>
-        ) : (
-          <span className="muted small">Sin dirección cargada</span>
-        )}
-      </div>
 
-      <div className="venta-total">
-        <div className="strong">{fmtARS(g.total)}</div>
-        {g.destino?.retira ? (
-          <div style={{ marginTop: 3 }}>
-            <ChipCobro g={g} />
-          </div>
-        ) : (
-          <div className="cell-sub">{g.pago}</div>
-        )}
-        {(() => {
-          // Alertas de la venta (idea de Escalafy): cosas que hacen que el número no sea real o que falte algo.
-          const alertas = []
-          if (neto?.sinCosto) alertas.push(['Producto sin costo cargado', 'La ganancia sale inflada: cargá el costo en Productos'])
-          if (neto && neto.cobrado > 0 && neto.neto < 0) alertas.push(['Vendida a pérdida', 'Lo cobrado no cubre material, packaging y comisión'])
-          if (neto && neto.cobrado === 0) alertas.push(['Sin cobro', 'Total $0: ¿regalo o falta el precio?'])
-          if (!g.destino && !g.despachada) alertas.push(['Sin dirección', 'No se sabe a dónde mandarla'])
-          return alertas.map(([t, tip]) => (
-            <div key={t} className="venta-alerta" title={tip}>⚠ {t}</div>
-          ))
-        })()}
-        {abierta && neto && neto.cobrado > 0 && (
-          <button type="button" className={`venta-neto ${neto.neto >= 0 ? 'pos' : 'neg'}`} onClick={onToggle} title="Lo que nos queda: cobrado − material − packaging − comisión. Tocá para ver el detalle.">
-            Nos queda {fmtARS(neto.neto)} · {Math.round(neto.margen)}%
-          </button>
-        )}
-        {g.envio && (
-          <div className={`venta-envio ${g.envio === 'Envío gratis' ? 'gratis' : ''}`} title="Lo que pagó por el envío">
-            🚚 {g.envio}
-          </div>
-        )}
+      {/* Precio y, abajo, a dónde va: así las chapitas tienen más lugar y quedan parejas (Santino, 2026-12-13). */}
+      <div className="venta-lado">
+        <div className="venta-total">
+          <div className="strong">{fmtARS(g.total)}</div>
+          {g.destino?.retira ? (
+            <div style={{ marginTop: 3 }}>
+              <ChipCobro g={g} />
+            </div>
+          ) : (
+            <div className="cell-sub">{g.pago}</div>
+          )}
+          {(() => {
+            // Alertas de la venta (idea de Escalafy): cosas que hacen que el número no sea real o que falte algo.
+            const alertas = []
+            if (neto?.sinCosto) alertas.push(['Producto sin costo cargado', 'La ganancia sale inflada: cargá el costo en Productos'])
+            if (neto && neto.cobrado > 0 && neto.neto < 0) alertas.push(['Vendida a pérdida', 'Lo cobrado no cubre material, packaging y comisión'])
+            if (neto && neto.cobrado === 0) alertas.push(['Sin cobro', 'Total $0: ¿regalo o falta el precio?'])
+            if (!g.destino && !g.despachada) alertas.push(['Sin dirección', 'No se sabe a dónde mandarla'])
+            return alertas.map(([t, tip]) => (
+              <div key={t} className="venta-alerta" title={tip}>⚠ {t}</div>
+            ))
+          })()}
+          {abierta && neto && neto.cobrado > 0 && (
+            <button type="button" className={`venta-neto ${neto.neto >= 0 ? 'pos' : 'neg'}`} onClick={onToggle} title="Lo que nos queda: cobrado − material − packaging − comisión. Tocá para ver el detalle.">
+              Nos queda {fmtARS(neto.neto)} · {Math.round(neto.margen)}%
+            </button>
+          )}
+          {g.envio && (
+            <div className={`venta-envio ${g.envio === 'Envío gratis' ? 'gratis' : ''}`} title="Lo que pagó por el envío">
+              🚚 {g.envio}
+            </div>
+          )}
+        </div>
+        <div className="venta-donde venta-donde-abajo">
+          {g.destino ? (
+            <>
+              <IconPin className="venta-pin" />
+              <div>
+                {g.entrega && <span className={`entrega-tag ${g.entrega}`}>{ENTREGAS[g.entrega]}</span>}
+                <div>{g.destino.linea || '—'}</div>
+                {g.destino.lugar && <div className="cell-sub">{g.destino.lugar}</div>}
+              </div>
+            </>
+          ) : (
+            <span className="muted small">Sin dirección cargada</span>
+          )}
+        </div>
       </div>
 
       <div className="venta-acciones">
