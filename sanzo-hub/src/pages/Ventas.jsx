@@ -837,6 +837,13 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
   const huerfanos = g.grabados.filter((x) => !piezas.includes(x.pieza))
   return (
     <div className={`venta ${g.despachada ? 'listo' : ''}`}>
+      {/* Lo que el cliente escribió en la web, siempre a la vista (Santino, 2026-12-13: no lo vio). */}
+      {g.pedido?.cliente?.notas && (
+        <div className="pedido-comentario">
+          <b>💬 Comentario del cliente:</b>
+          {g.pedido.cliente.notas}
+        </div>
+      )}
       <div className="venta-quien">
         {/* Los que retiran no llevan rótulo del Correo: llevan nuestra etiqueta de retiro (otra cosa, otro PDF). */}
         {onEtiqueta && (
@@ -966,7 +973,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
             <div key={t} className="venta-alerta" title={tip}>⚠ {t}</div>
           ))
         })()}
-        {neto && neto.cobrado > 0 && (
+        {abierta && neto && neto.cobrado > 0 && (
           <button type="button" className={`venta-neto ${neto.neto >= 0 ? 'pos' : 'neg'}`} onClick={onToggle} title="Lo que nos queda: cobrado − material − packaging − comisión. Tocá para ver el detalle.">
             Nos queda {fmtARS(neto.neto)} · {Math.round(neto.margen)}%
           </button>
@@ -1076,13 +1083,6 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
         )
       )}
 
-      {/* Lo que el cliente escribió en la web, siempre a la vista (Santino, 2026-12-13: no lo vio). */}
-      {g.pedido?.cliente?.notas && (
-        <div className="pedido-comentario">
-          <b>💬 Comentario del cliente:</b>
-          {g.pedido.cliente.notas}
-        </div>
-      )}
       {g.destino?.ml && (verEnvio || abierta) && !g.despachada && g.pedido?.ml?.link && (
         <a className="small" href={g.pedido.ml.link} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>
           Ver la venta e imprimir la etiqueta en Mercado Libre

@@ -7638,11 +7638,15 @@ h2 { letter-spacing: -0.015em; }
 .pedido-facil .envio-campo-v { white-space: normal; overflow-wrap: anywhere; }
 
 /* Chapita de dos lados: qué va adelante y qué va atrás, bien separado (Santino, 2026-12-13). */
-.item-cara { display: flex; gap: 10px; align-items: flex-start; margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border-left: 3px solid #d9a066; }
+.item-cara { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border-left: 3px solid #d9a066; }
 .item-cara.atras { border-left-color: #7fa8d6; }
-.item-cara-titulo { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; min-width: 64px; padding-top: 4px; color: #d9a066; }
+.item-cara-titulo { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #d9a066; }
 .item-cara.atras .item-cara-titulo { color: #7fa8d6; }
 .item-cara .item-tel { margin-top: 2px; }
 /* Comentario que dejó el cliente en la web: que no se pase. */
-.pedido-comentario { margin: 8px 0 4px; padding: 10px 14px; border-radius: 12px; background: rgba(240, 190, 60, 0.16); border: 1px solid rgba(240, 190, 60, 0.5); font-size: 15px; }
+.pedido-comentario { grid-column: 1 / -1; margin: 0; padding: 10px 14px; border-radius: 12px; background: rgba(240, 190, 60, 0.16); border: 1px solid rgba(240, 190, 60, 0.5); font-size: 15px; }
 .pedido-comentario b { margin-right: 6px; }
+
+.venta-que, .venta-que .item-pedido, .venta-que .item-pedido > div { min-width: 0; }
+.venta-que .item-chapita { flex-wrap: wrap; }
+.venta-que .item-chapita > div:last-child { flex: 1 1 150px; }
