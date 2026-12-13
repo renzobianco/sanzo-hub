@@ -217,6 +217,26 @@ const URL_FACIL = 'https://www.facil.uno/dashboard/tienda'
 function abrirFacil() {
   window.open(URL_FACIL, '_blank', 'noopener')
 }
+// Copia al toque (sin esperar): si se abre Fácil Uno antes de que termine el copiado asíncrono, la pestaña
+// nueva le saca el foco, el copiado falla y queda en el portapapeles lo de antes (p. ej. «Copiar todo»,
+// un dato por renglón, que Fácil Uno leía como 8 ventas). Santino, 2026-12-13.
+function copiarYa(texto) {
+  const area = document.createElement('textarea')
+  area.value = texto
+  area.setAttribute('readonly', '')
+  area.style.position = 'fixed'
+  area.style.opacity = '0'
+  document.body.appendChild(area)
+  area.select()
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch {
+    ok = false
+  }
+  area.remove()
+  return ok
+}
 function PasosFacil() {
   return (
     <div className="pasos-facil">
@@ -339,6 +359,11 @@ export default function Ventas() {
   const [copiadoFacil, setCopiadoFacil] = useState(false)
   const copiarFacil = async (lista = paraFacil) => {
     const texto = tablaFacil(lista)
+    if (copiarYa(texto)) {
+      setCopiadoFacil(true)
+      setTimeout(() => setCopiadoFacil(false), 20000)
+      return
+    }
     try {
       await navigator.clipboard.writeText(texto)
       setCopiadoFacil(true)
@@ -1154,7 +1179,7 @@ function DatosEnvio({ pedido, g }) {
   ].filter(([, v]) => v)
   const copiar = async (clave, texto) => {
     try {
-      await navigator.clipboard.writeText(String(texto))
+      if (!copiarYa(String(texto))) await navigator.clipboard.writeText(String(texto))
       setCopiado(clave)
       setTimeout(() => setCopiado((x) => (x === clave ? '' : x)), clave === 'facil' ? 20000 : 1500)
     } catch {
