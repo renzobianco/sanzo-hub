@@ -413,8 +413,6 @@ export default function Ventas() {
   const pedidosEnvio = paraAsignar
     .filter((g) => !g.despachada && !g.entregada && (todasFiltradas === todasCompras || todasFiltradas.includes(g)))
     .sort((a, b) => (a.date + (a.createdAt || '')).localeCompare(b.date + (b.createdAt || '')))
-  // 3 Rótulos, arriba: los que tienen PDF y todavía no se imprimieron (los impresos se reimprimen tildándolos en la lista).
-  const paraImprimir3 = todasFiltradas.filter((g) => enListaFacil(g) && g.rotulo && !g.rotuloImpreso)
   // Los envíos por correo que todavía no tienen rótulo (hechos o no), para cargarlos desde 3 Rótulos.
   const sinRotuloEnvio = paraAsignar.filter((g) => !g.rotulo && !g.despachada && (todasFiltradas === todasCompras || todasFiltradas.includes(g)))
 
@@ -657,11 +655,6 @@ export default function Ventas() {
               </button>
             )}
             <SubirRotulos compras={paraAsignar} onCambio={guardarEnPedido} />
-            {paraImprimir3.length > 0 && (
-              <button className="btn btn-primary btn-sm" onClick={() => abrirRotulos(paraImprimir3, { marcar: true, onCambio: guardarEnPedido, notify })}>
-                <IconPrinter /> Imprimir {paraImprimir3.length === 1 ? '1 rótulo' : `${paraImprimir3.length} rótulos`}
-              </button>
-            )}
           </div>
         )}
         {despacho === 'listo' && <Rotulos compras={todasFiltradas} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
