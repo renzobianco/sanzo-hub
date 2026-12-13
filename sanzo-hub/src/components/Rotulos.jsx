@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { IconCheck, IconUpload, IconX, IconEye } from './ui/Icons.jsx'
-import { fmtDate, todayISO } from '../utils/format.js'
+import { fmtDate, todayISO, fmtARS } from '../utils/format.js'
 import { useArrastrarTildar } from '../lib/arrastrarTildar.js'
 import { listarRotulos, subirRotulo, bajarRotulo, borrarRotulos, unirPdfs, leerSeguimiento, PENDIENTES } from '../lib/rotulos.js'
 
@@ -25,7 +25,23 @@ export const rotuloEnLista = (g, desde) =>
 const haceDias = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
 const quien = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
 
-const queLleva = (g) => g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : ''}${it.nombre}${it.opcion ? ` ${it.opcion}` : ''}`).join(' · ')
+// En 3 Rótulos alcanza con el resumen: producto y cantidad, sin el detalle de cada pieza (Santino, 2026-12-13).
+const queLleva = (g) => {
+  const n = new Map()
+  for (const it of g.items) n.set(it.nombre, (n.get(it.nombre) || 0) + (Number(it.cant) || 1))
+  return [...n].map(([nombre, cant]) => `${cant > 1 ? `${cant}× ` : ''}${nombre}`).join(' · ')
+}
+// Lo que pagó de envío (pedido web: "$ 4.500 (Zona · a sucursal)" → "$ 4.500"; venta a mano: lo cargado).
+const envioDe = (g) => {
+  const p = g.pedido
+  if (p) {
+    if (p.envioACotizar) return 'a cotizar'
+    const t = String(p.envio || '').split(' (')[0].trim()
+    return /gratis/i.test(t) ? 'gratis' : t
+  }
+  const envio = (g.lineas || []).reduce((a, s) => a + (Number(s.shipping) || 0), 0)
+  return envio > 0 ? fmtARS(envio) : ''
+}
 
 /**
  * Sube el PDF del rótulo de un pedido y lo deja anotado en la venta, con su código de seguimiento y su link
@@ -234,7 +250,8 @@ export default function Rotulos({ compras, onCambio }) {
               )}
               <div className="muted small">
                 {queLleva(g)}
-                {g.destino?.linea ? ` · ${g.destino.linea}` : ''}
+                {envioDe(g) ? ` · Envío ${envioDe(g)}` : ''}
+                {g.total ? ` · Total ${fmtARS(g.total)}` : ''}
               </div>
             </div>
             <input

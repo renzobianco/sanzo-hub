@@ -665,7 +665,8 @@ export default function Ventas() {
           />
         )}
 
-        {despacho === 'seguimiento' ? null : sales.length === 0 ? (
+        {/* En 3 Rótulos alcanza con la lista de rótulos (nombre, qué pidió, envío y total): sin el detalle de cada venta. Santino, 2026-12-13. */}
+        {despacho === 'seguimiento' || despacho === 'listo' ? null : sales.length === 0 ? (
           <EmptyState title="Todavía no hay ventas" text="Cuando llegue el lote y hagas la primera venta, cargala acá. El stock se descuenta solo." action={() => setModal('new')} actionLabel="Cargar la primera venta" />
         ) : compras.length === 0 ? (
           <EmptyState
