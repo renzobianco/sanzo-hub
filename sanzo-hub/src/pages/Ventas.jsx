@@ -1186,7 +1186,6 @@ function DatosEnvio({ pedido, g }) {
       window.prompt('Copialo de acá:', String(texto))
     }
   }
-  const todo = campos.map(([k, v]) => `${k}: ${v}`).join('\n')
   return (
     <div className="envio-datos">
       <div className="envio-datos-top">
@@ -1194,7 +1193,8 @@ function DatosEnvio({ pedido, g }) {
           <IconShip /> Datos para el envío{pedido.numero ? ` · ${pedido.numero}` : ''}
         </span>
         <span className="row" style={{ gap: 6 }}>
-          <button className="btn btn-ghost btn-sm" onClick={() => copiar('todo', todo)}>
+          {/* «Copiar todo» copia la tabla de Fácil Uno (Importar → pegar): Santino la usa así. 2026-12-13. */}
+          <button className="btn btn-ghost btn-sm" onClick={() => copiar('todo', tablaFacil([g]))} title="Copia los datos en el formato de Fácil Uno (Importar → pegar tabla)">
             {copiado === 'todo' ? <><IconCheck /> Copiado</> : 'Copiar todo'}
           </button>
           <button className="btn btn-primary btn-sm" onClick={() => { copiar('facil', tablaFacil([g])); abrirFacil() }}>
