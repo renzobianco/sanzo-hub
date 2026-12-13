@@ -115,8 +115,14 @@ export default function Rotulos({ compras, onCambio }) {
   const [estado, setEstado] = useState('cargando') // cargando | listo | sin-bucket
   const [ocupado, setOcupado] = useState('') // '' | 'imprimiendo' | key del pedido que se está subiendo
   const [elegidos, setElegidos] = useState(null) // null → los que tienen PDF y todavía no se imprimieron
-  const [filtroCargado, setFiltroCargado] = useState('') // '' | 'con' | 'sin'
-  const [filtroEntrega, setFiltroEntrega] = useState('') // '' | 'domicilio' | 'sucursal'
+  // Minimizar el bloque (se recuerda en esta compu), igual que Etiquetas de retiro. Renzo, 2026-12-13.
+  const [chico, setChico] = useState(() => localStorage.getItem('sanzo_rotulos_envio_min') === '1')
+  const alternarChico = () => {
+    setChico((v) => {
+      localStorage.setItem('sanzo_rotulos_envio_min', v ? '0' : '1')
+      return !v
+    })
+  }
   const inputs = useRef({})
 
   // Solo para saber si el almacenamiento responde.
@@ -126,7 +132,7 @@ export default function Rotulos({ compras, onCambio }) {
       .catch(() => setEstado('sin-bucket'))
   }, [])
 
-  const sinFiltrar = compras.filter(
+  const lista = compras.filter(
     (g) =>
       !g.destino?.retira &&
       !g.destino?.ml &&
@@ -135,13 +141,6 @@ export default function Rotulos({ compras, onCambio }) {
       // paquete se movió: imprimir no lo saca (Santino: a veces se imprime para ver algo y el que lo despacha es
       // otro). Más los despachados recientes a los que les falta el PDF y los pedidos por adelantado.
       rotuloEnLista(g, haceDias(DIAS_PARA_ATRAS)),
-  )
-  // Filtro de arriba (Renzo, 2026-12-13): por si ya tiene el PDF cargado o no, y a domicilio o a sucursal.
-  // El período (fecha) ya lo elige arriba de todo Ventas; acá no hace falta repetirlo.
-  const lista = sinFiltrar.filter(
-    (g) =>
-      (!filtroCargado || (filtroCargado === 'con' ? !!g.rotulo : !g.rotulo)) &&
-      (!filtroEntrega || g.entrega === filtroEntrega),
   )
 
   // Seguimiento de Fácil Uno de los que ya tienen código: si el paquete ya se movió, sale solo de la lista.
@@ -213,7 +212,7 @@ export default function Rotulos({ compras, onCambio }) {
     )
   }
 
-  if (!sinFiltrar.length) return null
+  if (!lista.length) return null
 
   return (
     <div className="rotulos rotulos-envio">
@@ -228,28 +227,15 @@ export default function Rotulos({ compras, onCambio }) {
             {faltan ? ` A ${faltan === 1 ? '1 pedido le falta' : `${faltan} pedidos les falta`} subir el PDF.` : ''} La X lo saca a mano.
           </span>
         </div>
-        <select className="select" value={filtroCargado} onChange={(e) => setFiltroCargado(e.target.value)} title="Filtrar por si ya tiene el PDF del rótulo cargado">
-          <option value="">Todos</option>
-          <option value="con">Rótulo ya cargado</option>
-          <option value="sin">Rótulo sin cargar</option>
-        </select>
-        <select className="select" value={filtroEntrega} onChange={(e) => setFiltroEntrega(e.target.value)} title="Filtrar por tipo de entrega">
-          <option value="">A domicilio y a sucursal</option>
-          <option value="domicilio">A domicilio</option>
-          <option value="sucursal">A sucursal</option>
-        </select>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={alternarChico} title={chico ? 'Mostrar la lista' : 'Minimizar'}>
+          {chico ? `Mostrar (${lista.length})` : 'Minimizar'}
+        </button>
         <button className="btn btn-primary btn-sm" disabled={!!ocupado || !aImprimir.length} onClick={() => abrir(aImprimir, { marcar: true })}>
           {ocupado === 'imprimiendo' ? 'Armando PDF…' : aImprimir.length ? `Imprimir ${aImprimir.length === 1 ? '1 rótulo' : `${aImprimir.length} rótulos`}` : 'Elegí cuáles imprimir'}
         </button>
       </div>
 
-      {!lista.length ? (
-        <div className="rotulos-lista">
-          <span className="muted small" style={{ padding: '12px 16px', display: 'block' }}>
-            Ninguno con ese filtro.
-          </span>
-        </div>
-      ) : (
+      {!chico && (
       <div className="rotulos-lista">
         {lista.map((g) => (
           <div key={g.key} className={`rotulo ${g.rotuloImpreso ? 'impreso' : ''}`} {...fila(g.key, { deshabilitada: !g.rotulo })}>
