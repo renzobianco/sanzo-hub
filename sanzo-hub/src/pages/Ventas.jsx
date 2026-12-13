@@ -665,9 +665,9 @@ export default function Ventas() {
           </div>
         )}
         {despacho === 'listo' && <Rotulos compras={todasFiltradas} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
-        {despacho === 'listo' && <PedidosFacil lista={pedidosEnvio} onCopiarFaltan={cargarEnFacil} />}
-        {/* Abajo, aparte y en otro PDF: las etiquetas de retiro (nuestras, para las bolsas). Nunca se mezclan con los rótulos del Correo. */}
+        {/* Arriba lo que se imprime (rótulos y, aparte y en otro PDF, las etiquetas de retiro, que se pueden minimizar); abajo los pedidos para Fácil Uno. Santino, 2026-12-13. */}
         {despacho === 'listo' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} onCambio={guardarEnPedido} />}
+        {despacho === 'listo' && <PedidosFacil lista={pedidosEnvio} onCopiarFaltan={cargarEnFacil} />}
         {despacho === 'seguimiento' && (
           <AvisarEnvios
             compras={todasFiltradas}
