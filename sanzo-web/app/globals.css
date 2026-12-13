@@ -306,6 +306,10 @@
   font-family: var(--font-jost), ui-sans-serif, system-ui, sans-serif;
   background: rgb(var(--lino));
 }
+/* Mapa de OSM con un toque cálido, para que no desentone con la paleta. */
+.mapa-sucursales .leaflet-tile-pane {
+  filter: sepia(0.25) saturate(0.85);
+}
 .pin-sucursal {
   display: flex;
   height: 30px;

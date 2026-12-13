@@ -116,6 +116,9 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
     }
   }
   const inicializado = useRef(false);
+  // "Usar mi ubicación": dónde está el celu (para el mapa de sucursales) y cómo va la búsqueda.
+  const [gps, setGps] = useState<{ lat: number; lng: number } | null>(null);
+  const [ubicando, setUbicando] = useState<"" | "buscando" | "listo" | "error">("");
 
   // Completar con lo que ya cargó antes (queda guardado en su navegador) y con lo que eligió en el
   // carrito (provincia, código postal, domicilio o sucursal), que manda porque define el envío.
@@ -175,6 +178,43 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
   function elegirMedio(m: MedioPago) {
     setMedio(m);
     if (m === "efectivo" && d.entrega !== "retiro") set("entrega", "retiro");
+  }
+
+  function usarUbicacion() {
+    if (!navigator.geolocation) return setUbicando("error");
+    setUbicando("buscando");
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const punto = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setGps(punto);
+        try {
+          const j = await fetch(`/api/ubicar?lat=${punto.lat}&lng=${punto.lng}`).then((r) => r.json());
+          if (j.ok) {
+            setD((x) => {
+              const next = {
+                ...x,
+                calle: j.calle || x.calle,
+                altura: j.altura || x.altura,
+                localidad: j.localidad || x.localidad,
+                codigoPostal: j.cp || x.codigoPostal,
+                provincia: j.provincia || x.provincia,
+              };
+              if (next.provincia !== x.provincia) {
+                next.sucursalNombre = "";
+                next.sucursalDireccion = "";
+              }
+              setUbicacion({ provincia: next.provincia, cp: next.codigoPostal, entrega: next.entrega, puntoRetiro: next.puntoRetiro });
+              return next;
+            });
+          }
+          setUbicando("listo");
+        } catch {
+          setUbicando("listo");
+        }
+      },
+      () => setUbicando("error"),
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
   }
 
   const tocar = (c: Campo) => () => setTocados((t) => ({ ...t, [c]: true }));
@@ -536,6 +576,28 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         )}
 
         <Grupo titulo={d.entrega === "domicilio" ? "Dirección de entrega" : d.entrega === "retiro" ? "Algo más" : "¿Dónde retirás?"}>
+          {d.entrega !== "retiro" && (
+            <div className="sm:col-span-2">
+              <button
+                type="button"
+                onClick={usarUbicacion}
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-tinta px-4 py-3.5 text-[15px] transition-colors active:bg-lino/60"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
+                  <circle cx="12" cy="9.5" r="2.5" />
+                </svg>
+                {ubicando === "buscando" ? "Buscando dónde estás…" : "Usar mi ubicación"}
+              </button>
+              <p className="mt-1.5 text-[13px] leading-snug text-tinta/65">
+                {ubicando === "listo"
+                  ? "Listo. Revisá que la dirección esté bien y corregila si hace falta."
+                  : ubicando === "error"
+                    ? "No pudimos ver tu ubicación. Completá la dirección a mano."
+                    : "Completamos tu dirección solos. O escribila abajo."}
+              </p>
+            </div>
+          )}
           {d.entrega === "sucursal" && (
             <p className="text-[14px] leading-relaxed text-tinta/75">
               Poné la dirección de tu casa (no la de la sucursal): el Correo la pide para hacer el envío. Abajo elegís en el mapa la sucursal donde lo retirás.
@@ -654,6 +716,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                   setD((x) => ({ ...x, sucursalNombre: s.nombre, sucursalDireccion: `${s.direccion}, ${s.localidad}` }))
                 }
                 error={mostrar("sucursalNombre")}
+                gps={gps}
               />
             </div>
           )}
