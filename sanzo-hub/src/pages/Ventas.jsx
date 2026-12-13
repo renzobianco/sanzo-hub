@@ -643,7 +643,7 @@ export default function Ventas() {
             {sinRotuloEnvio.length > 0 && (
               <span className="muted small" style={{ flex: 1 }}>
                 {sinRotuloEnvio.length === 1 ? '1 envío no tiene' : `${sinRotuloEnvio.length} envíos no tienen`} rótulo todavía:{' '}
-                {sinRotuloEnvio.map((g) => g.nombre || g.pedido?.numero).join(', ')}.
+                {sinRotuloEnvio.map((g) => (g.nombre || g.pedido?.numero || '').trim()).join(', ')}.
               </span>
             )}
             {sinRotuloEnvio.length > 0 && (
