@@ -413,6 +413,8 @@ export default function Ventas() {
   const pedidosEnvio = paraAsignar
     .filter((g) => !g.despachada && !g.entregada && (todasFiltradas === todasCompras || todasFiltradas.includes(g)))
     .sort((a, b) => (a.date + (a.createdAt || '')).localeCompare(b.date + (b.createdAt || '')))
+  // 3 Rótulos, arriba: los que tienen PDF y todavía no se imprimieron (los impresos se reimprimen tildándolos en la lista).
+  const paraImprimir3 = todasFiltradas.filter((g) => enListaFacil(g) && g.rotulo && !g.rotuloImpreso)
   // Los envíos por correo que todavía no tienen rótulo (hechos o no), para cargarlos desde 3 Rótulos.
   const sinRotuloEnvio = paraAsignar.filter((g) => !g.rotulo && !g.despachada && (todasFiltradas === todasCompras || todasFiltradas.includes(g)))
 
@@ -641,24 +643,29 @@ export default function Ventas() {
 
         {despacho === 'retiros' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} onCambio={guardarEnPedido} />}
         {despacho === 'listo' && (
-          // Todo desde 3 Rótulos (Santino, 2026-12-13): copiar a Fácil Uno los envíos que todavía no tienen rótulo
-          // (estén o no terminados), subir el PDF y después imprimir. Los retiros no aparecen acá.
-          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-            {sinRotuloEnvio.length > 0 && (
-              <span className="muted small" style={{ flex: 1 }}>
-                📦 {sinRotuloEnvio.length === 1 ? '1 envío no tiene' : `${sinRotuloEnvio.length} envíos no tienen`} rótulo todavía. Copialos a Fácil Uno (de a uno abajo, o todos juntos), bajá los PDF y subilos todos de una: se asigna solo cada nombre.
-              </span>
-            )}
+          // Todo desde 3 Rótulos (Santino, 2026-12-13): el cartel de rótulos de envío del paso 1, con copiar los que
+          // faltan a Fácil Uno, subir todos los PDF de una (asigna cada nombre) e imprimir. Los retiros no van acá.
+          <div className="banner ventas-banner">
+            <IconPrinter />
+            <span style={{ flex: 1 }}>
+              <b>📦 Rótulos de envío:</b> {fmtNum(pedidosEnvio.filter((g) => g.rotulo).length)} de {fmtNum(pedidosEnvio.length)} ya están hechos.
+              {sinRotuloEnvio.length > 0 ? ' Copiá los que faltan a Fácil Uno, bajá los PDF y subilos todos de una: se asigna solo cada nombre.' : ' Subí los PDF de Fácil Uno, todos juntos, y te muestro de quién es cada uno.'}
+            </span>
             {sinRotuloEnvio.length > 0 && (
               <button className="btn btn-sm" onClick={() => cargarEnFacil(sinRotuloEnvio)}>
-                {copiadoFacil ? <><IconCheck /> Copiado: pegalo en Fácil Uno</> : `Cargar ${sinRotuloEnvio.length} en Fácil Uno`}
+                {copiadoFacil ? <><IconCheck /> Copiado: pegalo en Fácil Uno</> : `Copiar ${sinRotuloEnvio.length} ${sinRotuloEnvio.length === 1 ? 'pendiente' : 'pendientes'} a Fácil Uno`}
               </button>
             )}
             <SubirRotulos compras={paraAsignar} onCambio={guardarEnPedido} />
+            {paraImprimir3.length > 0 && (
+              <button className="btn btn-primary btn-sm" onClick={() => abrirRotulos(paraImprimir3, { marcar: true, onCambio: guardarEnPedido, notify })}>
+                <IconPrinter /> Imprimir {paraImprimir3.length === 1 ? '1 rótulo' : `${paraImprimir3.length} rótulos`}
+              </button>
+            )}
           </div>
         )}
         {despacho === 'listo' && <Rotulos compras={todasFiltradas} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
-        {despacho === 'listo' && <PedidosFacil lista={pedidosEnvio} />}
+        {despacho === 'listo' && <PedidosFacil lista={pedidosEnvio} onCopiarFaltan={cargarEnFacil} />}
         {/* Abajo, aparte y en otro PDF: las etiquetas de retiro (nuestras, para las bolsas). Nunca se mezclan con los rótulos del Correo. */}
         {despacho === 'listo' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} onCambio={guardarEnPedido} />}
         {despacho === 'seguimiento' && (
@@ -1187,7 +1194,7 @@ function IconNota(props) {
  * cargarlos en Fácil Uno de a uno con las dos pantallas: quién, qué pidió (resumen), envío, total, si ya tiene
  * rótulo y los datos para copiar. Sin fotos de las chapitas ni cuánto nos queda.
  */
-function PedidosFacil({ lista }) {
+function PedidosFacil({ lista, onCopiarFaltan }) {
   if (!lista.length) return null
   return (
     <div className="pedidos-facil">
@@ -1196,6 +1203,11 @@ function PedidosFacil({ lista }) {
         <span className="muted small">
           {lista.length === 1 ? '1 envío por Correo' : `${lista.length} envíos por Correo`} que todavía no salieron (sin retiros ni Mercado Libre). Copiá cada uno, revisalo en Fácil Uno y despachalo.
         </span>
+        {lista.some((g) => !g.rotulo) && (
+          <button className="btn btn-sm" style={{ marginLeft: 8 }} onClick={() => onCopiarFaltan(lista.filter((g) => !g.rotulo))}>
+            Copiar los {lista.filter((g) => !g.rotulo).length} sin rótulo a Fácil Uno
+          </button>
+        )}
       </div>
       {lista.map((g) => {
         const c = g.pedido?.cliente || {}
