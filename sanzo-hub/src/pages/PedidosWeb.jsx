@@ -168,9 +168,9 @@ export default function PedidosWeb() {
     done: (o) => o.aplicado,
     all: () => true,
   }
-  // En «Les escribimos» van primero los que hay que volver a escribir.
+  // Siempre el más reciente arriba (Santino, 2026-12-13: en «Les escribimos» el orden quedaba raro). Los que hay
+  // que volver a escribir se marcan en su tarjeta, sin cambiar el orden.
   const filtered = sorted.filter(FILTROS[seg] || FILTROS.all)
-  if (seg === 'escritos') filtered.sort((a, b) => Number(paraInsistir(b)) - Number(paraInsistir(a)))
   const insistir = orders.filter((o) => escritoSinCompra(o) && paraInsistir(o)).length
 
   // El mes va con la hora de acá (en UTC, lo del último día a la noche caía en el mes siguiente).

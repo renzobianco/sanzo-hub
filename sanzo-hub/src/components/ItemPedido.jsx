@@ -112,8 +112,8 @@ function leerChapita(partes) {
       r.letra = x.slice(6)
       r.etiquetas.push(`Letra ${letraLightburn(r.letra)}`)
     } else if (/^Tamaño \d+ %$/.test(x)) {
+      // El tamaño ya no se cambia: no se muestra (Santino, 2026-12-13); se usa solo para dibujar la vista.
       r.tam = Number(x.match(/\d+/)[0]) / 100
-      r.etiquetas.push(x)
     } else if (/^Con (su foto|tu imagen)$/.test(x)) {
       r.foto = true
       r.etiquetas.unshift(x === 'Con su foto' ? '📷 Nos manda la foto de su perro' : '🖼️ Nos manda su imagen')
@@ -198,28 +198,53 @@ export default function ItemPedido({
           <VistaChapita forma={c.forma} nombre={c.nombre} tel={c.tel} letra={c.letra} tam={c.tam} foto={imgChapita || c.foto} />
         )}
         <div style={{ minWidth: 0 }}>
-          <div className="item-titulo">
-            {veces}
-            {c.nombre ? <span className="item-grabado">{c.nombre}</span> : <span className="muted">Sin nombre</span>}
-            <span className="item-tipo">
-              {esSolo ? '' : `${nombre} · `}chapita {c.forma.toLowerCase()}
-            </span>
-          </div>
-          {c.tel && (
-            <div className="item-tel">
-              <IconPhone /> {c.tel}
-            </div>
-          )}
-          {(c.atrasTexto || c.atrasTel) && (
-            <div className="item-atras">
-              <span className="item-atras-titulo">Atrás</span>
-              {c.atrasTexto && <span>{c.atrasTexto}</span>}
-              {c.atrasTel && (
-                <span className="item-tel" style={{ marginTop: 0 }}>
-                  <IconPhone /> {c.atrasTel}
+          {c.atrasTexto || c.atrasTel || c.atrasFoto ? (
+            // De los dos lados: qué va ADELANTE y qué va ATRÁS, bien separado (Santino, 2026-12-13).
+            <>
+              <div className="item-titulo">
+                {veces}
+                <span className="item-tipo">{esSolo ? '' : `${nombre} · `}chapita {c.forma.toLowerCase()}</span>
+              </div>
+              <div className="item-cara">
+                <span className="item-cara-titulo">Adelante</span>
+                <div>
+                  {c.nombre ? <span className="item-grabado">{c.nombre}</span> : !c.tel && !c.foto && <span className="muted">Nada</span>}
+                  {c.foto && !c.nombre && <span className="item-grabado">Foto</span>}
+                  {c.tel && (
+                    <div className="item-tel">
+                      <IconPhone /> {c.tel}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="item-cara atras">
+                <span className="item-cara-titulo">Atrás</span>
+                <div>
+                  {c.atrasTexto && <div>{c.atrasTexto}</div>}
+                  {c.atrasFoto && !c.atrasTexto && <div>Foto</div>}
+                  {c.atrasTel && (
+                    <div className="item-tel">
+                      <IconPhone /> {c.atrasTel}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="item-titulo">
+                {veces}
+                {c.nombre ? <span className="item-grabado">{c.nombre}</span> : <span className="muted">Sin nombre</span>}
+                <span className="item-tipo">
+                  {esSolo ? '' : `${nombre} · `}chapita {c.forma.toLowerCase()}
                 </span>
+              </div>
+              {c.tel && (
+                <div className="item-tel">
+                  <IconPhone /> {c.tel}
+                </div>
               )}
-            </div>
+            </>
           )}
           {(etiquetas.length > 0 || personalizacion) && (
             <div className="item-etiquetas">

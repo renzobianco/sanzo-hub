@@ -924,7 +924,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
             onCambio={(grabados) => onSeguimiento({ grabados: [...g.grabados.filter((x) => piezas.includes(x.pieza)), ...grabados] })}
           />
         )}
-        {g.notas.map((n, i) => (
+        {g.notas.filter((n) => n !== g.pedido?.cliente?.notas).map((n, i) => (
           <div key={`n${i}`} className="cell-sub">
             “{n}”
           </div>
@@ -1076,12 +1076,20 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
         )
       )}
 
+      {/* Lo que el cliente escribió en la web, siempre a la vista (Santino, 2026-12-13: no lo vio). */}
+      {g.pedido?.cliente?.notas && (
+        <div className="pedido-comentario">
+          <b>💬 Comentario del cliente:</b>
+          {g.pedido.cliente.notas}
+        </div>
+      )}
       {g.destino?.ml && (verEnvio || abierta) && !g.despachada && g.pedido?.ml?.link && (
         <a className="small" href={g.pedido.ml.link} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>
           Ver la venta e imprimir la etiqueta en Mercado Libre
         </a>
       )}
-      {g.pedido && !g.destino?.retira && !g.destino?.ml && (verEnvio || abierta) && !g.despachada && <DatosEnvio pedido={g.pedido} g={g} />}
+      {/* Datos para el envío, cuánto nos queda, recorrido y líneas: solo al desplegar (Santino, 2026-12-13). */}
+      {g.pedido && !g.destino?.retira && !g.destino?.ml && abierta && !g.despachada && <DatosEnvio pedido={g.pedido} g={g} />}
 
       {g.despachada && !g.destino?.retira && <Seguimiento g={g} onCambio={onSeguimiento} />}
 
