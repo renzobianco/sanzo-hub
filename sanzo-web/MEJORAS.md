@@ -538,3 +538,9 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - Atrás tiene lo mismo que adelante: imagen (su carita u otra), nombre o texto y teléfono. Regla: en la cara que lleva imagen no va el teléfono; va en la otra (si escribió el teléfono y después elige imagen, se pasa solo a la otra cara). Con imagen de los dos lados no entra el teléfono.
 - La imagen de atrás viaja aparte (`imagenAtras` en la línea) y llega al hub como "Chapita atrás"; la de adelante como "Chapita adelante".
 - Vista: "Adelante / Atrás / Las dos". En el paso Letra se ven las dos caras juntas. La de atrás se ve más mate.
+
+## 2026-12-13 — Chapita: se saca el grabado de atrás (Renzo)
+
+- El grabado de la chapita vuelve a 3 pasos: Forma, Adelante, Letra. Ya no se puede grabar la parte de atrás (se sacó el paso "Atrás" y el flip "Adelante/Atrás/Las dos").
+- Sigue como antes: nombre + teléfono juntos (sin imagen), o imagen + nombre. Con imagen, el teléfono ya no se mueve a ningún lado: directamente se borra (no hay atrás donde ponerlo).
+- `caras.atras`, `grabado().atrasFoto/atrasTexto/atrasTelefono` y la normalización de pedidos viejos con "Atrás: …" quedan en el código tal cual (compatibilidad con pedidos/hub existentes), pero ya no hay forma de cargarlos desde la web.
