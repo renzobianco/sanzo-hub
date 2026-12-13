@@ -1197,19 +1197,43 @@ function PedidosFacil({ lista }) {
           {lista.length === 1 ? '1 envío por Correo' : `${lista.length} envíos por Correo`} que todavía no salieron (sin retiros ni Mercado Libre). Copiá cada uno, revisalo en Fácil Uno y despachalo.
         </span>
       </div>
-      {lista.map((g) => (
-        <div key={g.key} className={`pedido-facil ${g.rotulo ? 'con-rotulo' : ''}`}>
-          <div className="pedido-facil-cabeza">
-            <b>{(g.nombre || '').trim() || 'Sin nombre'}</b>
-            {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
-            <span className="muted small">
-              {[queLleva(g), envioRotulo(g) && `Envío ${envioRotulo(g)}`, g.total && `Total ${fmtARS(g.total)}`].filter(Boolean).join(' · ')}
-            </span>
-            <span className={`pedido-facil-estado ${g.rotulo ? 'ok' : ''}`}>{g.rotulo ? '✓ Rótulo cargado' : 'Sin rótulo'}</span>
+      {lista.map((g) => {
+        const c = g.pedido?.cliente || {}
+        const sucursal = g.entrega === 'sucursal'
+        return (
+          <div key={g.key} className={`pedido-facil ${g.entrega || ''} ${g.rotulo ? 'con-rotulo' : ''}`}>
+            <div className="pedido-facil-cabeza">
+              <div className="pedido-facil-quien">
+                <div>
+                  <b>{(g.nombre || '').trim() || 'Sin nombre'}</b>
+                  {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
+                  <span className={`pedido-facil-estado ${g.rotulo ? 'ok' : ''}`}>{g.rotulo ? '✓ Rótulo cargado' : 'Sin rótulo'}</span>
+                </div>
+                <div className="muted small">{queLleva(g)}</div>
+              </div>
+              {/* Sucursal o domicilio, con su color; abajo, lo que hay que mirar para Fácil Uno. Santino, 2026-12-13. */}
+              <div className="pedido-facil-donde">
+                {g.entrega && <span className={`entrega-tag ${g.entrega}`}>{ENTREGAS[g.entrega]}</span>}
+                {sucursal ? (
+                  <div className="pedido-facil-clave">{c.referencia ? <>Prefiere: <b>{c.referencia}</b></> : 'No eligió sucursal: la más cercana a su casa'}</div>
+                ) : (
+                  <div className="pedido-facil-clave">{[c.calle, c.altura, c.pisoDepto].filter(Boolean).join(' ') || g.destino?.linea || '—'}</div>
+                )}
+                <div className="small">
+                  CP <b className="pedido-facil-cp">{c.codigoPostal ? String(c.codigoPostal).toUpperCase() : '—'}</b>
+                  {[c.localidad, c.provincia].filter(Boolean).length > 0 && ` · ${[c.localidad, c.provincia].filter(Boolean).join(', ')}`}
+                  {sucursal && c.calle && <span className="muted"> · su casa: {[c.calle, c.altura].filter(Boolean).join(' ')}</span>}
+                </div>
+              </div>
+              <div className="pedido-facil-plata">
+                <div><span className="muted small">Envío</span> <b>{envioRotulo(g) || '—'}</b></div>
+                <div><span className="muted small">Total</span> <b>{fmtARS(g.total)}</b></div>
+              </div>
+            </div>
+            <DatosEnvio pedido={g.pedido} g={g} />
           </div>
-          <DatosEnvio pedido={g.pedido} g={g} />
-        </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
