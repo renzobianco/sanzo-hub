@@ -7617,7 +7617,14 @@ h2 { letter-spacing: -0.015em; }
 .filtro-retiros-chip.on { background: var(--caramel); border-color: var(--caramel); color: #fff; font-weight: 600; }
 .filtro-retiros-n { font-size: 11px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); }
 
-/* 3 Rótulos: los datos para Fácil Uno debajo de cada envío sin rótulo (Santino, 2026-12-13). */
-.rotulo { flex-wrap: wrap; }
-.rotulo-datos { flex-basis: 100%; padding-left: 30px; }
-.rotulo-datos .envio-datos { margin: 4px 0 0; }
+/* 3 Rótulos, abajo: pedidos para cargar en Fácil Uno de a uno (Santino, 2026-12-13). */
+.pedidos-facil { margin-top: 18px; display: flex; flex-direction: column; gap: 12px; }
+.pedidos-facil-titulo { padding: 0 2px; }
+.pedido-facil { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--white); }
+.pedido-facil.con-rotulo { opacity: 0.85; }
+.pedido-facil-cabeza { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.pedido-facil-cabeza .muted { flex: 1; min-width: 200px; }
+.pedido-facil-estado { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: rgba(226, 118, 58, 0.18); color: #e2763a; }
+.pedido-facil-estado.ok { background: rgba(61, 143, 82, 0.2); color: var(--green); }
+.pedido-facil .envio-datos { margin: 0; }
+.pedido-facil .envio-campo-v { white-space: normal; overflow-wrap: anywhere; }

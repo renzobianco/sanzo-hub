@@ -26,13 +26,13 @@ const haceDias = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(
 const quien = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
 
 // En 3 Rótulos alcanza con el resumen: producto y cantidad, sin el detalle de cada pieza (Santino, 2026-12-13).
-const queLleva = (g) => {
+export const queLleva = (g) => {
   const n = new Map()
   for (const it of g.items) n.set(it.nombre, (n.get(it.nombre) || 0) + (Number(it.cant) || 1))
   return [...n].map(([nombre, cant]) => `${cant > 1 ? `${cant}× ` : ''}${nombre}`).join(' · ')
 }
 // Lo que pagó de envío (pedido web: "$ 4.500 (Zona · a sucursal)" → "$ 4.500"; venta a mano: lo cargado).
-const envioDe = (g) => {
+export const envioDe = (g) => {
   const p = g.pedido
   if (p) {
     if (p.envioACotizar) return 'a cotizar'
@@ -110,7 +110,7 @@ export async function abrirRotulos(cuales, { marcar, onCambio, notify }) {
  * La X saca un pedido de la lista (por ejemplo, uno viejo que ya se entregó).
  * `compras`: todas las compras (armarCompras). `onCambio(g, patch)`: guarda en la venta.
  */
-export default function Rotulos({ compras, onCambio, datos }) {
+export default function Rotulos({ compras, onCambio }) {
   const { notify } = useApp()
   const [estado, setEstado] = useState('cargando') // cargando | listo | sin-bucket
   const [ocupado, setOcupado] = useState('') // '' | 'imprimiendo' | key del pedido que se está subiendo
@@ -132,9 +132,7 @@ export default function Rotulos({ compras, onCambio, datos }) {
       // Todo rótulo cargado sigue acá (impreso o no) hasta que el seguimiento de Fácil Uno muestra que el
       // paquete se movió: imprimir no lo saca (Santino: a veces se imprime para ver algo y el que lo despacha es
       // otro). Más los despachados recientes a los que les falta el PDF y los pedidos por adelantado.
-      // Con `datos` (3 Rótulos, Santino 2026-12-13): también todos los pedidos web por correo que todavía no
-      // salieron, aunque no tengan rótulo pedido: desde acá se copian a Fácil Uno uno por uno.
-      (rotuloEnLista(g, haceDias(DIAS_PARA_ATRAS)) || (!!datos && !!g.pedido && !g.despachada && !g.entregada)),
+      rotuloEnLista(g, haceDias(DIAS_PARA_ATRAS)),
   )
 
   // Seguimiento de Fácil Uno de los que ya tienen código: si el paquete ya se movió, sale solo de la lista.
@@ -283,7 +281,6 @@ export default function Rotulos({ compras, onCambio, datos }) {
             <button className="btn btn-icon" onClick={() => sacar(g)} aria-label="Sacar de la lista" title="Sacar de la lista (ya no hace falta imprimirlo)">
               <IconX />
             </button>
-            {datos && !g.rotulo && <div className="rotulo-datos">{datos(g)}</div>}
           </div>
         ))}
       </div>

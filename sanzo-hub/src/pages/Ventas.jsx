@@ -12,7 +12,7 @@ import { BUSCAR_VENTAS_KEY } from '../components/Buscador.jsx'
 import { destinoPedido, estaDespachada } from '../lib/entrega.js'
 import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
-import Rotulos, { cargarRotulo, abrirRotulos, rotuloEnLista } from '../components/Rotulos.jsx'
+import Rotulos, { queLleva, envioDe as envioRotulo, cargarRotulo, abrirRotulos, rotuloEnLista } from '../components/Rotulos.jsx'
 import SubirRotulos from '../components/SubirRotulos.jsx'
 import { ChipCobro } from '../lib/cobro.jsx'
 import Retiros from '../components/Retiros.jsx'
@@ -409,6 +409,10 @@ export default function Ventas() {
     cargarEnFacil(sinRotulo)
     setParaRotulo(new Set())
   }
+  // 3 Rótulos, abajo: todos los pedidos web por correo que todavía no salieron, para cargarlos en Fácil Uno de a uno.
+  const pedidosEnvio = paraAsignar
+    .filter((g) => !g.despachada && !g.entregada && (todasFiltradas === todasCompras || todasFiltradas.includes(g)))
+    .sort((a, b) => (a.date + (a.createdAt || '')).localeCompare(b.date + (b.createdAt || '')))
   // Los envíos por correo que todavía no tienen rótulo (hechos o no), para cargarlos desde 3 Rótulos.
   const sinRotuloEnvio = paraAsignar.filter((g) => !g.rotulo && !g.despachada && (todasFiltradas === todasCompras || todasFiltradas.includes(g)))
 
@@ -653,7 +657,8 @@ export default function Ventas() {
             <SubirRotulos compras={paraAsignar} onCambio={guardarEnPedido} />
           </div>
         )}
-        {despacho === 'listo' && <Rotulos compras={todasFiltradas} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} datos={(g) => <DatosEnvio pedido={g.pedido} g={g} />} />}
+        {despacho === 'listo' && <Rotulos compras={todasFiltradas} onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)} />}
+        {despacho === 'listo' && <PedidosFacil lista={pedidosEnvio} />}
         {/* Abajo, aparte y en otro PDF: las etiquetas de retiro (nuestras, para las bolsas). Nunca se mezclan con los rótulos del Correo. */}
         {despacho === 'listo' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} onCambio={guardarEnPedido} />}
         {despacho === 'seguimiento' && (
@@ -1174,6 +1179,38 @@ function IconNota(props) {
       <path d="M15 20v-5h5" />
       <path d="M8 9h8M8 13h5" />
     </svg>
+  )
+}
+
+/**
+ * 3 Rótulos, abajo (Santino, 2026-12-13): los pedidos por correo que todavía no salieron, en tarjetas chicas para
+ * cargarlos en Fácil Uno de a uno con las dos pantallas: quién, qué pidió (resumen), envío, total, si ya tiene
+ * rótulo y los datos para copiar. Sin fotos de las chapitas ni cuánto nos queda.
+ */
+function PedidosFacil({ lista }) {
+  if (!lista.length) return null
+  return (
+    <div className="pedidos-facil">
+      <div className="pedidos-facil-titulo">
+        <b>🚚 Pedidos para cargar en Fácil Uno</b>{' '}
+        <span className="muted small">
+          {lista.length === 1 ? '1 envío por Correo' : `${lista.length} envíos por Correo`} que todavía no salieron (sin retiros ni Mercado Libre). Copiá cada uno, revisalo en Fácil Uno y despachalo.
+        </span>
+      </div>
+      {lista.map((g) => (
+        <div key={g.key} className={`pedido-facil ${g.rotulo ? 'con-rotulo' : ''}`}>
+          <div className="pedido-facil-cabeza">
+            <b>{(g.nombre || '').trim() || 'Sin nombre'}</b>
+            {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
+            <span className="muted small">
+              {[queLleva(g), envioRotulo(g) && `Envío ${envioRotulo(g)}`, g.total && `Total ${fmtARS(g.total)}`].filter(Boolean).join(' · ')}
+            </span>
+            <span className={`pedido-facil-estado ${g.rotulo ? 'ok' : ''}`}>{g.rotulo ? '✓ Rótulo cargado' : 'Sin rótulo'}</span>
+          </div>
+          <DatosEnvio pedido={g.pedido} g={g} />
+        </div>
+      ))}
+    </div>
   )
 }
 
