@@ -397,14 +397,20 @@ export default function Ventas() {
   const paraAsignar = todasCompras.filter((g) => g.pedido && !g.destino?.retira && !g.destino?.ml && (!g.despachada || enListaFacil(g)))
   // En «En proceso», si hay pedidos tildados, «Ya salieron» marca solo esos.
   const aDespachar = despacho === 'terminadas' && elegidas.length ? elegidas : compras
-  const hacerRotulos = () => {
-    copiarFacil(sinRotulo)
+  // Copia la tabla, abre Fácil Uno y deja esos pedidos en «3 Rótulos» esperando su PDF.
+  const cargarEnFacil = (lista) => {
+    copiarFacil(lista)
     abrirFacil()
     const hoy = todayISO()
-    for (const g of sinRotulo) guardarEnPedido(g, { rotuloPedido: hoy, rotuloOculto: false })
-    setParaRotulo(new Set())
-    notify(`${sinRotulo.length === 1 ? 'Copiado 1 pedido' : `Copiados ${sinRotulo.length} pedidos`}. Pegalo en Fácil Uno y subí el PDF en el pedido.`)
+    for (const g of lista) guardarEnPedido(g, { rotuloPedido: g.rotuloPedido || hoy, rotuloOculto: false })
+    notify(`${lista.length === 1 ? 'Copiado 1 pedido' : `Copiados ${lista.length} pedidos`}. Pegalo en Fácil Uno, bajá el PDF y arrastralo acá.`)
   }
+  const hacerRotulos = () => {
+    cargarEnFacil(sinRotulo)
+    setParaRotulo(new Set())
+  }
+  // Los envíos por correo que todavía no tienen rótulo (hechos o no), para cargarlos desde 3 Rótulos.
+  const sinRotuloEnvio = paraAsignar.filter((g) => !g.rotulo && !g.despachada && (todasFiltradas === todasCompras || todasFiltradas.includes(g)))
 
   // Agrupadas por día, para ver de un vistazo de cuándo es cada una.
   const porDia = useMemo(() => {
@@ -631,7 +637,20 @@ export default function Ventas() {
 
         {despacho === 'retiros' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} onCambio={guardarEnPedido} />}
         {despacho === 'listo' && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
+          // Todo desde 3 Rótulos (Santino, 2026-12-13): copiar a Fácil Uno los envíos que todavía no tienen rótulo
+          // (estén o no terminados), subir el PDF y después imprimir. Los retiros no aparecen acá.
+          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+            {sinRotuloEnvio.length > 0 && (
+              <span className="muted small" style={{ flex: 1 }}>
+                {sinRotuloEnvio.length === 1 ? '1 envío no tiene' : `${sinRotuloEnvio.length} envíos no tienen`} rótulo todavía:{' '}
+                {sinRotuloEnvio.map((g) => g.nombre || g.pedido?.numero).join(', ')}.
+              </span>
+            )}
+            {sinRotuloEnvio.length > 0 && (
+              <button className="btn btn-sm" onClick={() => cargarEnFacil(sinRotuloEnvio)}>
+                {copiadoFacil ? <><IconCheck /> Copiado: pegalo en Fácil Uno</> : `Cargar ${sinRotuloEnvio.length} en Fácil Uno`}
+              </button>
+            )}
             <SubirRotulos compras={paraAsignar} onCambio={guardarEnPedido} />
           </div>
         )}
