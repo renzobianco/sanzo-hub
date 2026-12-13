@@ -162,7 +162,7 @@ export const envioInfo = {
   tituloCotizador: "¿Cómo lo querés recibir?",
   opciones: {
     domicilio: { titulo: "Envío a domicilio", bajada: "Correo Argentino" },
-    sucursal: { titulo: "Retiro en sucursal del Correo", bajada: "La más cercana a tu código postal" },
+    sucursal: { titulo: "Retiro en sucursal del Correo", bajada: "Elegís la sucursal en el mapa al finalizar" },
   },
   sinCP: "Poné tu CP para ver el precio",
 };
