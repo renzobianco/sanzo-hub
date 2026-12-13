@@ -113,7 +113,11 @@ export default function App() {
       <Globitos user={state.settings.currentUser} />
       <Sidebar items={navVisible} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} />
       <div className="main">
-        <TopBar title={item.label} accent={item.color} />
+        {/* Música y chat van en la barra de arriba: flotando abajo tapaban lo que había detrás (Santino, 2026-12-13). */}
+        <TopBar title={item.label} accent={item.color}>
+          <MusicaFlotante />
+          <ChatFlotante enSala={current === 'llamada'} onAbrirSala={() => navigate('llamada')} />
+        </TopBar>
         <main className="page" key={current}>
           <BackupBanner />
           <Suspense fallback={<div className="muted small" style={{ padding: 24 }}>Cargando…</div>}>
@@ -125,8 +129,6 @@ export default function App() {
       <MenuEditor open={editMenu} onClose={() => setEditMenu(false)} baseItems={NAV} />
       <Buscador nav={nav} onNavigate={navigate} />
       <AutoBuffer />
-      <MusicaFlotante />
-      <ChatFlotante enSala={current === 'llamada'} onAbrirSala={() => navigate('llamada')} />
       <Toast toast={toast} />
     </div>
   )

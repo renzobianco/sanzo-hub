@@ -149,6 +149,26 @@ function Etiqueta({ texto }) {
   )
 }
 
+/** Una cara de la chapita: el dibujo (children) y al costado, grande, lo que hay que grabar. */
+function Cara({ titulo, atras = false, texto, tel, foto, children }) {
+  return (
+    <div className={`item-cara ${atras ? 'atras' : ''}`}>
+      <div className="item-cara-vista">{children}</div>
+      <div className="item-cara-datos">
+        <span className="item-cara-titulo">{titulo}</span>
+        {texto && <span className="item-grabado">{texto}</span>}
+        {foto && <span className="item-cara-foto">+ imagen del cliente</span>}
+        {tel && (
+          <div className="item-tel">
+            <IconPhone /> {tel}
+          </div>
+        )}
+        {!texto && !tel && !foto && <span className="muted">Sin nada</span>}
+      </div>
+    </div>
+  )
+}
+
 /** Una cosa del pedido: { cant, nombre, opcion, personalizacion }. `pieza`/`grabados`/`onCambioGrabados` son
  * para el cartel de "subir imagen lista para grabar" de Ventas: si vienen, queda debajo de esta chapita en vez
  * de mezclado con el de las demás piezas del pedido. */
@@ -173,6 +193,7 @@ export default function ItemPedido({
   if (esChapita && partes.some((x) => FORMAS.includes(x))) {
     const c = leerChapita(partes)
     const esSolo = /chapita/i.test(nombre)
+    const dosLados = !!(c.atrasTexto || c.atrasTel || c.atrasFoto)
     // Igual que en Pedidos web: la imagen que subió para grabar (en combos, la de la chapita si viene por pieza).
     const imgs = c.foto || c.atrasFoto ? imagenes.filter((m) => m && m.url) : []
     // Adelante y atrás pueden traer cada una su imagen ("Chapita adelante" / "Chapita atrás").
@@ -182,70 +203,26 @@ export default function ItemPedido({
     const etiquetas = c.etiquetas.filter((t) => !((imgChapita && /^(📷|🖼️) Nos manda/.test(t)) || (imgAtras && /^(📷|🖼️) Atrás:/.test(t))))
     return (
       <div className="item-pedido item-chapita">
-        {c.atrasTexto || c.atrasTel || c.atrasFoto ? (
-          // Grabada de los dos lados: adelante y atrás, una al lado de la otra.
-          <div className="chapita-caras">
-            <figure>
-              <VistaChapita forma={c.forma} nombre={c.nombre} tel={c.tel} letra={c.letra} tam={c.tam} foto={imgChapita || c.foto} alto={110} maxAncho={110} />
-              <figcaption>Adelante</figcaption>
-            </figure>
-            <figure>
-              <VistaChapita atras forma={c.forma} nombre={c.atrasTexto} tel={c.atrasTel} letra={c.letra} foto={imgAtras || c.atrasFoto} alto={110} maxAncho={110} />
-              <figcaption>Atrás</figcaption>
-            </figure>
-          </div>
-        ) : (
-          <VistaChapita forma={c.forma} nombre={c.nombre} tel={c.tel} letra={c.letra} tam={c.tam} foto={imgChapita || c.foto} />
-        )}
         <div style={{ minWidth: 0 }}>
-          {c.atrasTexto || c.atrasTel || c.atrasFoto ? (
-            // De los dos lados: qué va ADELANTE y qué va ATRÁS, bien separado (Santino, 2026-12-13).
-            <>
-              <div className="item-titulo">
-                {veces}
-                <span className="item-tipo">{esSolo ? '' : `${nombre} · `}chapita {c.forma.toLowerCase()}</span>
-              </div>
-              <div className="item-cara">
-                <span className="item-cara-titulo">Adelante</span>
-                <div>
-                  {c.nombre ? <span className="item-grabado">{c.nombre}</span> : !c.tel && !c.foto && <span className="muted">Nada</span>}
-                  {c.foto && !c.nombre && <span className="item-grabado">Foto</span>}
-                  {c.tel && (
-                    <div className="item-tel">
-                      <IconPhone /> {c.tel}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <div className="item-cara atras">
-                <span className="item-cara-titulo">Atrás</span>
-                <div>
-                  {c.atrasTexto && <div>{c.atrasTexto}</div>}
-                  {c.atrasFoto && !c.atrasTexto && <div>Foto</div>}
-                  {c.atrasTel && (
-                    <div className="item-tel">
-                      <IconPhone /> {c.atrasTel}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="item-titulo">
-                {veces}
-                {c.nombre ? <span className="item-grabado">{c.nombre}</span> : <span className="muted">Sin nombre</span>}
-                <span className="item-tipo">
-                  {esSolo ? '' : `${nombre} · `}chapita {c.forma.toLowerCase()}
-                </span>
-              </div>
-              {c.tel && (
-                <div className="item-tel">
-                  <IconPhone /> {c.tel}
-                </div>
-              )}
-            </>
-          )}
+          <div className="item-titulo">
+            {veces}
+            <span className="item-tipo">
+              {esSolo ? '' : `${nombre} · `}chapita {c.forma.toLowerCase()}
+              {!dosLados && ' · se graba solo adelante'}
+            </span>
+          </div>
+          {/* Cada cara: la chapita dibujada y al lado qué va grabado, tal cual lo escribió el cliente
+              (mayúsculas y minúsculas sin tocar). Santino, 2026-12-13. */}
+          <div className="chapita-caras">
+            <Cara titulo="Adelante" texto={c.nombre} tel={c.tel} foto={c.foto}>
+              <VistaChapita forma={c.forma} nombre={c.nombre} tel={c.tel} letra={c.letra} tam={c.tam} foto={imgChapita || c.foto} alto={150} maxAncho={140} />
+            </Cara>
+            {dosLados && (
+              <Cara atras titulo="Atrás" texto={c.atrasTexto} tel={c.atrasTel} foto={c.atrasFoto}>
+                <VistaChapita atras forma={c.forma} nombre={c.atrasTexto} tel={c.atrasTel} letra={c.letra} foto={imgAtras || c.atrasFoto} alto={150} maxAncho={140} />
+              </Cara>
+            )}
+          </div>
           {(etiquetas.length > 0 || personalizacion) && (
             <div className="item-etiquetas">
               {etiquetas.map((t) => (

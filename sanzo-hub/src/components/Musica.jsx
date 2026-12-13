@@ -1011,7 +1011,7 @@ export function MusicaFlotante() {
       )}
       <button
         type="button"
-        className={`chat-flotante-boton ${sonando ? 'musica-flotante-sonando' : ''}`}
+        className={`btn btn-ghost btn-sm chat-flotante-boton ${sonando ? 'musica-flotante-sonando' : ''}`}
         onClick={() => setAbierto((x) => !x)}
         title="Música"
         aria-label="Música"

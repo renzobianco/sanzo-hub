@@ -14,7 +14,7 @@ import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
 import Rotulos, { queLleva, envioDe as envioRotulo, cargarRotulo, abrirRotulos, rotuloEnLista } from '../components/Rotulos.jsx'
 import SubirRotulos from '../components/SubirRotulos.jsx'
-import { ChipCobro } from '../lib/cobro.jsx'
+import { ChipCobro, cobroDe } from '../lib/cobro.jsx'
 import Retiros from '../components/Retiros.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
@@ -845,42 +845,6 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
         </div>
       )}
       <div className="venta-quien">
-        {/* Los que retiran no llevan rótulo del Correo: llevan nuestra etiqueta de retiro (otra cosa, otro PDF). */}
-        {onEtiqueta && (
-          <div className="venta-rotulo-fila">
-            <button type="button" className={`venta-rotulo etiqueta ${g.etiquetaRetiro ? 'impreso' : ''}`} onClick={onEtiqueta} title={g.etiquetaRetiro ? 'Ya se imprimió. Tocá para imprimirla de nuevo.' : 'Imprimir la etiqueta para la bolsa'}>
-              {g.etiquetaRetiro ? `🛍 Etiqueta de retiro impresa el ${fmtDate(g.etiquetaRetiro).slice(0, 5)}` : '🛍 Etiqueta de retiro: sin imprimir'}
-            </button>
-          </div>
-        )}
-        {rotulo && (
-          <div className="venta-rotulo-fila">
-            {/* Ya impreso: cartel verde bien visible, para no volver a imprimirlo por error. */}
-            <label className={`venta-rotulo ${g.rotulo ? 'hecho' : ''} ${g.rotulo && g.rotuloImpreso ? 'impreso' : ''} ${rotulo.elegido ? 'on' : ''}`} title={g.rotuloImpreso ? 'Ya se imprimió. Si lo tildás, se vuelve a imprimir.' : undefined}>
-              <input type="checkbox" className="rotulo-check" checked={rotulo.elegido} onChange={rotulo.alternar} />
-              {g.rotulo ? (g.rotuloImpreso ? `🖨 Rótulo de envío impreso el ${fmtDate(g.rotuloImpreso).slice(0, 5)} · envío hecho` : '📦 Rótulo de envío listo ✓') : g.rotuloPedido ? '📦 Rótulo de envío: falta subir el PDF' : '📦 Sin rótulo de envío'}
-            </label>
-            {g.rotulo ? (
-              <button type="button" className="venta-rotulo-link" onClick={rotulo.ver}>
-                Ver
-              </button>
-            ) : (
-              <label className="venta-rotulo-link">
-                Subir PDF
-                <input
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  hidden
-                  onChange={(e) => {
-                    if (e.target.files[0]) rotulo.subir(e.target.files[0])
-                    e.target.value = ''
-                  }}
-                />
-              </label>
-            )}
-            {g.rotuloDeOtro && <span className="rotulo-de-otro">Parece de otra persona</span>}
-          </div>
-        )}
         <div className="cell-title">
           {g.nombre || (g.handle ? `@${g.handle}` : <span className="muted">Sin nombre</span>)}
           {g.compraN > 1 && (
@@ -938,27 +902,19 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
         ))}
       </div>
 
-      <div className="venta-donde">
-        {g.destino ? (
-          <>
-            <IconPin className="venta-pin" />
-            <div>
-              {g.entrega && <span className={`entrega-tag ${g.entrega}`}>{ENTREGAS[g.entrega]}</span>}
-              <div>{g.destino.linea || '—'}</div>
-              {g.destino.lugar && <div className="cell-sub">{g.destino.lugar}</div>}
-            </div>
-          </>
-        ) : (
-          <span className="muted small">Sin dirección cargada</span>
-        )}
-      </div>
-
+      {/* Precio y botones arriba; a dónde va, abajo de ese bloque (Santino, 2026-12-13). */}
+      <div className="venta-lado">
       <div className="venta-total">
         <div className="strong">{fmtARS(g.total)}</div>
         {g.destino?.retira ? (
-          <div style={{ marginTop: 3 }}>
-            <ChipCobro g={g} />
-          </div>
+          // En 1 y 2 alcanza con el medio de pago, chico; el cartel de si tiene que pagar va en 4 Avisar (Santino, 2026-12-13).
+          verEnvio ? (
+            <div className="cell-sub">{cobroDe(g).falta ? (/Señó/.test(cobroDe(g).texto) ? 'Señado' : 'Efectivo al retirar') : cobroDe(g).medio || 'Sin medio de pago'}</div>
+          ) : (
+            <div style={{ marginTop: 3 }}>
+              <ChipCobro g={g} />
+            </div>
+          )
         ) : (
           <div className="cell-sub">{g.pago}</div>
         )}
@@ -1048,6 +1004,62 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
           <IconChevronDown style={{ transform: abierta ? 'rotate(180deg)' : 'none' }} />
         </button>
         </div>
+      </div>
+
+      <div className="venta-donde">
+        {g.destino ? (
+          <>
+            <IconPin className="venta-pin" />
+            <div>
+              {g.entrega && <span className={`entrega-tag ${g.entrega}`}>{ENTREGAS[g.entrega]}</span>}
+              <div>{g.destino.linea || '—'}</div>
+              {g.destino.lugar && <div className="cell-sub">{g.destino.lugar}</div>}
+            </div>
+          </>
+        ) : (
+          <span className="muted small">Sin dirección cargada</span>
+        )}
+      </div>
+      {(onEtiqueta || rotulo) && (
+        <div className="venta-papeles">
+          {/* Los que retiran no llevan rótulo del Correo: llevan nuestra etiqueta de retiro (otra cosa, otro PDF). */}
+          {onEtiqueta && (
+            <div className="venta-rotulo-fila">
+              <button type="button" className={`venta-rotulo etiqueta ${g.etiquetaRetiro ? 'impreso' : ''}`} onClick={onEtiqueta} title={g.etiquetaRetiro ? 'Ya se imprimió. Tocá para imprimirla de nuevo.' : 'Imprimir la etiqueta para la bolsa'}>
+                {g.etiquetaRetiro ? `🛍 Etiqueta de retiro impresa el ${fmtDate(g.etiquetaRetiro).slice(0, 5)}` : '🛍 Etiqueta de retiro: sin imprimir'}
+              </button>
+            </div>
+          )}
+          {rotulo && (
+            <div className="venta-rotulo-fila">
+              {/* Ya impreso: cartel verde bien visible, para no volver a imprimirlo por error. */}
+              <label className={`venta-rotulo ${g.rotulo ? 'hecho' : ''} ${g.rotulo && g.rotuloImpreso ? 'impreso' : ''} ${rotulo.elegido ? 'on' : ''}`} title={g.rotuloImpreso ? 'Ya se imprimió. Si lo tildás, se vuelve a imprimir.' : undefined}>
+                <input type="checkbox" className="rotulo-check" checked={rotulo.elegido} onChange={rotulo.alternar} />
+                {g.rotulo ? (g.rotuloImpreso ? `🖨 Rótulo de envío impreso el ${fmtDate(g.rotuloImpreso).slice(0, 5)} · envío hecho` : '📦 Rótulo de envío listo ✓') : g.rotuloPedido ? '📦 Rótulo de envío: falta subir el PDF' : '📦 Sin rótulo de envío'}
+              </label>
+              {g.rotulo ? (
+                <button type="button" className="venta-rotulo-link" onClick={rotulo.ver}>
+                  Ver
+                </button>
+              ) : (
+                <label className="venta-rotulo-link">
+                  Subir PDF
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    hidden
+                    onChange={(e) => {
+                      if (e.target.files[0]) rotulo.subir(e.target.files[0])
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+              )}
+              {g.rotuloDeOtro && <span className="rotulo-de-otro">Parece de otra persona</span>}
+            </div>
+          )}
+        </div>
+      )}
       </div>
 
       {editandoNota ? (

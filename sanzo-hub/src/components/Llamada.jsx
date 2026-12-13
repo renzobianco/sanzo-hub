@@ -916,11 +916,9 @@ export function ChatFlotante({ onAbrirSala, enSala }) {
       ) : (
         avisoChat && <AvisoMensaje key={avisoChat.id} m={avisoChat} onResponder={enviarMensaje} onCerrar={cerrarAvisoChat} onAbrir={() => setAbierto(true)} />
       )}
-      {!abierto && (
-        <button type="button" className="chat-flotante-boton" onClick={() => setAbierto(true)} title="Chat de la sala">
-          💬{noLeidos > 0 && <span className="chat-flotante-badge">{noLeidos}</span>}
-        </button>
-      )}
+      <button type="button" className="btn btn-ghost btn-sm chat-flotante-boton" onClick={() => setAbierto((x) => !x)} title="Chat de la sala" aria-label="Chat de la sala" aria-expanded={abierto}>
+        💬{noLeidos > 0 && <span className="chat-flotante-badge">{noLeidos}</span>}
+      </button>
     </div>
   )
 }

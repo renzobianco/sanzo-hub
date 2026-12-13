@@ -186,7 +186,7 @@ export function BottomNav({ items, current, onNavigate, onEditMenu }) {
 const navColorStyle = (it) => (it.color ? { '--nav-color': it.color } : undefined)
 
 // ---------- Topbar ----------
-export function TopBar({ title, accent }) {
+export function TopBar({ title, accent, children }) {
   const { state, updateSettings, exportBackup, importBackup, resetAll, setPartnerPhoto, setCurrentUser, online } = useApp()
   const [menu, setMenu] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -225,6 +225,7 @@ export function TopBar({ title, accent }) {
           </span>
         )}
         <NotasPegadas />
+        {children}
         <BotonAviso />
         <MusicaSync />
         <AvisoVentas />

@@ -4313,7 +4313,7 @@ table.table {
 }
 .venta {
   display: grid;
-  grid-template-columns: minmax(130px, 1fr) minmax(280px, 2.3fr) minmax(160px, 1.3fr) 190px 174px;
+  grid-template-columns: minmax(120px, 150px) minmax(0, 1fr) 300px;
   gap: 18px;
   align-items: start;
   padding: 14px 2px;
@@ -7148,26 +7148,45 @@ h2 { letter-spacing: -0.015em; }
 }
 
 /* Chat flotante de la sala (tipo WhatsApp): botón, aviso con respuesta rápida y panel */
-.chat-flotante {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 60;
+/* En la barra de arriba, para no tapar nada; el panel se abre hacia abajo. */
+.chat-flotante,
+.musica-flotante {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
 }
 .chat-flotante-boton {
   position: relative;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: var(--white);
-  box-shadow: var(--shadow-md);
-  font-size: 20px;
-  cursor: pointer;
+}
+.topbar .chat-aviso,
+.topbar .chat-flotante-panel,
+.topbar .musica-flotante-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 60;
+  max-width: calc(100vw - 24px);
+}
+.topbar .chat-flotante-panel {
+  max-height: calc(100vh - 160px);
+}
+@media (max-width: 900px) {
+  /* En el celu se acomodan contra el borde de la pantalla, no contra el botón. */
+  .chat-flotante,
+  .musica-flotante {
+    position: static;
+  }
+  .topbar .chat-aviso,
+  .topbar .chat-flotante-panel,
+  .topbar .musica-flotante-panel {
+    top: calc(100% + 8px);
+    right: 12px;
+  }
+}
+@media (max-width: 480px) {
+  .topbar { gap: 8px; }
+  .topbar-right { gap: 5px; }
+  .topbar-right .btn-sm { padding-left: 9px; padding-right: 9px; }
+  .topbar-brand .brand-name { display: none; }
 }
 .chat-flotante-badge {
   position: absolute;
@@ -7438,7 +7457,6 @@ h2 { letter-spacing: -0.015em; }
 .musica-sig.musica-viendo { background: var(--caramel); color: #fff; }
 
 /* Botón de música al lado del chat */
-.musica-flotante { position: fixed; right: 76px; bottom: 18px; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .musica-flotante-sonando { border-color: var(--caramel); box-shadow: 0 0 0 3px color-mix(in srgb, var(--caramel) 40%, transparent), var(--shadow-md); }
 .musica-flotante-panel { display: flex; flex-direction: column; gap: 10px; width: 240px; padding: 12px; background: var(--white); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-lg); animation: chatAparece 0.22s var(--ease); }
 .musica-flotante-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
@@ -7638,11 +7656,40 @@ h2 { letter-spacing: -0.015em; }
 .pedido-facil .envio-campo-v { white-space: normal; overflow-wrap: anywhere; }
 
 /* Chapita de dos lados: qué va adelante y qué va atrás, bien separado (Santino, 2026-12-13). */
-.item-cara { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border-left: 3px solid #d9a066; }
-.item-cara.atras { border-left-color: #7fa8d6; }
-.item-cara-titulo { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #d9a066; }
-.item-cara.atras .item-cara-titulo { color: #7fa8d6; }
-.item-cara .item-tel { margin-top: 2px; }
+.venta-que .chapita-caras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 8px; margin-top: 8px; }
+.item-cara { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, transparent); border-left: 4px solid var(--cara); --cara: #d9a066; }
+.item-cara.atras { --cara: #7fa8d6; }
+.item-cara-vista { flex: 0 0 140px; display: flex; justify-content: center; }
+.item-cara-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow-wrap: anywhere; }
+.item-cara-titulo { color: var(--cara); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.item-cara .item-grabado { font-size: 26px; white-space: pre-wrap; }
+.item-cara.atras .item-grabado { font-size: 21px; }
+.item-cara .item-tel { margin-top: 0; font-size: 18px; font-weight: 600; color: var(--ink); }
+.item-cara .item-tel svg { width: 16px; height: 16px; flex-shrink: 0; }
+.item-cara-foto { font-size: 14px; font-weight: 600; }
+/* Precio y botones en una fila; la dirección debajo, a todo el ancho del bloque. */
+.venta-lado { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 16px; align-items: start; min-width: 0; }
+.venta-lado .venta-donde { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.venta-lado .venta-total { min-width: 0; }
+.venta-papeles { grid-column: 1 / -1; min-width: 0; }
+.venta-papeles .venta-rotulo-fila { margin-bottom: 0; }
+.venta-lado .venta-total .cobro-chip { display: inline-block; white-space: normal; border-radius: 10px; text-align: center; }
+.venta-quien { min-width: 0; }
+.venta-quien .cell-title { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.venta-papeles .venta-rotulo { max-width: 100%; white-space: normal; text-align: left; border-radius: 12px; }
+@media (max-width: 1100px) {
+  .venta-que, .venta-lado { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .item-cara { gap: 10px; padding: 10px; }
+  .venta-lado { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .venta-lado .venta-total { flex-wrap: wrap; }
+  .venta-lado .venta-acciones { justify-content: space-between; }
+  .item-cara-vista { flex-basis: 110px; }
+  .item-cara-vista .vista-chapita { max-width: 100%; }
+  .item-cara .item-tel { font-size: 16px; white-space: nowrap; }
+  .item-cara .item-grabado { font-size: 22px; }
+}
 /* Comentario que dejó el cliente en la web: que no se pase. */
 .pedido-comentario { grid-column: 1 / -1; margin: 0; padding: 10px 14px; border-radius: 12px; background: rgba(240, 190, 60, 0.16); border: 1px solid rgba(240, 190, 60, 0.5); font-size: 15px; }
 .pedido-comentario b { margin-right: 6px; }
@@ -7650,5 +7697,24 @@ h2 { letter-spacing: -0.015em; }
 .venta-que, .venta-que .item-pedido, .venta-que .item-pedido > div { min-width: 0; }
 .venta-que .item-chapita { flex-wrap: wrap; }
 .venta-que .item-chapita > div:last-child { flex: 1 1 150px; }
-.venta-que .item-chapita:has(.chapita-caras) { flex-direction: column; align-items: flex-start; }
-.venta-que .item-chapita:has(.chapita-caras) > div:last-child { width: 100%; flex: none; }
+
+/* ---------- Celu: que ninguna sección se salga del ancho (Santino, 2026-12-13) ---------- */
+.venta-seguimiento > * { max-width: 100%; }
+.venta-seguimiento-codigo { overflow-wrap: anywhere; text-align: left; }
+@media (max-width: 640px) {
+  .grid > *, .grid-2 > *, .grid-3 > * { min-width: 0; }
+  .note-card { overflow-wrap: anywhere; }
+  .venta-lado .venta-acciones { flex-wrap: wrap; }
+  .item-cara-vista { flex-basis: 96px; min-width: 0; }
+  .metricas-clave .select, .metricas-clave select { max-width: 100%; min-width: 0; }
+  /* Métricas clave: de a dos, así entran los montos enteros. */
+  .metricas-clave .mc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metricas-clave .mc-card { min-width: 0; }
+  .metricas-clave .mc-label { white-space: normal; }
+  .mc-card:nth-child(n) .mc-tip { left: 0; right: auto; max-width: calc(100vw - 64px); }
+  .mc-card:nth-child(2n) .mc-tip { left: auto; right: 0; }
+  /* Movimientos de Mercado Pago: el medio de pago baja a un segundo renglón. */
+  .mp-mov { grid-template-columns: 44px 36px minmax(0, 1fr) auto; gap: 4px 10px; }
+  .mp-mov-medio { grid-column: 3 / -1; grid-row: 2; text-align: left; white-space: normal; }
+}
+:root[data-theme='dark'] .bottom-nav { background: color-mix(in srgb, var(--white) 94%, transparent); }
