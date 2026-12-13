@@ -7650,3 +7650,5 @@ h2 { letter-spacing: -0.015em; }
 .venta-que, .venta-que .item-pedido, .venta-que .item-pedido > div { min-width: 0; }
 .venta-que .item-chapita { flex-wrap: wrap; }
 .venta-que .item-chapita > div:last-child { flex: 1 1 150px; }
+.venta-que .item-chapita:has(.chapita-caras) { flex-direction: column; align-items: flex-start; }
+.venta-que .item-chapita:has(.chapita-caras) > div:last-child { width: 100%; flex: none; }
