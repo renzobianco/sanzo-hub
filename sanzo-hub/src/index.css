@@ -7657,11 +7657,11 @@ h2 { letter-spacing: -0.015em; }
 
 /* Chapita de dos lados: qué va adelante y qué va atrás, bien separado (Santino, 2026-12-13). */
 .venta-que .chapita-caras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 8px; margin-top: 8px; }
+.item-letra { font-size: 17px; font-weight: 700; color: var(--ink); }
 .item-cara { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, transparent); border-left: 4px solid var(--cara); --cara: #d9a066; }
 .item-cara.atras { --cara: #7fa8d6; }
 .item-cara-vista { flex: 0 0 140px; display: flex; justify-content: center; }
 .item-cara-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow-wrap: anywhere; }
-.item-cara-titulo { color: var(--cara); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .item-cara .item-grabado { font-size: 26px; white-space: pre-wrap; }
 .item-cara.atras .item-grabado { font-size: 21px; }
 .item-cara .item-tel { margin-top: 0; font-size: 18px; font-weight: 600; color: var(--ink); }
@@ -7718,3 +7718,21 @@ h2 { letter-spacing: -0.015em; }
   .mp-mov-medio { grid-column: 3 / -1; grid-row: 2; text-align: left; white-space: normal; }
 }
 :root[data-theme='dark'] .bottom-nav { background: color-mix(in srgb, var(--white) 94%, transparent); }
+
+/* ---------- 5 Llegaron: envíos con problemas arriba, los que llegaron abajo (Santino, 2026-12-13) ---------- */
+.stat-ojo { color: var(--terra); }
+.llegaron section + section { margin-top: 26px; }
+.llegaron .ventas-dia { align-items: center; }
+.llegaron-nota { padding: 10px 2px; }
+.llegaron-nota .venta-rotulo-link { margin-right: 8px; }
+.envio-problema { display: flex; align-items: center; gap: 12px 18px; margin-top: 10px; padding: 12px 16px; border-radius: 12px; border-left: 4px solid #d9a441; background: color-mix(in srgb, #d9a441 9%, transparent); }
+.envio-problema.urgente { border-left-color: var(--terra); background: var(--terra-soft); }
+.envio-problema-datos { flex: 1; min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.envio-problema-titulo { font-size: 16px; font-weight: 700; color: #d9a441; }
+.envio-problema.urgente .envio-problema-titulo { color: var(--terra); }
+.envio-problema-hacer { font-size: 14px; }
+.envio-problema-botones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+@media (max-width: 760px) {
+  .envio-problema { flex-direction: column; align-items: stretch; }
+  .envio-problema-botones { justify-content: flex-start; }
+}

@@ -19,6 +19,9 @@ import Retiros from '../components/Retiros.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
 import AvisarEnvios, { cuantosSinAvisar } from '../components/AvisarEnvios.jsx'
+import Llegaron from '../components/Llegaron.jsx'
+import { useEstadosEnvio, enViaje } from '../lib/estadosEnvio.js'
+import { problemaDe } from '../lib/problemasEnvio.js'
 import { COMBOS, PREFIJO_COMBO, comboDe, piezasCombo, lineasCombo } from '../data/combos.js'
 
 const emptyForm = (products) => ({
@@ -174,6 +177,9 @@ export function armarCompras(sales, webOrders, productName) {
         pedidoFotoAt: lineas.map((s) => s.pedidoFotoAt).find(Boolean) || '',
         fotoRecibidaAt: lineas.map((s) => s.fotoRecibidaAt).find(Boolean) || '',
         entregada: lineas.every((s) => s.status === 'Entregado'),
+        entregadoEl: lineas.map((s) => s.entregadoAt).find(Boolean) || '',
+        // Problema del envío del que ya se ocuparon (5 Llegaron): vuelve a aparecer si pasa algo nuevo.
+        problemaVisto: lineas.map((s) => s.problemaVisto).find(Boolean) || '',
         email: c.email || '',
         total: sumSales(lineas),
         envio: envioDe(pedido, lineas),
@@ -321,6 +327,19 @@ export default function Ventas() {
     return out
   }, [todasCompras])
   const sinAvisar = cuantosSinAvisar(todasCompras)
+  // Seguimiento del Correo: marca solas las que llegaron y junta los envíos con problemas (de cualquier fecha).
+  const estadosEnvio = useEstadosEnvio(todasCompras, (llegaron) => {
+    for (const { g, fecha } of llegaron) for (const s of g.lineas) updateSale(s.id, { status: 'Entregado', entregadoAt: fecha || todayISO() })
+    const { g } = llegaron[0]
+    notify(llegaron.length === 1 ? `El envío de ${g.nombre || 'un cliente'} ya llegó: quedó como Entregado` : `${llegaron.length} envíos ya llegaron: quedaron como Entregado`)
+  })
+  const viajando = todasCompras.filter(enViaje)
+  const conProblema = viajando
+    .map((g) => ({ g, p: problemaDe(estadosEnvio[g.seguimientoFacil], todayISO()) }))
+    .filter(({ p }) => p)
+    .sort((a, b) => Number(b.p.urgente) - Number(a.p.urgente) || (a.p.iso || '').localeCompare(b.p.iso || ''))
+  const problemas = conProblema.filter(({ g, p }) => g.problemaVisto !== p.clave)
+  const resueltos = conProblema.filter(({ g, p }) => g.problemaVisto === p.clave)
   // El circuito: 1 Pendientes (hacerlas) → 2 En proceso (hechas: juntar varias y cargarlas en Fácil Uno) → 3 Rótulos
   // → 4 Avisar al cliente → Llegaron. Las que retiran pasan de Pendientes a Listo p/ retirar (4 Avisar → Retiros).
   const enProceso = (g) => !g.despachada && !g.terminadoEl
@@ -525,7 +544,7 @@ export default function Ventas() {
         <Stat paso={2} label="En proceso" value={fmtNum(terminadas.length)} sub={terminadas.length ? 'Hechas, para Fácil Uno' : 'Ninguna esperando'} tone={terminadas.length ? 'warn' : ''} onClick={() => setDespacho('terminadas')} />
         <Stat paso={3} label="Rótulos" value={fmtNum(paraPaso3)} sub={paraPaso3 ? [porCopiar.length && `${porCopiar.length} de envío`, etiquetasFaltan.length && `${etiquetasFaltan.length} de retiro`].filter(Boolean).join(' · ') : 'Nada pendiente'} tone={paraPaso3 ? 'warn' : ''} onClick={() => setDespacho('listo')} />
         <Stat paso={4} label="Avisar" value={fmtNum(sinAvisar)} sub={sinAvisar ? 'Sin avisar al cliente' : 'Todos avisados'} tone={sinAvisar ? 'warn' : 'pos'} onClick={() => setDespacho('seguimiento')} />
-        <Stat paso={5} label="Llegaron bien" value={fmtNum(llegaron.length)} sub="Entregadas o retiradas" tone={llegaron.length ? 'pos' : ''} />
+        <Stat paso={5} label="Llegaron bien" value={fmtNum(llegaron.length)} sub={problemas.length ? <b className="stat-ojo">⚠ {problemas.length} con problemas</b> : 'Entregadas o retiradas'} tone={llegaron.length ? 'pos' : ''} onClick={() => setDespacho('llegaron')} />
       </div>
 
       <div className="card">
@@ -538,6 +557,7 @@ export default function Ventas() {
               { value: 'terminadas', label: <Paso n={2}>En proceso{terminadas.length ? ` (${terminadas.length})` : ''}</Paso> },
               { value: 'listo', label: <Paso n={3}>Rótulos{paraPaso3 ? ` (${paraPaso3})` : ''}</Paso> },
               { value: 'seguimiento', label: <Paso n={4}>Avisar{sinAvisar ? ` (${sinAvisar})` : ''}</Paso> },
+              { value: 'llegaron', label: <Paso n={5}>Llegaron{problemas.length ? ` (⚠ ${problemas.length})` : ''}</Paso> },
               { value: '', label: 'Todas' },
             ]}
           />
@@ -664,13 +684,24 @@ export default function Ventas() {
         {despacho === 'seguimiento' && (
           <AvisarEnvios
             compras={todasFiltradas}
+            estados={estadosEnvio}
             onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)}
-            onEntregado={(g) => g.lineas.forEach((s) => updateSale(s.id, { status: 'Entregado', entregadoAt: todayISO() }))}
+          />
+        )}
+
+        {despacho === 'llegaron' && (
+          <Llegaron
+            problemas={problemas.filter(({ g }) => todasFiltradas.includes(g))}
+            resueltos={resueltos.filter(({ g }) => todasFiltradas.includes(g))}
+            llegaron={llegaron}
+            sinRespuesta={viajando.filter((g) => estadosEnvio[g.seguimientoFacil]?.error).length}
+            nombrePeriodo={nombrePeriodo}
+            onCambio={guardarEnPedido}
           />
         )}
 
         {/* En 3 Rótulos alcanza con la lista de rótulos (nombre, qué pidió, envío y total): sin el detalle de cada venta. Santino, 2026-12-13. */}
-        {despacho === 'seguimiento' || despacho === 'listo' ? null : sales.length === 0 ? (
+        {despacho === 'seguimiento' || despacho === 'listo' || despacho === 'llegaron' ? null : sales.length === 0 ? (
           <EmptyState title="Todavía no hay ventas" text="Cuando llegue el lote y hagas la primera venta, cargala acá. El stock se descuenta solo." action={() => setModal('new')} actionLabel="Cargar la primera venta" />
         ) : compras.length === 0 ? (
           <EmptyState

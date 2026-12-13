@@ -152,10 +152,9 @@ function Etiqueta({ texto }) {
 /** Una cara de la chapita: el dibujo (children) y al costado, grande, lo que hay que grabar. */
 function Cara({ titulo, atras = false, texto, tel, foto, children }) {
   return (
-    <div className={`item-cara ${atras ? 'atras' : ''}`}>
+    <div className={`item-cara ${atras ? 'atras' : ''}`} title={titulo}>
       <div className="item-cara-vista">{children}</div>
       <div className="item-cara-datos">
-        <span className="item-cara-titulo">{titulo}</span>
         {texto && <span className="item-grabado">{texto}</span>}
         {foto && <span className="item-cara-foto">+ imagen del cliente</span>}
         {tel && (
@@ -200,16 +199,16 @@ export default function ItemPedido({
     const imgAtras = c.atrasFoto ? imgs.find((m) => /atr[aá]s/i.test(m.pieza || ''))?.url || '' : ''
     const delante = imgs.filter((m) => !/atr[aá]s/i.test(m.pieza || ''))
     const imgChapita = c.foto ? (delante.find((m) => /chapita/i.test(m.pieza || '')) || delante[0])?.url || '' : ''
-    const etiquetas = c.etiquetas.filter((t) => !((imgChapita && /^(📷|🖼️) Nos manda/.test(t)) || (imgAtras && /^(📷|🖼️) Atrás:/.test(t))))
+    const letra = c.etiquetas.find((t) => /^Letra /.test(t))
+    const etiquetas = c.etiquetas.filter((t) => t !== letra && !((imgChapita && /^(📷|🖼️) Nos manda/.test(t)) || (imgAtras && /^(📷|🖼️) Atrás:/.test(t))))
     return (
       <div className="item-pedido item-chapita">
         <div style={{ minWidth: 0 }}>
           <div className="item-titulo">
             {veces}
-            <span className="item-tipo">
-              {esSolo ? '' : `${nombre} · `}chapita {c.forma.toLowerCase()}
-              {!dosLados && ' · se graba solo adelante'}
-            </span>
+            {/* La forma ya se ve en el dibujo: acá va la letra, que es lo que hay que elegir en el láser (Santino, 2026-12-13). */}
+            {!esSolo && <span className="item-tipo">{nombre}</span>}
+            {letra && <span className="item-letra">{letra}</span>}
           </div>
           {/* Cada cara: la chapita dibujada y al lado qué va grabado, tal cual lo escribió el cliente
               (mayúsculas y minúsculas sin tocar). Santino, 2026-12-13. */}

@@ -97,7 +97,7 @@ function CabezaDia({ fecha, compras, falta, verbo }) {
  * avisa que ya está listo y se le pide día y hora). `compras`: todas las compras (armarCompras).
  * `onCambio(g, patch)`: guarda en la venta.
  */
-export default function AvisarEnvios({ compras, onCambio, onEntregado }) {
+export default function AvisarEnvios({ compras, estados, onCambio }) {
   const envios = paraSeguimiento(compras)
   const retiros = paraRetiro(compras)
   const enviosFaltan = envios.filter(envioSinAvisar).length
@@ -118,7 +118,7 @@ export default function AvisarEnvios({ compras, onCambio, onEntregado }) {
         />
       </div>
       {tipo === 'envios' ? (
-        <Envios compras={compras} lista={envios} onCambio={onCambio} onEntregado={onEntregado} />
+        <Envios compras={compras} lista={envios} estados={estados} onCambio={onCambio} />
       ) : (
         <>
           <FiltroRetiros filtro={filtroRet} onCambio={setFiltroRet} lista={retiros} />
@@ -130,27 +130,8 @@ export default function AvisarEnvios({ compras, onCambio, onEntregado }) {
 }
 
 /** Envíos por correo: se le avisa a cada cliente su código, por mail (lo manda la web solo) o por WhatsApp. */
-function Envios({ compras, lista, onCambio, onEntregado }) {
+function Envios({ compras, lista, estados, onCambio }) {
   const { notify } = useApp()
-  // Estado de cada envío en Fácil Uno (api/seguimiento): se consulta una vez al abrir. Los que ya llegaron
-  // se marcan solos como Entregado (cuentan en «Llegaron bien»).
-  const [estados, setEstados] = useState({})
-  const consultado = useRef(false)
-  useEffect(() => {
-    if (consultado.current) return
-    const codigos = lista.filter((g) => g.seguimientoFacil && !g.entregada).map((g) => g.seguimientoFacil)
-    if (!codigos.length) return
-    consultado.current = true
-    fetch(`/api/seguimiento?codigos=${encodeURIComponent(codigos.join(','))}`)
-      .then((r) => (r.ok ? r.json() : { estados: {} }))
-      .then(({ estados: e }) => {
-        setEstados(e || {})
-        const llegaron = lista.filter((g) => !g.entregada && /entregad/i.test(e?.[g.seguimientoFacil]?.estado || ''))
-        for (const g of llegaron) onEntregado?.(g)
-        if (llegaron.length) notify(llegaron.length === 1 ? `El envío de ${quien(llegaron[0])} ya llegó: quedó como Entregado` : `${llegaron.length} envíos ya llegaron: quedaron como Entregado`)
-      })
-      .catch(() => {})
-  }, [lista, onEntregado, notify])
   const [elegidos, setElegidos] = useState(new Set())
   const [mandando, setMandando] = useState(new Set()) // keys con el mail saliendo
   const [codigos, setCodigos] = useState({}) // lo que se va tipeando en los que no tienen código

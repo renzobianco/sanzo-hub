@@ -1,0 +1,111 @@
+import { useState } from 'react'
+import { fmtDate } from '../utils/format.js'
+import { linkWhatsapp } from '../lib/whatsapp.js'
+import { linkFacil } from '../lib/seguimiento.js'
+import { mensajeProblema } from '../lib/problemasEnvio.js'
+import { queLleva } from './Rotulos.jsx'
+import { IconCheck } from './ui/Icons.jsx'
+
+const quien = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
+
+function Problema({ g, p, onResuelto }) {
+  const texto = mensajeProblema(g, p)
+  const wa = texto && linkWhatsapp(g.celular, texto)
+  return (
+    <div className={`envio-problema ${p.urgente ? 'urgente' : ''}`}>
+      <div className="envio-problema-datos">
+        <div className="envio-problema-titulo">{p.titulo}</div>
+        <div>
+          <b>{quien(g)}</b>
+          {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
+        </div>
+        <div className="envio-problema-hacer">{p.hacer}</div>
+        <div className="muted small">
+          {p.evento.toLowerCase()}
+          {p.iso && ` · ${fmtDate(p.iso).slice(0, 5)}`}
+          {p.lugar && ` · ${p.lugar}`} · {g.seguimiento || g.seguimientoFacil.toUpperCase()}
+        </div>
+      </div>
+      <div className="envio-problema-botones">
+        {wa && (
+          <a className="btn btn-sm wa-aviso" href={wa} target="_blank" rel="noreferrer" title="Abre WhatsApp con el mensaje escrito; lo mandás vos">
+            WhatsApp
+          </a>
+        )}
+        <a className="btn btn-sm" href={linkFacil(g.seguimientoFacil)} target="_blank" rel="noreferrer">
+          Ver seguimiento
+        </a>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={onResuelto} title="Lo saca de la lista. Si pasa algo nuevo, vuelve a aparecer.">
+          <IconCheck /> Ya me ocupé
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** 5 Llegaron: arriba los envíos que necesitan que hagamos algo; abajo los que ya llegaron. */
+export default function Llegaron({ problemas, resueltos, llegaron, sinRespuesta, nombrePeriodo, onCambio }) {
+  const [verTodos, setVerTodos] = useState(false)
+  const visibles = verTodos ? llegaron : llegaron.slice(0, 30)
+  return (
+    <div className="llegaron">
+      <section>
+        <div className="ventas-dia">
+          <span className="ventas-dia-titulo">Hay que hacer algo</span>
+          <span className={`aviso-pill ${problemas.length ? 'no' : 'si'}`}>{problemas.length ? `${problemas.length} ${problemas.length === 1 ? 'envío' : 'envíos'}` : <><IconCheck /> Ninguno</>}</span>
+        </div>
+        {problemas.map(({ g, p }) => (
+          <Problema key={g.key} g={g} p={p} onResuelto={() => onCambio(g, { problemaVisto: p.clave })} />
+        ))}
+        {!problemas.length && <div className="muted small llegaron-nota">Ningún envío con problemas en el seguimiento del Correo.</div>}
+        {sinRespuesta > 0 && <div className="muted small llegaron-nota">No pude consultar {sinRespuesta} {sinRespuesta === 1 ? 'envío' : 'envíos'}: recargá en un rato.</div>}
+        {resueltos.length > 0 && (
+          <div className="muted small llegaron-nota">
+            Ya te ocupaste de:{' '}
+            {resueltos.map(({ g, p }) => (
+              <button key={g.key} type="button" className="venta-rotulo-link" onClick={() => onCambio(g, { problemaVisto: '' })} title={`${p.titulo}. Tocá para volver a verlo.`}>
+                {quien(g)}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <div className="ventas-dia">
+          <span className="ventas-dia-titulo">Llegaron bien</span>
+          <span className="muted small">{llegaron.length} {nombrePeriodo}</span>
+        </div>
+        <div className="rotulos-lista">
+          {visibles.map((g) => {
+            const dia = g.destino?.retira ? g.retiradoEl || g.despachadaEl : g.entregadoEl || g.despachadaEl
+            return (
+              <div key={g.key} className="rotulo">
+                <div className="rotulo-quien">
+                  <b>{quien(g)}</b>
+                  {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
+                  <div className="muted small">{queLleva(g)}</div>
+                </div>
+                <span className="estado-envio ok">
+                  {g.destino?.retira ? '🤝 Retirado' : '✅ Entregado'}
+                  {dia && ` ${fmtDate(dia).slice(0, 5)}`}
+                </span>
+                {g.seguimientoFacil && (
+                  <a className="btn btn-sm btn-ghost" href={linkFacil(g.seguimientoFacil)} target="_blank" rel="noreferrer">
+                    Ver
+                  </a>
+                )}
+              </div>
+            )
+          })}
+          {!llegaron.length && <div className="muted small llegaron-nota">Todavía no llegó ninguna de las ventas {nombrePeriodo}.</div>}
+        </div>
+        {llegaron.length > visibles.length && (
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setVerTodos(true)}>
+            Ver las {llegaron.length}
+          </button>
+        )}
+      </section>
+    </div>
+  )
+}
