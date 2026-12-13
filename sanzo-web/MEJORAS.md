@@ -544,3 +544,9 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - El grabado de la chapita vuelve a 3 pasos: Forma, Adelante, Letra. Ya no se puede grabar la parte de atrás (se sacó el paso "Atrás" y el flip "Adelante/Atrás/Las dos").
 - Sigue como antes: nombre + teléfono juntos (sin imagen), o imagen + nombre. Con imagen, el teléfono ya no se mueve a ningún lado: directamente se borra (no hay atrás donde ponerlo).
 - `caras.atras`, `grabado().atrasFoto/atrasTexto/atrasTelefono` y la normalización de pedidos viejos con "Atrás: …" quedan en el código tal cual (compatibilidad con pedidos/hub existentes), pero ya no hay forma de cargarlos desde la web.
+
+## 2026-12-13 — Chapita: segundo texto libre, sin pedir que "parezca" teléfono (Renzo)
+
+- Los dos campos del grabado (adelante) son texto libre: nombre, teléfono o lo que sea, sin validar que el segundo "parezca" un número. Antes el segundo campo exigía 8 a 13 dígitos y formato de teléfono.
+- En el pedido ya no va marcado "Tel. " adelante del segundo texto (antes: "Coco · Tel. 11 2345 6789", ahora: "Coco · 11 2345 6789"). Un pedido viejo con esa marca se sigue leyendo bien (se le saca la marca al reconstruirlo).
+- Con imagen, sigue sin entrar el segundo texto (se oculta y se borra si ya estaba escrito): mismo motivo de siempre, no hay dónde ponerlo.

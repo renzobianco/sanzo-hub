@@ -85,11 +85,11 @@ export function validarGrabado(g: Grabado): ErroresGrabado {
   const atrasTel = limpiarTelefono(g.atrasTelefono ?? "");
   const atrasConImagen = !!(g.atrasFoto || g.atrasImagen);
   if (!g.foto && !g.imagen && !nombre && !tel && !atrasTexto && !atrasTel && !atrasConImagen) {
-    e.nombre = "Elegí una imagen, poné su nombre o tu teléfono.";
+    e.nombre = "Elegí una imagen o escribí algo para grabar.";
     return e;
   }
-  // Con imagen adelante, el teléfono no entra bien: va sí o sí atrás (Santino, 2026-12-12).
-  if ((g.foto || g.imagen) && tel) e.telefono = "Con imagen, el teléfono va atrás.";
+  // Con imagen no entra bien un segundo texto (ya no hay atrás donde ponerlo).
+  if ((g.foto || g.imagen) && tel) e.telefono = "Con imagen no entra un segundo texto.";
   if (atrasConImagen && atrasTel) e.atrasTelefono = "Con imagen, el teléfono va adelante.";
   if (atrasTexto.length > MAX_ATRAS) e.atrasTexto = `Hasta ${MAX_ATRAS} caracteres.`;
   else if (atrasTexto && !TEXTO_ATRAS.test(atrasTexto)) e.atrasTexto = "Hay un símbolo que no se puede grabar.";
@@ -99,16 +99,16 @@ export function validarGrabado(g: Grabado): ErroresGrabado {
   }
   if (nombre.length > ofertaChapita.maxNombre) e.nombre = `Hasta ${ofertaChapita.maxNombre} letras.`;
   else if (nombre && !NOMBRE.test(nombre)) e.nombre = "Usá solo letras y números.";
-  if (tel && !e.telefono) {
-    const digitos = tel.replace(/\D/g, "").length;
-    if (!TELEFONO.test(tel) || digitos < 8 || digitos > 13) e.telefono = "Revisá el teléfono (ej. 11 2345 6789).";
-  }
+  // El segundo texto es libre (nombre, teléfono, lo que sea): mismas reglas que el primero, sin pedir que "parezca" un teléfono.
+  if (tel.length > ofertaChapita.maxNombre) e.telefono = `Hasta ${ofertaChapita.maxNombre} letras.`;
+  else if (tel && !NOMBRE.test(tel)) e.telefono = "Usá solo letras y números.";
   return e;
 }
 
-/** Grabado → texto de la opción de la línea: "Huesito · Kala", "Circular · Con su foto", "Placa · Coco · Tel. 11 2345 6789". */
+/** Grabado → texto de la opción de la línea: "Huesito · Kala", "Circular · Con su foto", "Placa · Coco · 11 2345 6789". */
 export function textoGrabado(g: Grabado) {
   const nombre = limpiarNombre(g.nombre);
+  // El segundo texto va tal cual (sin marcar "Tel. "): puede ser un nombre o un teléfono, no se distingue.
   const tel = limpiarTelefono(g.telefono);
   const letra = g.letra && g.letra !== LETRA_BASE ? letrasChapita.find((f) => f.id === g.letra) : undefined;
   const atrasTexto = limpiarNombre(g.atrasTexto ?? "");
@@ -118,7 +118,7 @@ export function textoGrabado(g: Grabado) {
     g.tipo,
     g.foto ? FOTO : g.imagen && IMAGEN,
     nombre,
-    tel && `${TEL}${tel}`,
+    tel,
     g.atrasFoto ? `${ATRAS}${FOTO}` : g.atrasImagen ? `${ATRAS}${IMAGEN}` : "",
     atrasTexto && `${ATRAS}${atrasTexto}`,
     atrasTel && `${ATRAS}${TEL}${atrasTel}`,
@@ -159,10 +159,19 @@ export function normalizarOpcionChapita(opcion?: string): string | null {
   const imagen = partes[0] === IMAGEN;
   const resto = foto || imagen ? partes.slice(1) : partes;
   if (!tipoChapita(tipo) || resto.length > 2 || (!foto && !imagen && resto.length === 0 && atras.length === 0)) return null;
-  const tels = resto.filter((p) => p.startsWith(TEL));
-  const nombres = resto.filter((p) => !p.startsWith(TEL));
-  if (tels.length > 1 || nombres.length > 1) return null;
-  const g: Grabado = { tipo, foto, imagen, nombre: nombres[0] ?? "", telefono: tels[0]?.slice(TEL.length) ?? "", letra: letra?.id, tamLetra, atrasTexto: atrasTextos[0], atrasTelefono: atrasTels[0]?.slice(TEL.length), atrasFoto, atrasImagen };
+  // Dos textos libres, por posición (nombre y después el segundo texto): ya no se distinguen con "Tel. ".
+  // Un pedido viejo, que sí marcaba el teléfono así, se sigue leyendo bien (se toma ese como el segundo texto).
+  const marcados = resto.filter((p) => p.startsWith(TEL));
+  if (marcados.length > 1) return null;
+  let nombre: string;
+  let telefono: string;
+  if (marcados.length === 1) {
+    telefono = marcados[0].slice(TEL.length);
+    nombre = resto.find((p) => !p.startsWith(TEL)) ?? "";
+  } else {
+    [nombre = "", telefono = ""] = resto;
+  }
+  const g: Grabado = { tipo, foto, imagen, nombre, telefono, letra: letra?.id, tamLetra, atrasTexto: atrasTextos[0], atrasTelefono: atrasTels[0]?.slice(TEL.length), atrasFoto, atrasImagen };
   // Carritos de antes (imagen y teléfono adelante): el teléfono pasa atrás en vez de perder la chapita.
   if ((foto || imagen) && g.telefono && !g.atrasTelefono) {
     g.atrasTelefono = g.telefono;

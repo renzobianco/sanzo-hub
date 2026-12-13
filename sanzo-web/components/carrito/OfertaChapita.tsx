@@ -165,7 +165,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
     })();
   }
 
-  /** El formulario de la chapita: imagen, nombre y teléfono (el teléfono no va si lleva imagen). */
+  /** El formulario de la chapita: imagen y dos textos libres (nombre, teléfono, lo que sea); el segundo no va si lleva imagen. */
   function formCara(lado: "adelante") {
     const c = caras[lado];
     const campo = (n: "nombre" | "telefono") => n as keyof ErroresGrabado;
@@ -229,9 +229,9 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
         </fieldset>
 
         <div>
-          <p className="mb-3 text-[13px] text-tinta/65">{c.imagenTipo ? "Si querés, sumale su nombre debajo." : "Grabá su nombre, tu teléfono o los dos."}</p>
+          <p className="mb-3 text-[13px] text-tinta/65">{c.imagenTipo ? "Si querés, sumale un texto debajo." : "Grabá un texto, otro más abajo o los dos: nombre, teléfono, lo que quieras."}</p>
           <label htmlFor={`${id}-${campo("nombre")}`} className="etiqueta flex justify-between">
-            <span>{lado === "adelante" ? "Su nombre" : "Nombre o texto"}</span>
+            <span>Texto</span>
             <span className="text-tinta/50">
               {c.nombre.length}/{maxNombre}
             </span>
@@ -241,9 +241,8 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
             className="campo mt-1.5"
             maxLength={maxNombre}
             autoComplete="off"
-            autoCapitalize="words"
             enterKeyHint="next"
-            placeholder="Ej. Kala"
+            placeholder="Ej. Kala o 11 2345 6789"
             value={c.nombre}
             onChange={(e) => {
               cambiarCara(lado, { nombre: e.target.value });
@@ -255,24 +254,23 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
         </div>
 
         {c.imagenTipo ? (
-          // Con imagen, el teléfono no entra bien (ya no hay atrás donde ponerlo).
-          <p className="border-l-2 border-marron/50 pl-3 text-[12px] leading-relaxed text-tinta/70">
-            Con imagen no entra bien el teléfono.
-          </p>
+          // Con imagen no entra bien un segundo texto (ya no hay atrás donde ponerlo).
+          <p className="border-l-2 border-marron/50 pl-3 text-[12px] leading-relaxed text-tinta/70">Con imagen no entra un segundo texto.</p>
         ) : (
           <div>
-            <label htmlFor={`${id}-${campo("telefono")}`} className="etiqueta">
-              Tu teléfono
+            <label htmlFor={`${id}-${campo("telefono")}`} className="etiqueta flex justify-between">
+              <span>Otro texto (opcional)</span>
+              <span className="text-tinta/50">
+                {c.telefono.length}/{maxNombre}
+              </span>
             </label>
             <input
               id={`${id}-${campo("telefono")}`}
               className="campo mt-1.5"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
+              maxLength={maxNombre}
+              autoComplete="off"
               enterKeyHint="done"
-              maxLength={16}
-              placeholder="11 2345 6789"
+              placeholder="Ej. 11 2345 6789"
               value={c.telefono}
               onChange={(e) => {
                 cambiarCara(lado, { telefono: e.target.value });
