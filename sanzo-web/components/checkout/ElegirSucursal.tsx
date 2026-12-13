@@ -35,6 +35,8 @@ interface Props {
   error?: string;
   /** Dónde está ahora (botón "Usar mi ubicación" del formulario): manda sobre la dirección escrita. */
   gps?: Punto | null;
+  /** Texto arriba del mapa cuando `gps` es su casa (elegida en el buscador) y no dónde está parado. */
+  textoPunto?: string;
 }
 
 const VISIBLES = 4;
@@ -46,7 +48,7 @@ const KM_SOSPECHOSO = 40;
  * Elegir la sucursal del Correo en un mapa, como el retiro de Mercado Libre: las más cercanas a su casa,
  * ordenadas por distancia, con un toque en la lista o en el mapa.
  */
-export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altura, elegida, onElegir, error, gps = null }: Props) {
+export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altura, elegida, onElegir, error, gps = null, textoPunto }: Props) {
   const [lista, setLista] = useState<Sucursal[] | null>(null);
   const [casa, setCasa] = useState<Punto | null>(null);
   const [exacta, setExacta] = useState(false);
@@ -106,7 +108,7 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
   if (!provincia || (!codigoPostal.trim() && !localidad.trim() && !gps)) {
     return (
       <div id="f-sucursalNombre" tabIndex={-1} className="rounded-lg border border-dashed border-tinta/30 px-4 py-5 text-[14px] leading-relaxed text-tinta/75">
-        Completá tu dirección (o tocá "Usar mi ubicación" arriba) y te mostramos en un mapa las sucursales del Correo más cerca tuyo.
+        Poné tu dirección arriba y te mostramos en un mapa las sucursales del Correo más cerca tuyo.
         {error && <p className="mt-2 text-marron">{error}</p>}
       </div>
     );
@@ -115,7 +117,7 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
   return (
     <div id="f-sucursalNombre" tabIndex={-1} className="grid gap-3">
       <p className="text-[14px] leading-snug text-tinta/75">
-        {desde ? (gps ? "Cerca de donde estás ahora" : exacta ? "Cerca de tu casa" : `Cerca del CP ${codigoPostal.toUpperCase() || localidad}`) : "Buscando sucursales…"}
+        {desde ? (gps ? textoPunto || "Cerca de donde estás ahora" : exacta ? "Cerca de tu casa" : `Cerca del CP ${codigoPostal.toUpperCase() || localidad}`) : "Buscando sucursales…"}
       </p>
 
       {error && !elegida && (
