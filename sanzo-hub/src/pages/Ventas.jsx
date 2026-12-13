@@ -1229,7 +1229,7 @@ function PedidosFacil({ lista, onCopiarFaltan }) {
                 {sucursal ? (
                   <div className="pedido-facil-clave">{c.referencia ? <>Prefiere: <b>{c.referencia}</b></> : 'No eligió sucursal: la más cercana a su casa'}</div>
                 ) : (
-                  <div className="pedido-facil-clave">{[c.calle, c.altura, c.pisoDepto].filter(Boolean).join(' ') || g.destino?.linea || '—'}</div>
+                  <div className="pedido-facil-clave">{[c.calle, c.altura && !String(c.calle || '').includes(String(c.altura)) && c.altura, c.pisoDepto].filter(Boolean).join(' ') || g.destino?.linea || '—'}</div>
                 )}
                 <div className="small">
                   CP <b className="pedido-facil-cp">{c.codigoPostal ? String(c.codigoPostal).toUpperCase() : '—'}</b>
