@@ -40,7 +40,7 @@ const emptyForm = (products) => ({
   notes: '',
 })
 
-const FILTROS_VACIOS = { q: '', payment: '', entrega: '', from: '', to: '' }
+const FILTROS_VACIOS = { q: '', payment: '', entrega: '', entregaTipo: '', rotuloEstado: '', from: '', to: '' }
 
 // Rango de fechas de cada atajo (desde, hasta) en formato AAAA-MM-DD.
 function rangoPeriodo(periodo) {
@@ -298,7 +298,7 @@ export default function Ventas() {
     }
     return true
   }
-  const hayFiltros = !!(filters.q.trim() || filters.payment || filters.entrega)
+  const hayFiltros = !!(filters.q.trim() || filters.payment || filters.entrega || filters.entregaTipo || filters.rotuloEstado)
 
   const delPeriodo = useMemo(() => sales.filter((s) => pasaFiltros(s) && inRange(s.date, desde, hasta)), [sales, filters, products, desde, hasta])
 
@@ -351,10 +351,15 @@ export default function Ventas() {
   const retiros = todasCompras.filter(enRetiro)
   // Estado de entrega (Más filtros): dónde está cada una en el camino a llegar al cliente.
   const coincideEntrega = (g) => {
-    if (!filters.entrega) return true
-    if (filters.entrega === 'retirar') return enRetiro(g)
-    if (filters.entrega === 'camino') return g.despachada && !g.destino?.retira && !llegó(g)
-    if (filters.entrega === 'llegado') return g.despachada && llegó(g)
+    if (filters.entrega) {
+      if (filters.entrega === 'retirar' && !enRetiro(g)) return false
+      if (filters.entrega === 'camino' && !(g.despachada && !g.destino?.retira && !llegó(g))) return false
+      if (filters.entrega === 'llegado' && !(g.despachada && llegó(g))) return false
+    }
+    // Filtros de 3 Rótulos (Más filtros, solo en ese paso): a domicilio o a sucursal, y si ya tiene el PDF del rótulo o todavía falta. Renzo, 2026-12-13.
+    if (filters.entregaTipo && g.entrega !== filters.entregaTipo) return false
+    if (filters.rotuloEstado === 'cargado' && !g.rotulo) return false
+    if (filters.rotuloEstado === 'falta' && g.rotulo) return false
     return true
   }
   const compras = (
@@ -574,7 +579,22 @@ export default function Ventas() {
             </button>
           )}
         </div>
-        {masFiltros && (
+        {masFiltros && despacho === 'listo' && (
+          <div className="toolbar">
+            {/* 3 Rótulos tiene sus propios filtros, útiles para ese paso (Renzo, 2026-12-13). */}
+            <select className="select" value={filters.entregaTipo} onChange={(e) => setFilters({ ...filters, entregaTipo: e.target.value })}>
+              <option value="">A domicilio y a sucursal</option>
+              <option value="domicilio">A domicilio</option>
+              <option value="sucursal">A sucursal</option>
+            </select>
+            <select className="select" value={filters.rotuloEstado} onChange={(e) => setFilters({ ...filters, rotuloEstado: e.target.value })}>
+              <option value="">Rótulo: todos</option>
+              <option value="cargado">Rótulo ya cargado</option>
+              <option value="falta">Rótulo: falta cargar</option>
+            </select>
+          </div>
+        )}
+        {masFiltros && despacho !== 'listo' && (
           <div className="toolbar">
             {/* Solo pago y entrega: producto y canal se sacaron para que sea más simple (Santino, 2026-12-12). */}
             <select className="select" value={filters.payment} onChange={(e) => setFilters({ ...filters, payment: e.target.value })}>
