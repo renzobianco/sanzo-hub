@@ -198,7 +198,124 @@ function horarioLindo(h: string) {
 }
 
 /** Mapa con su casa y las sucursales numeradas. Leaflet + mapa de CARTO (sin clave). */
-function Mapa({ desde, sucursales, elegida, onElegir }: { desde: Punto | null; sucursales: ConDistancia[]; elegida: string; onElegir: (s: Sucursal) => void }) {
+type PropsMapa = { desde: Punto | null; sucursales: ConDistancia[]; elegida: string; onElegir: (s: Sucursal) => void };
+
+// Clave de Google Maps (del navegador, limitada a la web). Con clave, mapa de Google; sin clave, OpenStreetMap.
+const CLAVE_GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || "";
+
+function Mapa(props: PropsMapa) {
+  return CLAVE_GOOGLE ? <MapaGoogle {...props} /> : <MapaOsm {...props} />;
+}
+
+let cargaGoogle: Promise<void> | null = null;
+function cargarGoogle(): Promise<void> {
+  if (typeof window === "undefined") return Promise.reject();
+  if (window.google?.maps) return Promise.resolve();
+  if (!cargaGoogle)
+    cargaGoogle = new Promise((ok, mal) => {
+      const cb = "__sanzoMapa";
+      (window as unknown as Record<string, () => void>)[cb] = () => ok();
+      const sc = document.createElement("script");
+      sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(CLAVE_GOOGLE)}&v=weekly&language=es&region=AR&loading=async&callback=${cb}`;
+      sc.async = true;
+      sc.onerror = () => {
+        cargaGoogle = null;
+        mal();
+      };
+      document.head.appendChild(sc);
+    });
+  return cargaGoogle;
+}
+
+const ESTILO_MAPA: google.maps.MapTypeStyle[] = [
+  { featureType: "poi", stylers: [{ visibility: "off" }] },
+  { featureType: "transit", elementType: "labels.icon", stylers: [{ visibility: "off" }] },
+];
+
+function iconoNumero(n: number, elegida: boolean): google.maps.Icon {
+  const fondo = elegida ? "#251D16" : "#946037";
+  const r = elegida ? 18 : 15;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${r * 2 + 4}" height="${r * 2 + 4}"><circle cx="${r + 2}" cy="${r + 2}" r="${r}" fill="${fondo}" stroke="#F4EDE3" stroke-width="2.5"/><text x="50%" y="50%" dy=".35em" text-anchor="middle" font-family="Jost,Arial,sans-serif" font-size="13" font-weight="500" fill="#F4EDE3">${n}</text></svg>`;
+  return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, anchor: new google.maps.Point(r + 2, r + 2) };
+}
+
+function MapaGoogle({ desde, sucursales, elegida, onElegir }: PropsMapa) {
+  const caja = useRef<HTMLDivElement>(null);
+  const mapa = useRef<google.maps.Map | null>(null);
+  const marcas = useRef<google.maps.Marker[]>([]);
+  const [listo, setListo] = useState(false);
+  const [fallo, setFallo] = useState(false);
+  const encuadre = useRef("");
+  const elegirRef = useRef(onElegir);
+  elegirRef.current = onElegir;
+
+  useEffect(() => {
+    let vivo = true;
+    cargarGoogle()
+      .then(() => {
+        if (!vivo || !caja.current || mapa.current) return;
+        mapa.current = new google.maps.Map(caja.current, {
+          center: { lat: -34.6, lng: -58.44 },
+          zoom: 12,
+          disableDefaultUI: true,
+          zoomControl: true,
+          gestureHandling: "cooperative",
+          clickableIcons: false,
+          styles: ESTILO_MAPA,
+        });
+        setListo(true);
+      })
+      .catch(() => vivo && setFallo(true));
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!listo || !m) return;
+    marcas.current.forEach((x) => x.setMap(null));
+    marcas.current = [];
+    const caja = new google.maps.LatLngBounds();
+    let puntos = 0;
+    if (desde) {
+      marcas.current.push(
+        new google.maps.Marker({
+          map: m,
+          position: desde,
+          clickable: false,
+          zIndex: 1,
+          icon: { path: google.maps.SymbolPath.CIRCLE, scale: 7, fillColor: "#F4EDE3", fillOpacity: 1, strokeColor: "#251D16", strokeWeight: 4 },
+        }),
+      );
+      caja.extend(desde);
+      puntos++;
+    }
+    sucursales.forEach((s, i) => {
+      const marcada = s.nombre === elegida;
+      const mk = new google.maps.Marker({ map: m, position: { lat: s.lat, lng: s.lng }, icon: iconoNumero(i + 1, marcada), zIndex: marcada ? 1000 : 10, title: s.nombre });
+      mk.addListener("click", () => elegirRef.current(s));
+      marcas.current.push(mk);
+      if (i < VISIBLES) {
+        caja.extend({ lat: s.lat, lng: s.lng });
+        puntos++;
+      }
+    });
+    const clave = `${desde?.lat},${desde?.lng},${sucursales.map((s) => s.nombre).join("|")}`;
+    if (clave === encuadre.current) return;
+    encuadre.current = clave;
+    if (puntos > 1) m.fitBounds(caja, 28);
+    else if (puntos === 1) {
+      m.setCenter(caja.getCenter());
+      m.setZoom(15);
+    }
+  }, [listo, desde, sucursales, elegida]);
+
+  if (fallo) return <MapaOsm desde={desde} sucursales={sucursales} elegida={elegida} onElegir={onElegir} />;
+  return <div ref={caja} className="mapa-sucursales h-[260px] w-full overflow-hidden rounded-lg border border-tinta/20 bg-lino/40 md:h-[320px]" />;
+}
+
+function MapaOsm({ desde, sucursales, elegida, onElegir }: PropsMapa) {
   const caja = useRef<HTMLDivElement>(null);
   const mapa = useRef<Leaflet.Map | null>(null);
   const capa = useRef<Leaflet.LayerGroup | null>(null);
