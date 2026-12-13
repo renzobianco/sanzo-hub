@@ -7566,6 +7566,7 @@ h2 { letter-spacing: -0.015em; }
 .aviso-stock { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; width: 100%; margin-bottom: 14px; padding: 10px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, #d9a441 55%, transparent); background: color-mix(in srgb, #d9a441 14%, transparent); color: inherit; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
 .aviso-stock em { font-style: normal; color: var(--muted); }
 .pw-insistir { align-self: flex-start; padding: 3px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 600; background: color-mix(in srgb, #d9a441 18%, transparent); color: #c99427; }
+.pw-rechazo { align-self: flex-start; padding: 3px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 600; background: color-mix(in srgb, #B5533C 14%, transparent); color: #c4624a; }
 
 /* Reproductor del encabezado: cuando suena aparecen más botones; que el género nunca quede tapado por el volumen. */
 .page-header-musica .musica { gap: 5px; max-width: 100%; }
