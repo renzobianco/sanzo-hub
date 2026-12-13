@@ -15,7 +15,7 @@ export default function Notas() {
   const { state, addItem, updateItem, removeItem, notify } = useApp()
   const { partners, settings } = state
   // Los eventos del Calendario viven en la misma tabla (tipo: 'evento'): acá no se muestran.
-  const notes = useMemo(() => state.notes.filter((n) => n.tipo !== 'evento' && n.tipo !== 'heladera'), [state.notes])
+  const notes = useMemo(() => state.notes.filter((n) => n.tipo !== 'evento' && n.tipo !== 'heladera' && n.tipo !== 'respuesta'), [state.notes])
   const currentUser = settings.currentUser
 
   const [q, setQ] = useState('')

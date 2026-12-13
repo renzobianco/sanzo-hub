@@ -7736,3 +7736,38 @@ h2 { letter-spacing: -0.015em; }
   .envio-problema { flex-direction: column; align-items: stretch; }
   .envio-problema-botones { justify-content: flex-start; }
 }
+
+/* ---------- Respuestas rápidas de WhatsApp ---------- */
+.respuestas-filtros { position: sticky; top: var(--topbar-h); z-index: 5; margin-bottom: 14px; padding: 10px 0; background: var(--cream); }
+.respuestas-filtros .search { position: relative; width: 100%; max-width: none; }
+.respuestas-filtros .input { height: 48px; padding-right: 44px; font-size: 15.5px; }
+.respuestas-limpiar { position: absolute; right: 6px; top: 50%; display: grid; place-items: center; width: 36px; height: 36px; border: 0; background: none; color: var(--muted); transform: translateY(-50%); cursor: pointer; }
+.respuestas-limpiar svg { position: static; width: 16px; height: 16px; transform: none; }
+.respuestas-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.respuestas-cat { flex: none; padding: 7px 13px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink-soft); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.respuestas-cat.on { border-color: var(--caramel); background: var(--caramel); color: #1d1612; }
+.respuestas-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 12px; }
+.respuesta-zonas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.respuestas-temas { columns: 3 270px; column-gap: 14px; }
+.respuestas-tema { break-inside: avoid; margin-bottom: 14px; padding: 14px 10px 8px; }
+.respuestas-tema h2 { margin: 0 8px 6px; font-size: 17px; }
+.respuesta-fila { display: flex; align-items: center; border-radius: 9px; }
+.respuesta-fila:hover { background: var(--beige-soft); }
+.respuesta-fila.copiada { background: var(--green-soft); }
+.respuesta-pregunta { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 8px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.respuesta-fila.copiada .respuesta-pregunta { color: var(--green); font-weight: 600; }
+.respuesta-pregunta svg { width: 15px; height: 15px; flex: none; }
+.respuesta-fila .btn-icon { color: var(--muted); }
+.respuestas-encontradas { display: grid; gap: 10px; max-width: 760px; }
+.respuesta { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 16px; min-width: 0; }
+.respuesta.primera { border-color: var(--caramel); }
+.respuesta-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.respuesta-cabeza h3 { margin: 0; font-family: inherit; font-size: 15px; font-weight: 700; }
+.respuesta-texto { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-soft); white-space: pre-line; overflow-wrap: anywhere; }
+.respuestas-ocultas { margin-top: 12px; }
+.respuestas-ocultas .venta-rotulo-link { margin-right: 10px; }
+@media (max-width: 900px) {
+  .respuestas-filtros { top: 62px; }
+  .respuesta-pregunta { min-height: 44px; }
+  .respuestas-filtros .respuestas-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+}

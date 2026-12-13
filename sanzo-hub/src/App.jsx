@@ -27,12 +27,14 @@ const PedidosWeb = lazy(() => import('./pages/PedidosWeb.jsx'))
 const Ads = lazy(() => import('./pages/Ads.jsx'))
 const Contenido = lazy(() => import('./pages/Contenido.jsx'))
 const MercadoLibre = lazy(() => import('./pages/MercadoLibre.jsx'))
+const Respuestas = lazy(() => import('./pages/Respuestas.jsx'))
 const Llamada = lazy(() => import('./pages/Llamada.jsx'))
 
 const NAV = [
   { key: 'dashboard', label: 'Inicio', icon: IconHome, page: Dashboard },
   { key: 'ventas', label: 'Ventas', icon: IconTag, page: Ventas },
   { key: 'web', label: 'Pedidos web', short: 'Web', icon: IconSend, page: PedidosWeb },
+  { key: 'respuestas', label: 'Respuestas', icon: IconSend, page: Respuestas },
   { key: 'ml', label: 'Mercado Libre', short: 'ML', icon: IconTag, page: MercadoLibre },
   { key: 'gastos', label: 'Gastos', icon: IconReceipt, page: Gastos },
   { key: 'productos', label: 'Productos y stock', short: 'Stock', icon: IconBox, page: Productos },
