@@ -119,7 +119,10 @@ function leerChapita(partes) {
       r.etiquetas.unshift(x === 'Con su foto' ? '📷 Nos manda la foto de su perro' : '🖼️ Nos manda su imagen')
     }
     else if (/^(Talle )?(XS|S|M|L|XL|XXL)$/.test(x)) r.etiquetas.unshift(x.startsWith('Talle') ? x : `Talle ${x}`)
+    // Dos textos libres, por posición (cambio de la web, 2026-12-13): el segundo ya no viene marcado "Tel. ",
+    // puede ser un nombre o un teléfono. El primero sin marcar es el nombre; el segundo, lo que iba de "tel".
     else if (!r.nombre) r.nombre = x
+    else if (!r.tel) r.tel = x
     else r.etiquetas.push(x)
   }
   // La letra de la marca (Moderna) no se escribe en el pedido: si graba nombre o teléfono, es esa.
