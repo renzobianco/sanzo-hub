@@ -248,10 +248,10 @@ export default function Rotulos({ compras, onCambio }) {
                   </button>
                 </span>
               )}
+              <div className="muted small">{queLleva(g)}</div>
+              {/* Envío y total en su renglón: con un resumen largo no se cortan. */}
               <div className="muted small">
-                {queLleva(g)}
-                {envioDe(g) ? ` · Envío ${envioDe(g)}` : ''}
-                {g.total ? ` · Total ${fmtARS(g.total)}` : ''}
+                {[envioDe(g) && `Envío ${envioDe(g)}`, g.total && `Total ${fmtARS(g.total)}`].filter(Boolean).join(' · ')}
               </div>
             </div>
             <input
