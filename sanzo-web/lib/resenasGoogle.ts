@@ -20,6 +20,20 @@ export type DatosResenas = {
   linkDejar: string;
 };
 
+/** "hace 3 días", "hace una semana"… a partir de la fecha de la reseña (AAAA-MM-DD), como lo muestra Google. */
+export function haceCuanto(fecha: string, hoy = new Date()): string {
+  const dias = Math.max(0, Math.floor((hoy.getTime() - new Date(`${fecha}T12:00:00-03:00`).getTime()) / 86_400_000));
+  if (dias < 1) return "hoy";
+  if (dias === 1) return "hace un día";
+  if (dias < 7) return `hace ${dias} días`;
+  const semanas = Math.floor(dias / 7);
+  if (dias < 30) return semanas === 1 ? "hace una semana" : `hace ${semanas} semanas`;
+  const meses = Math.floor(dias / 30);
+  if (dias < 365) return meses === 1 ? "hace un mes" : `hace ${meses} meses`;
+  const anios = Math.floor(dias / 365);
+  return anios === 1 ? "hace un año" : `hace ${anios} años`;
+}
+
 /** Cada cuánto se vuelve a consultar a Google (segundos). 4 consultas por día: entra en lo gratis de Google. */
 export const CADA = 6 * 60 * 60;
 
@@ -50,7 +64,9 @@ export async function traerResenasGoogle(): Promise<DatosResenas | null> {
   const copia: DatosResenas = {
     promedio: respaldo.promedio,
     cantidad: respaldo.cantidad,
-    resenas: respaldo.resenas.filter((r) => visible(r.autor)).map((r) => ({ ...r, link: linkTodas })),
+    resenas: respaldo.resenas
+      .filter((r) => visible(r.autor))
+      .map(({ fecha, ...r }) => ({ ...r, cuando: haceCuanto(fecha), link: linkTodas })),
     linkTodas,
     linkDejar,
   };
