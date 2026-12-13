@@ -33,6 +33,8 @@ interface Props {
   elegida: string;
   onElegir: (s: SucursalElegida) => void;
   error?: string;
+  /** Dónde está ahora (botón "Usar mi ubicación" del formulario): manda sobre la dirección escrita. */
+  gps?: Punto | null;
 }
 
 const VISIBLES = 4;
@@ -44,12 +46,10 @@ const KM_SOSPECHOSO = 40;
  * Elegir la sucursal del Correo en un mapa, como el retiro de Mercado Libre: las más cercanas a su casa,
  * ordenadas por distancia, con un toque en la lista o en el mapa.
  */
-export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altura, elegida, onElegir, error }: Props) {
+export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altura, elegida, onElegir, error, gps = null }: Props) {
   const [lista, setLista] = useState<Sucursal[] | null>(null);
   const [casa, setCasa] = useState<Punto | null>(null);
   const [exacta, setExacta] = useState(false);
-  const [gps, setGps] = useState<Punto | null>(null);
-  const [buscandoGps, setBuscandoGps] = useState(false);
   const [verMas, setVerMas] = useState(false);
 
   // 1. Sucursales de su provincia.
@@ -101,25 +101,12 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
 
   const elegidaInfo = useMemo(() => (elegida && lista ? lista.find((s) => s.nombre === elegida) : undefined), [elegida, lista]);
 
-  function usarUbicacion() {
-    if (!navigator.geolocation) return;
-    setBuscandoGps(true);
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        setGps({ lat: p.coords.latitude, lng: p.coords.longitude });
-        setBuscandoGps(false);
-      },
-      () => setBuscandoGps(false),
-      { enableHighAccuracy: false, timeout: 8000 },
-    );
-  }
-
   const elegir = (s: Sucursal) => onElegir({ nombre: s.nombre, direccion: direccionLinda(s.direccion), localidad: nombreLindo(s.localidad), cp: s.cp });
 
   if (!provincia || (!codigoPostal.trim() && !localidad.trim() && !gps)) {
     return (
       <div id="f-sucursalNombre" tabIndex={-1} className="rounded-lg border border-dashed border-tinta/30 px-4 py-5 text-[14px] leading-relaxed text-tinta/75">
-        Completá provincia, localidad y código postal y te mostramos en un mapa las sucursales del Correo más cerca tuyo.
+        Completá tu dirección (o tocá "Usar mi ubicación" arriba) y te mostramos en un mapa las sucursales del Correo más cerca tuyo.
         {error && <p className="mt-2 text-marron">{error}</p>}
       </div>
     );
@@ -127,14 +114,9 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
 
   return (
     <div id="f-sucursalNombre" tabIndex={-1} className="grid gap-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[14px] leading-snug text-tinta/75">
-          {desde ? (gps ? "Cerca de donde estás ahora" : exacta ? "Cerca de tu casa" : `Cerca del CP ${codigoPostal.toUpperCase() || localidad}`) : "Buscando sucursales…"}
-        </p>
-        <button type="button" onClick={usarUbicacion} className="shrink-0 text-[13px] text-marron underline underline-offset-4">
-          {buscandoGps ? "Ubicando…" : "Usar mi ubicación"}
-        </button>
-      </div>
+      <p className="text-[14px] leading-snug text-tinta/75">
+        {desde ? (gps ? "Cerca de donde estás ahora" : exacta ? "Cerca de tu casa" : `Cerca del CP ${codigoPostal.toUpperCase() || localidad}`) : "Buscando sucursales…"}
+      </p>
 
       {error && !elegida && (
         <p role="alert" className="rounded-lg border border-marron px-3.5 py-2.5 text-[14px] text-marron">
@@ -232,9 +214,9 @@ function Mapa({ desde, sucursales, elegida, onElegir }: { desde: Punto | null; s
       L.current = lib;
       const m = lib.map(caja.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false }).setView([-34.6, -58.44], 12);
       lib
-        .tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        .tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 19,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         })
         .addTo(m);
       m.attributionControl.setPrefix(false);
