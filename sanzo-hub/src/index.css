@@ -7777,7 +7777,7 @@ h2 { letter-spacing: -0.015em; }
 }
 
 /* Agente de WhatsApp (pages/WhatsApp.jsx) */
-.wa-estado { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.wa-estado { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 16px; }
 .wa-estado-item { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--white); }
 .wa-estado-titulo { font-weight: 600; font-size: 14px; }
 .wa-punto { flex: none; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--mustard); }
@@ -7792,7 +7792,7 @@ h2 { letter-spacing: -0.015em; }
 .wa-chat { display: flex; flex-direction: column; gap: 8px; min-height: 220px; max-height: 460px; overflow-y: auto; padding: 14px; border-radius: var(--r-md); background: #efe7dc; }
 .wa-chat-corto { min-height: 0; max-height: 320px; }
 .wa-vacio { margin: auto; text-align: center; max-width: 420px; }
-.wa-burbuja { max-width: 75%; padding: 8px 11px 5px; border-radius: 12px; box-shadow: var(--shadow-sm); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.4; }
+.wa-burbuja { max-width: min(75%, 560px); padding: 8px 11px 5px; border-radius: 12px; box-shadow: var(--shadow-sm); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.4; }
 .wa-burbuja.cliente { align-self: flex-start; background: var(--white); border-top-left-radius: 4px; }
 .wa-burbuja.nuestra { align-self: flex-end; background: #dcf3d0; border-top-right-radius: 4px; }
 .wa-burbuja.celu { background: #e3ecf7; }

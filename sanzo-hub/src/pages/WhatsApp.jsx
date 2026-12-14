@@ -120,7 +120,10 @@ function Simulador({ datos, base }) {
   const [texto, setTexto] = useState('')
   const [pensando, setPensando] = useState(false)
   const fin = useRef(null)
-  useEffect(() => fin.current?.scrollIntoView({ block: 'nearest' }), [mensajes, pensando])
+  useEffect(() => {
+    const el = fin.current
+    if (el) el.scrollTop = el.scrollHeight // solo el chat, sin mover la página
+  }, [mensajes, pensando])
   const cliente = useMemo(() => clienteDe(tel, datos), [tel, datos])
 
   const mandar = async () => {
@@ -161,13 +164,12 @@ function Simulador({ datos, base }) {
           <IconUsers /> {cliente.esCliente ? `Ya compró ${cliente.compras.length} ${cliente.compras.length === 1 ? 'vez' : 'veces'}. El agente ve sus pedidos.` : 'No figura como cliente.'}
         </div>
       )}
-      <div className="wa-chat">
+      <div className="wa-chat" ref={fin}>
         {!mensajes.length && <div className="wa-vacio muted small">Probá con «Hola, cuánto sale el envío a Rosario?», «¿Qué talle le va a un beagle?» o «¿Dónde está mi pedido?»</div>}
         {mensajes.map((m, i) => (
           <Burbuja key={i} m={m} />
         ))}
         {pensando && <div className="wa-burbuja nuestra wa-escribiendo">escribiendo…</div>}
-        <div ref={fin} />
       </div>
       <div className="wa-escribir">
         <input className="input" value={texto} placeholder="Escribí un mensaje" onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && mandar()} aria-label="Mensaje del cliente" />

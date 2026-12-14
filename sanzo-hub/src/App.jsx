@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useApp } from './context/AppContext.jsx'
 import { Sidebar, BottomNav, TopBar, BackupBanner, UserPicker, useDocumentTitle } from './components/layout/Layout.jsx'
 import { Toast } from './components/ui/Primitives.jsx'
-import { IconHome, IconTag, IconReceipt, IconBox, IconChart, IconShip, IconTarget, IconUsers, IconCalendar, IconSettings, IconNote, IconSend, IconTrendUp, IconInstagramGlyph, IconHeadphones } from './components/ui/Icons.jsx'
+import { IconHome, IconTag, IconReceipt, IconBox, IconChart, IconShip, IconTarget, IconUsers, IconCalendar, IconSettings, IconNote, IconSend, IconTrendUp, IconInstagramGlyph, IconHeadphones, IconCommentBubble } from './components/ui/Icons.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import { applyMenuLayout } from './lib/menu.js'
 import { MenuEditor } from './components/layout/MenuEditor.jsx'
@@ -36,7 +36,7 @@ const NAV = [
   { key: 'ventas', label: 'Ventas', icon: IconTag, page: Ventas },
   { key: 'web', label: 'Pedidos web', short: 'Web', icon: IconSend, page: PedidosWeb },
   { key: 'respuestas', label: 'Respuestas', icon: IconSend, page: Respuestas },
-  { key: 'whatsapp', label: 'WhatsApp', icon: IconSend, page: WhatsApp },
+  { key: 'whatsapp', label: 'WhatsApp', icon: IconCommentBubble, page: WhatsApp },
   { key: 'ml', label: 'Mercado Libre', short: 'ML', icon: IconTag, page: MercadoLibre },
   { key: 'gastos', label: 'Gastos', icon: IconReceipt, page: Gastos },
   { key: 'productos', label: 'Productos y stock', short: 'Stock', icon: IconBox, page: Productos },
