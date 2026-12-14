@@ -336,3 +336,23 @@
   background: rgb(var(--crema));
   box-shadow: 0 0 0 6px rgb(var(--tinta) / 0.18);
 }
+
+/* Cuenta regresiva: cada número se da vuelta como un cartel de aeropuerto (Santino, 2026-12-14). */
+@keyframes paletaArriba {
+  from { transform: rotateX(0deg); }
+  to { transform: rotateX(-90deg); }
+}
+@keyframes paletaAbajo {
+  from { transform: rotateX(90deg); }
+  to { transform: rotateX(0deg); }
+}
+.paleta-arriba {
+  animation: paletaArriba 280ms ease-in both;
+}
+.paleta-abajo {
+  animation: paletaAbajo 280ms ease-out 280ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .paleta-arriba { animation: none; opacity: 0; }
+  .paleta-abajo { animation: none; }
+}

@@ -188,8 +188,9 @@ export const sitio = {
   cuentaRegresiva: {
     activa: true,
     hasta: "2026-12-24T00:00:00-03:00",
-    titulo: "Últimos días",
-    aviso: "El 24 a las 00 h dejamos de tomar pedidos y terminan las ofertas.",
+    /** Frase corta arriba de los números (Santino: "algo más simple"). aviso: línea de abajo, vacía = no va. */
+    titulo: "Pedidos y ofertas hasta el 24",
+    aviso: "",
   },
   /**
    * Principio de la página: la frase grande arriba sobre el crema y abajo la foto con el botón.
