@@ -25,10 +25,7 @@ export function Hero({ google }: { google?: { promedio: number; cantidad: number
   }, [fotos.length]);
 
   return (
-    <section aria-labelledby="hero-titulo" className="px-4 pb-12 md:px-8">
-      {/* Cuenta regresiva de las ofertas: lo primero que se ve al entrar (Santino, 2026-12-14). */}
-      <CuentaRegresiva />
-      <div className="md:pt-12" />
+    <section aria-labelledby="hero-titulo" className="px-4 pb-12 md:px-8 md:pt-12">
       {/* En PC: la frase a la izquierda y la foto cuadrada a la derecha, a su tamaño real (estirada a lo ancho se veía borrosa). */}
       <div className="relative -mx-4 md:mx-auto md:grid md:max-w-6xl md:grid-cols-2 md:items-center md:gap-16">
       <a href={link} className="relative block aspect-[1/1] overflow-hidden bg-lino md:order-2 md:rounded-[1.25rem]">
@@ -74,8 +71,11 @@ export function Hero({ google }: { google?: { promedio: number; cantidad: number
           {boton}
         </a>
         {estrellas > 0 && <Valoracion estrellas={estrellas} google={!!google} className="mt-5 hidden text-tinta md:flex" />}
+        {/* Cuenta regresiva debajo de las estrellas (Santino, 2026-12-14). En el celu va debajo de la foto. */}
+        <CuentaRegresiva className="mt-8 hidden max-w-sm border-t border-tinta/10 pt-6 md:block" />
       </div>
       </div>
+      <CuentaRegresiva className="mt-5 text-center md:hidden [&>p]:justify-center" />
       {/* La frase va subrayada con la línea marrón, de borde a borde. */}
       {bajada && <p className="mt-5 text-center text-[15px] text-tinta/80 md:mt-12">{bajada}</p>}
       <div className="-mx-4 mt-3 md:-mx-8">
