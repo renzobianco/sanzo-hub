@@ -141,6 +141,7 @@ export function CarritoDrawer() {
                       <div>
                         <p className="text-[15px] font-normal">{l.producto.nombre}</p>
                         {l.opcion && <p className="text-sm text-tinta/70">{textoOpcion(l.producto, l.opcion)}</p>}
+                        {chapitas.mitadKey === l.key && <p className="mt-1 text-[13px] text-marron">{ofertaChapita.extraManada.aviso}</p>}
                         {enCombo(l.productoId) && (
                           <p className="mt-1 inline-block rounded-full bg-tinta px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-crema">
                             {enCombo(l.productoId)}
