@@ -87,7 +87,7 @@ function Paleta({ c }: { c: string }) {
         </>
       )}
       {/* Rayita del medio, donde se parte el cartel. */}
-      <span className="absolute inset-x-0 top-1/2 z-10 h-px -translate-y-1/2 bg-crema" />
+      <span className="absolute inset-x-0 top-1/2 z-10 h-px -translate-y-1/2 bg-tinta/30" />
     </span>
   );
 }
@@ -97,7 +97,7 @@ function Mitad({ c, abajo = false, className = "" }: { c: string; abajo?: boolea
   return (
     <span
       style={estilo}
-      className={`absolute inset-x-0 h-1/2 overflow-hidden bg-lino ${abajo ? "bottom-0 rounded-b-[5px]" : "top-0 rounded-t-[5px]"} ${className}`}
+      className={`absolute inset-x-0 h-1/2 overflow-hidden border border-tinta/30 bg-lino ${abajo ? "bottom-0 rounded-b-[5px] border-t-0" : "top-0 rounded-t-[5px] border-b-0"} ${className}`}
     >
       <span className={`absolute inset-x-0 flex h-[200%] items-center justify-center leading-none ${abajo ? "bottom-0" : "top-0"}`}>{c}</span>
     </span>
