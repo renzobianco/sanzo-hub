@@ -11,24 +11,23 @@ const FORMAS = ['Circular', 'Huesito', 'Corazón', 'Placa']
 // Cómo se llama cada pieza que acompaña a la chapita en un combo ("+ Collar talle M").
 const NOMBRE_PIEZA = { collar: 'Collar', arnes: 'Arnés', correa: 'Correa', mono: 'Moño', bandana: 'Bandana', portabolsa: 'Porta bolsitas', gorra: 'Gorra', piluso: 'Piluso' }
 
-/** Las piezas del combo que no son chapitas, por el nombre que trae el pedido, con el talle puesto en la que lo
- * lleva (arnés o collar) y esa primero: "Combo Paseo" + "Talle M" → ['Collar talle M', 'Correa', 'Porta bolsitas']. */
+/** Solo la pieza del combo que lleva talle (arnés o collar), con su talle: "Combo Paseo" + "Talle M" → ['Collar talle M'].
+ * No se lista todo lo que trae el combo, solo los talles (Santino, 2026-12-14). */
 function piezasCombo(nombre, talle) {
+  if (!talle) return []
   const n = String(nombre || '').toLowerCase()
   const combo = COMBOS.find((c) => n.startsWith(c.nombre.toLowerCase().replace(/ \(.*\)$/, '')))
   if (!combo) return []
-  const ids = combo.incluye.filter((id) => id !== 'chapita')
-  const conTalle = talle ? ids.find((id) => id === 'arnes') || ids.find((id) => id === 'collar') : null
-  const orden = conTalle ? [conTalle, ...ids.filter((id) => id !== conTalle)] : ids
-  return orden.map((id) => `${NOMBRE_PIEZA[id] || id}${id === conTalle ? ` ${talle.replace(/^Talle/, 'talle')}` : ''}`)
+  const id = combo.incluye.find((x) => x === 'arnes') || combo.incluye.find((x) => x === 'collar')
+  return id ? [`${NOMBRE_PIEZA[id]} ${talle.replace(/^Talle/, 'talle')}`] : []
 }
 
 /** "+ Collar talle M", una pieza por renglón. */
-function MasPiezas({ piezas }) {
+function MasPiezas({ piezas, mas = true }) {
   return (
     <div className="item-combo-mas">
       {piezas.map((t, i) => (
-        <span key={i}>+ {t}</span>
+        <span key={i}>{mas ? '+ ' : ''}{t}</span>
       ))}
     </div>
   )
@@ -295,7 +294,7 @@ export default function ItemPedido({
     )
   }
 
-  // Combos sin chapita con un solo talle (Estilo, Aventura, Paseo): "+ Collar talle M", "+ Moño"… igual que el Identidad.
+  // Combos sin chapita con un solo talle (Estilo, Aventura, Paseo): solo "Collar talle M" / "Arnés talle L".
   const talleSuelto = partes.find((x) => /^(Talle )?(XS|S|M|L|XL|XXL)$/.test(x))
   const piezas = talleSuelto ? piezasCombo(nombre, talleSuelto.startsWith('Talle') ? talleSuelto : `Talle ${talleSuelto}`) : []
   const resto = piezas.length ? partes.filter((x) => x !== talleSuelto) : partes
@@ -306,7 +305,7 @@ export default function ItemPedido({
           {veces}
           <span className={piezas.length ? 'item-combo' : 'strong'}>{nombre}</span>
         </div>
-        {piezas.length > 0 && <MasPiezas piezas={piezas} />}
+        {piezas.length > 0 && <MasPiezas piezas={piezas} mas={false} />}
         {resto.length > 0 && (
           <div className="item-etiquetas">
             {resto.map((t) => (
