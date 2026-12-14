@@ -1002,12 +1002,14 @@ export const ofertaChapita = {
     },
   },
   /**
-   * Chapita extra a mitad de precio (Santino, 2026-12-14): con al menos un Combo Manada (3x2), si queda UNA chapita
-   * suelta (4, 7, 10…), esa sale 50% menos → 7 chapitas = 2 × $16.000 + $4.000 = $36.000. Con 2 sueltas no aplica:
+   * Chapita extra a mitad de precio (Santino, 2026-12-14: "que sea por la 7ma"): con 2 Combos Manada (3x2) y UNA chapita
+   * suelta, esa sale 50% menos → 7 chapitas = 2 × $16.000 + $4.000 = $36.000. Con 4 no aplica. Con 2 sueltas tampoco:
    * el carrito ya obliga a grabar la tercera (gratis por el 3x2).
    */
   extraManada: {
     activa: true,
+    /** Cuántos Combos Manada tiene que tener armados antes (2 → la 7ma). */
+    desdeCombos: 2,
     descuento: 0.5,
     /** Línea del descuento en el resumen, el mail y el Hub. */
     texto: "Chapita extra a mitad de precio",

@@ -188,7 +188,7 @@ function descuentoKits(lineas: LineaResuelta[]): DescuentoAplicado | null {
  * Ahorro en chapitas, por línea (key → monto) y en total:
  * - 3x2 (Combo Manada): cada 3 chapitas del carrito (cualquier forma y grabado), una va de regalo → 3 chapitas = $16.000.
  * - Las que no completan un trío, sumadas a otra compra, salen `ofertaChapita.precio` (hoy igual al de lista, $8.000).
- * - Con al menos un trío y UNA sola suelta que paga, esa sale a mitad de precio (`ofertaChapita.extraManada`).
+ * - La 7ma chapita (2 tríos + UNA sola suelta que paga) sale a mitad de precio (`ofertaChapita.extraManada`).
  * No se pisan: una chapita del trío no baja además a $6.000 (Santino, 2026-10-30: "tendría que aparecer 16").
  * Las chapitas van a precio de lista en la línea; el ahorro se resta aparte (y la línea lo muestra tachado).
  */
@@ -206,9 +206,9 @@ export function ahorroChapitas(lineas: LineaResuelta[]) {
   const deRegalo = Math.min(kits, unidades.length);
   const enTrios = ofertaChapita.tresPorDos.activa ? deRegalo + Math.floor((unidades.length - deRegalo) / 3) * 3 : deRegalo;
   const conOtraCompra = lineas.some((l) => !esChapita(l.productoId));
-  // Chapita extra a mitad de precio: con al menos un Combo Manada y UNA sola suelta que paga (4, 7, 10…).
+  // Chapita extra a mitad de precio: la 7ma (2 Combos Manada + UNA suelta que paga).
   const extra = ofertaChapita.extraManada;
-  const conExtra = extra.activa && enTrios - deRegalo >= 3 && unidades.length - enTrios === 1;
+  const conExtra = extra.activa && enTrios - deRegalo >= extra.desdeCombos * 3 && unidades.length - enTrios === 1;
   let tresPorDos = 0;
   let mitad = 0;
   let mitadKey: string | undefined;
