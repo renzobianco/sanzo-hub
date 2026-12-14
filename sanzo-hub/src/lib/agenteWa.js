@@ -38,20 +38,25 @@ export function motivoHumano(mensaje) {
 export const AVISO_HUMANO = 'Ya le paso tu mensaje a alguien del equipo y te responde por acá en un ratito 🤎'
 
 // ---------- Stickers ----------
-// Situaciones en las que una persona mandaría un sticker. El paquete de stickers de Sanzo todavía no existe:
-// mientras tanto se muestra cuál iría y no se manda nada.
+// Un sticker por situación, como mandaría una persona (Santino, 2026-12-14: "que mande stickers para cada situación").
+// `archivo`: el .webp de 512x512 en public/stickers/ (lo que se manda por WhatsApp). Mientras no esté, se muestra
+// cuál iría y no se manda nada.
 export const STICKERS = {
-  hola: 'Perrito saludando',
-  gracias: 'Perrito con corazón',
-  festejo: 'Perrito festejando',
-  perdon: 'Perrito con carita de perdón',
-  espera: 'Perrito pensando',
+  hola: { nombre: 'Perrito saludando con la pata', cuando: 'primer mensaje de alguien que ya nos compró, o saludo muy amistoso' },
+  gracias: { nombre: 'Perrito con corazón', cuando: 'el cliente agradece o cierra la charla contento' },
+  festejo: { nombre: 'Perrito festejando', cuando: 'hizo la compra, pagó o confirmó el pedido' },
+  enCamino: { nombre: 'Perrito con el paquete', cuando: 'su pedido ya salió o está listo para retirar' },
+  amor: { nombre: 'Perrito con ojos de corazón', cuando: 'manda una foto de su perro' },
+  perdon: { nombre: 'Perrito con carita de perdón', cuando: 'pedimos disculpas por un error o una demora' },
+  pensando: { nombre: 'Perrito pensando', cuando: 'hay que revisar algo y le respondemos en un rato' },
 }
-function stickerPara(mensaje, claves) {
+function stickerPara(mensaje, claves, cliente) {
   const t = plano(mensaje)
   if (claves.includes('recibimos-pago') || /\b(ya (te )?(pague|transferi)|listo el pago|compre|hice (el|la) (pedido|compra))\b/.test(t)) return 'festejo'
   if (claves.includes('gracias') || (/\bgracias+\b/.test(t) && t.trim().split(/\s+/).length <= 5)) return 'gracias'
   if (claves.includes('disculpas') || claves.includes('cambiar-grabado')) return 'perdon'
+  if (claves.includes('m-pedido') && /en camino|listo para retirar/.test(claves.titulo || '')) return 'enCamino'
+  if (cliente?.esCliente && /^(hola+|buenas+|holis)\b/.test(t.trim()) && t.trim().split(/\s+/).length <= 3) return 'hola'
   return ''
 }
 
@@ -81,7 +86,14 @@ const estadoCompra = (g) => {
  * Respuesta con las reglas del hub. { texto, humano, motivo, sticker, fuente }.
  * `cliente`: de clienteDe; si es cliente y no trae número de pedido, se usa el último.
  */
-export function responderConReglas(mensaje, { pedidos = [], compras = [], cliente } = {}) {
+export function responderConReglas(mensaje, { pedidos = [], compras = [], cliente, foto = false } = {}) {
+  // Sin IA no puede ver la foto: si es un comprobante lo dice y lo revisa una persona; si no, la mira una persona.
+  if (foto) {
+    const t = plano(mensaje)
+    if (/comprobante|transferi|pague|pago|abone/.test(t))
+      return { texto: conSaludo(mensaje, '¡Gracias! Recibimos el comprobante, lo revisamos y te confirmamos por acá 🤎'), humano: true, motivo: 'Mandó un comprobante: revisalo y confirmá la venta', sticker: '', fuente: 'reglas' }
+    return { texto: conSaludo(mensaje, '¡Gracias por la foto! Ya la vemos y te respondemos por acá 🥰'), humano: true, motivo: 'Mandó una foto (sin IA no la puede ver)', sticker: '', fuente: 'reglas' }
+  }
   const motivo = motivoHumano(mensaje)
   if (motivo) return { texto: conSaludo(mensaje, AVISO_HUMANO), humano: true, motivo, sticker: '', fuente: 'reglas' }
 
@@ -91,11 +103,20 @@ export function responderConReglas(mensaje, { pedidos = [], compras = [], client
   if (ultima && !/\bSZ-?\s?[A-Z0-9]{6}\b/i.test(mensaje) && /\b(pedido|compra|envio|paquete|llega|seguimiento|retir|chapita|listo|lista)\b/.test(plano(mensaje)) && /\b(mi|mis|el|la)\b/.test(plano(mensaje)))
     consulta = `${mensaje} ${ultima}`
 
+  // Un saludo solo ("hola", "buenas tardes"): le preguntamos en qué lo ayudamos, sin largarle la promo.
+  if (/^(hola+|buenas+|holis|buen(os|as)? (dias|tardes|noches)|que tal)[\s!.,]*(como (estas|andas|va)|que tal)?[\s!?.]*$/.test(plano(mensaje).trim())) {
+    const r = RESPUESTAS.find((x) => x.clave === 'consulta')
+    const nombre = cliente?.nombre?.split(/\s+/)[0]
+    let texto = conSaludo(mensaje, r.texto)
+    if (nombre) texto = texto.replace(/^¡Hola!/, `¡Hola, ${nombre.charAt(0).toUpperCase() + nombre.slice(1).toLowerCase()}!`)
+    return { texto, humano: false, motivo: '', sticker: cliente?.esCliente ? 'hola' : '', fuente: 'reglas' }
+  }
   const propias = aMedida(consulta, { pedidos, compras }).filter((x) => !SIN_MOLDES.has(x.clave))
   const sobran = new Set(propias.flatMap((x) => x.reemplaza || []))
   const generales = buscarRespuestas(RESPUESTAS, mensaje).filter((x) => !sobran.has(x.clave) && !SIN_MOLDES.has(x.clave)).map(sinMoldes)
   const elegidas = propias.length ? propias.slice(0, 2) : generales.slice(0, 1)
   const claves = elegidas.map((x) => x.clave)
+  claves.titulo = elegidas.map((x) => x.titulo).join(' | ')
   if (!elegidas.length) {
     // No sabe qué contestar: mejor que lo vea una persona que inventar.
     return { texto: conSaludo(mensaje, 'Contame un poquito más así te ayudo 🥰'), humano: true, motivo: 'El agente no supo qué contestar', sticker: '', fuente: 'reglas' }
@@ -104,7 +125,7 @@ export function responderConReglas(mensaje, { pedidos = [], compras = [], client
   const nombre = cliente?.nombre?.split(/\s+/)[0]
   texto = conSaludo(mensaje, texto)
   if (nombre && /^¡Hola!/.test(texto)) texto = texto.replace(/^¡Hola!/, `¡Hola, ${nombre.charAt(0).toUpperCase() + nombre.slice(1).toLowerCase()}!`)
-  return { texto, humano: false, motivo: '', sticker: stickerPara(mensaje, claves), fuente: 'reglas' }
+  return { texto, humano: false, motivo: '', sticker: stickerPara(mensaje, claves, cliente), fuente: 'reglas' }
 }
 
 // ---------- Cerebro con IA ----------
@@ -124,7 +145,9 @@ export function promptAgente() {
 
 Emojis: usalos como lo hace el equipo, uno o dos por mensaje según la situación: 🥰 (saludar, contar algo lindo), 🤎 (cerrar, agradecer, disculparse), 🐾 (pedido que sale), 🫶🏻 (confirmar que lo esperamos). Nunca más de dos.
 
-Stickers: si la situación lo pide (saludo de un cliente que ya compró, agradecimiento, pago recibido, disculpas), elegí uno de estos y ponelo en "sticker": ${Object.keys(STICKERS).join(', ')}. La mayoría de los mensajes van sin sticker.
+Stickers: como una persona, mandás un sticker cuando la situación lo pide. Poné la clave en "sticker" (o "" si no va ninguno):
+${Object.entries(STICKERS).map(([k, v]) => `- ${k}: ${v.cuando}`).join('\n')}
+No mandes sticker en consultas de precios, envíos o talles, ni dos mensajes seguidos con sticker.
 
 Qué hacés: respondés dudas de productos, precios, talles, envíos, retiro, pagos y el estado de los pedidos, y llevás a la persona a comprar en la web (${WEB}). Preguntás lo que falta (de dónde es, qué perro tiene) en vez de largar toda la lista.
 
@@ -148,6 +171,14 @@ RETIRO gratis solo en ${PUNTO}, CABA (${MAPAS.scalabrini}): ${HORARIO}. Es un ed
 TALLES del arnés: S de 41 a 54 cm de contorno de pecho, M de 46 a 61 cm. No hay talles más grandes todavía. Se mide justo detrás de las patas de adelante. El collar regula de 33 a 51 cm. La correa mide 152 cm.
 
 Chapitas: acero inoxidable, más o menos 2 x 2 cm, cuatro formas (circular, huesito, corazón y placa), nueve letras, se graban de los dos lados, puede ir la carita del perro desde una foto (con imagen adelante, el teléfono va atrás). Un año de garantía. Vienen con argolla doble.
+
+FOTOS: el cliente puede mandar fotos. Miralas y respondé según lo que muestran:
+- Comprobante de transferencia o de pago: agradecé, decí que lo revisan y que le confirman por acá. Siempre humano: true con motivo "Mandó un comprobante: revisalo y confirmá la venta" (una persona tiene que confirmar la venta). Si se lee el monto, nombralo.
+- Foto de su perro: decile algo lindo y concreto del perro (raza, color, cara) sin exagerar. Si viene al caso, contale que puede grabar su carita en la chapita desde esa foto, o ayudalo con el talle según la raza que se ve (si no estás seguro de la raza, preguntale cuánto mide de pecho).
+- Foto de un producto nuestro con un problema (roto, mal grabado, falta algo) o de un paquete dañado: pedí disculpas y pasalo a una persona (humano: true).
+- Foto de una chapita o un diseño que quiere copiar: decí si se puede hacer con nuestras formas y letras y mandalo a armarla en la web.
+- Captura de un error en la web o en el pago: ayudalo con lo que se ve; si no se resuelve, humano: true.
+- Si no se entiende qué es, preguntale. Nunca inventes datos que no se ven.
 
 CÓMO RESPONDE EL EQUIPO (usalo de modelo de tono y de datos):
 

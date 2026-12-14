@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { PageHeader, EmptyState } from '../components/ui/Primitives.jsx'
-import { IconSend, IconRefresh, IconCheck, IconUsers, IconSparkle } from '../components/ui/Icons.jsx'
+import { IconSend, IconRefresh, IconCheck, IconUsers, IconSparkle, IconCamera, IconX } from '../components/ui/Icons.jsx'
 import { armarCompras } from './Ventas.jsx'
 import { clienteDe, responderConReglas, promptAgente, contextoChat, STICKERS, ultimos8 } from '../lib/agenteWa.js'
 
@@ -24,8 +24,28 @@ async function estadoApi() {
 }
 
 /** Respuesta del agente: con IA si está cargada la llave, si no con las respuestas del hub. */
+/** Achica la foto antes de mandarla (las funciones de Vercel aceptan hasta 4,5 MB y a la IA le alcanza con 1280 px). */
+function achicarFoto(file, lado = 1280) {
+  return new Promise((ok, mal) => {
+    const img = new Image()
+    img.onload = () => {
+      const k = Math.min(1, lado / Math.max(img.width, img.height))
+      const c = document.createElement('canvas')
+      c.width = Math.round(img.width * k)
+      c.height = Math.round(img.height * k)
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+      URL.revokeObjectURL(img.src)
+      ok(c.toDataURL('image/jpeg', 0.85))
+    }
+    img.onerror = mal
+    img.src = URL.createObjectURL(file)
+  })
+}
+
 async function responder(mensajes, { ia, cliente, productos, pedidos, compras }) {
-  const ultimo = [...mensajes].reverse().find((m) => m.de === 'cliente')?.texto || ''
+  const ult = [...mensajes].reverse().find((m) => m.de === 'cliente')
+  const ultimo = ult?.texto && !/^\[Foto\]$/.test(ult.texto) ? ult.texto : ''
+  const foto = !!(ult?.imagen || ult?.mediaId || ult?.tipo === 'image')
   if (ia) {
     try {
       const r = await fetch('/api/whatsapp', {
@@ -39,7 +59,7 @@ async function responder(mensajes, { ia, cliente, productos, pedidos, compras })
       /* si falla la IA, siguen las reglas */
     }
   }
-  return responderConReglas(ultimo, { pedidos, compras, cliente })
+  return responderConReglas(ultimo, { pedidos, compras, cliente, foto })
 }
 
 export default function WhatsApp() {
@@ -88,8 +108,9 @@ function Burbuja({ m }) {
   const nuestro = m.de !== 'cliente'
   return (
     <div className={`wa-burbuja ${nuestro ? 'nuestra' : 'cliente'} ${m.de === 'celu' ? 'celu' : ''}`}>
-      <div className="wa-texto">{m.texto}</div>
-      {m.sticker && <div className="wa-sticker">🖼️ Sticker: {STICKERS[m.sticker] || m.sticker}</div>}
+      {m.imagen ? <img className="wa-foto" src={m.imagen} alt="Foto que mandó" /> : m.mediaId ? <div className="wa-foto-sin">📷 Foto</div> : null}
+      {m.texto && !((m.imagen || m.mediaId || m.tipo === 'image') && /^\[Foto\]$/.test(m.texto)) ? <div className="wa-texto">{m.texto}</div> : null}
+      {m.sticker && (STICKERS[m.sticker]?.archivo ? <img className="wa-sticker-img" src={STICKERS[m.sticker].archivo} alt={STICKERS[m.sticker].nombre} /> : <div className="wa-sticker">🖼️ Sticker: {STICKERS[m.sticker]?.nombre || m.sticker}</div>)}
       {m.humano && <div className="wa-humano">👤 Pasa a una persona{m.motivo ? `: ${m.motivo}` : ''}</div>}
       <div className="wa-meta">
         {m.de === 'celu' ? 'Desde el celu · ' : ''}
@@ -119,6 +140,8 @@ function Simulador({ datos, base }) {
   const [mensajes, setMensajes] = useState([])
   const [texto, setTexto] = useState('')
   const [pensando, setPensando] = useState(false)
+  const [foto, setFoto] = useState('')
+  const elegir = useRef(null)
   const fin = useRef(null)
   useEffect(() => {
     const el = fin.current
@@ -128,10 +151,11 @@ function Simulador({ datos, base }) {
 
   const mandar = async () => {
     const t = texto.trim()
-    if (!t || pensando) return
-    const nuevos = [...mensajes, { de: 'cliente', texto: t, fecha: new Date().toISOString() }]
+    if ((!t && !foto) || pensando) return
+    const nuevos = [...mensajes, { de: 'cliente', texto: t || '[Foto]', ...(foto ? { imagen: foto, tipo: 'image' } : {}), fecha: new Date().toISOString() }]
     setMensajes(nuevos)
     setTexto('')
+    setFoto('')
     setPensando(true)
     const r = await responder(nuevos, { ...base, cliente })
     setMensajes((ms) => [...ms, { de: 'agente', ...r, fecha: new Date().toISOString() }])
@@ -171,9 +195,31 @@ function Simulador({ datos, base }) {
         ))}
         {pensando && <div className="wa-burbuja nuestra wa-escribiendo">escribiendo…</div>}
       </div>
+ {foto && (
+        <div className="wa-foto-lista">
+          <img src={foto} alt="Foto para mandar" />
+          <button type="button" className="btn btn-icon" onClick={() => setFoto('')} aria-label="Sacar la foto">
+            <IconX />
+          </button>
+        </div>
+      )}
       <div className="wa-escribir">
-        <input className="input" value={texto} placeholder="Escribí un mensaje" onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && mandar()} aria-label="Mensaje del cliente" />
-        <button type="button" className="btn btn-primary" onClick={mandar} disabled={!texto.trim() || pensando}>
+        <input
+          ref={elegir}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={async (e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (f) setFoto(await achicarFoto(f).catch(() => ''))
+          }}
+        />
+        <button type="button" className="btn btn-icon" onClick={() => elegir.current?.click()} aria-label="Mandar una foto" title="Mandar una foto">
+          <IconCamera />
+        </button>
+        <input className="input" value={texto} placeholder={foto ? 'Agregale un texto (opcional)' : 'Escribí un mensaje'} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && mandar()} aria-label="Mensaje del cliente" />
+        <button type="button" className="btn btn-primary" onClick={mandar} disabled={(!texto.trim() && !foto) || pensando}>
           <IconSend /> Enviar
         </button>
       </div>
@@ -219,7 +265,7 @@ function Chat({ c, datos, conectado, updateItem, notify }) {
   const mandar = async () => {
     setMandando(true)
     try {
-      const r = await fetch('/api/whatsapp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'enviar', telefono: c.telefono, texto }) })
+      const r = await fetch('/api/whatsapp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'enviar', telefono: c.telefono, texto, sticker: STICKERS[c.borrador?.sticker]?.archivo ? c.borrador.sticker : '' }) })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(d.error || `Error ${r.status}`)
       notify('Mandado')
@@ -257,7 +303,7 @@ function Chat({ c, datos, conectado, updateItem, notify }) {
         <div className="wa-borrador">
           <div className="muted small">
             Borrador del agente{c.borrador.fuente === 'ia' ? ' (IA)' : ' (respuestas del hub)'}
-            {c.borrador.sticker ? ` · iría con el sticker «${STICKERS[c.borrador.sticker] || c.borrador.sticker}»` : ''}
+            {c.borrador.sticker ? ` · iría con el sticker «${STICKERS[c.borrador.sticker]?.nombre || c.borrador.sticker}»` : ''}
           </div>
           <textarea className="textarea" rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} />
           <div className="wa-borrador-botones">

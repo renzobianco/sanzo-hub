@@ -7812,3 +7812,8 @@ h2 { letter-spacing: -0.015em; }
 .wa-humano-banda { margin-bottom: 10px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--terra-soft); color: var(--terra); font-size: 13.5px; font-weight: 600; }
 .wa-borrador { display: grid; gap: 8px; margin-top: 12px; }
 .wa-borrador-botones { display: flex; gap: 8px; }
+.wa-foto { display: block; max-width: 240px; max-height: 240px; margin-bottom: 4px; border-radius: 8px; object-fit: cover; }
+.wa-foto-sin { margin-bottom: 4px; font-size: 13px; color: var(--muted); }
+.wa-sticker-img { display: block; width: 120px; height: 120px; margin-top: 6px; }
+.wa-foto-lista { display: flex; align-items: flex-start; gap: 6px; margin-top: 10px; }
+.wa-foto-lista img { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; }

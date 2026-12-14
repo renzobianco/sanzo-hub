@@ -84,7 +84,8 @@ async function recibirDeMeta(body) {
         const nombres = new Map((v.contacts || []).map((c) => [c.wa_id, c.profile?.name || '']))
         for (const m of v.messages || []) {
           const fecha = new Date(Number(m.timestamp) * 1000 || Date.now()).toISOString()
-          await sumarMensaje(m.from, nombres.get(m.from), { id: m.id, de: 'cliente', texto: textoDe(m), tipo: m.type, fecha })
+          const media = m.image || m.sticker || null // la foto se baja recién cuando la IA la necesita
+          await sumarMensaje(m.from, nombres.get(m.from), { id: m.id, de: 'cliente', texto: textoDe(m), tipo: m.type, fecha, ...(media?.id ? { mediaId: media.id, mime: media.mime_type || 'image/jpeg' } : {}) })
         }
       }
       // Coexistencia: lo que contestamos desde la app del celu. Si escribe una persona, el agente se calla en ese chat.
@@ -96,6 +97,25 @@ async function recibirDeMeta(body) {
     }
 }
 
+// ---------- Fotos ----------
+const TIPOS_IMAGEN = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+const MAX_FOTO = 4.5 * 1024 * 1024
+/** Foto de WhatsApp en base64 para la IA. Meta da una URL que dura 5 minutos y pide el mismo token. */
+async function bajarFoto(mediaId) {
+  const auth = { authorization: `Bearer ${env('WHATSAPP_TOKEN')}` }
+  const info = await fetch(`${GRAPH()}/${encodeURIComponent(mediaId)}`, { headers: auth }).then((r) => (r.ok ? r.json() : null))
+  if (!info?.url || !TIPOS_IMAGEN.has(info.mime_type) || Number(info.file_size) > MAX_FOTO) return null
+  const r = await fetch(info.url, { headers: auth })
+  if (!r.ok) return null
+  return { media_type: info.mime_type, data: Buffer.from(await r.arrayBuffer()).toString('base64') }
+}
+/** Foto del simulador del hub: viene como data URL. */
+function fotoDataUrl(u) {
+  const m = String(u || '').match(/^data:(image\/(?:jpeg|png|gif|webp));base64,([A-Za-z0-9+/=]+)$/)
+  if (!m || m[2].length * 0.75 > MAX_FOTO) return null
+  return { media_type: m[1], data: m[2] }
+}
+
 // ---------- IA ----------
 const ESQUEMA = {
   type: 'object',
@@ -105,14 +125,25 @@ const ESQUEMA = {
 }
 async function borradorIA({ sistema, contexto, mensajes }) {
   // Conversación como la ve la IA: lo del cliente es "user", lo nuestro "assistant", juntando los seguidos.
+  // Las fotos van como imagen, solo las de los últimos mensajes del cliente (las viejas, como texto).
+  const lista = (mensajes || []).slice(-30)
+  const conFoto = new Set(lista.map((m, i) => (m.de === 'cliente' && (m.mediaId || m.imagen) ? i : -1)).filter((i) => i >= 0).slice(-3))
   const turnos = []
-  for (const m of (mensajes || []).slice(-30)) {
+  for (const [i, m] of lista.entries()) {
     const role = m.de === 'cliente' ? 'user' : 'assistant'
+    const bloques = []
+    if (conFoto.has(i)) {
+      const foto = m.imagen ? fotoDataUrl(m.imagen) : env('WHATSAPP_TOKEN') ? await bajarFoto(m.mediaId).catch(() => null) : null
+      if (foto) bloques.push({ type: 'image', source: { type: 'base64', ...foto } })
+    }
     const t = String(m.texto || '').slice(0, 2000)
-    if (!t) continue
-    if (turnos.at(-1)?.role === role) turnos.at(-1).content += `\n${t}`
-    else turnos.push({ role, content: t })
+    if (t) bloques.push({ type: 'text', text: t })
+    if (!bloques.length) continue
+    if (turnos.at(-1)?.role === role) turnos.at(-1).content.push(...bloques)
+    else turnos.push({ role, content: bloques })
   }
+  // Lo nuestro va solo como texto (la API no acepta imágenes del lado del asistente).
+  for (const tu of turnos) if (tu.role === 'assistant') tu.content = tu.content.filter((b) => b.type === 'text')
   while (turnos[0]?.role === 'assistant') turnos.shift()
   if (!turnos.length || turnos.at(-1).role !== 'user') throw new Error('No hay mensaje del cliente para contestar')
 
@@ -134,21 +165,31 @@ async function borradorIA({ sistema, contexto, mensajes }) {
 }
 
 // ---------- Enviar ----------
-async function enviar({ telefono, texto }) {
+async function mandarGraph(cuerpo) {
+  const r = await fetch(`${GRAPH()}/${env('WHATSAPP_PHONE_ID')}/messages`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env('WHATSAPP_TOKEN')}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', ...cuerpo }),
+  })
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) throw Object.assign(new Error(`WhatsApp respondió ${r.status}: ${data?.error?.message || ''}`), { status: 502 })
+  return data
+}
+
+async function enviar({ telefono, texto, sticker }, host) {
   const chat = await leerChat(telefono)
   if (!chat) throw Object.assign(new Error('No hay un chat con ese número'), { status: 404 })
   if (!chat.ultimoCliente || Date.now() - new Date(chat.ultimoCliente).getTime() > VENTANA_MS)
     throw Object.assign(new Error('Pasaron más de 24 h desde su último mensaje: WhatsApp cobra por escribirle. Contestale desde el celu.'), { status: 409 })
   const cuerpo = String(texto || '').trim().slice(0, 4000)
   if (!cuerpo) throw Object.assign(new Error('Falta el texto'), { status: 400 })
-  const r = await fetch(`${GRAPH()}/${env('WHATSAPP_PHONE_ID')}/messages`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env('WHATSAPP_TOKEN')}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', to: chat.telefono, type: 'text', text: { body: cuerpo, preview_url: true } }),
-  })
-  const data = await r.json().catch(() => ({}))
-  if (!r.ok) throw Object.assign(new Error(`WhatsApp respondió ${r.status}: ${data?.error?.message || ''}`), { status: 502 })
+  const data = await mandarGraph({ to: chat.telefono, type: 'text', text: { body: cuerpo, preview_url: true } })
   await sumarMensaje(chat.telefono, '', { id: data.messages?.[0]?.id || `out-${Date.now()}`, de: 'agente', texto: cuerpo, tipo: 'text', fecha: new Date().toISOString() }, { pendiente: false, borrador: null })
+  // El sticker va después del texto, desde public/stickers/ del hub (webp 512x512, lo pide WhatsApp).
+  if (/^[a-zA-Z]{2,20}$/.test(String(sticker || '')) && host) {
+    const s = await mandarGraph({ to: chat.telefono, type: 'sticker', sticker: { link: `https://${host}/stickers/${sticker}.webp` } }).catch(() => null)
+    if (s) await sumarMensaje(chat.telefono, '', { id: s.messages?.[0]?.id || `st-${Date.now()}`, de: 'agente', texto: '', sticker, tipo: 'sticker', fecha: new Date().toISOString() })
+  }
   return { ok: true }
 }
 
@@ -195,7 +236,7 @@ export default async function handler(req, res) {
     }
     if (body.accion === 'enviar') {
       if (!env('WHATSAPP_TOKEN') || !env('WHATSAPP_PHONE_ID')) return res.status(409).json({ error: 'Falta conectar el número de WhatsApp' })
-      return res.status(200).json(await enviar(body))
+      return res.status(200).json(await enviar(body, String(req.headers['x-forwarded-host'] || req.headers.host || '')))
     }
     return res.status(400).json({ error: 'Acción desconocida' })
   } catch (e) {
