@@ -86,11 +86,7 @@ export default function WhatsApp() {
     <div className="wa-agente">
       <PageHeader eyebrow="Agente" title="WhatsApp" subtitle="El agente contesta a los clientes con los datos del hub. Por ahora arma el borrador y vos lo mandás." />
 
-      <div className="wa-estado">
-        <Estado ok={estado?.whatsapp} titulo="Número de WhatsApp" si="Conectado" no="Todavía sin conectar" />
-        <Estado ok={ia} titulo="Inteligencia artificial" si="Activa (Claude)" no="Sin crédito: contesta con las respuestas del hub (gratis)" />
-        <Estado ok titulo="Modo" si="Borrador: vos aprobás cada respuesta" />
-      </div>
+      <Falta estado={estado} situaciones={situaciones} />
 
       <Simulador datos={datos} base={base} />
 
@@ -103,15 +99,37 @@ export default function WhatsApp() {
   )
 }
 
-function Estado({ ok, titulo, si, no }) {
+/** Qué falta para que el agente les conteste a los clientes de verdad (Santino, 2026-12-14). */
+function Falta({ estado, situaciones }) {
+  const conStickers = situaciones.filter((x) => x.stickers.length).length
+  const pasos = [
+    { ok: !!estado?.whatsapp, titulo: 'Conectar WhatsApp a la app de Meta "sanzo"', detalle: 'Primero con el número de prueba gratis de Meta, para probarlo escribiéndole desde el celu.' },
+    { ok: !!estado?.webhook, titulo: 'Que los mensajes lleguen al hub', detalle: 'Conectar el webhook de Meta con el hub (lo hace Claude).' },
+    { ok: false, titulo: 'Que Meta apruebe usar el número de siempre (+54 9 11 5969-4816)', detalle: 'Verificar el negocio y mandar 2 videos. Gratis, puede tardar semanas. Mientras, se sigue usando la app del celu igual que hoy.' },
+    { ok: conStickers > 0, titulo: 'Cargar los stickers de Sanzo', detalle: conStickers ? `${conStickers} situaciones con stickers.` : 'Bajarlos del WhatsApp Web y subirlos abajo, en Stickers.' },
+    { ok: !!estado?.ia, titulo: 'Activar la IA (opcional)', detalle: 'Unos US$5 de crédito alcanzan para meses. Sin eso contesta con las respuestas del hub y las fotos las ve una persona.' },
+  ]
+  const hechos = pasos.filter((p) => p.ok).length
   return (
-    <div className={`wa-estado-item ${ok ? 'ok' : 'falta'}`}>
-      <span className="wa-punto" />
-      <div>
-        <div className="wa-estado-titulo">{titulo}</div>
-        <div className="muted small">{ok ? si : no}</div>
+    <section className="card wa-falta">
+      <div className="wa-falta-cabeza">
+        <h2>Qué falta para que ande</h2>
+        <span className="muted small">
+          {hechos} de {pasos.length} · Modo borrador: nada sale sin que alguien lo apruebe
+        </span>
       </div>
-    </div>
+      <ol className="wa-pasos">
+        {pasos.map((p) => (
+          <li key={p.titulo} className={p.ok ? 'ok' : ''}>
+            <span className="wa-paso-marca">{p.ok ? <IconCheck /> : null}</span>
+            <div>
+              <div className="wa-paso-titulo">{p.titulo}</div>
+              <div className="muted small">{p.detalle}</div>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
 

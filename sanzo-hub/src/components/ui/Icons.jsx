@@ -418,3 +418,10 @@ export const IconCamOff = make(
     <path d="m16 10 5-3v10l-3.5-2.1M3 3l18 18" />
   </>,
 )
+// Logo de WhatsApp en trazo fino, como el resto (globito con el teléfono).
+export const IconWhatsApp = make(
+  <>
+    <path d="M3.6 20.4 4.9 16A8.6 8.6 0 1 1 8 19.1Z" />
+    <path d="M9.2 8.3c.3-.5.8-.5 1.1 0l.7 1.3c.2.3.1.7-.1.9l-.5.5c.5 1.1 1.4 2 2.5 2.5l.5-.5c.2-.2.6-.3.9-.1l1.3.7c.5.3.5.8 0 1.1-.6.6-1.5.9-2.4.6-2.2-.7-4-2.5-4.7-4.7-.2-.9 0-1.8.7-2.3Z" />
+  </>,
+)

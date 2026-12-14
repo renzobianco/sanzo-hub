@@ -7830,3 +7830,13 @@ h2 { letter-spacing: -0.015em; }
 .wa-sticker-sumar { width: 64px; height: 64px; border: 1.5px dashed var(--beige); border-radius: var(--r-sm); background: none; color: var(--muted); font-size: 24px; cursor: pointer; }
 .wa-nueva-situacion { display: grid; grid-template-columns: 1fr 2fr auto auto; gap: 8px; }
 .wa-guardar-sticker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding: 10px; border-radius: var(--r-sm); background: var(--beige-soft); }
+.wa-falta { padding: 18px; margin-bottom: 18px; }
+.wa-falta-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.wa-falta-cabeza h2 { margin: 0; font-family: var(--serif); font-size: 20px; }
+.wa-pasos { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.wa-pasos li { display: flex; gap: 10px; align-items: flex-start; }
+.wa-paso-marca { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border: 1.5px solid var(--beige); border-radius: 50%; color: #fff; }
+.wa-pasos li.ok .wa-paso-marca { border-color: var(--green); background: var(--green); }
+.wa-paso-marca svg { width: 14px; height: 14px; }
+.wa-paso-titulo { font-weight: 600; font-size: 14.5px; }
+.wa-pasos li.ok .wa-paso-titulo { color: var(--muted); text-decoration: line-through; }
