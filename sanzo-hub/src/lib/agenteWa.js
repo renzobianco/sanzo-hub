@@ -41,13 +41,13 @@ export const AVISO_HUMANO = 'Ya le paso tu mensaje a alguien del equipo y te res
 // Un sticker por situación, como mandaría una persona (Santino, 2026-12-14: "que mande stickers para cada situación").
 // Estas son las situaciones de base; los stickers (y situaciones nuevas) los cargan ellos en el hub: lib/stickersWa.js.
 export const STICKERS = {
-  hola: { nombre: 'Perrito saludando con la pata', cuando: 'primer mensaje de alguien que ya nos compró, o saludo muy amistoso' },
-  gracias: { nombre: 'Perrito con corazón', cuando: 'el cliente agradece o cierra la charla contento' },
-  festejo: { nombre: 'Perrito festejando', cuando: 'hizo la compra, pagó o confirmó el pedido' },
-  enCamino: { nombre: 'Perrito con el paquete', cuando: 'su pedido ya salió o está listo para retirar' },
-  amor: { nombre: 'Perrito con ojos de corazón', cuando: 'manda una foto de su perro' },
-  perdon: { nombre: 'Perrito con carita de perdón', cuando: 'pedimos disculpas por un error o una demora' },
-  pensando: { nombre: 'Perrito pensando', cuando: 'hay que revisar algo y le respondemos en un rato' },
+  hola: { nombre: 'Saludo', cuando: 'primer mensaje de alguien que ya nos compró, o saludo muy amistoso' },
+  gracias: { nombre: 'Gracias', cuando: 'el cliente agradece o cierra la charla contento' },
+  festejo: { nombre: 'Compra o pago', cuando: 'hizo la compra, pagó o confirmó el pedido' },
+  enCamino: { nombre: 'Pedido en camino', cuando: 'su pedido ya salió o está listo para retirar' },
+  amor: { nombre: 'Foto de su perro', cuando: 'manda una foto de su perro' },
+  perdon: { nombre: 'Disculpas', cuando: 'pedimos disculpas por un error o una demora' },
+  pensando: { nombre: 'Lo reviso', cuando: 'hay que revisar algo y le respondemos en un rato' },
 }
 function stickerPara(mensaje, claves, cliente) {
   const t = plano(mensaje)
