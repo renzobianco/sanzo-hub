@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { clientes, sitio } from "@/data/products";
 import { LineaNeon } from "./LineaNeon";
 import { Palabras } from "./Palabras";
+import { CuentaRegresiva } from "./CuentaRegresiva";
 
 /**
  * Principio de la página: la frase grande arriba sobre el crema y abajo la foto de borde a borde
@@ -24,7 +25,10 @@ export function Hero({ google }: { google?: { promedio: number; cantidad: number
   }, [fotos.length]);
 
   return (
-    <section aria-labelledby="hero-titulo" className="px-4 pb-12 md:px-8 md:pt-12">
+    <section aria-labelledby="hero-titulo" className="px-4 pb-12 md:px-8">
+      {/* Cuenta regresiva de las ofertas: lo primero que se ve al entrar (Santino, 2026-12-14). */}
+      <CuentaRegresiva />
+      <div className="md:pt-12" />
       {/* En PC: la frase a la izquierda y la foto cuadrada a la derecha, a su tamaño real (estirada a lo ancho se veía borrosa). */}
       <div className="relative -mx-4 md:mx-auto md:grid md:max-w-6xl md:grid-cols-2 md:items-center md:gap-16">
       <a href={link} className="relative block aspect-[1/1] overflow-hidden bg-lino md:order-2 md:rounded-[1.25rem]">
