@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { clientes, sitio } from "@/data/products";
 import { LineaNeon } from "./LineaNeon";
 import { Palabras } from "./Palabras";
+import { CuentaRegresiva } from "./CuentaRegresiva";
 
 /**
  * Principio de la página: la frase grande arriba sobre el crema y abajo la foto de borde a borde
@@ -70,8 +71,11 @@ export function Hero({ google }: { google?: { promedio: number; cantidad: number
           {boton}
         </a>
         {estrellas > 0 && <Valoracion estrellas={estrellas} google={!!google} className="mt-5 hidden text-tinta md:flex" />}
+        {/* Cuenta regresiva debajo de las estrellas (Santino, 2026-12-14). En el celu va debajo de la foto. */}
+        <CuentaRegresiva className="mt-8 hidden max-w-sm border-t border-tinta/10 pt-6 md:block" />
       </div>
       </div>
+      <CuentaRegresiva className="mt-5 text-center md:hidden [&>div]:justify-center" />
       {/* La frase va subrayada con la línea marrón, de borde a borde. */}
       {bajada && <p className="mt-5 text-center text-[15px] text-tinta/80 md:mt-12">{bajada}</p>}
       <div className="-mx-4 mt-3 md:-mx-8">

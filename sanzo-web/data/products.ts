@@ -182,6 +182,17 @@ export const sitio = {
   /** Vacío = no se muestra la barra. */
   barraSuperior: "",
   /**
+   * Cuenta regresiva en la portada, debajo de las estrellas (Santino, 2026-12-14: "hasta el 24, que se entienda que
+   * se acaban las ofertas a las 00 del 24"). Se esconde sola cuando llega `hasta`. activa: false → no se muestra.
+   */
+  cuentaRegresiva: {
+    activa: true,
+    hasta: "2026-12-24T00:00:00-03:00",
+    /** Frase corta arriba de los números (Santino: "algo más simple"). aviso: línea de abajo, vacía = no va. */
+    titulo: "Pedidos y ofertas hasta el 24",
+    aviso: "",
+  },
+  /**
    * Principio de la página: la frase grande arriba sobre el crema y abajo la foto con el botón.
    * Las fotos van cambiando solas con un fundido. link: a qué parte de la página lleva el botón.
    */
