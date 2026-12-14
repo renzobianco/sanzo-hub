@@ -311,7 +311,7 @@ export async function POST(req: Request) {
     const guardado = await leerPedidoEnHub(numero).catch((err) => (console.error(`[pedido] No se pudo leer el pedido ${numero}`, err), null));
     if (guardado) await mandarConfirmacionAlCliente(guardado);
   }
-  if (cupon) await marcarCuponUsado(cupon.origen, numero).catch((err) => console.error("[pedido] No se pudo marcar el código como usado", err));
+  if (cupon?.origen) await marcarCuponUsado(cupon.origen, numero).catch((err) => console.error("[pedido] No se pudo marcar el código como usado", err));
 
   // Notificación al celular (app ntfy).
   await avisarAlCelular(

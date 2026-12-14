@@ -967,6 +967,23 @@ export const efectivo = {
   },
 };
 
+/**
+ * Códigos de descuento fijos (los usa cualquiera, las veces que quiera). Se escriben en el checkout.
+ * `pct` va sobre lo que se paga por los productos (no el envío), después de combos y 3x2.
+ * `excluir`: ids de productos donde NO vale (comprados así o armados con piezas sueltas en el carrito).
+ * Kit, combos de piezas y gorra/piluso quedan afuera porque con 20% se pierde plata (cuenta del 14 dic 2026).
+ * activo: false → el código deja de existir.
+ */
+export const codigosDescuento: { codigo: string; pct: number; activo: boolean; excluir: string[]; aviso: string }[] = [
+  {
+    codigo: "SANZO20",
+    pct: 0.2,
+    activo: true,
+    excluir: ["kit-completo", "combo-aventura", "combo-paseo", "combo-estilo", "combo-sol", "gorra", "piluso"],
+    aviso: "No vale para el Kit Completo, los combos Aventura, Paseo, Estilo y Sol, ni gorra y piluso.",
+  },
+];
+
 export const ofertaChapita = {
   /** false → el cartel no aparece. */
   activa: true,
