@@ -4,8 +4,34 @@ import { IconPhone } from './ui/Icons.jsx'
 import ParchePedido from './ParchePedido.jsx'
 import { SubirGrabado } from './GrabadoListo.jsx'
 import { conLetraLightburn, letraLightburn } from '../lib/letrasLaser.js'
+import { COMBOS } from '../data/combos.js'
 
 const FORMAS = ['Circular', 'Huesito', 'Corazón', 'Placa']
+
+// Cómo se llama cada pieza que acompaña a la chapita en un combo ("+ Collar talle M").
+const NOMBRE_PIEZA = { collar: 'Collar', arnes: 'Arnés', correa: 'Correa', mono: 'Moño', bandana: 'Bandana', portabolsa: 'Porta bolsitas', gorra: 'Gorra', piluso: 'Piluso' }
+
+/** Solo la pieza del combo que lleva talle (arnés o collar), con su talle: "Combo Paseo" + "Talle M" → ['Collar talle M'].
+ * No se lista todo lo que trae el combo, solo los talles (Santino, 2026-12-14). */
+function piezasCombo(nombre, talle) {
+  if (!talle) return []
+  const n = String(nombre || '').toLowerCase()
+  const combo = COMBOS.find((c) => n.startsWith(c.nombre.toLowerCase().replace(/ \(.*\)$/, '')))
+  if (!combo) return []
+  const id = combo.incluye.find((x) => x === 'arnes') || combo.incluye.find((x) => x === 'collar')
+  return id ? [`${NOMBRE_PIEZA[id]} ${talle.replace(/^Talle/, 'talle')}`] : []
+}
+
+/** "+ Collar talle M", una pieza por renglón. */
+function MasPiezas({ piezas, mas = true }) {
+  return (
+    <div className="item-combo-mas">
+      {piezas.map((t, i) => (
+        <span key={i}>{mas ? '+ ' : ''}{t}</span>
+      ))}
+    </div>
+  )
+}
 
 // Muestras de color de la web (sanzo-web/data/products.ts) y de los parches.
 const COLORES = {
@@ -203,16 +229,29 @@ export default function ItemPedido({
     const delante = imgs.filter((m) => !/atr[aá]s/i.test(m.pieza || ''))
     const imgChapita = c.foto ? (delante.find((m) => /chapita/i.test(m.pieza || '')) || delante[0])?.url || '' : ''
     const letra = c.etiquetas.find((t) => /^Letra /.test(t))
-    const etiquetas = c.etiquetas.filter((t) => t !== letra && !((imgChapita && /^(📷|🖼️) Nos manda/.test(t)) || (imgAtras && /^(📷|🖼️) Atrás:/.test(t))))
+    // En combos (Santino, 2026-12-14): arriba el combo, abajo la letra en su tipografía, la chapita y al final
+    // "+ Collar talle M" con lo demás que trae el combo. El talle va con esa pieza, no suelto.
+    const talleCombo = esSolo ? null : c.etiquetas.find((t) => /^Talle /.test(t))
+    const otras = esSolo ? [] : piezasCombo(nombre, talleCombo)
+    const talle = otras.length ? talleCombo : null
+    const etiquetas = c.etiquetas.filter((t) => t !== letra && t !== talle && !((imgChapita && /^(📷|🖼️) Nos manda/.test(t)) || (imgAtras && /^(📷|🖼️) Atrás:/.test(t))))
+    const fuente = LETRAS[c.letra] || LETRAS.Moderna
     return (
       <div className="item-pedido item-chapita">
         <div style={{ minWidth: 0 }}>
-          <div className="item-titulo">
-            {veces}
-            {/* La forma ya se ve en el dibujo: acá va la letra, que es lo que hay que elegir en el láser (Santino, 2026-12-13). */}
-            {!esSolo && <span className="item-tipo">{nombre}</span>}
-            {letra && <span className="item-letra">{letra}</span>}
-          </div>
+          {(veces || !esSolo) && (
+            <div className="item-titulo">
+              {veces}
+              {!esSolo && <span className="item-combo">{nombre}</span>}
+            </div>
+          )}
+          {/* La forma ya se ve en el dibujo: acá va la letra, que es lo que hay que elegir en el láser (Santino, 2026-12-13),
+              escrita en esa misma letra para reconocerla de un vistazo. */}
+          {letra && (
+            <div className="item-letra" style={{ fontFamily: fuente.familia, fontWeight: fuente.peso }}>
+              {letra}
+            </div>
+          )}
           {/* Cada cara: la chapita dibujada y al lado qué va grabado, tal cual lo escribió el cliente
               (mayúsculas y minúsculas sin tocar). Santino, 2026-12-13. */}
           <div className="chapita-caras">
@@ -225,6 +264,7 @@ export default function ItemPedido({
               </Cara>
             )}
           </div>
+          {otras.length > 0 && <MasPiezas piezas={otras} />}
           {(etiquetas.length > 0 || personalizacion) && (
             <div className="item-etiquetas">
               {etiquetas.map((t) => (
@@ -254,16 +294,21 @@ export default function ItemPedido({
     )
   }
 
+  // Combos sin chapita con un solo talle (Estilo, Aventura, Paseo): solo "Collar talle M" / "Arnés talle L".
+  const talleSuelto = partes.find((x) => /^(Talle )?(XS|S|M|L|XL|XXL)$/.test(x))
+  const piezas = talleSuelto ? piezasCombo(nombre, talleSuelto.startsWith('Talle') ? talleSuelto : `Talle ${talleSuelto}`) : []
+  const resto = piezas.length ? partes.filter((x) => x !== talleSuelto) : partes
   return (
     <div className="item-pedido">
       <div style={{ minWidth: 0, flex: 1 }}>
         <div className="item-titulo">
           {veces}
-          <span className="strong">{nombre}</span>
+          <span className={piezas.length ? 'item-combo' : 'strong'}>{nombre}</span>
         </div>
-        {partes.length > 0 && (
+        {piezas.length > 0 && <MasPiezas piezas={piezas} mas={false} />}
+        {resto.length > 0 && (
           <div className="item-etiquetas">
-            {partes.map((t) => (
+            {resto.map((t) => (
               <Etiqueta key={t} texto={conLetraLightburn(t)} />
             ))}
           </div>

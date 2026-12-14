@@ -7658,7 +7658,10 @@ h2 { letter-spacing: -0.015em; }
 
 /* Chapita de dos lados: qué va adelante y qué va atrás, bien separado (Santino, 2026-12-13). */
 .venta-que .chapita-caras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 8px; margin-top: 8px; }
-.item-letra { font-size: 17px; font-weight: 700; color: var(--ink); }
+.item-letra { font-size: 19px; line-height: 1.3; color: var(--ink); margin-top: 2px; }
+/* Combos: el nombre arriba bien visible y abajo lo que trae además ("+ Collar talle M"). Santino, 2026-12-14. */
+.item-combo { font-size: 16px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--caramel-dark); }
+.item-combo-mas { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; font-size: 17px; font-weight: 600; color: var(--ink); }
 .item-cara { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, transparent); border-left: 4px solid var(--cara); --cara: #d9a066; }
 .item-cara.atras { --cara: #7fa8d6; }
 .item-cara-vista { flex: 0 0 140px; display: flex; justify-content: center; }
