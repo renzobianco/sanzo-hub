@@ -7775,3 +7775,68 @@ h2 { letter-spacing: -0.015em; }
   .respuesta-pregunta { min-height: 44px; }
   .respuestas-filtros .respuestas-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 }
+
+/* Agente de WhatsApp (pages/WhatsApp.jsx) */
+.wa-estado { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.wa-estado-item { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--white); }
+.wa-estado-titulo { font-weight: 600; font-size: 14px; }
+.wa-punto { flex: none; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--mustard); }
+.wa-estado-item.ok .wa-punto { background: var(--green); }
+.wa-sim { padding: 18px; margin-bottom: 22px; }
+.wa-sim-cabeza { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 10px; }
+.wa-sim-cabeza h2 { margin: 0 0 2px; font-family: var(--serif); font-size: 20px; }
+.wa-sim-opciones { display: flex; gap: 8px; align-items: center; }
+.wa-sim-opciones .select { min-width: 240px; }
+.wa-cliente-dato { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.wa-cliente-dato svg { width: 15px; height: 15px; }
+.wa-chat { display: flex; flex-direction: column; gap: 8px; min-height: 220px; max-height: 460px; overflow-y: auto; padding: 14px; border-radius: var(--r-md); background: #efe7dc; }
+.wa-chat-corto { min-height: 0; max-height: 320px; }
+.wa-vacio { margin: auto; text-align: center; max-width: 420px; }
+.wa-burbuja { max-width: min(75%, 560px); padding: 8px 11px 5px; border-radius: 12px; box-shadow: var(--shadow-sm); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.4; }
+.wa-burbuja.cliente { align-self: flex-start; background: var(--white); border-top-left-radius: 4px; }
+.wa-burbuja.nuestra { align-self: flex-end; background: #dcf3d0; border-top-right-radius: 4px; }
+.wa-burbuja.celu { background: #e3ecf7; }
+.wa-escribiendo { color: var(--muted); font-style: italic; }
+.wa-meta { margin-top: 3px; font-size: 11px; color: var(--muted); text-align: right; }
+.wa-sticker { margin-top: 6px; padding: 4px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.7); font-size: 12.5px; }
+.wa-humano { margin-top: 6px; padding: 4px 8px; border-radius: 8px; background: var(--terra-soft); color: var(--terra); font-size: 12.5px; font-weight: 600; }
+.wa-escribir { display: flex; gap: 8px; margin-top: 10px; }
+.wa-escribir .input { flex: 1; }
+.wa-titulo { margin: 0 0 10px; font-family: var(--serif); font-size: 20px; }
+.wa-bandeja { display: grid; gap: 14px; }
+.wa-conv { padding: 16px; }
+.wa-conv.pendiente:not(.humano) { border-color: var(--green); }
+.wa-conv-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.wa-es-cliente { display: inline-flex; gap: 4px; align-items: center; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--green-soft); color: var(--green); font-size: 12px; font-weight: 600; }
+.wa-es-cliente svg { width: 13px; height: 13px; }
+.wa-humano-banda { margin-bottom: 10px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--terra-soft); color: var(--terra); font-size: 13.5px; font-weight: 600; }
+.wa-borrador { display: grid; gap: 8px; margin-top: 12px; }
+.wa-borrador-botones { display: flex; gap: 8px; }
+.wa-foto { display: block; max-width: 240px; max-height: 240px; margin-bottom: 4px; border-radius: 8px; object-fit: cover; }
+.wa-foto-sin { margin-bottom: 4px; font-size: 13px; color: var(--muted); }
+.wa-sticker-img { display: block; width: 120px; height: 120px; margin-top: 6px; }
+.wa-foto-lista { display: flex; align-items: flex-start; gap: 6px; margin-top: 10px; }
+.wa-foto-lista img { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; }
+.wa-stickers { display: grid; gap: 14px; padding: 18px; margin-bottom: 22px; }
+.wa-situaciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.wa-situacion { padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.wa-situacion-cabeza { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.wa-situacion-stickers { display: flex; flex-wrap: wrap; gap: 6px; }
+.wa-sticker-mini { position: relative; width: 64px; height: 64px; }
+.wa-sticker-mini img { width: 100%; height: 100%; object-fit: contain; }
+.wa-sticker-mini button { position: absolute; top: -6px; right: -6px; display: none; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: var(--terra); color: #fff; cursor: pointer; }
+.wa-sticker-mini button svg { width: 12px; height: 12px; }
+.wa-sticker-mini:hover button { display: grid; }
+.wa-sticker-sumar { width: 64px; height: 64px; border: 1.5px dashed var(--beige); border-radius: var(--r-sm); background: none; color: var(--muted); font-size: 24px; cursor: pointer; }
+.wa-nueva-situacion { display: grid; grid-template-columns: 1fr 2fr auto auto; gap: 8px; }
+.wa-guardar-sticker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding: 10px; border-radius: var(--r-sm); background: var(--beige-soft); }
+.wa-falta { padding: 18px; margin-bottom: 18px; }
+.wa-falta-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.wa-falta-cabeza h2 { margin: 0; font-family: var(--serif); font-size: 20px; }
+.wa-pasos { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.wa-pasos li { display: flex; gap: 10px; align-items: flex-start; }
+.wa-paso-marca { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border: 1.5px solid var(--beige); border-radius: 50%; color: #fff; }
+.wa-pasos li.ok .wa-paso-marca { border-color: var(--green); background: var(--green); }
+.wa-paso-marca svg { width: 14px; height: 14px; }
+.wa-paso-titulo { font-weight: 600; font-size: 14.5px; }
+.wa-pasos li.ok .wa-paso-titulo { color: var(--muted); text-decoration: line-through; }
