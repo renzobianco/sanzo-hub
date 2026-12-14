@@ -7817,3 +7817,16 @@ h2 { letter-spacing: -0.015em; }
 .wa-sticker-img { display: block; width: 120px; height: 120px; margin-top: 6px; }
 .wa-foto-lista { display: flex; align-items: flex-start; gap: 6px; margin-top: 10px; }
 .wa-foto-lista img { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; }
+.wa-stickers { display: grid; gap: 14px; padding: 18px; margin-bottom: 22px; }
+.wa-situaciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.wa-situacion { padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.wa-situacion-cabeza { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.wa-situacion-stickers { display: flex; flex-wrap: wrap; gap: 6px; }
+.wa-sticker-mini { position: relative; width: 64px; height: 64px; }
+.wa-sticker-mini img { width: 100%; height: 100%; object-fit: contain; }
+.wa-sticker-mini button { position: absolute; top: -6px; right: -6px; display: none; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: var(--terra); color: #fff; cursor: pointer; }
+.wa-sticker-mini button svg { width: 12px; height: 12px; }
+.wa-sticker-mini:hover button { display: grid; }
+.wa-sticker-sumar { width: 64px; height: 64px; border: 1.5px dashed var(--beige); border-radius: var(--r-sm); background: none; color: var(--muted); font-size: 24px; cursor: pointer; }
+.wa-nueva-situacion { display: grid; grid-template-columns: 1fr 2fr auto auto; gap: 8px; }
+.wa-guardar-sticker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding: 10px; border-radius: var(--r-sm); background: var(--beige-soft); }

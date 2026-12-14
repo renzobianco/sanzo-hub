@@ -3,7 +3,8 @@ import { useApp } from '../context/AppContext.jsx'
 import { PageHeader, EmptyState } from '../components/ui/Primitives.jsx'
 import { IconSend, IconRefresh, IconCheck, IconUsers, IconSparkle, IconCamera, IconX } from '../components/ui/Icons.jsx'
 import { armarCompras } from './Ventas.jsx'
-import { clienteDe, responderConReglas, promptAgente, contextoChat, STICKERS, ultimos8 } from '../lib/agenteWa.js'
+import { clienteDe, responderConReglas, promptAgente, contextoChat, ultimos8 } from '../lib/agenteWa.js'
+import { situacionesStickers, stickerDe, aFormatoSticker, subirSticker, claveSituacion } from '../lib/stickersWa.js'
 
 /**
  * Agente de WhatsApp (Santino, 2026-12-14). Arriba, un simulador para ver cómo contesta; abajo, los chats reales con el
@@ -42,7 +43,13 @@ function achicarFoto(file, lado = 1280) {
   })
 }
 
-async function responder(mensajes, { ia, cliente, productos, pedidos, compras }) {
+async function responder(mensajes, base) {
+  const r = await pensar(mensajes, base)
+  const st = r.sticker ? stickerDe(base.situaciones, r.sticker) : null
+  return { ...r, sticker: st ? r.sticker : '', stickerUrl: st?.url || '' }
+}
+
+async function pensar(mensajes, { ia, cliente, productos, pedidos, compras, situaciones }) {
   const ult = [...mensajes].reverse().find((m) => m.de === 'cliente')
   const ultimo = ult?.texto && !/^\[Foto\]$/.test(ult.texto) ? ult.texto : ''
   const foto = !!(ult?.imagen || ult?.mediaId || ult?.tipo === 'image')
@@ -51,7 +58,7 @@ async function responder(mensajes, { ia, cliente, productos, pedidos, compras })
       const r = await fetch('/api/whatsapp', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ accion: 'borrador', sistema: promptAgente(), contexto: contextoChat({ cliente, productos }), mensajes }),
+        body: JSON.stringify({ accion: 'borrador', sistema: promptAgente(situaciones), contexto: contextoChat({ cliente, productos }), mensajes }),
       })
       const d = await r.json()
       if (r.ok) return { ...d, fuente: 'ia' }
@@ -72,7 +79,8 @@ export default function WhatsApp() {
 
   const compras = useMemo(() => armarCompras(state.sales, state.webOrders || [], () => ''), [state.sales, state.webOrders])
   const datos = useMemo(() => ({ clients: state.clients || [], compras }), [state.clients, compras])
-  const base = useMemo(() => ({ ia, productos: state.products || [], pedidos: state.webOrders || [], compras }), [ia, state.products, state.webOrders, compras])
+  const situaciones = useMemo(() => situacionesStickers(state.notes || []), [state.notes])
+  const base = useMemo(() => ({ ia, productos: state.products || [], pedidos: state.webOrders || [], compras, situaciones }), [ia, state.products, state.webOrders, compras, situaciones])
 
   return (
     <div className="wa-agente">
@@ -88,6 +96,9 @@ export default function WhatsApp() {
 
       <h2 className="wa-titulo">Chats</h2>
       <Bandeja datos={datos} base={base} conectado={!!estado?.whatsapp} updateItem={updateItem} notify={notify} notes={state.notes || []} />
+
+      <h2 className="wa-titulo">Stickers</h2>
+      <Stickers situaciones={situaciones} />
     </div>
   )
 }
@@ -104,13 +115,23 @@ function Estado({ ok, titulo, si, no }) {
   )
 }
 
-function Burbuja({ m }) {
+function Burbuja({ m, onGuardarSticker }) {
   const nuestro = m.de !== 'cliente'
   return (
     <div className={`wa-burbuja ${nuestro ? 'nuestra' : 'cliente'} ${m.de === 'celu' ? 'celu' : ''}`}>
       {m.imagen ? <img className="wa-foto" src={m.imagen} alt="Foto que mandó" /> : m.mediaId ? <div className="wa-foto-sin">📷 Foto</div> : null}
-      {m.texto && !((m.imagen || m.mediaId || m.tipo === 'image') && /^\[Foto\]$/.test(m.texto)) ? <div className="wa-texto">{m.texto}</div> : null}
-      {m.sticker && (STICKERS[m.sticker]?.archivo ? <img className="wa-sticker-img" src={STICKERS[m.sticker].archivo} alt={STICKERS[m.sticker].nombre} /> : <div className="wa-sticker">🖼️ Sticker: {STICKERS[m.sticker]?.nombre || m.sticker}</div>)}
+      {m.texto && !/^\[(Foto|Sticker)\]$/.test(m.texto) ? <div className="wa-texto">{m.texto}</div> : null}
+      {m.stickerUrl ? <img className="wa-sticker-img" src={m.stickerUrl} alt="Sticker" /> : null}
+      {m.tipo === 'sticker' && m.mediaId && !m.stickerUrl && (
+        <div className="wa-sticker">
+          Sticker{' '}
+          {onGuardarSticker && (
+            <button type="button" className="venta-rotulo-link" onClick={() => onGuardarSticker(m)}>
+              Guardarlo para el agente
+            </button>
+          )}
+        </div>
+      )}
       {m.humano && <div className="wa-humano">👤 Pasa a una persona{m.motivo ? `: ${m.motivo}` : ''}</div>}
       <div className="wa-meta">
         {m.de === 'celu' ? 'Desde el celu · ' : ''}
@@ -239,7 +260,7 @@ function Bandeja({ datos, base, conectado, updateItem, notify, notes }) {
       armando.current.add(c.id)
       const cliente = clienteDe(c.telefono, datos)
       responder(c.mensajes || [], { ...base, cliente })
-        .then((r) => updateItem('notes', c.id, { borrador: { texto: r.texto, sticker: r.sticker || '', fuente: r.fuente }, ...(r.humano ? { humano: true, motivo: r.motivo } : {}) }))
+        .then((r) => updateItem('notes', c.id, { borrador: { texto: r.texto, sticker: r.sticker || '', stickerUrl: r.stickerUrl || '', fuente: r.fuente }, ...(r.humano ? { humano: true, motivo: r.motivo } : {}) }))
         .finally(() => armando.current.delete(c.id))
     }
   }, [chats, datos, base, updateItem])
@@ -250,22 +271,23 @@ function Bandeja({ datos, base, conectado, updateItem, notify, notes }) {
   return (
     <div className="wa-bandeja">
       {chats.map((c) => (
-        <Chat key={`${c.id}-${c.borrador?.texto || ''}`} c={c} datos={datos} conectado={conectado} updateItem={updateItem} notify={notify} />
+        <Chat key={`${c.id}-${c.borrador?.texto || ''}`} c={c} situaciones={base.situaciones} datos={datos} conectado={conectado} updateItem={updateItem} notify={notify} />
       ))}
     </div>
   )
 }
 
-function Chat({ c, datos, conectado, updateItem, notify }) {
+function Chat({ c, situaciones, datos, conectado, updateItem, notify }) {
   const cliente = useMemo(() => clienteDe(c.telefono, datos), [c.telefono, datos])
   const [texto, setTexto] = useState(c.borrador?.texto || '')
   const [mandando, setMandando] = useState(false)
+  const [guardando, setGuardando] = useState(null) // sticker que llegó por WhatsApp y lo queremos guardar
   const ultimos = (c.mensajes || []).slice(-6)
 
   const mandar = async () => {
     setMandando(true)
     try {
-      const r = await fetch('/api/whatsapp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'enviar', telefono: c.telefono, texto, sticker: STICKERS[c.borrador?.sticker]?.archivo ? c.borrador.sticker : '' }) })
+      const r = await fetch('/api/whatsapp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'enviar', telefono: c.telefono, texto, sticker: c.borrador?.sticker || '', stickerUrl: c.borrador?.stickerUrl || '' }) })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(d.error || `Error ${r.status}`)
       notify('Mandado')
@@ -296,15 +318,17 @@ function Chat({ c, datos, conectado, updateItem, notify }) {
       {c.humano && <div className="wa-humano-banda">👤 Lo atiende una persona{c.motivo ? `: ${c.motivo}` : ''}. El agente no contesta en este chat.</div>}
       <div className="wa-chat wa-chat-corto">
         {ultimos.map((m) => (
-          <Burbuja key={m.id || m.fecha} m={m} />
+          <Burbuja key={m.id || m.fecha} m={m} onGuardarSticker={conectado ? setGuardando : null} />
         ))}
       </div>
+      {guardando && <GuardarSticker mediaId={guardando.mediaId} situaciones={situaciones} onClose={() => setGuardando(null)} />}
       {c.pendiente && c.borrador && (
         <div className="wa-borrador">
           <div className="muted small">
             Borrador del agente{c.borrador.fuente === 'ia' ? ' (IA)' : ' (respuestas del hub)'}
-            {c.borrador.sticker ? ` · iría con el sticker «${STICKERS[c.borrador.sticker]?.nombre || c.borrador.sticker}»` : ''}
+            {c.borrador.stickerUrl ? ' · va con este sticker:' : ''}
           </div>
+          {c.borrador.stickerUrl && <img className="wa-sticker-img" src={c.borrador.stickerUrl} alt="Sticker" />}
           <textarea className="textarea" rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} />
           <div className="wa-borrador-botones">
             <button type="button" className="btn btn-primary" onClick={mandar} disabled={!conectado || mandando || !texto.trim()}>
@@ -317,5 +341,150 @@ function Chat({ c, datos, conectado, updateItem, notify }) {
         </div>
       )}
     </section>
+  )
+}
+
+// ---------- Stickers ----------
+function Stickers({ situaciones }) {
+  const { addItem, removeItem, notify } = useApp()
+  const [nueva, setNueva] = useState(null)
+  const [subiendo, setSubiendo] = useState('')
+  const elegir = useRef(null)
+  const para = useRef('')
+
+  const subir = async (files) => {
+    const clave = para.current
+    setSubiendo(clave)
+    try {
+      for (const f of files) {
+        const url = await subirSticker(await aFormatoSticker(f))
+        addItem('notes', { tipo: 'wa-sticker', situacion: clave, url })
+      }
+      notify('Sticker guardado')
+    } catch (e) {
+      notify(e.message || 'No se pudo guardar', 'error')
+    }
+    setSubiendo('')
+  }
+  const crear = () => {
+    const clave = claveSituacion(nueva.nombre)
+    if (!clave || !nueva.cuando.trim()) return
+    if (situaciones.some((x) => x.clave === clave)) return notify('Esa situación ya existe', 'error')
+    addItem('notes', { tipo: 'wa-situacion', clave, nombre: nueva.nombre.trim(), cuando: nueva.cuando.trim() })
+    setNueva(null)
+  }
+
+  return (
+    <section className="card wa-stickers">
+      <div className="muted small">Los stickers que ya mandan desde el celu. El agente elige uno de la situación que corresponde; si hay varios, va cambiando. Las situaciones sin stickers no se usan.</div>
+      <input
+        ref={elegir}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          const fs = [...(e.target.files || [])]
+          e.target.value = ''
+          if (fs.length) subir(fs)
+        }}
+      />
+      <div className="wa-situaciones">
+        {situaciones.map((s) => (
+          <div key={s.clave} className="wa-situacion">
+            <div className="wa-situacion-cabeza">
+              <div>
+                <strong>{s.nombre}</strong>
+                <div className="muted small">{s.cuando}</div>
+              </div>
+              {!s.base && !s.stickers.length && (
+                <button type="button" className="btn btn-icon" onClick={() => removeItem('notes', s.id)} aria-label="Sacar la situación" title="Sacar la situación">
+                  <IconX />
+                </button>
+              )}
+            </div>
+            <div className="wa-situacion-stickers">
+              {s.stickers.map((x) => (
+                <div key={x.id} className="wa-sticker-mini">
+                  <img src={x.url} alt="Sticker" />
+                  <button type="button" onClick={() => removeItem('notes', x.id)} aria-label="Sacar el sticker" title="Sacar">
+                    <IconX />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                className="wa-sticker-sumar"
+                disabled={subiendo === s.clave}
+                onClick={() => {
+                  para.current = s.clave
+                  elegir.current?.click()
+                }}
+              >
+                {subiendo === s.clave ? '…' : '+'}
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {nueva ? (
+        <div className="wa-nueva-situacion">
+          <input className="input" placeholder="Nombre (ej: Feliz cumple)" value={nueva.nombre} onChange={(e) => setNueva({ ...nueva, nombre: e.target.value })} />
+          <input className="input" placeholder="Cuándo se manda (ej: el cliente cuenta que su perro cumple años)" value={nueva.cuando} onChange={(e) => setNueva({ ...nueva, cuando: e.target.value })} />
+          <button type="button" className="btn btn-primary" onClick={crear}>
+            <IconCheck /> Agregar
+          </button>
+          <button type="button" className="btn" onClick={() => setNueva(null)}>
+            Cancelar
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="btn" onClick={() => setNueva({ nombre: '', cuando: '' })}>
+          + Nueva situación
+        </button>
+      )}
+    </section>
+  )
+}
+
+/** Guarda en una situación un sticker que llegó por WhatsApp (de un cliente o mandado desde el celu). */
+function GuardarSticker({ mediaId, situaciones, onClose }) {
+  const { addItem, notify } = useApp()
+  const [img, setImg] = useState('')
+  const [clave, setClave] = useState('')
+  useEffect(() => {
+    fetch('/api/whatsapp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'media', mediaId }) })
+      .then((r) => r.json())
+      .then((d) => (d.dataUrl ? setImg(d.dataUrl) : notify(d.error || 'No se pudo bajar el sticker', 'error')))
+      .catch(() => notify('No se pudo bajar el sticker', 'error'))
+  }, [mediaId, notify])
+  const guardar = async () => {
+    try {
+      const url = await subirSticker(await aFormatoSticker(img))
+      addItem('notes', { tipo: 'wa-sticker', situacion: clave, url })
+      notify('Sticker guardado')
+      onClose()
+    } catch (e) {
+      notify(e.message || 'No se pudo guardar', 'error')
+    }
+  }
+  return (
+    <div className="wa-guardar-sticker">
+      {img ? <img className="wa-sticker-img" src={img} alt="Sticker" /> : <span className="muted small">Bajando…</span>}
+      <select className="select" value={clave} onChange={(e) => setClave(e.target.value)} aria-label="Situación">
+        <option value="">¿Para qué situación?</option>
+        {situaciones.map((s) => (
+          <option key={s.clave} value={s.clave}>
+            {s.nombre}
+          </option>
+        ))}
+      </select>
+      <button type="button" className="btn btn-primary" disabled={!img || !clave} onClick={guardar}>
+        <IconCheck /> Guardar
+      </button>
+      <button type="button" className="btn" onClick={onClose}>
+        Cancelar
+      </button>
+    </div>
   )
 }

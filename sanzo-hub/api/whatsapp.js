@@ -92,7 +92,8 @@ async function recibirDeMeta(body) {
       if (change.field === 'smb_message_echoes')
         for (const m of v.message_echoes || []) {
           const fecha = new Date(Number(m.timestamp) * 1000 || Date.now()).toISOString()
-          await sumarMensaje(m.to, '', { id: m.id, de: 'celu', texto: textoDe(m), tipo: m.type, fecha }, { humano: true, motivo: 'Lo contestaron desde el celu', pendiente: false, borrador: null })
+          const media = m.image || m.sticker || null
+          await sumarMensaje(m.to, '', { id: m.id, de: 'celu', texto: textoDe(m), tipo: m.type, fecha, ...(media?.id ? { mediaId: media.id, mime: media.mime_type || '' } : {}) }, { humano: true, motivo: 'Lo contestaron desde el celu', pendiente: false, borrador: null })
         }
     }
 }
@@ -176,7 +177,10 @@ async function mandarGraph(cuerpo) {
   return data
 }
 
-async function enviar({ telefono, texto, sticker }, host) {
+// Solo stickers subidos al bucket del hub (carpeta stickers/): así no se puede mandar cualquier link.
+const esStickerNuestro = (u) => String(u || '').startsWith(`${sbBase()}/storage/v1/object/public/sanzo-content-media/stickers/`) && /\.webp$/.test(u)
+
+async function enviar({ telefono, texto, stickerUrl, sticker }) {
   const chat = await leerChat(telefono)
   if (!chat) throw Object.assign(new Error('No hay un chat con ese número'), { status: 404 })
   if (!chat.ultimoCliente || Date.now() - new Date(chat.ultimoCliente).getTime() > VENTANA_MS)
@@ -185,10 +189,10 @@ async function enviar({ telefono, texto, sticker }, host) {
   if (!cuerpo) throw Object.assign(new Error('Falta el texto'), { status: 400 })
   const data = await mandarGraph({ to: chat.telefono, type: 'text', text: { body: cuerpo, preview_url: true } })
   await sumarMensaje(chat.telefono, '', { id: data.messages?.[0]?.id || `out-${Date.now()}`, de: 'agente', texto: cuerpo, tipo: 'text', fecha: new Date().toISOString() }, { pendiente: false, borrador: null })
-  // El sticker va después del texto, desde public/stickers/ del hub (webp 512x512, lo pide WhatsApp).
-  if (/^[a-zA-Z]{2,20}$/.test(String(sticker || '')) && host) {
-    const s = await mandarGraph({ to: chat.telefono, type: 'sticker', sticker: { link: `https://${host}/stickers/${sticker}.webp` } }).catch(() => null)
-    if (s) await sumarMensaje(chat.telefono, '', { id: s.messages?.[0]?.id || `st-${Date.now()}`, de: 'agente', texto: '', sticker, tipo: 'sticker', fecha: new Date().toISOString() })
+  // El sticker va después del texto (webp 512x512 del bucket del hub, como pide WhatsApp).
+  if (esStickerNuestro(stickerUrl)) {
+    const s = await mandarGraph({ to: chat.telefono, type: 'sticker', sticker: { link: stickerUrl } }).catch(() => null)
+    if (s) await sumarMensaje(chat.telefono, '', { id: s.messages?.[0]?.id || `st-${Date.now()}`, de: 'agente', texto: '', sticker: String(sticker || ''), stickerUrl, tipo: 'sticker', fecha: new Date().toISOString() })
   }
   return { ok: true }
 }
@@ -236,7 +240,14 @@ export default async function handler(req, res) {
     }
     if (body.accion === 'enviar') {
       if (!env('WHATSAPP_TOKEN') || !env('WHATSAPP_PHONE_ID')) return res.status(409).json({ error: 'Falta conectar el número de WhatsApp' })
-      return res.status(200).json(await enviar(body, String(req.headers['x-forwarded-host'] || req.headers.host || '')))
+      return res.status(200).json(await enviar(body))
+    }
+    // Una foto o sticker que llegó por WhatsApp (para verla en el hub o guardar el sticker).
+    if (body.accion === 'media') {
+      if (!env('WHATSAPP_TOKEN')) return res.status(409).json({ error: 'Falta conectar el número de WhatsApp' })
+      const f = await bajarFoto(String(body.mediaId || ''))
+      if (!f) return res.status(404).json({ error: 'No se pudo bajar' })
+      return res.status(200).json({ dataUrl: `data:${f.media_type};base64,${f.data}` })
     }
     return res.status(400).json({ error: 'Acción desconocida' })
   } catch (e) {

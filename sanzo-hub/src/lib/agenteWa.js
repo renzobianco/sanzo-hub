@@ -39,8 +39,7 @@ export const AVISO_HUMANO = 'Ya le paso tu mensaje a alguien del equipo y te res
 
 // ---------- Stickers ----------
 // Un sticker por situación, como mandaría una persona (Santino, 2026-12-14: "que mande stickers para cada situación").
-// `archivo`: el .webp de 512x512 en public/stickers/ (lo que se manda por WhatsApp). Mientras no esté, se muestra
-// cuál iría y no se manda nada.
+// Estas son las situaciones de base; los stickers (y situaciones nuevas) los cargan ellos en el hub: lib/stickersWa.js.
 export const STICKERS = {
   hola: { nombre: 'Perrito saludando con la pata', cuando: 'primer mensaje de alguien que ya nos compró, o saludo muy amistoso' },
   gracias: { nombre: 'Perrito con corazón', cuando: 'el cliente agradece o cierra la charla contento' },
@@ -138,16 +137,23 @@ const ENVIOS_TXT = () => {
   return [...grupos].map(([precio, zonas]) => `- ${zonas.join(', ')}: ${precio}`).join('\n')
 }
 
-/** Instrucciones para Claude. Lo que cambia por chat (cliente, stock) va en `contextoChat`, aparte, para que el resto se reuse. */
-export function promptAgente() {
+/**
+ * Instrucciones para Claude. Lo que cambia por chat (cliente, stock) va en `contextoChat`, aparte, para que el resto se reuse.
+ * `situaciones`: las de lib/stickersWa.js; solo se ofrecen las que tienen algún sticker cargado.
+ */
+export function promptAgente(situaciones = []) {
+  const conSticker = situaciones.filter((x) => x.stickers?.length)
+  const stickersTxt = conSticker.length
+    ? `Stickers: como una persona, mandás un sticker cuando la situación lo pide. Poné la clave en "sticker" (o "" si no va ninguno):
+${conSticker.map((x) => `- ${x.clave}: ${x.cuando}`).join('\n')}
+No mandes sticker en consultas de precios, envíos o talles, ni dos mensajes seguidos con sticker.`
+    : 'Stickers: todavía no hay. Dejá "sticker" vacío.'
   const ejemplos = RESPUESTAS.filter((x) => !SIN_MOLDES.has(x.clave)).map(sinMoldes).map((x) => `[${x.titulo}]\n${x.texto}`).join('\n\n')
   return `Sos quien atiende el WhatsApp de Sanzo, una marca argentina de accesorios para perros (y chapitas que también sirven para gatos). Escribís como una persona del equipo: en castellano rioplatense, con "vos", cálido, corto y claro. Mensajes de chat, no mails: una a tres oraciones, sin listas largas, sin títulos ni negritas.
 
 Emojis: usalos como lo hace el equipo, uno o dos por mensaje según la situación: 🥰 (saludar, contar algo lindo), 🤎 (cerrar, agradecer, disculparse), 🐾 (pedido que sale), 🫶🏻 (confirmar que lo esperamos). Nunca más de dos.
 
-Stickers: como una persona, mandás un sticker cuando la situación lo pide. Poné la clave en "sticker" (o "" si no va ninguno):
-${Object.entries(STICKERS).map(([k, v]) => `- ${k}: ${v.cuando}`).join('\n')}
-No mandes sticker en consultas de precios, envíos o talles, ni dos mensajes seguidos con sticker.
+${stickersTxt}
 
 Qué hacés: respondés dudas de productos, precios, talles, envíos, retiro, pagos y el estado de los pedidos, y llevás a la persona a comprar en la web (${WEB}). Preguntás lo que falta (de dónde es, qué perro tiene) en vez de largar toda la lista.
 
