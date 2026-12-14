@@ -188,6 +188,7 @@ function descuentoKits(lineas: LineaResuelta[]): DescuentoAplicado | null {
  * Ahorro en chapitas, por línea (key → monto) y en total:
  * - 3x2 (Combo Manada): cada 3 chapitas del carrito (cualquier forma y grabado), una va de regalo → 3 chapitas = $16.000.
  * - Las que no completan un trío, sumadas a otra compra, salen `ofertaChapita.precio` (hoy igual al de lista, $8.000).
+ * - Con al menos un trío y UNA sola suelta que paga, esa sale a mitad de precio (`ofertaChapita.extraManada`).
  * No se pisan: una chapita del trío no baja además a $6.000 (Santino, 2026-10-30: "tendría que aparecer 16").
  * Las chapitas van a precio de lista en la línea; el ahorro se resta aparte (y la línea lo muestra tachado).
  */
@@ -205,7 +206,12 @@ export function ahorroChapitas(lineas: LineaResuelta[]) {
   const deRegalo = Math.min(kits, unidades.length);
   const enTrios = ofertaChapita.tresPorDos.activa ? deRegalo + Math.floor((unidades.length - deRegalo) / 3) * 3 : deRegalo;
   const conOtraCompra = lineas.some((l) => !esChapita(l.productoId));
+  // Chapita extra a mitad de precio: con al menos un Combo Manada y UNA sola suelta que paga (4, 7, 10…).
+  const extra = ofertaChapita.extraManada;
+  const conExtra = extra.activa && enTrios - deRegalo >= 3 && unidades.length - enTrios === 1;
   let tresPorDos = 0;
+  let mitad = 0;
+  let mitadKey: string | undefined;
   let conCompra = 0;
   let regaloKit = 0;
   let listaManada = 0;
@@ -221,6 +227,11 @@ export function ahorroChapitas(lineas: LineaResuelta[]) {
       r.enManada++;
       listaManada += u.precio;
       if ((i - deRegalo) % 3 === 2) tresPorDos += monto = u.precio;
+    } else if (conExtra) {
+      r.sueltas++;
+      mitad += monto = Math.round(u.precio * extra.descuento);
+      r.ahorroSueltas += monto;
+      mitadKey = u.key;
     } else {
       r.sueltas++;
       if (conOtraCompra) {
@@ -233,14 +244,15 @@ export function ahorroChapitas(lineas: LineaResuelta[]) {
   // Con al menos un trío, el carrito las junta en una línea "Combo Manada" (como los otros combos) y las sueltas siguen aparte.
   // Va acá también lo que baja cada línea del kit con el descuento de 3 kits, para que la línea muestre lo que paga.
   const kitsPorLinea = ahorroKits(lineas).porLinea;
-  return { porLinea, reparto, tresPorDos, conCompra, regaloKit, deRegalo, unidades: unidades.length, enManada: enTrios - deRegalo, listaManada, agrupadas: enTrios - deRegalo > 0, kitsPorLinea };
+  return { porLinea, reparto, tresPorDos, conCompra, mitad, mitadKey, regaloKit, deRegalo, unidades: unidades.length, enManada: enTrios - deRegalo, listaManada, agrupadas: enTrios - deRegalo > 0, kitsPorLinea };
 }
 
 function descuentosChapitas(lineas: LineaResuelta[]): DescuentoAplicado[] {
-  const { tresPorDos, conCompra, regaloKit } = ahorroChapitas(lineas);
+  const { tresPorDos, conCompra, mitad, regaloKit } = ahorroChapitas(lineas);
   const out: DescuentoAplicado[] = [];
   if (regaloKit) out.push({ promoId: "chapita-regalo-kit", texto: ofertaChapita.regaloKit.texto, monto: regaloKit, piezas: [chapita.id], envioGratis: false });
   if (tresPorDos) out.push({ promoId: "chapitas-3x2", texto: ofertaChapita.tresPorDos.texto, monto: tresPorDos, piezas: [chapita.id], envioGratis: false });
+  if (mitad) out.push({ promoId: "chapita-extra-manada", texto: ofertaChapita.extraManada.texto, monto: mitad, piezas: [chapita.id], envioGratis: false, directo: true });
   if (conCompra) out.push({ promoId: "chapita-con-compra", texto: ofertaChapita.textoConCompra, monto: conCompra, piezas: [chapita.id], envioGratis: false });
   return out;
 }

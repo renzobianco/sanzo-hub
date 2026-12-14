@@ -23,7 +23,7 @@ import { textoOpcion } from "@/lib/combos";
 import { ahorroChapitas, ahorroTotal, precioDeLinea, zonaDeUbicacion } from "@/lib/carrito";
 import { trackMeta } from "@/lib/meta/cliente";
 import { datosDeContenidos, datosDeLineas } from "@/lib/meta/datos";
-import { comoNosConociste, efectivo, transferencia } from "@/data/products";
+import { comoNosConociste, efectivo, ofertaChapita, transferencia } from "@/data/products";
 import { descuentoTransferencia, totalTransferencia, transferenciaLista, type MedioPago } from "@/lib/transferencia";
 
 type Campo = keyof DatosCheckout;
@@ -792,6 +792,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                   {l.opcion ? `${textoOpcion(l.producto, l.opcion)} · ` : ""}
                   {precio.cantidad} u.
                 </p>
+                {chapitas.mitadKey === l.key && <p className="mt-1 text-[13px] text-marron">{ofertaChapita.extraManada.aviso}</p>}
                 {/* Personalizar también acá: si entraron directo al pedido, que no se lo pierdan. */}
                 {esPersonalizable(l.producto) ? (
                   <div className="mt-1.5">

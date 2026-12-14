@@ -550,3 +550,4 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - Los dos campos del grabado (adelante) son texto libre: nombre, teléfono o lo que sea, sin validar que el segundo "parezca" un número. Antes el segundo campo exigía 8 a 13 dígitos y formato de teléfono.
 - En el pedido ya no va marcado "Tel. " adelante del segundo texto (antes: "Coco · Tel. 11 2345 6789", ahora: "Coco · 11 2345 6789"). Un pedido viejo con esa marca se sigue leyendo bien (se le saca la marca al reconstruirlo).
 - Con imagen, sigue sin entrar el segundo texto (se oculta y se borra si ya estaba escrito): mismo motivo de siempre, no hay dónde ponerlo.
+- 2026-12-14: Chapita extra a mitad de precio (Santino): con al menos un Combo Manada y UNA chapita suelta (4, 7, 10…), esa sale 50% menos. 7 chapitas = 2 × $16.000 + $4.000 = $36.000. Se ve tachada en carrito y checkout, y el total va igual a Mercado Pago y al Hub (`ofertaChapita.extraManada`, lib/carrito.ts).
