@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { chapita, getProducto, ofertaChapita } from "@/data/products";
+import { idRetiroVigente } from "@/data/envios";
 import { llevaChapita, regaloKitVigente } from "@/lib/chapita";
 import {
   armarCombos,
@@ -94,7 +95,7 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
             provincia: data.ubicacion.provincia,
             cp: typeof data.ubicacion.cp === "string" ? data.ubicacion.cp : "",
             entrega: data.ubicacion.entrega === "sucursal" || data.ubicacion.entrega === "retiro" ? data.ubicacion.entrega : "domicilio",
-            puntoRetiro: typeof data.ubicacion.puntoRetiro === "string" ? data.ubicacion.puntoRetiro : undefined,
+            puntoRetiro: typeof data.ubicacion.puntoRetiro === "string" ? idRetiroVigente(data.ubicacion.puntoRetiro) : undefined,
           });
       }
     } catch {

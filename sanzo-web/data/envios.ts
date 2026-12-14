@@ -39,7 +39,16 @@ export type Entrega = TipoEntrega | "retiro";
 export interface PuntoRetiro {
   id: string;
   direccion: string;
+  /** false → no se ofrece en la web (los pedidos viejos que lo tienen se siguen leyendo bien). */
+  activo?: boolean;
 }
+
+/** Todos los puntos, también los apagados: para leer pedidos viejos. Para prender o apagar uno, cambiar `activo`. */
+const todosLosPuntos: PuntoRetiro[] = [
+  { id: "scalabrini", direccion: "Av. Scalabrini Ortiz 2083, CABA" },
+  // Apagado (Santino, 2026-12-14): ya no se retira en Moldes. Para volver a ofrecerlo, sacar `activo: false`.
+  { id: "moldes", direccion: "Moldes 1375, CABA", activo: false },
+];
 
 /** Retiro gratis en persona, en lo de Renzo o lo de Santi (Renzo, 2026-11-05). El día se coordina por WhatsApp. */
 export const retiro = {
@@ -47,18 +56,22 @@ export const retiro = {
   texto: "Retiro gratis en CABA",
   /** Bajada de la opción en el cotizador del carrito. */
   bajada: "En persona, coordinamos el día por WhatsApp",
-  puntos: [
-    { id: "scalabrini", direccion: "Av. Scalabrini Ortiz 2083, CABA" },
-    { id: "moldes", direccion: "Moldes 1375, CABA" },
-  ] as PuntoRetiro[],
+  /** Solo los que se ofrecen hoy. */
+  puntos: todosLosPuntos.filter((p) => p.activo !== false),
   horarios: "Miércoles, jueves y viernes de 11 a 16 h. Sábados de 12 a 15 h.",
   aviso: "Después de comprar coordinamos el día y la hora por WhatsApp.",
   /** Mensaje que se arma en /gracias ({numero} y {direccion}). */
   mensajeWhatsapp: "Hola sanzo! Hice el pedido {numero} y lo quiero retirar en {direccion}. ¿Qué día y horario puedo pasar?",
 };
 
+/** El punto elegido si se ofrece hoy; si no (vacío, desconocido o apagado), el primero que se ofrece. */
 export function puntoRetiro(id?: string): PuntoRetiro {
   return retiro.puntos.find((p) => p.id === id) ?? retiro.puntos[0];
+}
+
+/** El id si es de un punto que se ofrece hoy; si no, undefined (p. ej. "moldes" guardado en el navegador). */
+export function idRetiroVigente(id?: string): string | undefined {
+  return retiro.puntos.some((p) => p.id === id) ? id : undefined;
 }
 
 /**

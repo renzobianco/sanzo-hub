@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { PROVINCIAS, puntoRetiro, retiro } from "@/data/envios";
+import { PROVINCIAS, idRetiroVigente, puntoRetiro, retiro } from "@/data/envios";
 import { LineaManada } from "@/components/carrito/LineaManada";
 import { MiniaturaLinea } from "@/components/carrito/MiniaturaLinea";
 import { PrecioLinea } from "@/components/carrito/PrecioLinea";
@@ -132,9 +132,9 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
     setSinPagar(pedidoSinPagar());
     const g = datosGuardados();
     if (ubicacion.provincia) {
-      setD({ ...datosVacios, ...g, provincia: ubicacion.provincia, codigoPostal: ubicacion.cp, entrega: ubicacion.entrega, puntoRetiro: ubicacion.puntoRetiro ?? g.puntoRetiro ?? "" });
+      setD({ ...datosVacios, ...g, provincia: ubicacion.provincia, codigoPostal: ubicacion.cp, entrega: ubicacion.entrega, puntoRetiro: ubicacion.entrega === "retiro" ? puntoRetiro(ubicacion.puntoRetiro ?? g.puntoRetiro).id : (idRetiroVigente(ubicacion.puntoRetiro ?? g.puntoRetiro) ?? "") });
     } else {
-      const next = { ...datosVacios, ...g };
+      const next = { ...datosVacios, ...g, puntoRetiro: g.entrega === "retiro" ? puntoRetiro(g.puntoRetiro).id : (idRetiroVigente(g.puntoRetiro) ?? "") };
       setD(next);
       if (next.provincia) setUbicacion({ provincia: next.provincia, cp: next.codigoPostal, entrega: next.entrega, puntoRetiro: next.puntoRetiro || undefined });
     }
@@ -177,7 +177,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
     }
     setD(next);
     // Retira en persona: arranca con el primer punto elegido (se puede cambiar).
-    if (c === "entrega" && v === "retiro" && !next.puntoRetiro) next.puntoRetiro = retiro.puntos[0].id;
+    if (c === "entrega" && v === "retiro" && !idRetiroVigente(next.puntoRetiro)) next.puntoRetiro = retiro.puntos[0].id;
     if (c === "provincia" || c === "codigoPostal" || c === "entrega" || c === "puntoRetiro") {
       setUbicacion({ provincia: next.provincia, cp: next.codigoPostal, entrega: next.entrega, puntoRetiro: next.puntoRetiro });
     }
