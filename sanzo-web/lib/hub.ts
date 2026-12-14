@@ -312,8 +312,10 @@ export async function estadoPedidoEnHub(numero: string, estado: EstadoPedidoWeb,
  * Si quedó reservado por un pedido que nunca se pagó y tiene más de un día, se puede volver a usar.
  */
 export async function validarCupon(codigo: string): Promise<{ ok: true; codigo: string; origen: string } | { ok: false; error: string }> {
-  const { normalizarCupon, pedidoDelCupon } = await import("./cupon");
+  const { normalizarCupon, pedidoDelCupon, codigoFijo } = await import("./cupon");
   const c = normalizarCupon(codigo);
+  // Código fijo (SANZO20…): vale para todos, sin origen ni "usado".
+  if (c && codigoFijo(c)) return { ok: true, codigo: c, origen: "" };
   if (!c || !hubActivo()) return { ok: false, error: "Ese código no existe." };
   const origen = pedidoDelCupon(c);
   const p = await leerPayload(origen);

@@ -18,7 +18,7 @@ import { datosVacios, validarCheckout, type DatosCheckout } from "@/lib/validaci
 import { chapitaConFoto, esChapita } from "@/lib/chapita";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { FaltaTercera, faltaTerceraChapita } from "../carrito/FaltaTercera";
-import { aplicarCupon, normalizarCupon } from "@/lib/cupon";
+import { aplicarCupon, normalizarCupon, reglaCupon } from "@/lib/cupon";
 import { textoOpcion } from "@/lib/combos";
 import { ahorroChapitas, ahorroTotal, precioDeLinea, zonaDeUbicacion } from "@/lib/carrito";
 import { trackMeta } from "@/lib/meta/cliente";
@@ -103,7 +103,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
   const [estadoCupon, setEstadoCupon] = useState<{ cargando?: boolean; error?: string }>({});
   async function probarCupon() {
     const c = normalizarCupon(textoCupon);
-    if (!c) return setEstadoCupon({ error: "Revisá el código: es GRACIAS- y unas letras." });
+    if (!c) return setEstadoCupon({ error: "Ese código no existe. Revisá cómo lo escribiste." });
     setEstadoCupon({ cargando: true });
     try {
       const r = await fetch(`/api/cupon?codigo=${encodeURIComponent(c)}`);
@@ -828,7 +828,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                     probarCupon();
                   }
                 }}
-                placeholder="GRACIAS-…"
+                placeholder="Tu código"
                 autoComplete="off"
                 className="min-w-0 flex-1 border border-tinta/25 bg-transparent px-3 py-2 text-sm uppercase tracking-wide"
               />
@@ -859,10 +859,18 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
             </dt>
             <dd className={envio.tipo === "gratis" || envio.tipo === "retiro" ? "text-marron" : ""}>{textoEnvio(envio)}</dd>
           </div>
+          {cupon && montoCupon === 0 && (
+            <div className="text-sm text-tinta/80">
+              El código {cupon} no aplica a lo que tenés en el carrito. {reglaCupon(cupon).aviso}
+              <button type="button" onClick={() => setCupon(null)} className="ml-2 text-xs underline text-tinta/60">
+                quitar
+              </button>
+            </div>
+          )}
           {montoCupon > 0 && (
             <div className="flex justify-between text-marron">
               <dt>
-                Código {cupon} (10% OFF)
+                Código {cupon} ({Math.round(reglaCupon(cupon!).pct * 100)}% OFF)
                 <button type="button" onClick={() => setCupon(null)} className="ml-2 text-xs underline text-tinta/60">
                   quitar
                 </button>
