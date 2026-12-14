@@ -28,6 +28,7 @@ const Ads = lazy(() => import('./pages/Ads.jsx'))
 const Contenido = lazy(() => import('./pages/Contenido.jsx'))
 const MercadoLibre = lazy(() => import('./pages/MercadoLibre.jsx'))
 const Respuestas = lazy(() => import('./pages/Respuestas.jsx'))
+const WhatsApp = lazy(() => import('./pages/WhatsApp.jsx'))
 const Llamada = lazy(() => import('./pages/Llamada.jsx'))
 
 const NAV = [
@@ -35,6 +36,7 @@ const NAV = [
   { key: 'ventas', label: 'Ventas', icon: IconTag, page: Ventas },
   { key: 'web', label: 'Pedidos web', short: 'Web', icon: IconSend, page: PedidosWeb },
   { key: 'respuestas', label: 'Respuestas', icon: IconSend, page: Respuestas },
+  { key: 'whatsapp', label: 'WhatsApp', icon: IconSend, page: WhatsApp },
   { key: 'ml', label: 'Mercado Libre', short: 'ML', icon: IconTag, page: MercadoLibre },
   { key: 'gastos', label: 'Gastos', icon: IconReceipt, page: Gastos },
   { key: 'productos', label: 'Productos y stock', short: 'Stock', icon: IconBox, page: Productos },
