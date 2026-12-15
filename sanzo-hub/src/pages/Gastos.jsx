@@ -15,6 +15,7 @@ export default function Gastos() {
   const { expenses, settings } = state
   const rate = settings.exchangeRate
   const [modal, setModal] = useState(null)
+  const [comprando, setComprando] = useState(false) // «Anotar compra» abierto
   const [toDelete, setToDelete] = useState(null)
   const [filters, setFilters] = useState({ q: '', category: '', from: '', to: '' })
   const today = todayISO()
@@ -71,11 +72,27 @@ export default function Gastos() {
 
   return (
     <div>
-      <PageHeader eyebrow="Gastos" title="Gastos" subtitle="Todo lo que sale: mercadería, flete, apps, envíos, packaging. Los USD guardan la cotización del día en que se cargan, y además mostramos cuánto valdrían hoy.">
-        <button className="btn btn-primary" onClick={() => setModal('new')}>
-          <IconPlus /> Nuevo gasto
+      <PageHeader eyebrow="Gastos" title="Gastos" subtitle="Todo lo que sale: mercadería, flete, apps, envíos, packaging. Los USD guardan la cotización del día en que se cargan, y además mostramos cuánto valdrían hoy." />
+
+      {/* Los dos botones juntos y explicados: separados se confundían (la poxilina cargada como compra dejó todas las chapitas a pérdida). Renzo, 2026-12-15. */}
+      <div className="anotar mb-16">
+        <button type="button" className="anotar-opcion gasto" onClick={() => setModal('new')}>
+          <span className="anotar-icono">💸</span>
+          <span>
+            <b>Anotar gasto</b>
+            <span>Plata que salió y listo: poxilina, herramientas, apps, envíos, publicidad.</span>
+            <em>No toca el stock ni lo que ganás en cada venta</em>
+          </span>
         </button>
-      </PageHeader>
+        <button type="button" className="anotar-opcion compra" onClick={() => setComprando(true)}>
+          <span className="anotar-icono">📦</span>
+          <span>
+            <b>Anotar compra</b>
+            <span>Lo que vendés (chapitas, correas) o va en cada venta (anillos, bolsitas).</span>
+            <em>Suma stock o costo por venta, y el gasto se anota solo</em>
+          </span>
+        </button>
+      </div>
 
       <div className="grid grid-4 mb-16">
         <div className="card" style={{ padding: '16px 18px' }}>
@@ -151,7 +168,7 @@ export default function Gastos() {
         </div>
       )}
 
-      <InsumosPackaging />
+      <InsumosPackaging nueva={comprando} onCerrarNueva={() => setComprando(false)} onGasto={() => setModal('new')} />
       <CalculadoraCapas />
 
       <div className="card">
@@ -247,7 +264,7 @@ export default function Gastos() {
 
       <ResumenGastos />
 
-      {modal && <ExpenseForm key={modal === 'new' ? 'new' : modal.id} expense={modal === 'new' ? null : modal} rate={rate} onClose={() => setModal(null)} onSave={onSave} />}
+      {modal && <ExpenseForm key={modal === 'new' ? 'new' : modal.id} expense={modal === 'new' ? null : modal} rate={rate} onClose={() => setModal(null)} onSave={onSave} onCompra={() => { setModal(null); setComprando(true) }} />}
 
       <ConfirmDialog
         open={!!toDelete}
@@ -263,10 +280,14 @@ export default function Gastos() {
   )
 }
 
-function ExpenseForm({ expense, rate, onClose, onSave }) {
+// Estas dos las anota sola «Anotar compra» (con el stock o el costo por venta): a mano no se ofrecen.
+const DE_COMPRAS = ['Mercadería', 'Packaging']
+
+function ExpenseForm({ expense, rate, onClose, onSave, onCompra }) {
+  const categorias = EXPENSE_CATEGORIES.filter((c) => !DE_COMPRAS.includes(c) || expense)
   const [f, setF] = useState(() => ({
     date: todayISO(),
-    category: 'Apps y suscripciones',
+    category: 'Otros',
     description: '',
     amount: '',
     currency: 'ARS',
@@ -299,21 +320,29 @@ function ExpenseForm({ expense, rate, onClose, onSave }) {
   }
 
   return (
-    <Modal open onClose={onClose} title={expense ? 'Editar gasto' : 'Nuevo gasto'} subtitle="Si es en dólares, se guarda con el tipo de cambio de ese día.">
+    <Modal open onClose={onClose} title={expense ? 'Editar gasto' : '💸 Anotar gasto'} subtitle={expense ? 'Si es en dólares, se guarda con el tipo de cambio de ese día.' : 'Plata que salió y listo: se resta una sola vez de la ganancia. No toca el stock.'}>
       <form onSubmit={submit}>
+        {!expense && (
+          <div className="small muted" style={{ marginBottom: 14 }}>
+            ¿Compraste chapitas, productos, anillos o bolsitas?{' '}
+            <button type="button" className="venta-rotulo-link" onClick={onCompra}>
+              Eso va en 📦 Anotar compra
+            </button>
+          </div>
+        )}
         <div className="form-grid">
           <Field label="Fecha">
             <input className="input" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} required />
           </Field>
           <Field label="Categoría">
             <select className="select" value={f.category} onChange={(e) => set('category', e.target.value)}>
-              {EXPENSE_CATEGORIES.map((c) => (
+              {categorias.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
           </Field>
           <Field label="Descripción" full>
-            <input className="input" placeholder="Ej: Suscripción Dreamina, Cajas kraft x50, Flete DHL…" value={f.description} onChange={(e) => set('description', e.target.value)} />
+            <input className="input" placeholder="Ej: Poxilina, suscripción Dreamina, flete DHL…" value={f.description} onChange={(e) => set('description', e.target.value)} />
           </Field>
           <Field label="Moneda">
             <div className="segmented" style={{ width: '100%' }}>

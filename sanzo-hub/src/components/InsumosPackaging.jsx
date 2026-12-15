@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { Modal, Field, MoneyInput } from './ui/Primitives.jsx'
-import { IconEdit, IconPlus } from './ui/Icons.jsx'
+import { IconEdit } from './ui/Icons.jsx'
 import { fmtARS, fmtNum, fmtDate, todayISO, uid } from '../utils/format.js'
 import { num, lineOfProduct } from '../utils/calc.js'
 import { TIPOS_CHAPITA, sumarCompra } from '../lib/chapitas.js'
@@ -12,31 +12,25 @@ import { TIPOS_CHAPITA, sumarCompra } from '../lib/chapitas.js'
 // con lo que quedaba), la compra queda en Gastos y ese costo se le descuenta a la ganancia de cada venta.
 // El costo manual de "Neto por combo" (Inicio) queda reemplazado en los productos que tengan compras acá.
 const VAN_EN = [
-  { key: 'chapitas', label: 'Chapitas', cada: 'cada chapita', varios: 'chapitas' },
-  { key: 'kits', label: 'Kits', cada: 'cada kit', varios: 'kits' },
-  { key: 'resto', label: 'Otros productos', cada: 'cada producto', varios: 'productos' },
+  { key: 'chapitas', label: 'Chapitas', cada: 'cada chapita' },
+  { key: 'kits', label: 'Kits', cada: 'cada kit' },
+  { key: 'resto', label: 'Otros productos', cada: 'cada producto' },
 ]
 const costoPorVenta = (i) => num(i.costoUnitario) * (num(i.cantidadPorUnidad) || 1)
-// cantidadPorUnidad: cuántos se usan por venta (1, 2…) o, si uno alcanza para varias (poxilina, pegamento), 1 / esas.
-// Por debajo de SIN_DATO todavía no se sabe para cuántas alcanza: casi no suma costo y se avisa en la lista.
-const SIN_DATO = 0.0001
-const faltaRinde = (i) => i.cantidadPorUnidad > 0 && i.cantidadPorUnidad < SIN_DATO
-const usoDe = (i) => {
-  const c = num(i?.cantidadPorUnidad) || 1
-  return c < 1 ? { modo: 'alcanza', n: faltaRinde(i) ? '' : String(Math.round(1 / c)) } : { modo: 'usa', n: String(c) }
-}
-const porUnidad = (uso) => {
-  const n = Math.round(Number(uso.n) || 0)
-  return n < 1 ? 0 : uso.modo === 'alcanza' ? 1 / n : n
-}
 // Costo de cada uno juntando lo que quedaba (al precio viejo) con lo recién comprado.
 const promedio = (insumo, quedaban, cantidad, costoTotal) =>
   num(insumo.costoUnitario) > 0 ? (quedaban * num(insumo.costoUnitario) + costoTotal) / (quedaban + cantidad) : costoTotal / cantidad
 
-export default function InsumosPackaging() {
+/** `nueva`: abre «Anotar compra» (el botón está arriba, en Gastos). `onGasto`: era un gasto común, abre ese formulario. */
+export default function InsumosPackaging({ nueva, onCerrarNueva, onGasto }) {
   const { state, updateSettings, updateProduct, addItem, notify } = useApp()
   const insumos = state.settings.insumos || []
-  const [comprando, setComprando] = useState(null) // null | 'nuevo' | insumo
+  const [insumoElegido, setInsumoElegido] = useState(null) // «Compré más» de un packaging
+  const comprando = nueva ? 'nuevo' : insumoElegido // null | 'nuevo' | insumo
+  const setComprando = (x) => {
+    setInsumoElegido(x)
+    if (!x) onCerrarNueva()
+  }
   const [editando, setEditando] = useState(null)
 
   const guardar = (next) => updateSettings({ insumos: next })
@@ -82,12 +76,9 @@ export default function InsumosPackaging() {
     <div className="card mb-16">
       <div className="card-head" style={{ marginBottom: insumos.length ? 12 : 0 }}>
         <div>
-          <div className="card-title">Compras</div>
-          <div className="card-sub">Anotá acá lo que comprás. La mercadería suma stock; el packaging (anillos, bolsitas) se descuenta de la ganancia de cada venta. Las dos quedan como gasto.</div>
+          <div className="card-title">Packaging que va en cada venta</div>
+          <div className="card-sub">Anillos, bolsitas: lo que cuesta cada uno se descuenta solo de cada venta. Para sumar uno nuevo, usá «Anotar compra» arriba.</div>
         </div>
-        <button className="btn btn-soft btn-sm" onClick={() => setComprando('nuevo')}>
-          <IconPlus /> Anotar compra
-        </button>
       </div>
 
       {VAN_EN.map((v) => {
@@ -117,11 +108,6 @@ export default function InsumosPackaging() {
                           ? `${fmtARS(i.costoUnitario)} cada uno · última compra: ${fmtNum(ultima.cantidad)} por ${fmtARS(ultima.costoTotal)} el ${fmtDate(ultima.fecha)}`
                           : 'Todavía no anotaste ninguna compra'}
                         {num(i.cantidadPorUnidad) > 1 ? ` · usa ${fmtNum(i.cantidadPorUnidad)} por venta` : ''}
-                        {faltaRinde(i) ? (
-                          <strong style={{ color: 'var(--red)' }}> · falta poner para cuántas {v.varios} alcanza (tocá el lápiz)</strong>
-                        ) : (
-                          num(i.cantidadPorUnidad) > 0 && num(i.cantidadPorUnidad) < 1 && ` · alcanza para ${usoDe(i).n} ${v.varios}: ${fmtARS(costoPorVenta(i))} por venta`
-                        )}
                       </div>
                     </div>
                     <button className="btn btn-primary btn-sm" onClick={() => setComprando(i)}>
@@ -145,6 +131,10 @@ export default function InsumosPackaging() {
           onClose={() => setComprando(null)}
           onPackaging={comprarPackaging}
           onMercaderia={comprarMercaderia}
+          onGasto={() => {
+            setComprando(null)
+            onGasto()
+          }}
         />
       )}
       {editando && (
@@ -167,6 +157,14 @@ export default function InsumosPackaging() {
   )
 }
 
+function PorVenta({ value, onChange }) {
+  return (
+    <Field label="¿Cuántos usás en cada venta?" hint="Casi siempre 1.">
+      <input className="input" type="number" min="1" step="1" value={value} onChange={(e) => onChange(e.target.value)} />
+    </Field>
+  )
+}
+
 function VaEn({ value, onChange }) {
   return (
     <Field label="¿En qué lo usás?">
@@ -181,39 +179,34 @@ function VaEn({ value, onChange }) {
   )
 }
 
-/** Cuánto se usa en cada venta, con lo que le suma de costo a cada una (y un aviso si parece demasiado). */
-function Uso({ linea, uso, onChange, costoUnitario, productos }) {
-  const v = VAN_EN.find((x) => x.key === linea) || VAN_EN[0]
-  const costo = num(costoUnitario) * porUnidad(uso)
+/**
+ * Cuánto le suma este packaging a cada venta. Si es mucho, casi seguro no va uno por venta (poxilina, una
+ * herramienta): se avisa, y si se come más de la mitad del precio no deja guardar. Eso va como gasto común.
+ */
+function costoEnVenta({ linea, costoUnitario, porVenta, productos }) {
+  const costo = num(costoUnitario) * Math.max(1, Math.round(Number(porVenta) || 1))
   const precios = productos.filter((p) => lineOfProduct(p.id) === linea && num(p.priceARS) > 0).map((p) => num(p.priceARS))
-  const caro = costo > 0 && precios.length > 0 && costo > Math.min(...precios) * 0.2
+  const precio = precios.length ? Math.min(...precios) : 0
+  return { costo, raro: precio > 0 && costo > precio * 0.2, imposible: precio > 0 && costo > precio * 0.5 }
+}
+function AvisoCosto({ linea, info, onGasto }) {
+  const v = VAN_EN.find((x) => x.key === linea) || VAN_EN[0]
+  if (!info.raro) return null
   return (
-    <>
-      <Field label="¿Cómo se gasta?">
-        <div className="segmented" style={{ width: '100%' }}>
-          {[
-            ['usa', `Se usa en ${v.cada}`],
-            ['alcanza', 'Uno alcanza para varias ventas'],
-          ].map(([k, label]) => (
-            <button type="button" key={k} className={uso.modo === k ? 'active' : ''} style={{ flex: 1 }} onClick={() => uso.modo !== k && onChange({ modo: k, n: k === 'usa' ? '1' : '' })}>
-              {label}
-            </button>
-          ))}
-        </div>
-      </Field>
-      <Field label={uso.modo === 'alcanza' ? `¿Para cuántas ${v.varios} alcanza cada uno?`.replace('cuántas kits', 'cuántos kits').replace('cuántas productos', 'cuántos productos') : `¿Cuántos usás en ${v.cada}?`} hint={uso.modo === 'alcanza' ? 'Aproximado está bien. Ej: una poxilina, un pegamento.' : 'Casi siempre 1.'}>
-        <input className="input" type="number" min="1" step="1" value={uso.n} onChange={(e) => onChange({ ...uso, n: e.target.value })} />
-      </Field>
-      {costo > 0 && (
-        <div className={caro ? 'form-error' : 'small muted'}>
-          Le suma {fmtARS(costo)} de costo a {v.cada}.{caro ? ' Parece mucho: ¿uno no alcanza para varias ventas?' : ''}
+    <div className="form-error">
+      Así le restaría {fmtARS(info.costo)} a {v.cada} que vendas. Si uno te dura para muchas ventas (poxilina, una herramienta), no es packaging: es un gasto.
+      {onGasto && (
+        <div style={{ marginTop: 8 }}>
+          <button type="button" className="btn btn-sm" onClick={onGasto}>
+            💸 Anotarlo como gasto
+          </button>
         </div>
       )}
-    </>
+    </div>
   )
 }
 
-function Compra({ insumo, productos, onClose, onPackaging, onMercaderia }) {
+function Compra({ insumo, productos, onClose, onPackaging, onMercaderia, onGasto }) {
   const [tipo, setTipo] = useState(insumo ? 'packaging' : 'mercaderia')
   const [productId, setProductId] = useState('')
   const [moneda, setMoneda] = useState('ARS')
@@ -222,7 +215,7 @@ function Compra({ insumo, productos, onClose, onPackaging, onMercaderia }) {
   const [quedaban, setQuedaban] = useState('')
   const [cantidad, setCantidad] = useState('')
   const [costoTotal, setCostoTotal] = useState('')
-  const [uso, setUso] = useState({ modo: 'usa', n: '1' })
+  const [porVenta, setPorVenta] = useState(1)
 
   const mercaderia = tipo === 'mercaderia'
   const producto = productos.find((p) => p.id === productId)
@@ -235,29 +228,38 @@ function Compra({ insumo, productos, onClose, onPackaging, onMercaderia }) {
   // Solo se pregunta cuánto quedaba si ya había una compra con precio para promediar.
   const promedia = !!insumo && num(insumo.costoUnitario) > 0
   const resto = Math.max(0, Math.round(Number(quedaban) || 0))
-  const listo = cant > 0 && total > 0 && (mercaderia ? !!producto : insumo ? !promedia || quedaban !== '' : !!nombre.trim() && porUnidad(uso) > 0)
+  const info = costoEnVenta({ linea: insumo?.linea || linea, costoUnitario: !mercaderia && cant > 0 ? total / cant : 0, porVenta: insumo ? insumo.cantidadPorUnidad : porVenta, productos })
+  const listo = !info.imposible && cant > 0 && total > 0 && (mercaderia ? !!producto : insumo ? !promedia || quedaban !== '' : !!nombre.trim())
 
   return (
-    <Modal open onClose={onClose} title={insumo ? `Compré más ${insumo.nombre}` : 'Anotar compra'} size="narrow">
+    <Modal open onClose={onClose} title={insumo ? `Compré más ${insumo.nombre}` : '📦 Anotar compra'} subtitle={insumo ? undefined : 'Solo lo que vendés o va adentro de cada venta. Suma el stock y anota el gasto: no lo cargues también como gasto.'} size="narrow">
       <form
         onSubmit={(e) => {
           e.preventDefault()
           if (!listo) return
           if (mercaderia) onMercaderia({ productId, cantidad: cant, costoTotal: total, moneda, porTipo: esChapita ? porTipo : null })
-          else onPackaging({ nombre: nombre.trim(), linea, cantidad: cant, costoTotal: total, quedaban: resto, cantidadPorUnidad: porUnidad(uso) })
+          else onPackaging({ nombre: nombre.trim(), linea, cantidad: cant, costoTotal: total, quedaban: resto, cantidadPorUnidad: Math.max(1, Math.round(Number(porVenta) || 1)) })
         }}
       >
         <div className="stack" style={{ gap: 14 }}>
           {!insumo && (
             <div className="segmented" style={{ width: '100%' }}>
               {[
-                ['mercaderia', 'Mercadería'],
-                ['packaging', 'Packaging'],
+                ['mercaderia', 'Productos para vender'],
+                ['packaging', 'Packaging de cada venta'],
               ].map(([k, label]) => (
                 <button type="button" key={k} className={tipo === k ? 'active' : ''} style={{ flex: 1 }} onClick={() => setTipo(k)}>
                   {label}
                 </button>
               ))}
+            </div>
+          )}
+          {!insumo && (
+            <div className="small muted" style={{ marginTop: -6 }}>
+              {mercaderia ? 'Chapitas, correas, collares… Suma al stock.' : 'Anillos, bolsitas: se gasta uno en cada venta y se descuenta de la ganancia.'}{' '}
+              <button type="button" className="venta-rotulo-link" onClick={onGasto}>
+                ¿Es otra cosa? Anotalo como gasto
+              </button>
             </div>
           )}
           {mercaderia && (
@@ -316,7 +318,8 @@ function Compra({ insumo, productos, onClose, onPackaging, onMercaderia }) {
           <Field label="¿Cuánto pagaste en total?">
             <MoneyInput currency={mercaderia ? moneda : 'ARS'} value={costoTotal} onChange={(e) => setCostoTotal(e.target.value)} placeholder="0" />
           </Field>
-          {!mercaderia && !insumo && <Uso linea={linea} uso={uso} onChange={setUso} costoUnitario={cant > 0 ? total / cant : 0} productos={productos} />}
+          {!mercaderia && !insumo && <PorVenta value={porVenta} onChange={setPorVenta} />}
+          {!mercaderia && cant > 0 && total > 0 && <AvisoCosto linea={insumo?.linea || linea} info={info} onGasto={insumo ? null : onGasto} />}
           {listo && (
             <div className="card beige" style={{ padding: 14 }}>
               {mercaderia ? (
@@ -351,13 +354,14 @@ function Compra({ insumo, productos, onClose, onPackaging, onMercaderia }) {
 function Editar({ insumo, productos, onClose, onSave, onDelete }) {
   const [nombre, setNombre] = useState(insumo.nombre)
   const [linea, setLinea] = useState(insumo.linea || VAN_EN[0].key)
-  const [uso, setUso] = useState(() => usoDe(insumo))
+  const [porVenta, setPorVenta] = useState(insumo.cantidadPorUnidad ?? 1)
+  const info = costoEnVenta({ linea, costoUnitario: insumo.costoUnitario, porVenta, productos })
   return (
     <Modal open onClose={onClose} title={`Editar ${insumo.nombre}`} size="narrow">
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          if (nombre.trim() && porUnidad(uso) > 0) onSave({ nombre: nombre.trim(), linea, cantidadPorUnidad: porUnidad(uso) })
+          if (nombre.trim() && !info.imposible) onSave({ nombre: nombre.trim(), linea, cantidadPorUnidad: Math.max(1, Math.round(Number(porVenta) || 1)) })
         }}
       >
         <div className="stack" style={{ gap: 14 }}>
@@ -365,13 +369,14 @@ function Editar({ insumo, productos, onClose, onSave, onDelete }) {
             <input className="input" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
           </Field>
           <VaEn value={linea} onChange={setLinea} />
-          <Uso linea={linea} uso={uso} onChange={setUso} costoUnitario={insumo.costoUnitario} productos={productos} />
+          <PorVenta value={porVenta} onChange={setPorVenta} />
+          <AvisoCosto linea={linea} info={info} />
         </div>
         <div className="form-actions">
           <button type="button" className="btn btn-ghost" style={{ color: 'var(--red)' }} onClick={onDelete}>
             Borrar
           </button>
-          <button type="submit" className="btn btn-primary" disabled={!nombre.trim() || !porUnidad(uso)}>
+          <button type="submit" className="btn btn-primary" disabled={!nombre.trim() || info.imposible}>
             Guardar
           </button>
         </div>
