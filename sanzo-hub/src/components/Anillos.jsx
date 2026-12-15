@@ -22,7 +22,7 @@ export default function Anillos() {
     <div className="card mb-16 anillos">
       <div>
         <div className="card-title">Anillos para chapitas: {fmtNum(quedan)}</div>
-        <div className="card-sub">Se descuenta uno por cada chapita vendida{usados ? ` (van ${fmtNum(usados)} desde el último conteo)` : ''}.</div>
+        <div className="card-sub">Se descuenta uno por cada chapita vendida{usados ? ` (van ${fmtNum(usados)} desde el último conteo)` : ''}. Las compras se suman solas desde Gastos → Anotar compra.</div>
       </div>
       {nuevo === null ? (
         <button type="button" className="btn btn-soft btn-sm" onClick={() => setNuevo('')}>

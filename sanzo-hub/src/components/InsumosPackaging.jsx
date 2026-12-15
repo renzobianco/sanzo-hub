@@ -5,6 +5,7 @@ import { IconEdit } from './ui/Icons.jsx'
 import { fmtARS, fmtNum, fmtDate, todayISO, uid } from '../utils/format.js'
 import { num, lineOfProduct } from '../utils/calc.js'
 import { TIPOS_CHAPITA, sumarCompra } from '../lib/chapitas.js'
+import { sonAnillos, sumarAnillos } from '../lib/anillos.js'
 
 // ---------- Compras: mercadería y packaging ----------
 // Mercadería (chapitas, correas…): suma el stock del producto y anota el gasto.
@@ -33,7 +34,7 @@ export default function InsumosPackaging({ nueva, onCerrarNueva, onGasto }) {
   }
   const [editando, setEditando] = useState(null)
 
-  const guardar = (next) => updateSettings({ insumos: next })
+  const guardar = (next, ademas = {}) => updateSettings({ insumos: next, ...ademas })
 
   const comprarMercaderia = ({ productId, cantidad, costoTotal, moneda, porTipo }) => {
     const p = state.products.find((x) => x.id === productId)
@@ -60,12 +61,14 @@ export default function InsumosPackaging({ nueva, onCerrarNueva, onGasto }) {
   const comprarPackaging = ({ nombre, linea, cantidad, costoTotal, quedaban, cantidadPorUnidad }) => {
     const entrada = { id: uid(), fecha: todayISO(), cantidad, costoTotal, costoUnitario: costoTotal / cantidad }
     let costoUnitario = entrada.costoUnitario
+    // Los anillos tienen su contador en Productos: la compra también se suma ahí.
+    const ademas = sonAnillos(comprando === 'nuevo' ? nombre : comprando.nombre) ? { anillos: sumarAnillos(state, cantidad) } : {}
     if (comprando === 'nuevo') {
-      guardar([...insumos, { id: uid(), nombre, linea, cantidadPorUnidad, stock: cantidad, costoUnitario, historial: [entrada] }])
+      guardar([...insumos, { id: uid(), nombre, linea, cantidadPorUnidad, stock: cantidad, costoUnitario, historial: [entrada] }], ademas)
     } else {
       nombre = comprando.nombre
       costoUnitario = promedio(comprando, quedaban, cantidad, costoTotal)
-      guardar(insumos.map((x) => (x.id === comprando.id ? { ...x, stock: quedaban + cantidad, costoUnitario, historial: [entrada, ...(x.historial || [])] } : x)))
+      guardar(insumos.map((x) => (x.id === comprando.id ? { ...x, stock: quedaban + cantidad, costoUnitario, historial: [entrada, ...(x.historial || [])] } : x)), ademas)
     }
     addItem('expenses', { date: todayISO(), category: 'Packaging', description: `${nombre} (x${fmtNum(cantidad)})`, amount: costoTotal, currency: 'ARS' })
     notify(`${nombre}: cada uno te sale ${fmtARS(costoUnitario)}`)
