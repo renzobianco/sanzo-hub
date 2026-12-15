@@ -2,12 +2,15 @@
 // que la primera (tildadas o destildadas). Para no clickear de a uno cuando hay un montón. Santino, 2026-12-12.
 import { useEffect, useRef } from 'react'
 
+const INTERACTIVO = 'button, a, select, textarea, input:not([type="checkbox"])'
+
 /**
  * `estaTildado(key)` y `poner(key, valor)`. Devuelve `fila(key)`: props para la fila y `casilla(key)`: props para
  * su checkbox (el clic lo maneja la fila, así no se tilda dos veces).
  */
 export function useArrastrarTildar(estaTildado, poner) {
   const valor = useRef(null) // null = no se está arrastrando
+  const dedo = useRef(false) // el último toque fue con el dedo (celular)
   useEffect(() => {
     const soltar = () => (valor.current = null)
     window.addEventListener('pointerup', soltar)
@@ -20,12 +23,21 @@ export function useArrastrarTildar(estaTildado, poner) {
 
   const fila = (key, { deshabilitada = false } = {}) => ({
     onPointerDown: (e) => {
-      if (deshabilitada || e.button !== 0) return
+      dedo.current = e.pointerType !== 'mouse'
+      // Con el dedo se espera al toque completo (onClick): si no, deslizar la lista tildaba lo que tocabas.
+      if (dedo.current || deshabilitada || e.button !== 0) return
       // Los botones de la fila (Ver PDF, Cambiar, la X…) siguen andando normal.
-      if (e.target.closest('button, a, select, textarea, input:not([type="checkbox"])')) return
+      if (e.target.closest(INTERACTIVO)) return
       e.preventDefault() // que no seleccione texto al arrastrar
       valor.current = !estaTildado(key)
       poner(key, valor.current)
+    },
+    onClick: (e) => {
+      if (!dedo.current || deshabilitada || e.target.closest(INTERACTIVO)) return
+      e.preventDefault() // en las filas que son <label>, que no llegue un segundo clic a la casilla
+      const si = !estaTildado(key)
+      // Después del clic: el navegador devuelve la casilla a como estaba y pisaba el cambio.
+      setTimeout(() => poner(key, si), 0)
     },
     onPointerEnter: () => {
       if (valor.current === null || deshabilitada) return

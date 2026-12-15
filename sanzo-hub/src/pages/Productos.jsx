@@ -9,6 +9,7 @@ import { productMargin, inventoryValue, packagingPerLine, conCostoNuevo } from '
 import { gananciaPorProducto } from '../lib/rentabilidad.js'
 import { seCompranJuntos } from '../lib/clientesVuelven.js'
 import Anillos from '../components/Anillos.jsx'
+import ChapitasTipos from '../components/ChapitasTipos.jsx'
 
 const REASONS = ['Ajuste de inventario', 'Rotura o falla', 'Regalo a influencer', 'Muestra o uso propio', 'Ingreso de mercadería', 'Otro']
 
@@ -54,6 +55,7 @@ export default function Productos() {
         </div>
       )}
 
+      <ChapitasTipos />
       <Anillos />
 
       <div className="card beige mb-16">

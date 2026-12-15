@@ -2,6 +2,7 @@
 import { useApp } from '../context/AppContext.jsx'
 import { fmtNum, todayISO, toISO, parseISO } from '../utils/format.js'
 import { anillosQueQuedan } from '../lib/anillos.js'
+import { chapitasPorTipo, tipoDeVenta } from '../lib/chapitas.js'
 
 const DIAS_MIRADOS = 14
 const AVISAR_CON = 10 // días de stock que quedan
@@ -13,6 +14,9 @@ export default function AvisoStock({ navigate }) {
   const desde = toISO(d)
   const vendidas = {}
   for (const s of state.sales) if (s.date >= desde) vendidas[s.productId] = (vendidas[s.productId] || 0) + (Number(s.qty) || 0)
+  const porTipo = {}
+  for (const s of state.sales) if (s.date >= desde && s.productId === 'chapita') porTipo[tipoDeVenta(s)] = (porTipo[tipoDeVenta(s)] || 0) + (Number(s.qty) || 0)
+  const tipos = chapitasPorTipo(state).filter((t) => t.contado)
   const cuenta = (id, nombre, stock, usadas) => {
     const porDia = (usadas || 0) / DIAS_MIRADOS
     return { id, nombre, stock, dias: porDia ? Math.floor(stock / porDia) : null }
@@ -20,6 +24,9 @@ export default function AvisoStock({ navigate }) {
   const reponer = state.products
     .filter((p) => Number(p.initialStock) > 0 || vendidas[p.id])
     .map((p) => cuenta(p.id, p.name, Math.max(0, Number(p.stock) || 0), vendidas[p.id]))
+    // Las chapitas que ya se contaron por tipo avisan cuál falta, en vez del total.
+    .filter((p) => p.id !== 'chapita' || !tipos.length)
+    .concat(tipos.map((t) => cuenta(`chapita-${t.id}`, `Chapita ${t.nombre}`, Math.max(0, t.quedan), porTipo[t.id])))
     // Los anillos se gastan al mismo ritmo que las chapitas.
     .concat(cuenta('anillos', 'Anillos', anillosQueQuedan(state).quedan, vendidas.chapita))
     .filter((p) => p.stock < (Number(state.settings.stockThreshold) || 0) || (p.dias !== null && p.dias <= AVISAR_CON))

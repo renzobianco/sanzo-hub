@@ -7847,3 +7847,22 @@ h2 { letter-spacing: -0.015em; }
 .wa-paso-marca svg { width: 14px; height: 14px; }
 .wa-paso-titulo { font-weight: 600; font-size: 14.5px; }
 .wa-pasos li.ok .wa-paso-titulo { color: var(--muted); text-decoration: line-through; }
+
+/* Rótulos en el celular: los botones van abajo del nombre (al lado no dejaban leer de quién es) y la casilla es más fácil de tocar. */
+.rotulo-botones { display: flex; align-items: center; gap: 10px; flex: none; }
+@media (max-width: 640px) {
+  .rotulos .rotulo { flex-wrap: wrap; padding: 12px 0; }
+  .rotulos .rotulo-quien { flex: 1 1 0; }
+  .rotulos .rotulo-quien .small { white-space: normal; }
+  .rotulos .rotulo-botones { flex: 1 0 100%; padding-left: 34px; }
+  .rotulos .rotulo-botones .btn-icon { margin-left: auto; }
+  .rotulos .rotulo-check { width: 24px; height: 24px; }
+}
+
+/* Stock de chapitas por tipo (Productos y Anotar compra). */
+.chapitas-tipos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.chapitas-tipos.dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chapitas-tipo { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13.5px; }
+.chapitas-tipo b { font-size: 24px; line-height: 1.1; }
+.chapitas-tipo.bajo b { color: var(--terra); }
+@media (max-width: 640px) { .chapitas-tipos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

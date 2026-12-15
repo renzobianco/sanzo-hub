@@ -276,6 +276,7 @@ export default function Rotulos({ compras, onCambio }) {
                 e.target.value = ''
               }}
             />
+            <div className="rotulo-botones">
             {g.rotulo ? (
               <>
                 <button className="btn btn-ghost btn-sm" onClick={() => abrir([g], { marcar: false })} title="Abrir el PDF de este pedido">
@@ -293,6 +294,7 @@ export default function Rotulos({ compras, onCambio }) {
             <button className="btn btn-icon" onClick={() => sacar(g)} aria-label="Sacar de la lista" title="Sacar de la lista (ya no hace falta imprimirlo)">
               <IconX />
             </button>
+            </div>
           </div>
         ))}
       </div>
