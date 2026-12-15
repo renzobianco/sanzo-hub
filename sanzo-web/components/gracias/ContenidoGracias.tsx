@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ofertaChapita, sitio, transferencia } from "@/data/products";
 import { formatearPrecio } from "@/lib/formato";
 import { retiro } from "@/data/envios";
+import { consultarEstadoPago, type EstadoPago } from "@/lib/estadoPago";
 import { CLAVE_ULTIMO_PEDIDO } from "@/lib/pedido";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { trackMeta } from "@/lib/meta/cliente";
@@ -28,6 +29,10 @@ function compraAlPixel(numero: string, meta: MetaRespuestaPedido | undefined) {
   window.localStorage.setItem(CLAVE_COMPRAS_META, JSON.stringify([...enviadas, numero].slice(-20)));
 }
 
+/** Cada cuánto y cuántas veces se consulta el pago antes de decir que no figura (unos 12 segundos). */
+const ESPERA_CONSULTA = 2000;
+const CONSULTAS = 7;
+
 // `estado` lo pone /api/pedido (recibido) o Mercado Pago al volver (aprobado, pendiente, rechazado).
 const TEXTOS: Record<string, { eyebrow: string; titulo: string; texto: string }> = {
   aprobado: {
@@ -44,6 +49,17 @@ const TEXTOS: Record<string, { eyebrow: string; titulo: string; texto: string }>
     eyebrow: "El pago no se completó",
     titulo: "Probemos de nuevo",
     texto: "Tu pedido quedó guardado, pero el pago no pasó. Podés intentar otra vez o escribirnos y lo resolvemos.",
+  },
+  // Mercado Pago lo devolvió como "no pagado", pero a veces el pago entró igual: se consulta antes de decirlo.
+  confirmando: {
+    eyebrow: "Un momento",
+    titulo: "Estamos confirmando tu pago",
+    texto: "Tarda unos segundos. No cierres esta página ni pagues de nuevo.",
+  },
+  sin_pago: {
+    eyebrow: "Pedido guardado",
+    titulo: "Todavía no nos figura el pago",
+    texto: "Si ya te lo descontaron, no pagues de nuevo: escribinos y lo revisamos. Si no llegaste a pagar, podés terminarlo acá.",
   },
   transferencia: {
     eyebrow: "Pedido recibido",
@@ -71,9 +87,67 @@ export function ContenidoGracias() {
   const [montoTransf, setMontoTransf] = useState(0);
   const [claveComprobante, setClaveComprobante] = useState("");
   const [comprobanteSubido, setComprobanteSubido] = useState(false);
-  const estado = params.get("estado") ?? "aprobado";
+  const estadoUrl = params.get("estado") ?? "aprobado";
+  // Lo que dice el Hub manda sobre el link con el que volvió de Mercado Pago.
+  const [real, setReal] = useState<EstadoPago | null>(null);
+  const [consultando, setConsultando] = useState(true);
+  const [revisando, setRevisando] = useState(false);
+  const estado =
+    estadoUrl !== "rechazado" && estadoUrl !== "pendiente"
+      ? estadoUrl
+      : real === "aprobado" || real === "pendiente"
+        ? real
+        : estadoUrl === "pendiente"
+          ? "pendiente"
+          : consultando && numero
+            ? "confirmando"
+            : real === "rechazado"
+              ? "rechazado"
+              : "sin_pago";
+  const sinPago = estado === "rechazado" || estado === "sin_pago" || estado === "confirmando";
   const t = TEXTOS[estado] ?? TEXTOS.aprobado;
   const { listo, vaciar } = useCarrito();
+
+  // Volvió sin el pago aprobado: se consulta el estado real hasta que figure, y otra vez al volver a esta pestaña.
+  useEffect(() => {
+    if (!numero || (estadoUrl !== "rechazado" && estadoUrl !== "pendiente")) return;
+    let vivo = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const consultar = async (vez: number) => {
+      const r = await consultarEstadoPago(numero);
+      if (!vivo) return;
+      if (r) setReal(r);
+      // Un rechazo se da por cierto recién a la tercera: puede ser de un intento anterior al que sí pasó.
+      if (r === "aprobado" || r === "pendiente" || (r === "rechazado" && vez >= 3) || vez >= CONSULTAS) setConsultando(false);
+      if (r !== "aprobado" && vez < CONSULTAS) timer = setTimeout(() => consultar(vez + 1), ESPERA_CONSULTA);
+    };
+    consultar(1);
+    const alVolver = () => {
+      if (document.visibilityState !== "visible") return;
+      clearTimeout(timer);
+      consultar(CONSULTAS);
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      vivo = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [numero, estadoUrl]);
+
+  /** Antes de mandarlo a pagar otra vez, una última consulta: si ya entró, se muestra aprobado. */
+  async function pagarDeNuevo() {
+    setRevisando(true);
+    const r = await consultarEstadoPago(numero);
+    if (r === "aprobado" || r === "pendiente") {
+      setReal(r);
+      setRevisando(false);
+      return;
+    }
+    window.location.href = linkPago;
+    // Si vuelve con "atrás", el botón tiene que andar.
+    setTimeout(() => setRevisando(false), 3000);
+  }
 
   // El carrito se guarda hasta que el pago vuelve aprobado (o en proceso): recién ahí se vacía.
   useEffect(() => {
@@ -86,7 +160,8 @@ export function ContenidoGracias() {
       if (!raw) return;
       const guardado = JSON.parse(raw);
       if (!numero) setNumero(guardado?.numero ?? "");
-      if (typeof guardado?.pago === "string" && guardado.pago.startsWith("https://")) setLinkPago(guardado.pago);
+      // El link de pago es de ese pedido: no ofrecer el de otro.
+      if ((!numero || guardado?.numero === numero) && typeof guardado?.pago === "string" && guardado.pago.startsWith("https://")) setLinkPago(guardado.pago);
       setFotoPerro(guardado?.fotoPerro === true);
       setRetiraEn(typeof guardado?.retiraEn === "string" ? guardado.retiraEn : "");
       if (typeof guardado?.transferencia?.monto === "number") setMontoTransf(guardado.transferencia.monto);
@@ -95,9 +170,10 @@ export function ContenidoGracias() {
         setClaveComprobante(guardado.transferencia.clave);
         setComprobanteSubido(guardado.comprobanteSubido === true);
       }
-      // Solo con el pago aprobado de verdad por MP (vuelve con estado=aprobado y status=approved) y del mismo pedido.
+      // Solo con el pago aprobado de verdad (por MP: estado=aprobado y status=approved; o confirmado por el Hub) y del mismo pedido.
       const pedidoUrl = params.get("pedido");
-      if (params.get("estado") === "aprobado" && (params.get("status") ?? "approved") === "approved" && pedidoUrl && guardado?.numero === pedidoUrl)
+      const aprobadoPorMP = params.get("estado") === "aprobado" && (params.get("status") ?? "approved") === "approved";
+      if ((aprobadoPorMP || real === "aprobado") && pedidoUrl && guardado?.numero === pedidoUrl)
         compraAlPixel(pedidoUrl, guardado.meta);
       // Pago aprobado o en proceso: ya no le ofrecemos "Terminar de pagar" en el checkout.
       if ((estado === "aprobado" || estado === "pendiente") && !guardado?.pagado)
@@ -105,10 +181,10 @@ export function ContenidoGracias() {
     } catch {
       // sin almacenamiento
     }
-  }, [numero, estado]);
+  }, [numero, estado, real, params]);
 
   return (
-    <div className="mx-auto flex max-w-xl flex-col items-center text-center">
+    <div className="mx-auto flex max-w-xl flex-col items-center text-center" aria-live="polite">
       <p className="eyebrow">{t.eyebrow}</p>
       <h1 className="mt-4 text-3xl font-light uppercase leading-tight tracking-marca md:text-5xl">{t.titulo}</h1>
       {numero && (
@@ -120,7 +196,7 @@ export function ContenidoGracias() {
       <p className="mt-3 text-[15px] text-tinta/75">Gracias por elegir sanzo para sus paseos.</p>
       {estado === "transferencia" && <DatosTransferencia numero={numero} monto={montoTransf} clave={claveComprobante} subido={comprobanteSubido} />}
       {/* Retira en persona: coordinamos el día por WhatsApp, con el pedido y el lugar ya escritos. */}
-      {retiraEn && estado !== "rechazado" && sitio.whatsapp.numero && (
+      {retiraEn && !sinPago && sitio.whatsapp.numero && (
         <div className="mt-10 w-full border border-tinta/20 px-5 py-6">
           <p className="eyebrow">Coordiná el retiro</p>
           <p className="mt-3 text-[15px] leading-relaxed text-tinta/85">Lo retirás en {retiraEn}.</p>
@@ -137,7 +213,7 @@ export function ContenidoGracias() {
         </div>
       )}
       {/* Chapita con la foto de su perro: la pedimos acá, con el número de pedido ya escrito. */}
-      {fotoPerro && estado !== "rechazado" && sitio.whatsapp.numero && (
+      {fotoPerro && !sinPago && sitio.whatsapp.numero && (
         <div className="mt-10 w-full border border-tinta/20 px-5 py-6">
           <p className="eyebrow">Falta un paso</p>
           <p className="mt-3 text-[15px] leading-relaxed text-tinta/85">
@@ -154,10 +230,25 @@ export function ContenidoGracias() {
           </a>
         </div>
       )}
-      {estado === "rechazado" && linkPago ? (
-        <a href={linkPago} className="btn-primario mt-12">
-          Intentar el pago de nuevo
-        </a>
+      {estado === "confirmando" ? null : sinPago ? (
+        <div className="mt-12 flex flex-col items-center gap-4">
+          {linkPago && (
+            <button type="button" onClick={pagarDeNuevo} disabled={revisando} className="btn-primario disabled:opacity-60">
+              {revisando ? "Un segundo…" : estado === "rechazado" ? "Intentar el pago de nuevo" : "Terminar de pagar"}
+            </button>
+          )}
+          {sitio.whatsapp.numero && (
+            <a
+              href={`https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(`¡Hola! Tuve un problema con el pago de mi pedido ${numero}. ¿Me ayudan?`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-borde inline-flex items-center gap-2"
+            >
+              <IconoWhatsapp width={18} height={18} />
+              Escribinos
+            </a>
+          )}
+        </div>
       ) : (
         <Link href="/" className="btn-borde mt-12">
           Volver a la tienda

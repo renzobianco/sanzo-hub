@@ -382,6 +382,8 @@ export interface PedidoGuardado {
   /** Lo pone el Hub (rpc aplicar_pedido_web) cuando el pedido pasa a ventas. */
   aplicado?: boolean;
   aplicadoAt?: string;
+  /** Último aviso de Mercado Pago (o quién lo confirmó a mano en el Hub). */
+  pago?: Partial<PagoMP> | null;
   /** Datos para Meta (pedidos hechos desde que está el Pixel; los anteriores no lo tienen). */
   meta?: MetaPedido;
 }

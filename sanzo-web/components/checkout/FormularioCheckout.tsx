@@ -8,6 +8,7 @@ import { LineaManada } from "@/components/carrito/LineaManada";
 import { MiniaturaLinea } from "@/components/carrito/MiniaturaLinea";
 import { PrecioLinea } from "@/components/carrito/PrecioLinea";
 import { detalleEnvio, formatearPrecio, textoEnvio } from "@/lib/formato";
+import { consultarEstadoPago } from "@/lib/estadoPago";
 import { CLAVE_DATOS_CHECKOUT, CLAVE_ULTIMO_PEDIDO, DIAS_PEDIDO_PENDIENTE, type PedidoEntrada, type PedidoRespuesta } from "@/lib/pedido";
 import { algoPersonalizado, esPersonalizable, sinImagen, textoPersonalizacion } from "@/lib/personalizacion";
 import { Personalizar } from "../personalizar/Personalizar";
@@ -129,7 +130,12 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
   useEffect(() => {
     if (!listo || inicializado.current) return;
     inicializado.current = true;
-    setSinPagar(pedidoSinPagar());
+    // "Terminar de pagar" se ofrece solo si el Hub confirma que el pago no entró (si no, podría pagar dos veces).
+    const pendiente = pedidoSinPagar();
+    if (pendiente)
+      consultarEstadoPago(pendiente.numero).then((r) => {
+        if (r === "sin_pago" || r === "rechazado") setSinPagar(pendiente);
+      });
     const g = datosGuardados();
     if (ubicacion.provincia) {
       setD({ ...datosVacios, ...g, provincia: ubicacion.provincia, codigoPostal: ubicacion.cp, entrega: ubicacion.entrega, puntoRetiro: ubicacion.entrega === "retiro" ? puntoRetiro(ubicacion.puntoRetiro ?? g.puntoRetiro).id : (idRetiroVigente(ubicacion.puntoRetiro ?? g.puntoRetiro) ?? "") });
