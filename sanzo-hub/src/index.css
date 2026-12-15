@@ -7608,6 +7608,13 @@ h2 { letter-spacing: -0.015em; }
 .cobro-chip.falta { color: #fff; background: var(--terra); font-weight: 700; }
 .cobro-chip.grande { font-size: 13.5px; padding: 4px 11px; }
 .cobro-chip.falta.grande { font-size: 15px; padding: 6px 13px; }
+/* Cartel de cobro que se toca para cambiar cómo pagó: el select va invisible encima. */
+.cambiar-pago { position: relative; display: inline-flex; align-items: center; max-width: 100%; border-radius: 10px; cursor: pointer; }
+.cambiar-pago > :first-child::after { content: '\00a0▾'; }
+.cambiar-pago select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.cambiar-pago select option { color: #2a211b; background: #fff; }
+.cambiar-pago:hover { filter: brightness(1.08); }
+.cambiar-pago:focus-within { outline: 2px solid var(--caramel); outline-offset: 2px; }
 .pedido-notas { display: grid; gap: 3px; margin-top: 4px; }
 .pedido-nota { font-size: 12.5px; padding: 3px 8px; border-radius: 6px; background: rgba(230, 190, 80, 0.18); border-left: 3px solid #d9a92f; white-space: pre-wrap; }
 /* Retiro en el Calendario: rojo si te tiene que pagar, para verlo de un vistazo. */

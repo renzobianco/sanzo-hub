@@ -14,7 +14,7 @@ import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
 import Rotulos, { queLleva, envioDe as envioRotulo, cargarRotulo, abrirRotulos, rotuloEnLista } from '../components/Rotulos.jsx'
 import SubirRotulos from '../components/SubirRotulos.jsx'
-import { ChipCobro, cobroDe } from '../lib/cobro.jsx'
+import { CambiarPago, ChipCobro, cobroDe } from '../lib/cobro.jsx'
 import Retiros from '../components/Retiros.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
@@ -960,7 +960,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
         {g.destino?.retira ? (
           // En 1 y 2 alcanza con el medio de pago, chico; el cartel de si tiene que pagar va en 4 Avisar (Santino, 2026-12-13).
           verEnvio ? (
-            <div className="cell-sub">{cobroDe(g).falta ? (/Señó/.test(cobroDe(g).texto) ? 'Señado' : 'Efectivo al retirar') : cobroDe(g).medio || 'Sin medio de pago'}</div>
+            <div className="cell-sub"><CambiarPago g={g}><span>{cobroDe(g).falta ? (/Señó/.test(cobroDe(g).texto) ? 'Señado' : 'Efectivo al retirar') : cobroDe(g).medio || 'Sin medio de pago'}</span></CambiarPago></div>
           ) : (
             <div style={{ marginTop: 3 }}>
               <ChipCobro g={g} />

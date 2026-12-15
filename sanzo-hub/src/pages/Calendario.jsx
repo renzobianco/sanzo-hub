@@ -518,7 +518,7 @@ export default function Calendario({ navigate }) {
         />
       )}
 
-      {retiroAbierto && <RetiroModal key={retiroAbierto.key} g={retiroAbierto} onClose={() => setRetiroAbierto(null)} onGuardar={guardarRetiro} />}
+      {retiroAbierto && <RetiroModal key={retiroAbierto.key} g={retiros.find((g) => g.key === retiroAbierto.key) || retiroAbierto} onClose={() => setRetiroAbierto(null)} onGuardar={guardarRetiro} />}
     </div>
   )
 }

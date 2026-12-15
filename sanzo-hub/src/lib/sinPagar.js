@@ -2,7 +2,7 @@
 // El motivo lo guarda el webhook de Mercado Pago en o.pago.detalle (status_detail).
 
 // Mismo descuento y cuenta que muestra la web (sanzo-web/data/products.ts → transferencia).
-const DESCUENTO_TRANSFERENCIA = 0.03
+export const DESCUENTO_TRANSFERENCIA = 0.03
 const ALIAS = 'sanzopets'
 const TITULAR = 'Santino Bruno Miani'
 
