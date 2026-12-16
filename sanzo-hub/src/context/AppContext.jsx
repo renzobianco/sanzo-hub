@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { buildInitialState, DATA_VERSION, PRODUCT_DEFS } from '../data/defaults.js'
-import { todayISO, uid, fmtDate } from '../utils/format.js'
+import { todayISO, uid, fmtDate, fmtARS } from '../utils/format.js'
 import { mergeStockOps, stockTargets, withKitFromPieces, conStockReal } from '../utils/calc.js'
 import { supabase, supabaseReady, TABLES, COLLECTION_TABLES, PRODUCTS_TABLE, STATE_TABLE, MEDIA_BUCKET } from '../lib/supabase.js'
 import { BrandMark } from '../components/ui/Icons.jsx'
@@ -576,7 +576,7 @@ export function AppProvider({ children }) {
   // siempre (cero riesgo de perder personalización o fotos, cero duplicados). El stock sí se descuenta otra vez
   // porque se vuelve a usar material (a criterio de Renzo, ver CLAUDE.md / pedido de este cambio).
   const rehacerPedido = useCallback(
-    (g, p) => {
+    (g, p, costo) => {
       const segAnterior = g.seguimiento || (g.seguimientoFacil || '').toUpperCase()
       const motivo = `🔁 Rehecho — problema de envío original: ${p?.titulo || 'envío con problemas'}${segAnterior ? ` (seguimiento ${segAnterior})` : ''}, ${fmtDate(todayISO())}`
       const notaPrevia = (g.lineas[0]?.nota || '').trim()
@@ -619,9 +619,16 @@ export function AppProvider({ children }) {
       const ops = mergeStockOps(g.lineas.flatMap((s) => stockTargets(s.productId, -(Number(s.qty) || 0))))
       setState((s) => ({ ...s, products: applyStockLocal(s.products, ops) }))
       pushStockOps(ops, 'Se rehizo el pedido pero no se pudo descontar el stock de nuevo')
-      notify('Pedido rehecho: volvió a 1 Pendientes (sin cobrarse de nuevo) y se descontó el stock otra vez.')
+      // Lo que perdimos: material + packaging + envío de nuevo, como gasto (no es una venta, no entra en el costo de lo vendido).
+      const total = Math.round((Number(costo?.material) || 0) + (Number(costo?.packaging) || 0) + (Number(costo?.envio) || 0))
+      if (total > 0) {
+        const quien = g.nombre || (g.handle ? `@${g.handle}` : 'cliente')
+        const partes = [costo.material && `material ${fmtARS(costo.material)}`, costo.packaging && `packaging ${fmtARS(costo.packaging)}`, costo.envio && `envío ${fmtARS(costo.envio)}`].filter(Boolean).join(' + ')
+        addItem('expenses', { date: todayISO(), category: 'Pedidos rehechos', description: `Rehecho: ${quien}${g.pedido?.numero ? ` (${g.pedido.numero})` : ''} — ${p?.titulo || 'envío con problemas'}. ${partes}`, amount: total, currency: 'ARS', recurring: false, compraKey: g.key })
+      }
+      notify(total > 0 ? `Pedido rehecho: volvió a 1 Pendientes y se cargó ${fmtARS(total)} en Gastos (Pedidos rehechos).` : 'Pedido rehecho: volvió a 1 Pendientes (sin cobrarse de nuevo) y se descontó el stock otra vez.')
     },
-    [updateSale, pushStockOps, notify],
+    [updateSale, pushStockOps, notify, addItem],
   )
 
   // ---- pedidos de la web (sanzo-web) ----

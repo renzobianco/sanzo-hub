@@ -35,6 +35,8 @@ export const EXPENSE_CATEGORIES = [
   'Packaging',
   'Marketing',
   'Comisiones',
+  // Lo que cuesta rehacer un pedido que se perdió o llegó mal (material, packaging y el envío de nuevo).
+  'Pedidos rehechos',
   'Otros',
 ]
 
