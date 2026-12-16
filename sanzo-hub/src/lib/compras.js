@@ -74,6 +74,8 @@ export function armarCompras(sales, webOrders, productName) {
         // Imágenes ya preparadas para el láser (las sube Santino, las baja Renzo). Van en la primera línea.
         grabados: lineas.flatMap((s) => s.grabados || []),
         rotuloDeOtro: lineas.some((s) => s.rotuloDeOtro),
+        // A dónde va el rótulo, si no es la sucursal que eligió el cliente.
+        rotuloOtraSucursal: lineas.map((s) => s.rotuloOtraSucursal).find(Boolean) || '',
         seguimientoOculto: lineas.some((s) => s.seguimientoOculto),
         seguimiento: lineas.map((s) => s.seguimiento).find(Boolean) || '',
         seguimientoFacil: lineas.map((s) => s.seguimientoFacil).find(Boolean) || '',

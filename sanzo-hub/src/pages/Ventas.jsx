@@ -91,7 +91,7 @@ const horaDe = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-AR', { hour:
 const haceDiasFacil = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
 
 // Tabla para pegar en Fácil Uno (Tu tienda → Importar → pegar → «Leer pegado»): una fila por pedido, separada por tabs.
-const COLUMNAS_FACIL = ['Nombre', 'Teléfono', 'Email', 'DNI', 'Calle', 'Número', 'Piso/Depto', 'Código postal', 'Localidad', 'Provincia', 'Entrega', 'Producto', 'Cantidad', 'Precio', 'Pedido']
+const COLUMNAS_FACIL = ['Nombre', 'Teléfono', 'Email', 'DNI', 'Calle', 'Número', 'Piso/Depto', 'Código postal', 'Localidad', 'Provincia', 'Entrega', 'Producto', 'Cantidad', 'Precio', 'Pedido', 'Sucursal', 'Dirección sucursal']
 function filaFacil(g) {
   const c = g.pedido?.cliente || {}
   const limpio = (v) => String(v ?? '').replace(/[\t\n\r]+/g, ' ').trim()
@@ -113,6 +113,9 @@ function filaFacil(g) {
     1,
     Math.round(g.total),
     g.pedido?.numero || '',
+    // La que eligió en el mapa de la web. Sin esto Fácil Uno ponía la más cercana a su CP, que podía ser otra (2026-12-15).
+    c.entrega === 'sucursal' ? c.sucursalNombre : '',
+    c.entrega === 'sucursal' ? c.sucursalDireccion : '',
   ].map(limpio)
 }
 const URL_FACIL = 'https://www.facil.uno/dashboard/tienda'
@@ -1166,13 +1169,23 @@ function PedidosFacil({ lista, onCopiarFaltan }) {
                   {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
                   <span className={`pedido-facil-estado ${g.rotulo ? 'ok' : ''}`}>{g.rotulo ? '✓ Rótulo cargado' : 'Sin rótulo'}</span>
                 </div>
+                {g.rotulo && g.rotuloOtraSucursal && <span className="rotulo-de-otro">⚠ El rótulo va a otra sucursal: {g.rotuloOtraSucursal}</span>}
                 <div className="muted small">{queLleva(g)}</div>
               </div>
               {/* Sucursal o domicilio, con su color; abajo, lo que hay que mirar para Fácil Uno. Santino, 2026-12-13. */}
               <div className="pedido-facil-donde">
                 {g.entrega && <span className={`entrega-tag ${g.entrega}`}>{ENTREGAS[g.entrega]}</span>}
                 {sucursal ? (
-                  <div className="pedido-facil-clave">{c.referencia ? <>Prefiere: <b>{c.referencia}</b></> : 'No eligió sucursal: la más cercana a su casa'}</div>
+                  c.sucursalNombre ? (
+                    // La eligió en el mapa: es esta. Lo que escribió aparte es una nota (suele ser la referencia de su casa).
+                    <>
+                      <div className="pedido-facil-clave">Eligió: <b>{c.sucursalNombre}</b></div>
+                      <div className="small">{c.sucursalDireccion} · <b>fijate que Fácil Uno tenga esta</b></div>
+                      {c.referencia && <div className="muted small">Nota del cliente: {c.referencia}</div>}
+                    </>
+                  ) : (
+                    <div className="pedido-facil-clave">{c.referencia ? <>Prefiere: <b>{c.referencia}</b></> : 'No eligió sucursal: la más cercana a su casa'}</div>
+                  )
                 ) : (
                   <div className="pedido-facil-clave">{[c.calle, c.altura && !String(c.calle || '').includes(String(c.altura)) && c.altura, c.pisoDepto].filter(Boolean).join(' ') || g.destino?.linea || '—'}</div>
                 )}
@@ -1214,7 +1227,7 @@ function DatosEnvio({ pedido, g }) {
     ['Código postal', c.codigoPostal && String(c.codigoPostal).toUpperCase()],
     ['Localidad', c.localidad],
     ['Provincia', c.provincia],
-    ['Referencia', c.referencia],
+    [sucursal && c.sucursalNombre ? 'Nota del cliente' : 'Referencia', c.referencia],
   ].filter(([, v]) => v)
   const copiar = async (clave, texto) => {
     try {

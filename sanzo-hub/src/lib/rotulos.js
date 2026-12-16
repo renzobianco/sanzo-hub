@@ -83,6 +83,36 @@ function parecido(nombre, texto) {
   return palabras.filter((w) => texto.includes(w) || pegado.includes(w)).length / palabras.length
 }
 
+const numeros = (t) => new Set(normalizar(t).match(/\d+/g) || [])
+/**
+ * ¿El rótulo va a la sucursal que eligió el cliente? Devuelve '' si sí (o si no se puede saber) y, si va a otra, cuál.
+ * En el rótulo el destinatario sale así: DESTINATARIO, nombre, calle, "CP: 1234", sucursal, provincia.
+ */
+export async function otraSucursal(file, cliente = {}) {
+  if (cliente.entrega !== 'sucursal' || !cliente.sucursalNombre) return ''
+  try {
+    const lib = await import('pdf-lib')
+    const doc = await lib.PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true })
+    for (const pagina of doc.getPages()) {
+      const textos = textosDePagina(lib, doc, pagina).map((t) => t.trim()).filter(Boolean)
+      const i = textos.findIndex((t) => /^DESTINATARIO$/i.test(t))
+      const cp = textos.findIndex((t, n) => n > i && /^CP:/i.test(t))
+      if (i < 0 || cp < 0 || !textos[cp + 1]) continue
+      const [calle, sucursal] = [textos[cp - 1], textos[cp + 1]]
+      const junto = (t) => normalizar(t).replace(/[^a-z0-9]/g, '')
+      if (junto(sucursal) === junto(cliente.sucursalNombre)) return ''
+      // El nombre puede venir distinto: también vale la misma calle y altura.
+      const altura = [...numeros(calle)].some((n) => numeros(String(cliente.sucursalDireccion).split(',')[0]).has(n))
+      const palabras = normalizar(calle).split(/[^a-z]+/).filter((w) => w.length > 3)
+      const misma = altura && palabras.some((w) => normalizar(cliente.sucursalDireccion).includes(w))
+      return misma ? '' : `${sucursal} (${calle})`
+    }
+  } catch {
+    // no se pudo leer: no se avisa nada
+  }
+  return ''
+}
+
 /**
  * Lee el código de seguimiento del PDF del rótulo de Fácil Uno: { codigo, facil, coincide }
  * (codigo = el de Correo Argentino; facil = el número de seguimiento de Fácil Uno).
