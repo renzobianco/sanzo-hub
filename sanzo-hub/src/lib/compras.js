@@ -29,7 +29,7 @@ export function armarCompras(sales, webOrders, productName) {
   }
   return [...map.values()]
     .map((g) => {
-      const lineas = g.lineas.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))
+      const lineas = g.lineas.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || '') || String(a.id).localeCompare(String(b.id), undefined, { numeric: true }))
       const s0 = lineas[0]
       const pedido = s0.webOrderId ? pedidos.get(s0.webOrderId) : null
       const c = pedido?.cliente || {}
@@ -61,7 +61,8 @@ export function armarCompras(sales, webOrders, productName) {
         items,
         destino,
         notas,
-        nota: lineas.map((s) => s.nota).find(Boolean) || '',
+        // Todas las notas, no solo la primera: pueden estar en líneas distintas y una tapaba a la otra (2026-12-16, la 3ª chapita de un pedido).
+        nota: [...new Set(lineas.map((s) => (s.nota || '').trim()).filter(Boolean))].join('\n'),
         // Cómo nos conoció: lo cargado a mano en la venta manda; si no, lo que respondió en el checkout de la web.
         origen: lineas.map((s) => s.origen).find(Boolean) || pedido?.cliente?.comoNosConociste || '',
         rotulo: lineas.map((s) => s.rotulo).find(Boolean) || '',

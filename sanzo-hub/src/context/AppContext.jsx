@@ -614,7 +614,7 @@ export function AppProvider({ children }) {
     (g, p, perdida) => {
       const segAnterior = g.seguimiento || (g.seguimientoFacil || '').toUpperCase()
       const motivo = `🔁 Rehecho — problema de envío original: ${p?.titulo || 'envío con problemas'}${segAnterior ? ` (seguimiento ${segAnterior})` : ''}, ${fmtDate(todayISO())}`
-      const notaPrevia = (g.lineas[0]?.nota || '').trim()
+      const notaPrevia = (g.nota || '').trim()
       const nota = notaPrevia ? `${motivo}\n${notaPrevia}` : motivo
       const reset = {
         status: 'Pagado',
@@ -648,7 +648,7 @@ export function AppProvider({ children }) {
       }
       // rehechoAt (en el patch) hace que vuelva a 1 Pendientes aunque la venta sea de antes del período elegido (ver Ventas.jsx).
       const patch = anotarPerdida(g, perdida)
-      g.lineas.forEach((s, i) => updateSale(s.id, { ...reset, ...patch(s), ...(i === 0 ? { nota } : {}) }))
+      g.lineas.forEach((s, i) => updateSale(s.id, { ...reset, ...patch(s), nota: i === 0 ? nota : '' }))
       notify('Pedido rehecho: volvió a 1 Pendientes con sus imágenes y lo perdido se descontó de la ganancia.')
     },
     [updateSale, anotarPerdida, notify],
