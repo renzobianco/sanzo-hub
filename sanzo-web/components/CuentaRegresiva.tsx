@@ -22,7 +22,7 @@ function partes(resta: number) {
 
 /**
  * Cuenta regresiva de la portada, debajo de las estrellas y minimalista (Santino, 2026-12-14):
- * "Últimos días", los números finitos y el aviso de que el 24 a las 00 h dejamos de tomar pedidos.
+ * hasta cuándo tomamos pedidos (`titulo`) y los números finitos.
  * Se calcula en el navegador (la página es estática) y desaparece cuando llega `hasta`.
  * Antes de calcular deja guiones para que la página no salte.
  */
@@ -41,7 +41,7 @@ export function CuentaRegresiva({ className = "" }: { className?: string }) {
   const numeros = ahora === null ? null : partes(fin - ahora);
 
   return (
-    <div role="timer" aria-label={`${c.titulo} a las 00 h. ${c.aviso}`} className={`text-tinta ${className}`}>
+    <div role="timer" aria-label={`${c.titulo}. ${c.aviso}`} className={`text-tinta ${className}`}>
       <p className="text-[10px] uppercase tracking-[0.22em] text-tinta/65">{c.titulo}</p>
       <div aria-hidden="true" className="mt-2 flex items-end gap-2.5 md:gap-3.5">
         {UNIDADES.map((u, i) => {
