@@ -249,11 +249,18 @@ export default function Ventas() {
   const enRetiro = (g) => !!g.destino?.retira && !llegó(g)
   const retiros = todasCompras.filter(enRetiro)
   // Estado de entrega (Más filtros): dónde está cada una en el camino a llegar al cliente.
+  // Para rehacer: con el botón de 5 Llegaron (rehechoEl), o vuelto a Pendientes a mano después de haber salido
+  // (ya se le había avisado el seguimiento). Sale de acá cuando se despacha de nuevo. Renzo, 2026-12-16.
+  const aRehacer = (g) => !g.despachada && (!!g.rehechoEl || !!g.avisadoSeguimiento)
   const coincideEntrega = (g) => {
     if (filters.entrega) {
+      if (filters.entrega === 'porHacer' && g.despachada) return false
       if (filters.entrega === 'retirar' && !enRetiro(g)) return false
       if (filters.entrega === 'camino' && !(g.despachada && !g.destino?.retira && !llegó(g))) return false
       if (filters.entrega === 'llegado' && !(g.despachada && llegó(g))) return false
+      if (filters.entrega === 'entregado' && !(g.despachada && llegó(g) && !g.destino?.retira)) return false
+      if (filters.entrega === 'retirado' && !(g.despachada && llegó(g) && g.destino?.retira)) return false
+      if (filters.entrega === 'rehacer' && !aRehacer(g)) return false
     }
     // Filtros de 3 Rótulos (Más filtros, solo en ese paso): a domicilio o a sucursal, y si ya tiene el PDF del rótulo o todavía falta. Renzo, 2026-12-13.
     if (filters.entregaTipo && g.entrega !== filters.entregaTipo) return false
@@ -270,6 +277,9 @@ export default function Ventas() {
   const compras = (
     despacho === 'retiros'
       ? retiros
+      : filters.entrega === 'rehacer'
+        // Los pedidos a rehacer suelen ser viejos: se buscan en todas las compras, no solo las del período.
+        ? todasFiltradas.filter((g) => (despacho === 'pendiente' ? enProceso(g) : despacho === 'terminadas' ? terminada(g) : true))
       : despacho === 'pendiente' || despacho === 'terminadas'
         ? porHacer.filter(despacho === 'pendiente' ? enProceso : terminada)
         : comprasPeriodo.filter((g) => (despacho === 'listo' ? enListaFacil(g) : true))
@@ -512,10 +522,13 @@ export default function Ventas() {
               ))}
             </select>
             <select className="select" value={filters.entrega} onChange={(e) => setFilters({ ...filters, entrega: e.target.value })}>
-              <option value="">Cualquier estado de entrega</option>
+              <option value="">Cualquier estado</option>
+              <option value="porHacer">Pendientes o en proceso</option>
               <option value="retirar">Falta retirar</option>
               <option value="camino">En camino (envío)</option>
-              <option value="llegado">Entregado / retirado</option>
+              <option value="entregado">Entregado (envío)</option>
+              <option value="retirado">Retirado en persona</option>
+              <option value="rehacer">🔁 Rehacer</option>
             </select>
           </div>
         )}
