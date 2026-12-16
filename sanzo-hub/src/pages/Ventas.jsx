@@ -19,6 +19,8 @@ import Retiros from '../components/Retiros.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
 import AvisarEnvios, { cuantosSinAvisar } from '../components/AvisarEnvios.jsx'
+import RehacerPedido from '../components/RehacerPedido.jsx'
+import { perdidaDe, esARehacer as aRehacer, faltaAnotarPerdida, ultimoRehecho } from '../lib/rehacer.js'
 import Llegaron from '../components/Llegaron.jsx'
 import { useEstadosEnvio, enViaje } from '../lib/estadosEnvio.js'
 import { problemaDe } from '../lib/problemasEnvio.js'
@@ -154,12 +156,13 @@ function tablaFacil(compras) {
 }
 
 export default function Ventas() {
-  const { state, addSale, updateSale, removeSale, rehacerPedido, notify } = useApp()
+  const { state, addSale, updateSale, removeSale, rehacerPedido, descontarPerdida, notify } = useApp()
   const { sales, products } = state
   const webOrders = state.webOrders
   const [modal, setModal] = useState(null) // null | 'new' | sale
   const [toDelete, setToDelete] = useState(null)
   const [restoreStock, setRestoreStock] = useState(true)
+  const [anotandoPerdida, setAnotandoPerdida] = useState(null) // venta (grupo) para rehacer a la que falta descontarle lo perdido
   const [cancelando, setCancelando] = useState(null) // venta (grupo) a cancelar entera
   // Si se llegó desde el buscador global (Ctrl+K), arranca filtrando por eso y en todo el historial.
   const [buscado] = useState(() => {
@@ -249,9 +252,7 @@ export default function Ventas() {
   const enRetiro = (g) => !!g.destino?.retira && !llegó(g)
   const retiros = todasCompras.filter(enRetiro)
   // Estado de entrega (Más filtros): dónde está cada una en el camino a llegar al cliente.
-  // Para rehacer: con el botón de 5 Llegaron (rehechoEl), o vuelto a Pendientes a mano después de haber salido
-  // (ya se le había avisado el seguimiento). Sale de acá cuando se despacha de nuevo. Renzo, 2026-12-16.
-  const aRehacer = (g) => !g.despachada && (!!g.rehechoEl || !!g.avisadoSeguimiento)
+  // Para rehacer (aRehacer, en lib/rehacer.js): sale de acá cuando se despacha de nuevo. Renzo, 2026-12-16.
   const coincideEntrega = (g) => {
     if (filters.entrega) {
       if (filters.entrega === 'porHacer' && g.despachada) return false
@@ -642,6 +643,7 @@ export default function Ventas() {
             nombrePeriodo={nombrePeriodo}
             onCambio={guardarEnPedido}
             onRehacer={rehacerPedido}
+            perdidaDe={(g) => perdidaDe(g, desgloseCompra(g.lineas, g.pedido, ctxNeto))}
           />
         )}
 
@@ -688,6 +690,7 @@ export default function Ventas() {
                       setToDelete(s)
                     }}
                     onCancelarTodo={() => setCancelando(g)}
+                    onPerdida={() => setAnotandoPerdida(g)}
                     productName={productName}
                     neto={desgloseCompra(g.lineas, g.pedido, ctxNeto)}
                     verEnvio={despacho === 'pendiente' || despacho === 'terminadas'}
@@ -742,6 +745,16 @@ export default function Ventas() {
         </label>
       </ConfirmDialog>
 
+      {anotandoPerdida && (
+        <RehacerPedido
+          soloPerdida
+          g={anotandoPerdida}
+          sugerida={perdidaDe(anotandoPerdida, desgloseCompra(anotandoPerdida.lineas, anotandoPerdida.pedido, ctxNeto))}
+          onClose={() => setAnotandoPerdida(null)}
+          onConfirm={(perdida) => descontarPerdida(anotandoPerdida, perdida)}
+        />
+      )}
+
       <ConfirmDialog
         open={!!cancelando}
         onClose={() => setCancelando(null)}
@@ -768,7 +781,7 @@ const ENTREGAS = {
   retiro: '🤝 Retira',
   ml: '🟡 Mercado Libre',
 }
-function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, onCancelarTodo, productName, neto, verEnvio, onEtiqueta, rotulo }) {
+function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, onCancelarTodo, onPerdida, productName, neto, verEnvio, onEtiqueta, rotulo }) {
   const [editandoNota, setEditandoNota] = useState(false)
   const [textoNota, setTextoNota] = useState('')
   const recorrido = g.pedido ? recorridoDe(g.pedido) : null
@@ -877,7 +890,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
           // Alertas de la venta (idea de Escalafy): cosas que hacen que el número no sea real o que falte algo.
           const alertas = []
           if (neto?.sinCosto) alertas.push(['Producto sin costo cargado', 'La ganancia sale inflada: cargá el costo en Productos'])
-          if (neto && neto.cobrado > 0 && neto.neto < 0) alertas.push(['Vendida a pérdida', 'Lo cobrado no cubre material, packaging y comisión'])
+          if (neto && neto.cobrado > 0 && neto.neto + neto.perdida < 0) alertas.push(['Vendida a pérdida', 'Lo cobrado no cubre material, packaging y comisión'])
           if (neto && neto.cobrado === 0) alertas.push(['Sin cobro', 'Total $0: ¿regalo o falta el precio?'])
           if (!g.destino && !g.despachada) alertas.push(['Sin dirección', 'No se sabe a dónde mandarla'])
           return alertas.map(([t, tip]) => (
@@ -888,6 +901,17 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
           <button type="button" className={`venta-neto ${neto.neto >= 0 ? 'pos' : 'neg'}`} onClick={onToggle} title="Lo que nos queda: cobrado − material − packaging − comisión. Tocá para ver el detalle.">
             Nos queda {fmtARS(neto.neto)} · {Math.round(neto.margen)}%
           </button>
+        )}
+        {faltaAnotarPerdida(g) ? (
+          <button type="button" className="btn btn-sm" style={{ marginTop: 6 }} onClick={onPerdida} title="Hay que rehacerlo y todavía no se descontó de la ganancia lo que se perdió la primera vez">
+            🔁 Descontar lo perdido
+          </button>
+        ) : (
+          ultimoRehecho(g) && (
+            <div className="venta-alerta" title="Envío, material y packaging de la primera vez. Está en Gastos, en Pedidos rehechos.">
+              🔁 Rehecho · se perdieron {fmtARS(g.rehechos.reduce((a, r) => a + (Number(r.perdida) || 0), 0))}
+            </div>
+          )
         )}
         {g.envio && (
           <div className={`venta-envio ${g.envio === 'Envío gratis' ? 'gratis' : ''}`} title="Lo que pagó por el envío">
@@ -1067,6 +1091,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
           <div className="stat-line"><span className="muted">Material{neto.sinCosto ? ' (hay productos sin costo cargado)' : ''}</span><span className="v neg">− {fmtARS(neto.costo)}</span></div>
           <div className="stat-line"><span className="muted">Packaging</span><span className="v neg">{neto.packaging ? `− ${fmtARS(neto.packaging)}` : '—'}</span></div>
           <div className="stat-line"><span className="muted">{g.destino?.ml ? 'Comisión de Mercado Libre' : 'Comisión de Mercado Pago'}</span><span className="v neg">{neto.comision ? `− ${fmtARS(neto.comision)}` : g.pedido ? '— (transferencia)' : '— (venta a mano)'}</span></div>
+          {neto.perdida > 0 && <div className="stat-line"><span className="muted">Perdido la primera vez (se rehízo)</span><span className="v neg">− {fmtARS(neto.perdida)}</span></div>}
           <div className="stat-line venta-desglose-total"><span>Neto · margen {Math.round(neto.margen)}%</span><span className={`v ${neto.neto >= 0 ? 'pos' : 'neg'}`}>{fmtARS(neto.neto)}</span></div>
           {recorrido && (
             <div className="venta-recorrido">

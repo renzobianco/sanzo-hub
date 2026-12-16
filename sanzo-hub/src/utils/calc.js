@@ -1,6 +1,7 @@
 // Lógica de negocio: totales, márgenes, recupero de inversión, series para gráficos.
 import { addDays, daysBetween, daysInMonth, fmtDateShort, fmtMonth, monthKey, todayISO, toISO } from './format.js'
 import { KIT_PIECES } from '../data/defaults.js'
+import { unidadesRehechas } from '../lib/rehacer.js'
 
 export const num = (v) => Number(v) || 0
 
@@ -134,8 +135,10 @@ export function conStockReal(products, sales = [], orders = []) {
     if (p.isKit || !p.stockBaseAt) return p
     let n = num(p.stockBase)
     for (const s of sales) {
-      if ((s.createdAt || '') <= p.stockBaseAt) continue
-      for (const t of stockTargets(s.productId, s.qty)) if (t.productId === p.id) n -= t.delta
+      // Lo vendido después de la foto, más lo que se gastó de nuevo en los pedidos rehechos.
+      const usadas = ((s.createdAt || '') > p.stockBaseAt ? num(s.qty) : 0) + unidadesRehechas(s, p.stockBaseAt)
+      if (!usadas) continue
+      for (const t of stockTargets(s.productId, usadas)) if (t.productId === p.id) n -= t.delta
     }
     for (const o of orders) {
       if (!o.stockAppliedAt || o.stockAppliedAt <= p.stockBaseAt) continue
@@ -238,6 +241,8 @@ export function gananciaVentaUSD(s, products, settings) {
   const byId = new Map(products.map((p) => [p.id, p]))
   return num(s.qty) * ((r > 0 ? num(s.unitPrice) / r : 0) - costoUSDEn(byId.get(s.productId), s.date, products))
 }
+// El material perdido en un pedido rehecho ya está en lo invertido (Mercadería): acá no se resta otra vez.
+const sinMaterial = (e) => (e.rehecho?.material ? { ...e, amount: Math.max(0, num(e.amount) - num(e.rehecho.material)) } : e)
 export function recovery(state, { adsPorDia = null, comisionDe = null } = {}) {
   const { sales, settings, expenses = [], webOrders = [] } = state
   const rate = num(settings.exchangeRate)
@@ -258,7 +263,7 @@ export function recovery(state, { adsPorDia = null, comisionDe = null } = {}) {
     for (const o of webOrders) if (fechas.has(o.id)) comisionUSD += usd(num(comisionDe(o)), fechas.get(o.id))
   }
   // Gastos que no son mercadería ni packaging (el packaging ya va por unidad vendida).
-  const gastosUSD = expenses.filter((e) => !STOCK_EXPENSE_CATEGORIES.includes(e.category) && e.category !== 'Packaging').reduce((a, e) => a + expenseUSD(e, settings), 0)
+  const gastosUSD = expenses.filter((e) => !STOCK_EXPENSE_CATEGORIES.includes(e.category) && e.category !== 'Packaging').reduce((a, e) => a + expenseUSD(sinMaterial(e), settings), 0)
   const adsUSD = adsPorDia ? Object.entries(adsPorDia).reduce((a, [d, ars]) => a + usd(num(ars), d), 0) : 0
   const recoveredUSD = ventasUSD - packagingUSD - comisionUSD - gastosUSD - adsUSD
   const profitARS = recoveredUSD * rate

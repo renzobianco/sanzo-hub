@@ -7,6 +7,7 @@ import { BrandMark } from '../components/ui/Icons.jsx'
 import { fetchDolarQuotes, loadLastKnownDolar, DOLAR_CACHE_MS } from '../services/dolar.js'
 import { mandarMailConfirmacion } from '../lib/seguimiento.js'
 import { avisarCompraAMeta } from '../lib/metaCompras.js'
+import { CATEGORIA_REHECHOS } from '../lib/rehacer.js'
 import { modoPrueba } from '../lib/modoPrueba.js'
 
 const AppContext = createContext(null)
@@ -575,8 +576,42 @@ export function AppProvider({ children }) {
   // en Ventas.jsx), para que el grupo vuelva solo a 1 Pendientes con el MISMO pedido.items/cliente/destino de
   // siempre (cero riesgo de perder personalización o fotos, cero duplicados). El stock sí se descuenta otra vez
   // porque se vuelve a usar material (a criterio de Renzo, ver CLAUDE.md / pedido de este cambio).
+  // Lo perdido en la primera vuelta (envío, material, packaging) va como gasto «Pedidos rehechos» y baja de la ganancia.
+  const anotarPerdida = useCallback(
+    (g, perdida, { conStock = true } = {}) => {
+      const { envio, material, packaging, conMaterial } = perdida
+      const total = envio + material + packaging
+      const entrada = { at: new Date().toISOString(), aviso: g.avisadoSeguimiento || '', seguimiento: g.seguimiento || '', conMaterial, perdida: total }
+      if (total > 0) {
+        const partes = [envio && 'envío', material && 'material', packaging && 'packaging'].filter(Boolean).join(' + ')
+        const de = [g.nombre || (g.handle && `@${g.handle}`) || 'Sin nombre', g.pedido?.numero].filter(Boolean).join(' ')
+        addItem('expenses', { date: todayISO(), category: CATEGORIA_REHECHOS, description: `Pedido rehecho de ${de}: ${partes} perdidos`, amount: total, currency: 'ARS', rehecho: { key: g.key, envio, material, packaging } })
+      }
+      // Stock guardado en la base. El que se ve en pantalla sale de `rehechos` (ver conStockReal en calc.js).
+      if (conMaterial && conStock) {
+        const ops = mergeStockOps(g.lineas.flatMap((s) => stockTargets(s.productId, -(Number(s.qty) || 0))))
+        setState((s) => ({ ...s, products: applyStockLocal(s.products, ops) }))
+        pushStockOps(ops, 'Se anotó la pérdida pero no se pudo descontar el stock')
+      }
+      // Lo que hay que guardar en cada línea de la venta.
+      return (s) => ({ rehechoAt: todayISO(), rehechos: [...(s.rehechos || []), entrada] })
+    },
+    [addItem, pushStockOps],
+  )
+
+  // El pedido ya se volvió a Pendientes a mano (o se rehízo antes de que se descontara lo perdido): solo se anota.
+  const descontarPerdida = useCallback(
+    (g, perdida) => {
+      // Con el botón viejo (rehechoEl sin `rehechos`) la base ya había descontado el stock.
+      const patch = anotarPerdida(g, perdida, { conStock: !(g.rehechoEl && !g.rehechos.length) })
+      g.lineas.forEach((s) => updateSale(s.id, patch(s)))
+      notify('Listo: lo perdido se descontó de la ganancia. Quedó en Gastos.')
+    },
+    [anotarPerdida, updateSale, notify],
+  )
+
   const rehacerPedido = useCallback(
-    (g, p) => {
+    (g, p, perdida) => {
       const segAnterior = g.seguimiento || (g.seguimientoFacil || '').toUpperCase()
       const motivo = `🔁 Rehecho — problema de envío original: ${p?.titulo || 'envío con problemas'}${segAnterior ? ` (seguimiento ${segAnterior})` : ''}, ${fmtDate(todayISO())}`
       const notaPrevia = (g.lineas[0]?.nota || '').trim()
@@ -609,19 +644,14 @@ export function AppProvider({ children }) {
         fotoRecibidaAt: '',
         entregadoAt: '',
         problemaVisto: '',
-        // Para que vuelva a 1 Pendientes aunque la venta sea de hace más días que el período elegido (ver Ventas.jsx).
-        rehechoAt: todayISO(),
-        // Las imágenes listas para el láser se vuelven a preparar (en cualquier línea donde estén).
-        grabados: [],
+        // Las imágenes listas para el láser (grabados) NO se tocan: sirven para grabarlo de nuevo.
       }
-      g.lineas.forEach((s, i) => updateSale(s.id, { ...reset, ...(i === 0 ? { nota } : {}) }))
-      // Vuelve a descontar stock por las piezas que se rehacen (no toca lo facturado: no es un addSale).
-      const ops = mergeStockOps(g.lineas.flatMap((s) => stockTargets(s.productId, -(Number(s.qty) || 0))))
-      setState((s) => ({ ...s, products: applyStockLocal(s.products, ops) }))
-      pushStockOps(ops, 'Se rehizo el pedido pero no se pudo descontar el stock de nuevo')
-      notify('Pedido rehecho: volvió a 1 Pendientes (sin cobrarse de nuevo) y se descontó el stock otra vez.')
+      // rehechoAt (en el patch) hace que vuelva a 1 Pendientes aunque la venta sea de antes del período elegido (ver Ventas.jsx).
+      const patch = anotarPerdida(g, perdida)
+      g.lineas.forEach((s, i) => updateSale(s.id, { ...reset, ...patch(s), ...(i === 0 ? { nota } : {}) }))
+      notify('Pedido rehecho: volvió a 1 Pendientes con sus imágenes y lo perdido se descontó de la ganancia.')
     },
-    [updateSale, pushStockOps, notify],
+    [updateSale, anotarPerdida, notify],
   )
 
   // ---- pedidos de la web (sanzo-web) ----
@@ -900,6 +930,7 @@ export function AppProvider({ children }) {
       updateSale,
       removeSale,
       rehacerPedido,
+      descontarPerdida,
       receiveOrder,
       confirmWebOrder,
       setWebOrderStatus,
@@ -930,6 +961,7 @@ export function AppProvider({ children }) {
       updateSale,
       removeSale,
       rehacerPedido,
+      descontarPerdida,
       receiveOrder,
       confirmWebOrder,
       setWebOrderStatus,

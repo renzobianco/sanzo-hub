@@ -5,7 +5,7 @@ import { linkFacil } from '../lib/seguimiento.js'
 import { mensajeProblema } from '../lib/problemasEnvio.js'
 import { queLleva } from './Rotulos.jsx'
 import { IconCheck } from './ui/Icons.jsx'
-import { ConfirmDialog } from './ui/Primitives.jsx'
+import RehacerPedido from './RehacerPedido.jsx'
 
 const quien = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
 
@@ -53,7 +53,7 @@ function Problema({ g, p, onResuelto, onPedirRehacer }) {
 }
 
 /** 5 Llegaron: arriba los envíos que necesitan que hagamos algo; abajo los que ya llegaron. */
-export default function Llegaron({ problemas, resueltos, llegaron, sinRespuesta, nombrePeriodo, onCambio, onRehacer }) {
+export default function Llegaron({ problemas, resueltos, llegaron, sinRespuesta, nombrePeriodo, onCambio, onRehacer, perdidaDe }) {
   const [verTodos, setVerTodos] = useState(false)
   const [rehaciendo, setRehaciendo] = useState(null) // { g, p } a confirmar
   const visibles = verTodos ? llegaron : llegaron.slice(0, 30)
@@ -117,19 +117,9 @@ export default function Llegaron({ problemas, resueltos, llegaron, sinRespuesta,
         )}
       </section>
 
-      <ConfirmDialog
-        open={!!rehaciendo}
-        onClose={() => setRehaciendo(null)}
-        onConfirm={() => rehaciendo && onRehacer(rehaciendo.g, rehaciendo.p)}
-        title="¿Rehacer este pedido?"
-        message={
-          rehaciendo
-            ? `Vuelve a 1 Pendientes con todo lo que pidió ${quien(rehaciendo.g)} (personalización, fotos, dirección): el circuito empieza de cero (grabar, armar, despachar). No se cobra de nuevo ni se suma a lo facturado ni a la comisión de MP. El stock se descuenta otra vez porque se usa material nuevo.`
-            : ''
-        }
-        confirmLabel="Sí, rehacer"
-        danger={false}
-      />
+      {rehaciendo && (
+        <RehacerPedido g={rehaciendo.g} sugerida={perdidaDe(rehaciendo.g)} onClose={() => setRehaciendo(null)} onConfirm={(perdida) => onRehacer(rehaciendo.g, rehaciendo.p, perdida)} />
+      )}
     </div>
   )
 }

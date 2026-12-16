@@ -1,3 +1,5 @@
+import { unidadesRehechas } from './rehacer.js'
+
 // Stock de chapitas por tipo. Igual que los anillos: se anota cuántas hay en un momento y cada chapita vendida desde
 // ahí gasta una de su tipo. El tipo sale de la venta (los pedidos web lo traen en la nota: "… · Huesito · BUDA …").
 // settings.chapitasTipos = { huesito: { cantidad, desde, parcial? }, … }. parcial: se anotó una compra sin haber
@@ -28,7 +30,7 @@ export function chapitasPorTipo(state) {
   return TIPOS_CHAPITA.map(({ id, nombre, emoji }) => {
     const b = base[id]
     if (!b) return { id, nombre, emoji, contado: false, parcial: false, quedan: null, vendidas: 0 }
-    const vendidas = ventas.filter((s) => String(s.createdAt || '') > b.desde && tipoDeVenta(s) === id).reduce((a, s) => a + (Number(s.qty) || 0), 0)
+    const vendidas = ventas.filter((s) => tipoDeVenta(s) === id).reduce((a, s) => a + (String(s.createdAt || '') > b.desde ? Number(s.qty) || 0 : 0) + unidadesRehechas(s, b.desde), 0)
     return { id, nombre, emoji, contado: !b.parcial, parcial: !!b.parcial, quedan: (Number(b.cantidad) || 0) - vendidas, vendidas }
   })
 }

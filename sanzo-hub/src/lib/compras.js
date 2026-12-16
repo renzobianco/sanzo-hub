@@ -97,6 +97,7 @@ export function armarCompras(sales, webOrders, productName) {
         // Problema del envío del que ya se ocuparon (5 Llegaron): vuelve a aparecer si pasa algo nuevo.
         problemaVisto: lineas.map((s) => s.problemaVisto).find(Boolean) || '',
         // Se rehízo (5 Llegaron → Rehacer pedido): tiene que verse en 1 Pendientes aunque sea de otro período.
+        rehechos: lineas.map((s) => s.rehechos).find((r) => r?.length) || [],
         rehechoEl: lineas.map((s) => s.rehechoAt).find(Boolean) || '',
         email: c.email || '',
         total: sumSales(lineas),

@@ -35,6 +35,7 @@ export const EXPENSE_CATEGORIES = [
   'Packaging',
   'Marketing',
   'Comisiones',
+  'Pedidos rehechos',
   'Otros',
 ]
 

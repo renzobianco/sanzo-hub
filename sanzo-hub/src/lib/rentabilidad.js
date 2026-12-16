@@ -20,8 +20,10 @@ export function desgloseCompra(lineas, pedido, { products, rate, pack, settings 
     packaging += q * num(pack[lineOfProduct(s.productId)])
   }
   const comision = pedido ? comisionPedidoMP(pedido, settings) : 0
-  const neto = cobrado - costo - packaging - comision
-  return { cobrado, costo, packaging, comision, neto, margen: cobrado > 0 ? (neto / cobrado) * 100 : 0, sinCosto: lineas.some((s) => !costUnit.get(s.productId)) }
+  // Lo perdido si hubo que rehacerla (va en cada línea, es uno solo por compra). Ver lib/rehacer.js.
+  const perdida = (lineas.find((s) => s.rehechos?.length)?.rehechos || []).reduce((a, r) => a + num(r.perdida), 0)
+  const neto = cobrado - costo - packaging - comision - perdida
+  return { cobrado, costo, packaging, comision, perdida, neto, margen: cobrado > 0 ? (neto / cobrado) * 100 : 0, sinCosto: lineas.some((s) => !costUnit.get(s.productId)) }
 }
 
 /**
