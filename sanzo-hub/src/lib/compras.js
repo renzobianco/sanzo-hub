@@ -37,6 +37,8 @@ export function armarCompras(sales, webOrders, productName) {
       const items = pedido?.items?.length
         ? pedido.items.map((it) => ({ cant: Number(it.cantidad) || 1, nombre: it.nombre, opcion: it.opcion || '', personalizacion: it.personalizacion || '', vista: it.vista || '', ubicacion: it.ubicacion || [], imagenes: it.imagenes || (it.imagen ? [{ pieza: '', url: it.imagen }] : []) }))
         : itemsCargados(lineas, productName)
+      // Chapitas agregadas a mano al pedido web (ver chapitaExtra.js): van al final, como una más.
+      if (pedido?.items?.length) for (const s of lineas) if (s.extraItem) items.push({ cant: Number(s.qty) || 1, personalizacion: '', vista: '', ubicacion: [], imagenes: [], ...s.extraItem, extra: true })
       let destino = null
       if (pedido) destino = destinoPedido(pedido)
       else {

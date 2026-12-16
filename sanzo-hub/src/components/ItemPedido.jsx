@@ -6,7 +6,7 @@ import { SubirGrabado } from './GrabadoListo.jsx'
 import { conLetraLightburn, letraLightburn } from '../lib/letrasLaser.js'
 import { COMBOS } from '../data/combos.js'
 
-const FORMAS = ['Circular', 'Huesito', 'Corazón', 'Placa']
+export const FORMAS = ['Circular', 'Huesito', 'Corazón', 'Placa']
 
 // Cómo se llama cada pieza que acompaña a la chapita en un combo ("+ Collar talle M").
 const NOMBRE_PIEZA = { collar: 'Collar', arnes: 'Arnés', correa: 'Correa', mono: 'Moño', bandana: 'Bandana', portabolsa: 'Porta bolsitas', gorra: 'Gorra', piluso: 'Piluso' }
@@ -54,7 +54,7 @@ const RECORTES = {
 }
 
 // Letras de la web (sanzo-web/lib/fuentes.ts), por el nombre que aparece en el pedido ("Letra Máquina").
-const LETRAS = {
+export const LETRAS = {
   Moderna: { familia: "'Jost', sans-serif", peso: 400, mayus: true },
   Clásica: { familia: "'Playfair Display', serif", peso: 500 },
   Romana: { familia: "'Cinzel', serif", peso: 500, mayus: true },
@@ -213,6 +213,7 @@ export default function ItemPedido({
   quien,
   pedido,
   onCambioGrabados,
+  extra,
 }) {
   const partes = String(opcion || '').split(' · ').map((x) => x.trim()).filter(Boolean)
   const esChapita = /chapita/i.test(nombre) || partes.some((x) => FORMAS.includes(x))
@@ -265,8 +266,9 @@ export default function ItemPedido({
             )}
           </div>
           {otras.length > 0 && <MasPiezas piezas={otras} />}
-          {(etiquetas.length > 0 || personalizacion) && (
+          {(etiquetas.length > 0 || personalizacion || extra) && (
             <div className="item-etiquetas">
+              {extra && <Etiqueta texto="➕ Agregada al pedido" />}
               {etiquetas.map((t) => (
                 <Etiqueta key={t} texto={t} />
               ))}
@@ -279,7 +281,7 @@ export default function ItemPedido({
               <span>Ver / descargar imagen para grabar{m.pieza ? ` (${m.pieza})` : ''}</span>
             </a>
           ))}
-          {onCambioGrabados && (imgs.length > 0 || (grabados || []).length > 0) && (
+          {onCambioGrabados && (imgs.length > 0 || (grabados || []).length > 0 || extra) && (
             <SubirGrabado
               items={grabados}
               pieza={pieza}

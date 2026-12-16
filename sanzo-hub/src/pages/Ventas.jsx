@@ -20,6 +20,7 @@ import Retiros from '../components/Retiros.jsx'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
 import AvisarEnvios, { cuantosSinAvisar } from '../components/AvisarEnvios.jsx'
+import AgregarChapita from '../components/AgregarChapita.jsx'
 import RehacerPedido from '../components/RehacerPedido.jsx'
 import { perdidaDe, esARehacer as aRehacer, faltaAnotarPerdida, ultimoRehecho } from '../lib/rehacer.js'
 import Llegaron from '../components/Llegaron.jsx'
@@ -163,6 +164,7 @@ export default function Ventas() {
   const [modal, setModal] = useState(null) // null | 'new' | sale
   const [toDelete, setToDelete] = useState(null)
   const [restoreStock, setRestoreStock] = useState(true)
+  const [sumandoChapita, setSumandoChapita] = useState(null) // pedido web al que se le agrega una chapita
   const [anotandoPerdida, setAnotandoPerdida] = useState(null) // venta (grupo) para rehacer a la que falta descontarle lo perdido
   const [cancelando, setCancelando] = useState(null) // venta (grupo) a cancelar entera
   // Si se llegó desde el buscador global (Ctrl+K), arranca filtrando por eso y en todo el historial.
@@ -700,6 +702,7 @@ export default function Ventas() {
                     }}
                     onCancelarTodo={() => setCancelando(g)}
                     onPerdida={() => setAnotandoPerdida(g)}
+                    onSumarChapita={g.pedido?.items?.length ? () => setSumandoChapita(g) : null}
                     productName={productName}
                     neto={netoDe(g)}
                     verEnvio={despacho === 'pendiente' || despacho === 'terminadas'}
@@ -754,6 +757,17 @@ export default function Ventas() {
         </label>
       </ConfirmDialog>
 
+      {sumandoChapita && (
+        <AgregarChapita
+          g={sumandoChapita}
+          onClose={() => setSumandoChapita(null)}
+          onGuardar={(venta) => {
+            addSale(venta)
+            notify('Chapita agregada al pedido. Se descontó del stock.')
+          }}
+        />
+      )}
+
       {anotandoPerdida && (
         <RehacerPedido
           soloPerdida
@@ -790,7 +804,7 @@ const ENTREGAS = {
   retiro: '🤝 Retira',
   ml: '🟡 Mercado Libre',
 }
-function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, onCancelarTodo, onPerdida, productName, neto, verEnvio, onEtiqueta, rotulo }) {
+function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, onCancelarTodo, onPerdida, onSumarChapita, productName, neto, verEnvio, onEtiqueta, rotulo }) {
   const [editandoNota, setEditandoNota] = useState(false)
   const [textoNota, setTextoNota] = useState('')
   const recorrido = g.pedido ? recorridoDe(g.pedido) : null
@@ -1115,6 +1129,11 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
 
       {abierta && (
         <div className="venta-lineas">
+          {onSumarChapita && (
+            <button type="button" className="btn btn-sm" style={{ justifySelf: 'start', alignSelf: 'flex-start' }} onClick={onSumarChapita} title="Una chapita que se arregló por chat o quedó afuera del pedido (ej. la 3ª del 3x2)">
+              <IconPlus /> Agregar chapita
+            </button>
+          )}
           {g.lineas.map((s) => (
             <div key={s.id} className="venta-linea">
               <span>
