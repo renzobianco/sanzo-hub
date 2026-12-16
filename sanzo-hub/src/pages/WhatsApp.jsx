@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { PageHeader, EmptyState } from '../components/ui/Primitives.jsx'
 import { IconSend, IconRefresh, IconCheck, IconUsers, IconSparkle, IconCamera, IconX } from '../components/ui/Icons.jsx'
-import { armarCompras } from './Ventas.jsx'
+import { armarCompras } from '../lib/compras.js'
+import { decidir } from '../lib/autoWa.js'
 import { clienteDe, responderConReglas, promptAgente, contextoChat, ultimos8 } from '../lib/agenteWa.js'
 import { situacionesStickers, stickerDe, aFormatoSticker, subirSticker, claveSituacion } from '../lib/stickersWa.js'
 
@@ -49,28 +50,33 @@ async function responder(mensajes, base) {
   return { ...r, sticker: st ? r.sticker : '', stickerUrl: st?.url || '' }
 }
 
+/** Respuesta de la IA, o null si no está o falla. */
+async function pedirIA(mensajes, { cliente, productos, situaciones }) {
+  try {
+    const r = await fetch('/api/whatsapp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ accion: 'borrador', sistema: promptAgente(situaciones), contexto: contextoChat({ cliente, productos }), mensajes }),
+    })
+    return r.ok ? await r.json() : null
+  } catch {
+    return null
+  }
+}
+
 async function pensar(mensajes, { ia, cliente, productos, pedidos, compras, situaciones }) {
   const ult = [...mensajes].reverse().find((m) => m.de === 'cliente')
   const ultimo = ult?.texto && !/^\[Foto\]$/.test(ult.texto) ? ult.texto : ''
   const foto = !!(ult?.imagen || ult?.mediaId || ult?.tipo === 'image')
   if (ia) {
-    try {
-      const r = await fetch('/api/whatsapp', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ accion: 'borrador', sistema: promptAgente(situaciones), contexto: contextoChat({ cliente, productos }), mensajes }),
-      })
-      const d = await r.json()
-      if (r.ok) return { ...d, fuente: 'ia' }
-    } catch {
-      /* si falla la IA, siguen las reglas */
-    }
+    const d = await pedirIA(mensajes, { cliente, productos, situaciones })
+    if (d) return { ...d, fuente: 'ia' } // si falla la IA, siguen las reglas
   }
   return responderConReglas(ultimo, { pedidos, compras, cliente, foto })
 }
 
 export default function WhatsApp() {
-  const { state, updateItem, notify } = useApp()
+  const { state, updateItem, updateSettings, notify } = useApp()
   const [estado, setEstado] = useState(undefined)
   useEffect(() => {
     estadoApi().then(setEstado)
@@ -84,18 +90,52 @@ export default function WhatsApp() {
 
   return (
     <div className="wa-agente">
-      <PageHeader eyebrow="Agente" title="WhatsApp" subtitle="El agente contesta a los clientes con los datos del hub. Por ahora arma el borrador y vos lo mandás." />
+      <PageHeader eyebrow="Agente" title="WhatsApp" subtitle="El agente contesta a los clientes con los datos del hub: solo, o dejándote el borrador para que lo mandes vos." />
+
+      <Automatico auto={state.settings.waAuto} listo={!!estado?.auto} onCambio={(on) => { updateSettings({ waAuto: { on, desde: new Date().toISOString(), por: state.settings.currentUser } }); notify(on ? 'El agente contesta solo' : 'Apagado: ahora deja borradores') }} />
 
       <Falta estado={estado} situaciones={situaciones} />
 
       <Simulador datos={datos} base={base} />
 
       <h2 className="wa-titulo">Chats</h2>
-      <Bandeja datos={datos} base={base} conectado={!!estado?.whatsapp} updateItem={updateItem} notify={notify} notes={state.notes || []} />
+      <Bandeja datos={datos} base={base} conectado={!!estado?.whatsapp} auto={!!estado?.auto && state.settings.waAuto?.on === true} updateItem={updateItem} notify={notify} notes={state.notes || []} />
 
       <h2 className="wa-titulo">Stickers</h2>
       <Stickers situaciones={situaciones} />
     </div>
+  )
+}
+
+const SOLO = ['Precios, combos, talles y envíos', 'Formas de pago y retiro', 'En qué anda su pedido, si escribe desde el celular con el que compró', '«Me descontaron y dice que no pagué»: mira si el pago entró', 'Saludos y agradecimientos']
+const PERSONA = ['Reclamos, enojos y pedidos que llegaron mal', 'Comprobantes, audios y archivos', 'Mayoristas, canjes y propuestas', 'Cambios en un pedido y devoluciones', 'Todo lo que no sepa']
+/** El interruptor: contesta solo o deja borradores. Solo se puede prender con WhatsApp conectado y verificado. */
+function Automatico({ auto, listo, onCambio }) {
+  const on = listo && auto?.on === true
+  return (
+    <section className={`card wa-auto ${on ? 'on' : ''}`}>
+      <div className="wa-auto-cabeza">
+        <div>
+          <h2>{on ? '🟢 Contesta solo' : '⚪ No contesta solo'}</h2>
+          <div className="muted small">
+            {on ? 'Responde aunque el hub esté cerrado. Si alguno escribe desde el celu o toca «Lo atiendo yo», se calla en ese chat.' : listo ? 'Deja el borrador de cada mensaje y vos lo mandás.' : 'Se puede prender cuando WhatsApp esté conectado (abajo está lo que falta).'}
+          </div>
+        </div>
+        <button type="button" className={`btn ${on ? '' : 'btn-primary'}`} disabled={!listo} onClick={() => onCambio(!on)}>
+          {on ? 'Apagar' : 'Prender'}
+        </button>
+      </div>
+      <div className="wa-auto-listas">
+        <div>
+          <b>Contesta solo</b>
+          <ul>{SOLO.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+        <div>
+          <b>Te lo pasa a vos</b>
+          <ul>{PERSONA.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -115,7 +155,7 @@ function Falta({ estado, situaciones }) {
       <div className="wa-falta-cabeza">
         <h2>Qué falta para que ande</h2>
         <span className="muted small">
-          {hechos} de {pasos.length} · Modo borrador: nada sale sin que alguien lo apruebe
+          {hechos} de {pasos.length}
         </span>
       </div>
       <ol className="wa-pasos">
@@ -150,6 +190,7 @@ function Burbuja({ m, onGuardarSticker }) {
           )}
         </div>
       )}
+      {m.nada && <div className="muted small">No contesta nada (un sticker o una reacción)</div>}
       {m.humano && <div className="wa-humano">👤 Pasa a una persona{m.motivo ? `: ${m.motivo}` : ''}</div>}
       <div className="wa-meta">
         {m.de === 'celu' ? 'Desde el celu · ' : ''}
@@ -196,8 +237,10 @@ function Simulador({ datos, base }) {
     setTexto('')
     setFoto('')
     setPensando(true)
-    const r = await responder(nuevos, { ...base, cliente })
-    setMensajes((ms) => [...ms, { de: 'agente', ...r, fecha: new Date().toISOString() }])
+    // La misma decisión que toma el servidor en automático.
+    const r = await decidir({ mensajes: nuevos, cliente, telefono: tel, pedidos: base.pedidos, compras: base.compras, pensarIA: base.ia ? (ms) => pedirIA(ms, { ...base, cliente }) : null })
+    const st = r?.sticker ? stickerDe(base.situaciones, r.sticker) : null
+    setMensajes((ms) => [...ms, { de: 'agente', ...(r || { texto: '', humano: false }), ...(r ? {} : { nada: true }), sticker: st ? r.sticker : '', stickerUrl: st?.url || '', fecha: new Date().toISOString() }])
     setPensando(false)
   }
 
@@ -267,21 +310,29 @@ function Simulador({ datos, base }) {
 }
 
 // ---------- Chats reales ----------
-function Bandeja({ datos, base, conectado, updateItem, notify, notes }) {
+function Bandeja({ datos, base, conectado, auto, updateItem, notify, notes }) {
   const chats = useMemo(() => notes.filter((n) => n.tipo === 'wa-chat').sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')), [notes])
   const armando = useRef(new Set())
+  // En automático contesta el servidor: acá solo se arma borrador de lo que quedó sin contestar hace más de 2 minutos.
+  const [ahora, setAhora] = useState(() => Date.now())
+  useEffect(() => {
+    if (!auto) return
+    const t = setInterval(() => setAhora(Date.now()), 30000)
+    return () => clearInterval(t)
+  }, [auto])
 
   // Cada mensaje nuevo de un cliente: el agente arma el borrador (si el chat no lo atiende una persona).
   useEffect(() => {
     for (const c of chats) {
       if (!c.pendiente || c.humano || c.borrador || armando.current.has(c.id)) continue
+      if (auto && ahora - Date.parse(c.ultimoCliente || 0) < 120000) continue
       armando.current.add(c.id)
       const cliente = clienteDe(c.telefono, datos)
       responder(c.mensajes || [], { ...base, cliente })
         .then((r) => updateItem('notes', c.id, { borrador: { texto: r.texto, sticker: r.sticker || '', stickerUrl: r.stickerUrl || '', fuente: r.fuente }, ...(r.humano ? { humano: true, motivo: r.motivo } : {}) }))
         .finally(() => armando.current.delete(c.id))
     }
-  }, [chats, datos, base, updateItem])
+  }, [chats, datos, base, updateItem, auto, ahora])
 
   if (!chats.length)
     return <EmptyState compact title={conectado ? 'Todavía no escribió nadie' : 'Cuando conectemos el número, acá aparecen los chats'} text="Cada mensaje nuevo trae el borrador que armó el agente, listo para mandar o corregir." />

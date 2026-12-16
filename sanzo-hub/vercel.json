@@ -5,5 +5,10 @@
       "**": false,
       "main": true
     }
+  },
+  "functions": {
+    "api/whatsapp.js": {
+      "maxDuration": 60
+    }
   }
 }

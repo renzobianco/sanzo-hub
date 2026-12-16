@@ -6,9 +6,17 @@
 // - POST { accion: 'borrador' } la IA arma la respuesta (necesita ANTHROPIC_API_KEY). El prompt lo arma el hub (src/lib/agenteWa.js).
 // - POST { accion: 'enviar' }   manda la respuesta por WhatsApp (WHATSAPP_TOKEN + WHATSAPP_PHONE_ID). Solo a chats que
 //                               nos escribieron en las últimas 24 h: es gratis y así nadie puede usarlo para mandar spam.
+// En automático (settings.waAuto.on, botón en la pantalla WhatsApp): al llegar un mensaje espera unos segundos por si sigue
+// escribiendo, decide con src/lib/autoWa.js y contesta o se lo pasa a una persona. Exige WHATSAPP_APP_SECRET (que sea Meta de verdad).
 // Sin esas variables no hace nada y no cobra nada.
 import crypto from 'node:crypto'
 import Anthropic from '@anthropic-ai/sdk'
+import { waitUntil } from '@vercel/functions'
+import { decidir, sinContestar } from '../src/lib/autoWa.js'
+import { clienteDe, promptAgente, contextoChat, ultimos8 } from '../src/lib/agenteWa.js'
+import { situacionesStickers, stickerDe } from '../src/lib/situacionesWa.js'
+import { armarCompras } from '../src/lib/compras.js'
+import { conStockReal } from '../src/utils/calc.js'
 
 const env = (k) => String(process.env[k] || '').trim()
 const GRAPH = () => `https://graph.facebook.com/${env('WHATSAPP_GRAPH_VERSION') || 'v23.0'}`
@@ -57,7 +65,7 @@ const textoDe = (m) =>
 async function sumarMensaje(tel, nombre, msj, cambios = {}) {
   const ahora = new Date().toISOString()
   const chat = (await leerChat(tel)) || { id: idChat(tel), tipo: 'wa-chat', telefono: String(tel).replace(/\D/g, ''), nombre: '', mensajes: [], humano: false, motivo: '', borrador: null, createdAt: ahora }
-  if (msj.id && chat.mensajes.some((x) => x.id === msj.id)) return // Meta a veces manda el mismo dos veces
+  if (msj.id && chat.mensajes.some((x) => x.id === msj.id)) return false // Meta a veces manda el mismo dos veces
   chat.mensajes = [...chat.mensajes, msj].slice(-80)
   if (nombre && !chat.nombre) chat.nombre = nombre
   if (msj.de === 'cliente') {
@@ -66,6 +74,7 @@ async function sumarMensaje(tel, nombre, msj, cambios = {}) {
     chat.borrador = null // el borrador viejo ya no contesta lo último
   }
   await guardarChat({ ...chat, ...cambios })
+  return true
 }
 
 function firmaValida(req, crudo) {
@@ -77,6 +86,7 @@ function firmaValida(req, crudo) {
 }
 
 async function recibirDeMeta(body) {
+  const paraContestar = new Map() // teléfono → id de su último mensaje nuevo
   for (const entry of body.entry || [])
     for (const change of entry.changes || []) {
       const v = change.value || {}
@@ -85,7 +95,8 @@ async function recibirDeMeta(body) {
         for (const m of v.messages || []) {
           const fecha = new Date(Number(m.timestamp) * 1000 || Date.now()).toISOString()
           const media = m.image || m.sticker || null // la foto se baja recién cuando la IA la necesita
-          await sumarMensaje(m.from, nombres.get(m.from), { id: m.id, de: 'cliente', texto: textoDe(m), tipo: m.type, fecha, ...(media?.id ? { mediaId: media.id, mime: media.mime_type || 'image/jpeg' } : {}) })
+          const nuevo = await sumarMensaje(m.from, nombres.get(m.from), { id: m.id, de: 'cliente', texto: textoDe(m), tipo: m.type, fecha, ...(media?.id ? { mediaId: media.id, mime: media.mime_type || 'image/jpeg' } : {}) })
+          if (nuevo) paraContestar.set(m.from, m.id)
         }
       }
       // Coexistencia: lo que contestamos desde la app del celu. Si escribe una persona, el agente se calla en ese chat.
@@ -96,6 +107,7 @@ async function recibirDeMeta(body) {
           await sumarMensaje(m.to, '', { id: m.id, de: 'celu', texto: textoDe(m), tipo: m.type, fecha, ...(media?.id ? { mediaId: media.id, mime: media.mime_type || '' } : {}) }, { humano: true, motivo: 'Lo contestaron desde el celu', pendiente: false, borrador: null })
         }
     }
+  return paraContestar
 }
 
 // ---------- Fotos ----------
@@ -197,6 +209,78 @@ async function enviar({ telefono, texto, stickerUrl, sticker }) {
   return { ok: true }
 }
 
+// ---------- Automático ----------
+const ESPERA_MS = Number(process.env.WHATSAPP_ESPERA_MS) || 7000 // la gente escribe en varios mensajes: se contesta una vez a todo
+const VIEJO_MS = 10 * 60000 // Meta reintenta durante días si algo se cayó: a un mensaje viejo no se le contesta solo
+const listoAuto = () => !!(env('WHATSAPP_TOKEN') && env('WHATSAPP_PHONE_ID') && env('WHATSAPP_APP_SECRET'))
+async function autoPrendido() {
+  if (!listoAuto()) return false
+  const f = await supabase("sanzo_state?id=eq.settings&select=auto:payload->waAuto")
+  return f?.[0]?.auto?.on === true
+}
+/** Todas las filas, de a 1000 (el máximo que devuelve Supabase por vez). */
+async function todas(path) {
+  const out = []
+  for (let desde = 0; ; desde += 1000) {
+    const f = await supabase(`${path}&order=id&limit=1000&offset=${desde}`)
+    out.push(...f)
+    if (f.length < 1000) return out
+  }
+}
+/** Los pedidos y compras de ese celular (guardado con espacios o guiones: se busca dígito a dígito). */
+async function datosDe(telefono) {
+  const k = ultimos8(telefono)
+  if (k.length < 8) return { pedidos: [], compras: [] }
+  const patron = `ilike.*${k.split('').join('*')}*`
+  const filas = await supabase(`sanzo_web_orders?select=id,payload&payload->cliente->>celular=${encodeURIComponent(patron)}`)
+  const pedidos = filas.map((f) => ({ ...f.payload, id: f.id })).filter((o) => ultimos8(o.cliente?.celular) === k)
+  const ventas = await supabase(`sanzo_sales?select=id,payload&payload->>clientPhone=${encodeURIComponent(patron)}`)
+  if (pedidos.length) ventas.push(...(await supabase(`sanzo_sales?select=id,payload&payload->>webOrderId=in.(${pedidos.map((o) => `"${o.id}"`).join(',')})`)))
+  const unicas = [...new Map(ventas.map((f) => [f.id, { ...f.payload, id: f.id }])).values()]
+  return { pedidos, compras: armarCompras(unicas, pedidos, () => '') }
+}
+async function productosConStock() {
+  const campos = 'id,name:payload->>name,isKit:payload->isKit,stock:payload->stock,stockBase:payload->stockBase,stockBaseAt:payload->>stockBaseAt'
+  const [productos, ventas] = await Promise.all([todas(`sanzo_products?select=${campos}`), todas('sanzo_sales?select=id,productId:payload->>productId,qty:payload->qty,createdAt:payload->>createdAt')])
+  return conStockReal(productos, ventas, [])
+}
+
+const ultimoCliente = (chat) => [...(chat?.mensajes || [])].reverse().find((m) => m.de === 'cliente')
+/** Contesta (o pasa a una persona) el mensaje `idMensaje`, si sigue siendo lo último que escribió. */
+export async function contestarSolo(telefono, idMensaje) {
+  const sigue = async () => {
+    if (!(await autoPrendido())) return null
+    const chat = await leerChat(telefono)
+    if (!chat || chat.humano || ultimoCliente(chat)?.id !== idMensaje || !sinContestar(chat.mensajes).length) return null
+    return Date.now() - Date.parse(chat.ultimoCliente) > VIEJO_MS ? null : chat
+  }
+  try {
+    if (!(await autoPrendido())) return
+    await new Promise((ok) => setTimeout(ok, ESPERA_MS))
+    let chat = await sigue()
+    if (!chat) return
+    const { pedidos, compras } = await datosDe(telefono)
+    const cliente = clienteDe(telefono, { compras })
+    const notas = await supabase('sanzo_notes?select=id,payload&payload->>tipo=in.(wa-sticker,wa-situacion)')
+    const situaciones = situacionesStickers(notas.map((f) => ({ ...f.payload, id: f.id })))
+    const pensarIA = env('ANTHROPIC_API_KEY')
+      ? async (mensajes) => borradorIA({ sistema: promptAgente(situaciones), contexto: contextoChat({ cliente, productos: await productosConStock() }), mensajes })
+      : null
+    const r = await decidir({ mensajes: chat.mensajes, cliente, telefono, pedidos, compras, pensarIA })
+    // Mientras pensaba pudo escribir de nuevo, contestarle alguien o apagarse: en ese caso no se manda.
+    chat = await sigue()
+    if (!chat) return
+    if (!r) return await guardarChat({ ...chat, pendiente: false })
+    if (r.texto) await enviar({ telefono, texto: r.texto, sticker: r.sticker, stickerUrl: r.sticker ? stickerDe(situaciones, r.sticker)?.url : '' })
+    if (r.humano) await guardarChat({ ...(await leerChat(telefono)), humano: true, motivo: r.motivo, pendiente: true, borrador: null })
+  } catch (e) {
+    // Si algo falla queda para una persona: mejor que alguien lo vea a que se pierda.
+    console.error('[whatsapp] no pudo contestar solo', e.message)
+    const chat = await leerChat(telefono).catch(() => null)
+    if (chat) await guardarChat({ ...chat, humano: true, motivo: 'El agente falló al contestar', pendiente: true }).catch(() => {})
+  }
+}
+
 // ---------- Handler ----------
 // Primero el cuerpo crudo (hace falta para validar la firma de Meta); si la plataforma ya lo leyó, el que dejó parseado.
 async function cuerpoCrudo(req) {
@@ -222,7 +306,7 @@ export default async function handler(req, res) {
         if (env('WHATSAPP_VERIFY_TOKEN') && q.get('hub.verify_token') === env('WHATSAPP_VERIFY_TOKEN')) return res.status(200).send(q.get('hub.challenge'))
         return res.status(403).send('no')
       }
-      return res.status(200).json({ whatsapp: !!(env('WHATSAPP_TOKEN') && env('WHATSAPP_PHONE_ID')), ia: !!env('ANTHROPIC_API_KEY'), webhook: !!env('WHATSAPP_VERIFY_TOKEN') })
+      return res.status(200).json({ whatsapp: !!(env('WHATSAPP_TOKEN') && env('WHATSAPP_PHONE_ID')), ia: !!env('ANTHROPIC_API_KEY'), webhook: !!env('WHATSAPP_VERIFY_TOKEN'), auto: listoAuto() })
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' })
 
@@ -231,7 +315,8 @@ export default async function handler(req, res) {
 
     if (body.object === 'whatsapp_business_account') {
       if (env('WHATSAPP_APP_SECRET') && (crudo === null || !firmaValida(req, crudo))) return res.status(401).send('firma')
-      await recibirDeMeta(body)
+      // Se le contesta a Meta enseguida; la respuesta al cliente sigue aparte.
+      for (const [tel, id] of await recibirDeMeta(body)) waitUntil(contestarSolo(tel, id))
       return res.status(200).send('ok')
     }
     if (body.accion === 'borrador') {

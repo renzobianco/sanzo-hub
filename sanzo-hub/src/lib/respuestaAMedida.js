@@ -1,7 +1,7 @@
 // Arma la respuesta con los datos que trae el mensaje del cliente (Santino, 2026-12-13: "lo más personalizado posible",
 // sin mandarle toda la lista): de qué ciudad es, qué producto quiere, qué perro tiene o su número de pedido.
 // Todo se resuelve acá adentro, sin mandar el mensaje a ningún lado.
-import LOCALIDADES from '../data/localidades.json' // datos.gob.ar (Georef), por zona de envío
+import LOCALIDADES from '../data/localidades.json' with { type: 'json' } // datos.gob.ar (Georef), por zona de envío
 import { ENVIO, PRECIOS as P, pesos } from '../data/tienda.js'
 import { HORARIO, MAPAS } from '../data/respuestas.js'
 import { PUNTOS_RETIRO } from './entrega.js'

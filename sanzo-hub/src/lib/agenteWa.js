@@ -108,7 +108,7 @@ export function responderConReglas(mensaje, { pedidos = [], compras = [], client
     const nombre = cliente?.nombre?.split(/\s+/)[0]
     let texto = conSaludo(mensaje, r.texto)
     if (nombre) texto = texto.replace(/^¡Hola!/, `¡Hola, ${nombre.charAt(0).toUpperCase() + nombre.slice(1).toLowerCase()}!`)
-    return { texto, humano: false, motivo: '', sticker: cliente?.esCliente ? 'hola' : '', fuente: 'reglas' }
+    return { texto, humano: false, motivo: '', sticker: cliente?.esCliente ? 'hola' : '', fuente: 'reglas', claves: ['consulta'] }
   }
   const propias = aMedida(consulta, { pedidos, compras }).filter((x) => !SIN_MOLDES.has(x.clave))
   const sobran = new Set(propias.flatMap((x) => x.reemplaza || []))
@@ -124,7 +124,7 @@ export function responderConReglas(mensaje, { pedidos = [], compras = [], client
   const nombre = cliente?.nombre?.split(/\s+/)[0]
   texto = conSaludo(mensaje, texto)
   if (nombre && /^¡Hola!/.test(texto)) texto = texto.replace(/^¡Hola!/, `¡Hola, ${nombre.charAt(0).toUpperCase() + nombre.slice(1).toLowerCase()}!`)
-  return { texto, humano: false, motivo: '', sticker: stickerPara(mensaje, claves, cliente), fuente: 'reglas' }
+  return { texto, humano: false, motivo: '', sticker: stickerPara(mensaje, claves, cliente), fuente: 'reglas', claves: [...claves] }
 }
 
 // ---------- Cerebro con IA ----------

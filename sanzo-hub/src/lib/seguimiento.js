@@ -5,7 +5,7 @@
 import { PUNTOS_RETIRO, HORARIOS_RETIRO } from './entrega.js'
 
 export const SEGUIMIENTO_CORREO = 'https://www.correoargentino.com.ar/formularios/e-commerce'
-export const WEB = (import.meta.env.VITE_WEB_URL || 'https://sanzo-web.vercel.app').replace(/\/+$/, '')
+export const WEB = (import.meta.env?.VITE_WEB_URL || 'https://sanzo-web.vercel.app').replace(/\/+$/, '')
 
 /** Mensaje para avisarle al cliente que su pedido salió, con el código de seguimiento del Correo. */
 /** Link de seguimiento: el de Fácil Uno si está (se abre directo), si no la página del Correo. */

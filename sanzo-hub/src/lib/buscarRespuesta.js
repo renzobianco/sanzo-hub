@@ -25,3 +25,15 @@ export function buscarRespuestas(lista, consulta) {
   if (!max) return []
   return fichas.map((f, i) => ({ x: f.x, p: puntos[i] })).filter((r) => r.p >= max * 0.35).sort((a, b) => b.p - a.p).map((r) => r.x)
 }
+
+// Verbos que van en cualquier pregunta: "¿hacen factura?" no se parece a "¿la hacen en el momento?".
+const GENERICAS = new Set('hacen haces hace hacer hago hacemos aceptan acepta reciben trabajan venden vende comprar ofrecen existe dale che gracias ustedes vos ahora cuanto cuantos donde como cuando hasta chapita chapitas pasas pasame pasarme decime decis contame'.split(' '))
+/** Qué parte de lo que pregunta (0 a 1) está de verdad en esa respuesta. Para no contestar solo por una coincidencia suelta. */
+export function cobertura(respuesta, consulta) {
+  const q = [...new Set(palabras(consulta))].filter((w) => w.length > 2 && !VACIAS.has(w))
+  const utiles = q.filter((w) => !GENERICAS.has(w))
+  const usar = (utiles.length ? utiles : q).map(raiz)
+  if (!usar.length) return 0
+  const claves = [...palabras(respuesta.buscar), ...palabras(respuesta.titulo)].map(raiz)
+  return usar.filter((w) => claves.some((k) => igual(k, w))).length / usar.length
+}

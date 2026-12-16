@@ -29,7 +29,7 @@ import { bufferReady, getStoredChannels, channelForNetwork, scheduleChannelPost,
 import { uploadContentMedia, deleteContentMedia } from '../lib/supabase.js'
 import InstagramPreviewPanel from '../components/ui/InstagramPreview.jsx'
 import PostPerformance from '../components/ui/PostPerformance.jsx'
-import { armarCompras } from './Ventas.jsx'
+import { armarCompras } from '../lib/compras.js'
 import { retirosPendientes, RetiroPill, RetirosSinFecha, RetiroModal } from '../components/RetirosCalendario.jsx'
 import { EventoPill, EventoModal, GrillaHoras, diasDeSemana, tituloRango, soltable } from '../components/CalendarioVistas.jsx'
 

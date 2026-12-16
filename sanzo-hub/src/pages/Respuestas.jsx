@@ -5,7 +5,7 @@ import { IconPlus, IconSearch, IconEdit, IconCheck, IconX } from '../components/
 import { RESPUESTAS, CATEGORIAS } from '../data/respuestas.js'
 import { buscarRespuestas } from '../lib/buscarRespuesta.js'
 import { aMedida, conSaludo, nombreZona } from '../lib/respuestaAMedida.js'
-import { armarCompras } from './Ventas.jsx'
+import { armarCompras } from '../lib/compras.js'
 
 /**
  * Respuestas rápidas para WhatsApp. Dos formas de llegar (Santino, 2026-12-13): pegar lo que escribió el cliente, y sale
