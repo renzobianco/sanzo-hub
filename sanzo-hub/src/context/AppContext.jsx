@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { buildInitialState, DATA_VERSION, PRODUCT_DEFS } from '../data/defaults.js'
-import { todayISO, uid } from '../utils/format.js'
+import { todayISO, uid, fmtDate } from '../utils/format.js'
 import { mergeStockOps, stockTargets, withKitFromPieces, conStockReal } from '../utils/calc.js'
 import { supabase, supabaseReady, TABLES, COLLECTION_TABLES, PRODUCTS_TABLE, STATE_TABLE, MEDIA_BUCKET } from '../lib/supabase.js'
 import { BrandMark } from '../components/ui/Icons.jsx'
@@ -568,6 +568,62 @@ export function AppProvider({ children }) {
     [notify, pushStockOps, updateItem],
   )
 
+  // ---- "rehacer" un pedido con problema de envío (5 Llegaron → "Hay que hacer algo") ----
+  // Se perdió, lo devolvieron dañado, etc.: hay que volver a grabar/armar las piezas. NO es una venta nueva
+  // (no se cobra de nuevo, no debe sumar a lo facturado ni a la comisión de MP), así que no creamos ninguna
+  // línea en sanzo_sales: reseteamos las que ya había, igual que "desmarcar despachada" (setDespachada(g,false)
+  // en Ventas.jsx), para que el grupo vuelva solo a 1 Pendientes con el MISMO pedido.items/cliente/destino de
+  // siempre (cero riesgo de perder personalización o fotos, cero duplicados). El stock sí se descuenta otra vez
+  // porque se vuelve a usar material (a criterio de Renzo, ver CLAUDE.md / pedido de este cambio).
+  const rehacerPedido = useCallback(
+    (g, p) => {
+      const segAnterior = g.seguimiento || (g.seguimientoFacil || '').toUpperCase()
+      const motivo = `🔁 Rehecho — problema de envío original: ${p?.titulo || 'envío con problemas'}${segAnterior ? ` (seguimiento ${segAnterior})` : ''}, ${fmtDate(todayISO())}`
+      const notaPrevia = (g.lineas[0]?.nota || '').trim()
+      const nota = notaPrevia ? `${motivo}\n${notaPrevia}` : motivo
+      const reset = {
+        status: 'Pagado',
+        terminadoAt: '',
+        despachadoAt: '',
+        retiradoEl: '',
+        retiroFecha: '',
+        retiroHora: '',
+        recordadoRetiro: '',
+        rotulo: '',
+        rotuloImpreso: '',
+        rotuloMovido: '',
+        rotuloPedido: '',
+        rotuloOtraSucursal: '',
+        rotuloOculto: false,
+        rotuloDeOtro: false,
+        seguimiento: '',
+        seguimientoFacil: '',
+        seguimientoOculto: false,
+        avisadoSeguimiento: '',
+        avisadoMail: '',
+        avisadoWa: '',
+        avisadoRetiro: '',
+        etiquetaRetiro: '',
+        etiquetaOculta: false,
+        pedidoFotoAt: '',
+        fotoRecibidaAt: '',
+        entregadoAt: '',
+        problemaVisto: '',
+        // Para que vuelva a 1 Pendientes aunque la venta sea de hace más días que el período elegido (ver Ventas.jsx).
+        rehechoAt: todayISO(),
+        // Las imágenes listas para el láser se vuelven a preparar (en cualquier línea donde estén).
+        grabados: [],
+      }
+      g.lineas.forEach((s, i) => updateSale(s.id, { ...reset, ...(i === 0 ? { nota } : {}) }))
+      // Vuelve a descontar stock por las piezas que se rehacen (no toca lo facturado: no es un addSale).
+      const ops = mergeStockOps(g.lineas.flatMap((s) => stockTargets(s.productId, -(Number(s.qty) || 0))))
+      setState((s) => ({ ...s, products: applyStockLocal(s.products, ops) }))
+      pushStockOps(ops, 'Se rehizo el pedido pero no se pudo descontar el stock de nuevo')
+      notify('Pedido rehecho: volvió a 1 Pendientes (sin cobrarse de nuevo) y se descontó el stock otra vez.')
+    },
+    [updateSale, pushStockOps, notify],
+  )
+
   // ---- pedidos de la web (sanzo-web) ----
   // Pasar a ventas lo hace la base (aplicar_pedido_web, ver 005_web_orders.sql): crea las ventas,
   // descuenta el stock y marca el pedido, una sola vez. Los cambios llegan por realtime.
@@ -843,6 +899,7 @@ export function AppProvider({ children }) {
       addSale,
       updateSale,
       removeSale,
+      rehacerPedido,
       receiveOrder,
       confirmWebOrder,
       setWebOrderStatus,
@@ -872,6 +929,7 @@ export function AppProvider({ children }) {
       addSale,
       updateSale,
       removeSale,
+      rehacerPedido,
       receiveOrder,
       confirmWebOrder,
       setWebOrderStatus,

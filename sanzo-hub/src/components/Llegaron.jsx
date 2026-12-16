@@ -5,10 +5,11 @@ import { linkFacil } from '../lib/seguimiento.js'
 import { mensajeProblema } from '../lib/problemasEnvio.js'
 import { queLleva } from './Rotulos.jsx'
 import { IconCheck } from './ui/Icons.jsx'
+import { ConfirmDialog } from './ui/Primitives.jsx'
 
 const quien = (g) => g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')
 
-function Problema({ g, p, onResuelto }) {
+function Problema({ g, p, onResuelto, onPedirRehacer }) {
   const texto = mensajeProblema(g, p)
   const wa = texto && linkWhatsapp(g.celular, texto)
   return (
@@ -35,6 +36,14 @@ function Problema({ g, p, onResuelto }) {
         <a className="btn btn-sm" href={linkFacil(g.seguimientoFacil)} target="_blank" rel="noreferrer">
           Ver seguimiento
         </a>
+        <button
+          type="button"
+          className="btn btn-sm btn-ghost"
+          onClick={() => onPedirRehacer(g, p)}
+          title="Se perdió, lo devolvieron o llegó roto: vuelve a 1 Pendientes para grabar y armar las piezas de nuevo. No se cobra de nuevo."
+        >
+          🔁 Rehacer pedido
+        </button>
         <button type="button" className="btn btn-sm btn-ghost" onClick={onResuelto} title="Lo saca de la lista. Si pasa algo nuevo, vuelve a aparecer.">
           <IconCheck /> Ya me ocupé
         </button>
@@ -44,8 +53,9 @@ function Problema({ g, p, onResuelto }) {
 }
 
 /** 5 Llegaron: arriba los envíos que necesitan que hagamos algo; abajo los que ya llegaron. */
-export default function Llegaron({ problemas, resueltos, llegaron, sinRespuesta, nombrePeriodo, onCambio }) {
+export default function Llegaron({ problemas, resueltos, llegaron, sinRespuesta, nombrePeriodo, onCambio, onRehacer }) {
   const [verTodos, setVerTodos] = useState(false)
+  const [rehaciendo, setRehaciendo] = useState(null) // { g, p } a confirmar
   const visibles = verTodos ? llegaron : llegaron.slice(0, 30)
   return (
     <div className="llegaron">
@@ -55,7 +65,7 @@ export default function Llegaron({ problemas, resueltos, llegaron, sinRespuesta,
           <span className={`aviso-pill ${problemas.length ? 'no' : 'si'}`}>{problemas.length ? `${problemas.length} ${problemas.length === 1 ? 'envío' : 'envíos'}` : <><IconCheck /> Ninguno</>}</span>
         </div>
         {problemas.map(({ g, p }) => (
-          <Problema key={g.key} g={g} p={p} onResuelto={() => onCambio(g, { problemaVisto: p.clave })} />
+          <Problema key={g.key} g={g} p={p} onResuelto={() => onCambio(g, { problemaVisto: p.clave })} onPedirRehacer={(g, p) => setRehaciendo({ g, p })} />
         ))}
         {!problemas.length && <div className="muted small llegaron-nota">Ningún envío con problemas en el seguimiento del Correo.</div>}
         {sinRespuesta > 0 && <div className="muted small llegaron-nota">No pude consultar {sinRespuesta} {sinRespuesta === 1 ? 'envío' : 'envíos'}: recargá en un rato.</div>}
@@ -106,6 +116,20 @@ export default function Llegaron({ problemas, resueltos, llegaron, sinRespuesta,
           </button>
         )}
       </section>
+
+      <ConfirmDialog
+        open={!!rehaciendo}
+        onClose={() => setRehaciendo(null)}
+        onConfirm={() => rehaciendo && onRehacer(rehaciendo.g, rehaciendo.p)}
+        title="¿Rehacer este pedido?"
+        message={
+          rehaciendo
+            ? `Vuelve a 1 Pendientes con todo lo que pidió ${quien(rehaciendo.g)} (personalización, fotos, dirección): el circuito empieza de cero (grabar, armar, despachar). No se cobra de nuevo ni se suma a lo facturado ni a la comisión de MP. El stock se descuenta otra vez porque se usa material nuevo.`
+            : ''
+        }
+        confirmLabel="Sí, rehacer"
+        danger={false}
+      />
     </div>
   )
 }
