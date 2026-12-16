@@ -9,6 +9,7 @@ import { CHANNELS, PAYMENT_METHODS, SALE_STATUSES } from '../data/defaults.js'
 import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../utils/format.js'
 import { saleTotal, inRange, countPurchases, packagingPerLine } from '../utils/calc.js'
 import { desgloseCompra } from '../lib/rentabilidad.js'
+import { usePublicidadPorCompra } from '../lib/publicidadVenta.js'
 import { BUSCAR_VENTAS_KEY } from '../components/Buscador.jsx'
 import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
@@ -228,6 +229,14 @@ export default function Ventas() {
     }
     return out
   }, [todasCompras])
+  // Lo que nos queda de cada compra, también sin la publicidad promedio si vino por un anuncio.
+  const publicidad = usePublicidadPorCompra(todasCompras, state.settings)
+  const netoDe = (g) => {
+    const n = desgloseCompra(g.lineas, g.pedido, ctxNeto)
+    const ads = publicidad?.get(g.key) || 0
+    const neto = n.neto - ads
+    return { ...n, publicidad: ads, sinPublicidad: !publicidad, neto, margen: n.cobrado > 0 ? (neto / n.cobrado) * 100 : 0 }
+  }
   const sinAvisar = cuantosSinAvisar(todasCompras)
   // Seguimiento del Correo: marca solas las que llegaron y junta los envíos con problemas (de cualquier fecha).
   const estadosEnvio = useEstadosEnvio(todasCompras, (llegaron) => {
@@ -692,7 +701,7 @@ export default function Ventas() {
                     onCancelarTodo={() => setCancelando(g)}
                     onPerdida={() => setAnotandoPerdida(g)}
                     productName={productName}
-                    neto={desgloseCompra(g.lineas, g.pedido, ctxNeto)}
+                    neto={netoDe(g)}
                     verEnvio={despacho === 'pendiente' || despacho === 'terminadas'}
                     onEtiqueta={g.destino?.retira ? () => imprimirEtiquetas([g]) : null}
                     rotulo={
@@ -890,7 +899,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
           // Alertas de la venta (idea de Escalafy): cosas que hacen que el número no sea real o que falte algo.
           const alertas = []
           if (neto?.sinCosto) alertas.push(['Producto sin costo cargado', 'La ganancia sale inflada: cargá el costo en Productos'])
-          if (neto && neto.cobrado > 0 && neto.neto + neto.perdida < 0) alertas.push(['Vendida a pérdida', 'Lo cobrado no cubre material, packaging y comisión'])
+          if (neto && neto.cobrado > 0 && neto.neto + neto.perdida + neto.publicidad < 0) alertas.push(['Vendida a pérdida', 'Lo cobrado no cubre material, packaging y comisión'])
           if (neto && neto.cobrado === 0) alertas.push(['Sin cobro', 'Total $0: ¿regalo o falta el precio?'])
           if (!g.destino && !g.despachada) alertas.push(['Sin dirección', 'No se sabe a dónde mandarla'])
           return alertas.map(([t, tip]) => (
@@ -898,7 +907,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
           ))
         })()}
         {abierta && neto && neto.cobrado > 0 && (
-          <button type="button" className={`venta-neto ${neto.neto >= 0 ? 'pos' : 'neg'}`} onClick={onToggle} title="Lo que nos queda: cobrado − material − packaging − comisión. Tocá para ver el detalle.">
+          <button type="button" className={`venta-neto ${neto.neto >= 0 ? 'pos' : 'neg'}`} onClick={onToggle} title="Lo que nos queda: cobrado − material − packaging − comisión − lo perdido si se rehízo − publicidad promedio si vino por anuncio. Tocá para ver el detalle.">
             Nos queda {fmtARS(neto.neto)} · {Math.round(neto.margen)}%
           </button>
         )}
@@ -1092,6 +1101,8 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
           <div className="stat-line"><span className="muted">Packaging</span><span className="v neg">{neto.packaging ? `− ${fmtARS(neto.packaging)}` : '—'}</span></div>
           <div className="stat-line"><span className="muted">{g.destino?.ml ? 'Comisión de Mercado Libre' : 'Comisión de Mercado Pago'}</span><span className="v neg">{neto.comision ? `− ${fmtARS(neto.comision)}` : g.pedido ? '— (transferencia)' : '— (venta a mano)'}</span></div>
           {neto.perdida > 0 && <div className="stat-line"><span className="muted">Perdido la primera vez (se rehízo)</span><span className="v neg">− {fmtARS(neto.perdida)}</span></div>}
+          {neto.publicidad > 0 && <div className="stat-line" title="Lo gastado en anuncios en los 7 días hasta esta venta, dividido por las ventas de anuncio de esos días"><span className="muted">Publicidad (promedio por venta)</span><span className="v neg">− {fmtARS(neto.publicidad)}</span></div>}
+          {neto.sinPublicidad && <div className="stat-line"><span className="muted">Publicidad</span><span className="v">sin datos de Meta por ahora</span></div>}
           <div className="stat-line venta-desglose-total"><span>Neto · margen {Math.round(neto.margen)}%</span><span className={`v ${neto.neto >= 0 ? 'pos' : 'neg'}`}>{fmtARS(neto.neto)}</span></div>
           {recorrido && (
             <div className="venta-recorrido">
