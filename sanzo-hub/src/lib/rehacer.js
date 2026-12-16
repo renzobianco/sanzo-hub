@@ -33,7 +33,30 @@ export const perdidaDe = (g, neto) => ({ envio: Math.round(costoEnvio(g)), mater
 export const ultimoRehecho = (g) => g.rehechos?.at(-1) || null
 
 /** Señales de que el paquete ya había salido una vez: se avisó el seguimiento, el Correo lo movió o figura entregado. */
-const yaSalio = (g) => !!(g.avisadoSeguimiento || g.avisadoMail || g.avisadoWa || g.rotuloMovido || g.entregadoEl)
+export const yaSalio = (g) => !!(g.avisadoSeguimiento || g.avisadoMail || g.avisadoWa || g.rotuloMovido || g.entregadoEl)
+
+/** Datos del envío de la primera vuelta, en blanco: el pedido rehecho necesita rótulo y seguimiento nuevos. */
+export const SIN_ENVIO = {
+  rotulo: '',
+  rotuloImpreso: '',
+  rotuloMovido: '',
+  rotuloPedido: '',
+  rotuloOtraSucursal: '',
+  rotuloOculto: false,
+  rotuloDeOtro: false,
+  seguimiento: '',
+  seguimientoFacil: '',
+  seguimientoOculto: false,
+  avisadoSeguimiento: '',
+  avisadoMail: '',
+  avisadoWa: '',
+  entregadoAt: '',
+  problemaVisto: '',
+}
+
+/** Compras (webOrderId) rehechas que siguen con el rótulo viejo: sin despachar y con el mismo aviso que tenían al rehacerlas. */
+export const conEnvioViejo = (sales) =>
+  new Set(sales.filter((s) => s.webOrderId && !['Enviado', 'Entregado'].includes(s.status) && s.avisadoSeguimiento && s.rehechos?.at(-1)?.aviso === s.avisadoSeguimiento).map((s) => s.webOrderId))
 
 /** Para rehacer: con el botón, o vuelto a Pendientes a mano después de haber salido. */
 export const esARehacer = (g) => !g.despachada && (!!g.rehechoEl || yaSalio(g))

@@ -7,7 +7,7 @@ import { BrandMark } from '../components/ui/Icons.jsx'
 import { fetchDolarQuotes, loadLastKnownDolar, DOLAR_CACHE_MS } from '../services/dolar.js'
 import { mandarMailConfirmacion } from '../lib/seguimiento.js'
 import { avisarCompraAMeta } from '../lib/metaCompras.js'
-import { CATEGORIA_REHECHOS } from '../lib/rehacer.js'
+import { CATEGORIA_REHECHOS, SIN_ENVIO, conEnvioViejo, yaSalio } from '../lib/rehacer.js'
 import { modoPrueba } from '../lib/modoPrueba.js'
 
 const AppContext = createContext(null)
@@ -604,11 +604,22 @@ export function AppProvider({ children }) {
     (g, perdida) => {
       // Con el botón viejo (rehechoEl sin `rehechos`) la base ya había descontado el stock.
       const patch = anotarPerdida(g, perdida, { conStock: !(g.rehechoEl && !g.rehechos.length) })
-      g.lineas.forEach((s) => updateSale(s.id, patch(s)))
+      // Si ya había salido, el rótulo y el seguimiento que tiene son los viejos: se sacan para que pida uno nuevo.
+      const envio = yaSalio(g) ? SIN_ENVIO : {}
+      g.lineas.forEach((s) => updateSale(s.id, { ...envio, ...patch(s) }))
       notify('Listo: lo perdido se descontó de la ganancia. Quedó en Gastos.')
     },
     [anotarPerdida, updateSale, notify],
   )
+
+  // Rehechos a mano antes de que se limpiara el envío viejo: se les saca una vez, con la base ya cargada (2026-12-16).
+  const enviosLimpios = useRef(false)
+  useEffect(() => {
+    if (enviosLimpios.current || !remoteLoaded) return
+    enviosLimpios.current = true
+    const viejos = conEnvioViejo(stateRef.current.sales)
+    for (const s of stateRef.current.sales) if (viejos.has(s.webOrderId)) updateSale(s.id, SIN_ENVIO)
+  }, [remoteLoaded, updateSale])
 
   const rehacerPedido = useCallback(
     (g, p, perdida) => {
@@ -617,6 +628,7 @@ export function AppProvider({ children }) {
       const notaPrevia = (g.nota || '').trim()
       const nota = notaPrevia ? `${motivo}\n${notaPrevia}` : motivo
       const reset = {
+        ...SIN_ENVIO,
         status: 'Pagado',
         terminadoAt: '',
         despachadoAt: '',
@@ -624,26 +636,11 @@ export function AppProvider({ children }) {
         retiroFecha: '',
         retiroHora: '',
         recordadoRetiro: '',
-        rotulo: '',
-        rotuloImpreso: '',
-        rotuloMovido: '',
-        rotuloPedido: '',
-        rotuloOtraSucursal: '',
-        rotuloOculto: false,
-        rotuloDeOtro: false,
-        seguimiento: '',
-        seguimientoFacil: '',
-        seguimientoOculto: false,
-        avisadoSeguimiento: '',
-        avisadoMail: '',
-        avisadoWa: '',
         avisadoRetiro: '',
         etiquetaRetiro: '',
         etiquetaOculta: false,
         pedidoFotoAt: '',
         fotoRecibidaAt: '',
-        entregadoAt: '',
-        problemaVisto: '',
         // Las imágenes listas para el láser (grabados) NO se tocan: sirven para grabarlo de nuevo.
       }
       // rehechoAt (en el patch) hace que vuelva a 1 Pendientes aunque la venta sea de antes del período elegido (ver Ventas.jsx).
