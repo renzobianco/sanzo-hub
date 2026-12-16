@@ -909,7 +909,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
         ) : (
           ultimoRehecho(g) && (
             <div className="venta-alerta" title="Envío, material y packaging de la primera vez. Está en Gastos, en Pedidos rehechos.">
-              🔁 Rehecho · se perdieron {fmtARS(g.rehechos.reduce((a, r) => a + (Number(r.perdida) || 0), 0))}
+              🔁 Perdido {fmtARS(g.rehechos.reduce((a, r) => a + (Number(r.perdida) || 0), 0))}
             </div>
           )
         )}
