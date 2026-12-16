@@ -32,8 +32,11 @@ export const perdidaDe = (g, neto) => ({ envio: Math.round(costoEnvio(g)), mater
 /** Veces que se rehízo esta compra, con lo perdido en cada una. */
 export const ultimoRehecho = (g) => g.rehechos?.at(-1) || null
 
-/** Para rehacer: con el botón, o vuelto a Pendientes a mano después de haber salido (ya se había avisado el seguimiento). */
-export const esARehacer = (g) => !g.despachada && (!!g.rehechoEl || !!g.avisadoSeguimiento)
+/** Señales de que el paquete ya había salido una vez: se avisó el seguimiento, el Correo lo movió o figura entregado. */
+const yaSalio = (g) => !!(g.avisadoSeguimiento || g.avisadoMail || g.avisadoWa || g.rotuloMovido || g.entregadoEl)
+
+/** Para rehacer: con el botón, o vuelto a Pendientes a mano después de haber salido. */
+export const esARehacer = (g) => !g.despachada && (!!g.rehechoEl || yaSalio(g))
 
 /** Está para rehacer pero todavía no se descontó lo perdido (se volvió a mano, o se rehízo antes de que existiera esto). */
 export function faltaAnotarPerdida(g) {
