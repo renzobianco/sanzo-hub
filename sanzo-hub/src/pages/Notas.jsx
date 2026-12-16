@@ -5,6 +5,7 @@ import { Avatar } from '../components/ui/ImageUpload.jsx'
 import { IconPlus, IconPin, IconTrash, IconSearch, IconX, IconCheck, IconAlert } from '../components/ui/Icons.jsx'
 import { NOTE_COLORS, NOTE_CATEGORIES } from '../data/defaults.js'
 import { abrirPegarNota } from '../lib/pegarNota.js'
+import { subirImagenNota } from '../lib/notaImagenes.js'
 import { fmtRelative, uid } from '../utils/format.js'
 import { sortNotes, orderChecklistItems, noteProgress, filterNotes } from '../utils/calc.js'
 
@@ -147,6 +148,15 @@ function NoteCard({ note, editor, onOpen, onTogglePin, onDelete }) {
 
       {note.title && <div className="note-title">{note.title}</div>}
 
+      {note.images?.length > 0 && (
+        <div className="note-fotos">
+          {note.images.slice(0, 3).map((url) => (
+            <img key={url} src={url} alt="" loading="lazy" />
+          ))}
+          {note.images.length > 3 && <span className="small muted">+{note.images.length - 3}</span>}
+        </div>
+      )}
+
       {note.type === 'checklist' ? (
         <div className="note-checklist">
           {displayItems.length === 0 && <span className="muted small">Sin ítems todavía</span>}
@@ -159,7 +169,7 @@ function NoteCard({ note, editor, onOpen, onTogglePin, onDelete }) {
           {displayItems.length > 12 && <span className="small muted">+{displayItems.length - 12} más</span>}
         </div>
       ) : (
-        <div className="note-content">{note.content || <span className="muted">Sin contenido</span>}</div>
+        <div className="note-content">{note.content || (note.images?.length ? null : <span className="muted">Sin contenido</span>)}</div>
       )}
 
       <div className="note-footer">
@@ -187,7 +197,7 @@ function NoteCard({ note, editor, onOpen, onTogglePin, onDelete }) {
 }
 
 function NoteEditor({ noteId, onClose, onDelete }) {
-  const { state, updateItem, removeItem } = useApp()
+  const { state, updateItem, removeItem, notify } = useApp()
   const note = state.notes.find((n) => n.id === noteId)
   const currentUser = state.settings.currentUser
   const partners = state.partners
@@ -199,7 +209,12 @@ function NoteEditor({ noteId, onClose, onDelete }) {
     items: note?.items?.length ? note.items : [],
     color: note?.color || 'cream',
     category: note?.category || 'general',
+    images: note?.images || [],
   }))
+  // Lo último escrito: subir una imagen tarda, y al terminar no tiene que pisar lo que se tipeó mientras.
+  const draftRef = useRef(draft)
+  const [subiendo, setSubiendo] = useState(false)
+  const archivoRef = useRef(null)
   const [saveState, setSaveState] = useState('idle') // idle | saving | saved
   const [conflict, setConflict] = useState(null)
   const openedRef = useRef({ updatedAt: note?.updatedAt, editedBy: note?.editedBy })
@@ -223,7 +238,8 @@ function NoteEditor({ noteId, onClose, onDelete }) {
   )
 
   const set = (patch) => {
-    const next = { ...draft, ...patch }
+    const next = { ...draftRef.current, ...patch }
+    draftRef.current = next
     setDraft(next)
     setSaveState('saving')
     clearTimeout(saveTimer.current)
@@ -236,7 +252,8 @@ function NoteEditor({ noteId, onClose, onDelete }) {
   }
 
   const useIncomingVersion = () => {
-    setDraft({ title: note.title || '', type: note.type || 'text', content: note.content || '', items: note.items || [], color: note.color || 'cream', category: note.category || 'general' })
+    draftRef.current = { title: note.title || '', type: note.type || 'text', content: note.content || '', items: note.items || [], color: note.color || 'cream', category: note.category || 'general', images: note.images || [] }
+    setDraft(draftRef.current)
     openedRef.current = { updatedAt: note.updatedAt, editedBy: note.editedBy }
     setConflict(null)
   }
@@ -266,9 +283,26 @@ function NoteEditor({ noteId, onClose, onDelete }) {
   const removeItemRow = (id) => set({ items: draft.items.filter((i) => i.id !== id) })
   const addItemRow = () => set({ items: [...draft.items, { id: uid(), text: '', done: false }] })
 
+  const agregarImagenes = async (files) => {
+    const imagenes = [...files].filter((x) => x.type.startsWith('image/'))
+    if (!imagenes.length) return
+    setSubiendo(true)
+    for (const file of imagenes) {
+      try {
+        const url = await subirImagenNota(file)
+        set({ images: [...draftRef.current.images, url] })
+      } catch (e) {
+        notify('No se pudo subir la imagen: ' + e.message, 'error')
+      }
+    }
+    setSubiendo(false)
+  }
+
   const handleDone = () => {
+    // Si se cierra a mitad de una subida, la imagen se perdería.
+    if (subiendo) return notify('Esperá que termine de subir la imagen.')
     clearTimeout(saveTimer.current)
-    const isEmpty = !draft.title.trim() && !draft.content.trim() && draft.items.every((i) => !i.text.trim())
+    const isEmpty = !draft.title.trim() && !draft.content.trim() && draft.items.every((i) => !i.text.trim()) && !draft.images.length
     if (isEmpty) {
       removeItem('notes', noteId)
     } else {
@@ -284,6 +318,19 @@ function NoteEditor({ noteId, onClose, onDelete }) {
 
   return (
     <Modal open onClose={handleDone} size="wide">
+      {/* Ctrl+V o arrastrar una imagen en cualquier parte de la nota también la adjunta. */}
+      <div
+        onPaste={(e) => {
+          if (!e.clipboardData.files.length) return
+          e.preventDefault()
+          agregarImagenes(e.clipboardData.files)
+        }}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault()
+          agregarImagenes(e.dataTransfer.files)
+        }}
+      >
       <div className="row between" style={{ marginBottom: 4 }}>
         <input
           className="note-editor-title"
@@ -380,6 +427,39 @@ function NoteEditor({ noteId, onClose, onDelete }) {
         </div>
       )}
 
+      {draft.images.length > 0 && (
+        <div className="note-fotos editor">
+          {draft.images.map((url) => (
+            <div key={url} className="note-foto">
+              <a href={url} target="_blank" rel="noreferrer" title="Ver grande">
+                <img src={url} alt="" />
+              </a>
+              <button type="button" className="btn btn-icon danger" onClick={() => set({ images: draftRef.current.images.filter((x) => x !== url) })} aria-label="Quitar imagen">
+                <IconX />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="row" style={{ gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+        <button type="button" className="btn btn-soft btn-sm" disabled={subiendo} onClick={() => archivoRef.current?.click()}>
+          {subiendo ? 'Subiendo…' : '🖼️ Agregar imagen'}
+        </button>
+        <span className="small muted">También podés pegarla (Ctrl+V) o arrastrarla acá.</span>
+        <input
+          ref={archivoRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden-input"
+          onChange={(e) => {
+            const files = [...e.target.files]
+            e.target.value = ''
+            agregarImagenes(files)
+          }}
+        />
+      </div>
+
       <div className="row between" style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--line)' }}>
         <div className="small muted">
           Creada por {author?.name || '—'}
@@ -409,6 +489,7 @@ function NoteEditor({ noteId, onClose, onDelete }) {
             Listo
           </button>
         </div>
+      </div>
       </div>
     </Modal>
   )

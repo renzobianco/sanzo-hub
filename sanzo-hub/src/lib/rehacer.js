@@ -10,7 +10,7 @@ const limpio = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').t
 const TARIFAS = new Map(Object.entries(ENVIO).map(([k, v]) => [limpio(k), v]))
 
 /** Tarifa del Correo según provincia y si va a sucursal o domicilio. 0 si no se sabe. */
-function tarifa(cliente) {
+export function tarifa(cliente) {
   const p = limpio(cliente?.provincia)
   // Gran Buenos Aires por código postal (1600 a 1899), igual que la web (sanzo-web/data/envios.ts → esGBA).
   const cp = Number(String(cliente?.codigoPostal || '').match(/\d{4}/)?.[0])

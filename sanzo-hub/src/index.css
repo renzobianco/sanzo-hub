@@ -7909,3 +7909,11 @@ h2 { letter-spacing: -0.015em; }
 :root[data-theme='dark'] .origen-chip:not(.sin) b,
 :root[data-theme='dark'] .origen-select.on { color: color-mix(in srgb, var(--origen) 45%, #fff); }
 :root[data-theme='dark'] .txt.ancho.on { color: #1d1510; }
+
+/* Imágenes adjuntas en las notas */
+.note-fotos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+.note-fotos img { display: block; width: 84px; height: 84px; object-fit: cover; border-radius: 10px; }
+.note-fotos.editor { margin-top: 14px; }
+.note-fotos.editor img { width: 150px; height: 150px; }
+.note-foto { position: relative; }
+.note-foto button { position: absolute; top: 4px; right: 4px; background: #fff; }

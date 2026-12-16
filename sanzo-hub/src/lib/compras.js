@@ -3,6 +3,7 @@
 import { sumSales, normalizeHandle, purchaseKey } from '../utils/calc.js'
 import { fmtARS } from '../utils/format.js'
 import { destinoPedido, estaDespachada } from './entrega.js'
+import { faltanDatos, esPorCorreo } from './envioManual.js'
 
 // Lo que llevó una venta cargada a mano: cada producto en su línea, y un combo como una sola ("1× Combo Sol").
 function itemsCargados(lineas, productName) {
@@ -32,7 +33,15 @@ export function armarCompras(sales, webOrders, productName) {
       const lineas = g.lineas.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || '') || String(a.id).localeCompare(String(b.id), undefined, { numeric: true }))
       const s0 = lineas[0]
       const pedido = s0.webOrderId ? pedidos.get(s0.webOrderId) : null
-      const c = pedido?.cliente || {}
+      // Venta a mano con los datos del envío cargados: hace de «cliente», como en un pedido web.
+      const manual = pedido ? null : lineas.map((s) => s.envioDatos).find(Boolean) || null
+      const datosManual = manual && {
+        ...manual,
+        nombre: lineas.map((s) => s.clientName).find(Boolean) || '',
+        celular: lineas.map((s) => s.clientPhone).find(Boolean) || '',
+      }
+      const faltanEnvio = datosManual ? faltanDatos(datosManual) : []
+      const c = pedido?.cliente || datosManual || {}
       // Qué pidió: del pedido web tal cual lo eligió (un kit es una línea, no seis piezas); si no, las ventas cargadas.
       const items = pedido?.items?.length
         ? pedido.items.map((it) => ({ cant: Number(it.cantidad) || 1, nombre: it.nombre, opcion: it.opcion || '', personalizacion: it.personalizacion || '', vista: it.vista || '', ubicacion: it.ubicacion || [], imagenes: it.imagenes || (it.imagen ? [{ pieza: '', url: it.imagen }] : []) }))
@@ -41,6 +50,7 @@ export function armarCompras(sales, webOrders, productName) {
       if (pedido?.items?.length) for (const s of lineas) if (s.extraItem) items.push({ cant: Number(s.qty) || 1, personalizacion: '', vista: '', ubicacion: [], imagenes: [], ...s.extraItem, extra: true })
       let destino = null
       if (pedido) destino = destinoPedido(pedido)
+      else if (datosManual?.entrega) destino = destinoPedido({ cliente: datosManual })
       else {
         const txt = lineas.map((s) => s.destino).find(Boolean)
         if (txt) destino = { linea: txt, lugar: '', retira: /retir/i.test(txt) }
@@ -53,6 +63,9 @@ export function armarCompras(sales, webOrders, productName) {
         key: g.key,
         lineas,
         pedido,
+        // Datos del destinatario: del pedido web, o de la venta a mano cuando ya están completos.
+        cliente: pedido ? pedido.cliente || {} : datosManual && esPorCorreo(datosManual) && !faltanEnvio.length ? datosManual : null,
+        faltanEnvio,
         date: s0.date,
         createdAt: s0.createdAt,
         nombre: c.nombre || lineas.map((s) => s.clientName).find(Boolean) || '',
@@ -105,7 +118,7 @@ export function armarCompras(sales, webOrders, productName) {
         email: c.email || '',
         total: sumSales(lineas),
         envio: envioDe(pedido, lineas),
-        entrega: tipoEntrega(pedido, destino),
+        entrega: tipoEntrega(pedido ? pedido.cliente : datosManual, destino),
         despachada,
         // Trabajo terminado (grabado y armado) pero todavía no salió: paso intermedio antes de Despachado.
         terminadoEl: lineas.map((s) => s.terminadoAt).find(Boolean) || '',
@@ -129,9 +142,9 @@ function envioDe(pedido, lineas) {
   return envio > 0 ? `Envío ${fmtARS(envio)}` : ''
 }
 
-function tipoEntrega(pedido, destino) {
+function tipoEntrega(cliente, destino) {
   if (destino?.ml) return 'ml'
   if (destino?.retira) return 'retiro'
-  if (!pedido) return ''
-  return pedido.cliente?.entrega === 'sucursal' ? 'sucursal' : 'domicilio'
+  if (!cliente?.entrega) return ''
+  return cliente.entrega === 'sucursal' ? 'sucursal' : 'domicilio'
 }

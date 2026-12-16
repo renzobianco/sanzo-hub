@@ -17,6 +17,9 @@ import Rotulos, { queLleva, envioDe as envioRotulo, cargarRotulo, abrirRotulos, 
 import SubirRotulos from '../components/SubirRotulos.jsx'
 import { CambiarPago, ChipCobro, cobroDe } from '../lib/cobro.jsx'
 import Retiros from '../components/Retiros.jsx'
+import EnvioManual from '../components/EnvioManual.jsx'
+import { ENVIO_VACIO } from '../lib/envioManual.js'
+import { destinoPedido } from '../lib/entrega.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
 import AvisarEnvios, { cuantosSinAvisar } from '../components/AvisarEnvios.jsx'
@@ -42,6 +45,7 @@ const emptyForm = (products) => ({
   status: 'Pagado',
   destino: '',
   notes: '',
+  envioDatos: null,
 })
 
 const FILTROS_VACIOS = { q: '', payment: '', entrega: '', entregaTipo: '', rotuloEstado: '', from: '', to: '' }
@@ -97,7 +101,7 @@ const haceDiasFacil = (n) => new Date(Date.now() - n * 86400000).toISOString().s
 // Tabla para pegar en Fácil Uno (Tu tienda → Importar → pegar → «Leer pegado»): una fila por pedido, separada por tabs.
 const COLUMNAS_FACIL = ['Nombre', 'Teléfono', 'Email', 'DNI', 'Calle', 'Número', 'Piso/Depto', 'Código postal', 'Localidad', 'Provincia', 'Entrega', 'Producto', 'Cantidad', 'Precio', 'Pedido', 'Sucursal', 'Dirección sucursal']
 function filaFacil(g) {
-  const c = g.pedido?.cliente || {}
+  const c = g.cliente || {}
   const limpio = (v) => String(v ?? '').replace(/[\t\n\r]+/g, ' ').trim()
   const productos = g.items.map((it) => `${it.cant > 1 ? `${it.cant}x ` : ''}${it.nombre}${it.opcion ? ` (${it.opcion})` : ''}`).join(' + ')
   return [
@@ -306,7 +310,7 @@ export default function Ventas() {
   const etiquetasFaltan = retiros.filter((g) => !g.etiquetaRetiro && !g.etiquetaOculta)
   const paraPaso3 = porCopiar.length + etiquetasFaltan.length
   // Los que se mandan por correo (pedidos web, sin los que retiran en persona).
-  const paraFacil = compras.filter((g) => !g.despachada && g.pedido && !g.destino?.retira && !g.destino?.ml)
+  const paraFacil = compras.filter((g) => !g.despachada && g.cliente && !g.destino?.retira && !g.destino?.ml)
   const [copiadoFacil, setCopiadoFacil] = useState(false)
   const copiarFacil = async (lista = paraFacil) => {
     const texto = tablaFacil(lista)
@@ -345,7 +349,7 @@ export default function Ventas() {
     if (await abrirRotulos(aImprimir, { marcar: true, onCambio: guardarEnPedido, notify })) setParaRotulo(new Set())
   }
   // Pedidos a los que se les puede poner un rótulo: los que van por correo y todavía no llegaron.
-  const paraAsignar = todasCompras.filter((g) => g.pedido && !g.destino?.retira && !g.destino?.ml && (!g.despachada || enListaFacil(g)))
+  const paraAsignar = todasCompras.filter((g) => g.cliente && !g.destino?.retira && !g.destino?.ml && (!g.despachada || enListaFacil(g)))
   // En «En proceso», si hay pedidos tildados, «Ya salieron» marca solo esos.
   // Las que retiran no "salen": en ese paso se marcan listas de a una.
   const aDespachar = despacho !== 'terminadas' ? compras : elegidas.length ? elegidas : compras.filter((g) => !g.destino?.retira)
@@ -431,6 +435,9 @@ export default function Ventas() {
       notify(`${data[0].combo} registrado como 1 venta. Stock descontado de cada pieza.`)
     } else if (id) {
       updateSale(id, data)
+      // Los datos del envío son de toda la compra: se copian a sus otras líneas (un combo, o varias del mismo día).
+      const compra = todasCompras.find((g) => g.lineas.some((s) => s.id === id))
+      if (compra && !compra.pedido) for (const s of compra.lineas) if (s.id !== id) updateSale(s.id, { envioDatos: data.envioDatos, ...(data.envioDatos ? { destino: data.destino } : {}) })
       notify('Venta actualizada')
     } else {
       addSale(data)
@@ -1103,7 +1110,8 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
         </a>
       )}
       {/* Datos para el envío, cuánto nos queda, recorrido y líneas: solo al desplegar (Santino, 2026-12-13). */}
-      {g.pedido && !g.destino?.retira && !g.destino?.ml && abierta && !g.despachada && <DatosEnvio pedido={g.pedido} g={g} />}
+      {g.cliente && !g.destino?.retira && !g.destino?.ml && abierta && !g.despachada && <DatosEnvio g={g} />}
+      {g.faltanEnvio.length > 0 && !g.despachada && <div className="small muted">📦 Para el envío falta: {g.faltanEnvio.join(', ')}. Desplegá y editá la venta para completarlo.</div>}
 
       {g.despachada && !g.destino?.retira && <Seguimiento g={g} onCambio={onSeguimiento} />}
 
@@ -1233,7 +1241,7 @@ function PedidosFacil({ lista, onCopiarFaltan }) {
         )}
       </div>
       {lista.map((g) => {
-        const c = g.pedido?.cliente || {}
+        const c = g.cliente || {}
         const sucursal = g.entrega === 'sucursal'
         return (
           <div key={g.key} className={`pedido-facil ${g.entrega || ''} ${g.rotulo ? 'con-rotulo' : ''}`}>
@@ -1275,7 +1283,7 @@ function PedidosFacil({ lista, onCopiarFaltan }) {
                 <div><span className="muted small">Total</span> <b>{fmtARS(g.total)}</b></div>
               </div>
             </div>
-            <DatosEnvio pedido={g.pedido} g={g} />
+            <DatosEnvio g={g} />
           </div>
         )
       })}
@@ -1284,8 +1292,8 @@ function PedidosFacil({ lista, onCopiarFaltan }) {
 }
 
 /** Datos del destinatario listos para pasar a Fácil Uno (o a cualquier correo): cada uno se copia con un toque. */
-function DatosEnvio({ pedido, g }) {
-  const c = pedido.cliente || {}
+function DatosEnvio({ g }) {
+  const c = g.cliente
   const [copiado, setCopiado] = useState('')
   const sucursal = c.entrega === 'sucursal'
   const campos = [
@@ -1317,7 +1325,7 @@ function DatosEnvio({ pedido, g }) {
     <div className="envio-datos">
       <div className="envio-datos-top">
         <span className="strong small">
-          <IconShip /> Datos para el envío{pedido.numero ? ` · ${pedido.numero}` : ''}
+          <IconShip /> Datos para el envío{g.pedido?.numero ? ` · ${g.pedido.numero}` : ''}
         </span>
         <span className="row" style={{ gap: 6 }}>
           {/* «Copiar todo» copia la tabla de Fácil Uno (Importar → pegar): Santino la usa así. 2026-12-13. */}
@@ -1365,9 +1373,16 @@ function Stat({ label, value, sub, tone = '', onClick, paso }) {
   )
 }
 
+// El renglón «A dónde va» que corresponde a lo elegido (lo usa la búsqueda y la lista).
+function textoDestino(e) {
+  const d = destinoPedido({ cliente: e })
+  return [d.linea, d.lugar].filter(Boolean).join(' · ')
+}
+
 function SaleForm({ sale, products, onClose, onSave }) {
   const [f, setF] = useState(() => (sale ? { ...emptyForm(products), ...sale } : { ...emptyForm(products), unitPrice: products.find((p) => p.isKit)?.priceARS || '' }))
   const [err, setErr] = useState('')
+  const [envio, setEnvio] = useState(() => ({ ...ENVIO_VACIO, ...sale?.envioDatos }))
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
   const product = products.find((p) => p.id === f.productId)
   const combo = comboDe(f.productId)
@@ -1403,7 +1418,9 @@ function SaleForm({ sale, products, onClose, onSave }) {
       clientPhone: String(f.clientPhone || '').trim(),
       shipping: Number(f.shipping) || 0,
       status: f.status,
-      destino: String(f.destino || '').trim(),
+      // Si eligió cómo lo recibe, la dirección se arma sola; si no, queda lo escrito en «A dónde va».
+      destino: envio.entrega ? textoDestino(envio) : String(f.destino || '').trim(),
+      envioDatos: envio.entrega ? Object.fromEntries(Object.entries(envio).map(([k, v]) => [k, String(v || '').trim()])) : null,
       origen: f.origen || '',
       notes: f.notes.trim(),
     }
@@ -1492,9 +1509,12 @@ function SaleForm({ sale, products, onClose, onSave }) {
               ))}
             </select>
           </Field>
-          <Field label="A dónde va" full hint="Dirección y localidad, o “Retira en persona”">
-            <input className="input" placeholder="Ej.: Av. Corrientes 1234, CABA" value={f.destino} onChange={(e) => set('destino', e.target.value)} />
-          </Field>
+          {!sale?.webOrderId && <EnvioManual datos={envio} nombre={f.clientName} celular={f.clientPhone} envio={f.shipping} onChange={setEnvio} onEnvio={(v) => set('shipping', v)} />}
+          {!envio.entrega && (
+            <Field label="A dónde va" full hint="Dirección y localidad, o “Retira en persona”">
+              <input className="input" placeholder="Ej.: Av. Corrientes 1234, CABA" value={f.destino} onChange={(e) => set('destino', e.target.value)} />
+            </Field>
+          )}
           <Field label="Notas" full>
             <textarea className="textarea" placeholder="Color, talle, lo que sea útil…" value={f.notes} onChange={(e) => set('notes', e.target.value)} />
           </Field>

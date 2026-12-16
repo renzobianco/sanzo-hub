@@ -52,7 +52,7 @@ export const envioDe = (g) => {
 export async function cargarRotulo(g, file, onCambio, notify, { confirmado = false } = {}) {
   try {
     const etiqueta = [quien(g), g.pedido?.numero].filter(Boolean).join(' ')
-    const [path, { codigo, facil, coincide }, vaA] = await Promise.all([subirRotulo(file, etiqueta), leerSeguimiento(file, g.nombre, { confiar: true }), otraSucursal(file, g.pedido?.cliente)])
+    const [path, { codigo, facil, coincide }, vaA] = await Promise.all([subirRotulo(file, etiqueta), leerSeguimiento(file, g.nombre, { confiar: true }), otraSucursal(file, g.cliente)])
     if (g.rotulo) borrarRotulos([g.rotulo]).catch(() => {})
     const deOtro = !coincide && !confirmado
     // El código de seguimiento sale del rótulo: queda cargado en el pedido para avisarle al cliente.
@@ -68,7 +68,7 @@ export async function cargarRotulo(g, file, onCambio, notify, { confirmado = fal
       ...(facil ? { seguimientoFacil: facil } : {}),
     })
     if (deOtro) notify(`Ojo: ese PDF no parece ser el rótulo de ${quien(g)} (no aparece su nombre). Fijate si subiste el de otra persona; en Avisar podés confirmar que es de ${quien(g)}.`, 'error')
-    else if (vaA) notify(`Ojo: el rótulo de ${quien(g)} va a ${vaA}, pero eligió ${g.pedido.cliente.sucursalNombre} (${g.pedido.cliente.sucursalDireccion}). Corregilo en Fácil Uno antes de despacharlo.`, 'error')
+    else if (vaA) notify(`Ojo: el rótulo de ${quien(g)} va a ${vaA}, pero eligió ${g.cliente.sucursalNombre} (${g.cliente.sucursalDireccion}). Corregilo en Fácil Uno antes de despacharlo.`, 'error')
     else if (!codigo) notify(`Rótulo de ${quien(g)} cargado, pero no pude leer su código de seguimiento: cargalo a mano en 4 Avisar.`, 'error')
     else notify(`Rótulo de ${quien(g)} cargado, con su seguimiento ${codigo}`)
     return { ok: true, codigo }
@@ -254,7 +254,7 @@ export default function Rotulos({ compras, onCambio }) {
               {g.pedido?.numero && <span className="rotulo-num">{g.pedido.numero}</span>}
               {!g.despachada && <span className="muted small"> · todavía sin despachar</span>}
               {g.rotuloDeOtro && <span className="rotulo-de-otro">Este PDF parece de otra persona</span>}
-              {g.rotuloOtraSucursal && <span className="rotulo-de-otro">⚠ Va a otra sucursal: {g.rotuloOtraSucursal}. Eligió {g.pedido?.cliente?.sucursalNombre}</span>}
+              {g.rotuloOtraSucursal && <span className="rotulo-de-otro">⚠ Va a otra sucursal: {g.rotuloOtraSucursal}. Eligió {g.cliente?.sucursalNombre}</span>}
               {g.rotuloImpreso && (
                 <span className="rotulo-impreso">
                   <IconCheck /> Impreso {fmtDate(g.rotuloImpreso).slice(0, 5)}{' '}
