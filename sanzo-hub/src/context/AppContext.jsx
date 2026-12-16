@@ -577,7 +577,8 @@ export function AppProvider({ children }) {
   // porque se vuelve a usar material (a criterio de Renzo, ver CLAUDE.md / pedido de este cambio).
   const rehacerPedido = useCallback(
     (g, p) => {
-      const motivo = `🔁 Rehecho — problema de envío original: ${p?.titulo || 'envío con problemas'}, ${fmtDate(todayISO())}`
+      const segAnterior = g.seguimiento || (g.seguimientoFacil || '').toUpperCase()
+      const motivo = `🔁 Rehecho — problema de envío original: ${p?.titulo || 'envío con problemas'}${segAnterior ? ` (seguimiento ${segAnterior})` : ''}, ${fmtDate(todayISO())}`
       const notaPrevia = (g.lineas[0]?.nota || '').trim()
       const nota = notaPrevia ? `${motivo}\n${notaPrevia}` : motivo
       const reset = {
@@ -608,8 +609,12 @@ export function AppProvider({ children }) {
         fotoRecibidaAt: '',
         entregadoAt: '',
         problemaVisto: '',
+        // Para que vuelva a 1 Pendientes aunque la venta sea de hace más días que el período elegido (ver Ventas.jsx).
+        rehechoAt: todayISO(),
+        // Las imágenes listas para el láser se vuelven a preparar (en cualquier línea donde estén).
+        grabados: [],
       }
-      g.lineas.forEach((s, i) => updateSale(s.id, { ...reset, ...(i === 0 ? { nota, grabados: [] } : {}) }))
+      g.lineas.forEach((s, i) => updateSale(s.id, { ...reset, ...(i === 0 ? { nota } : {}) }))
       // Vuelve a descontar stock por las piezas que se rehacen (no toca lo facturado: no es un addSale).
       const ops = mergeStockOps(g.lineas.flatMap((s) => stockTargets(s.productId, -(Number(s.qty) || 0))))
       setState((s) => ({ ...s, products: applyStockLocal(s.products, ops) }))

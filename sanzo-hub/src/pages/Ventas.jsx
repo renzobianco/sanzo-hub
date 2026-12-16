@@ -261,15 +261,21 @@ export default function Ventas() {
     if (filters.rotuloEstado === 'falta' && g.rotulo) return false
     return true
   }
+  // Retiros, 3 Rótulos y 4 Avisar miran todas las compras (no el período), pero sí respetan los filtros de arriba: pago, búsqueda y entrega.
+  const todasFiltradas = hayFiltros ? todasCompras.filter((g) => g.lineas.some(pasaFiltros) && coincideEntrega(g)) : todasCompras
+  // Pedidos rehechos (5 Llegaron → Rehacer pedido) que son de antes del período elegido: igual tienen que verse en 1 y 2.
+  const enPeriodo = new Set(comprasPeriodo.map((g) => g.key))
+  const rehechasFuera = todasFiltradas.filter((g) => g.rehechoEl && !g.despachada && !enPeriodo.has(g.key))
+  const porHacer = rehechasFuera.length ? [...rehechasFuera, ...comprasPeriodo] : comprasPeriodo
   const compras = (
     despacho === 'retiros'
       ? retiros
-      : comprasPeriodo.filter((g) => (despacho === 'pendiente' ? enProceso(g) : despacho === 'terminadas' ? terminada(g) : despacho === 'listo' ? enListaFacil(g) : true))
+      : despacho === 'pendiente' || despacho === 'terminadas'
+        ? porHacer.filter(despacho === 'pendiente' ? enProceso : terminada)
+        : comprasPeriodo.filter((g) => (despacho === 'listo' ? enListaFacil(g) : true))
   ).filter(coincideEntrega)
-  // Retiros, 3 Rótulos y 4 Avisar miran todas las compras (no el período), pero sí respetan los filtros de arriba: pago, búsqueda y entrega.
-  const todasFiltradas = hayFiltros ? todasCompras.filter((g) => g.lineas.some(pasaFiltros) && coincideEntrega(g)) : todasCompras
-  const pendientes = comprasPeriodo.filter(enProceso)
-  const terminadas = comprasPeriodo.filter(terminada)
+  const pendientes = porHacer.filter(enProceso)
+  const terminadas = porHacer.filter(terminada)
   const llegaron = comprasPeriodo.filter((g) => g.despachada && llegó(g))
   const enCamino = comprasPeriodo.filter((g) => g.despachada && !g.destino?.retira && !llegó(g))
   // "Copiar en Fácil Uno": despachadas por correo que todavía están en la lista de rótulos (no se sacaron ni se imprimieron).
