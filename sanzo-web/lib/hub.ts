@@ -5,6 +5,7 @@ import { detalleEnvio, textoEnvio } from "./formato";
 import { imagenesPersonalizacion, sinImagen, textoPersonalizacion, type Personalizacion } from "./personalizacion";
 import type { DatosCheckout } from "./validacion";
 import type { MetaPedido } from "./meta/datos";
+import type { PedidoTransferencia, TransferenciaMP } from "./transferenciasMP";
 
 // Sanzo Hub (la app interna) comparte una base Supabase. Cada pedido de la web se guarda en
 // `sanzo_web_orders` con las ventas ya traducidas a los productos del Hub; cuando se confirma el
@@ -301,6 +302,34 @@ export interface PagoMP {
 /** Pago aprobado: pasa el pedido a ventas del Hub (descuenta stock). Devuelve lo que respondió la base. */
 export async function aplicarPedidoEnHub(numero: string, pago: PagoMP): Promise<string> {
   return supabase("rpc/aplicar_pedido_web", { p_id: numero, p_pago: pago });
+}
+
+/** Entró la transferencia: lo mismo que confirmarlo a mano, anotando con qué movimiento de Mercado Pago. Sin `medio` ni
+ *  comisión: el Hub los usa para los cobros con Mercado Pago y una transferencia no tiene. */
+export async function aplicarTransferenciaEnHub(numero: string, t: TransferenciaMP): Promise<string> {
+  return supabase("rpc/aplicar_pedido_web", { p_id: numero, p_pago: { id: t.id, monto: t.monto, fecha: t.fecha, auto: true } });
+}
+
+/** Los pedidos por transferencia de los últimos `dias` (confirmados o no), con lo justo para emparejarlos. */
+export async function leerPedidosTransferencia(dias: number): Promise<PedidoTransferencia[]> {
+  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const desde = new Date(Date.now() - dias * 864e5).toISOString();
+  const campos = "id,total:payload->total,createdAt:payload->>createdAt,estado:payload->>estado,aplicado:payload->aplicado,pago:payload->pago";
+  const res = await fetch(`${baseSupabase()}/rest/v1/sanzo_web_orders?payload->>medioPago=eq.transferencia&created_at=gte.${desde}&select=${campos}&limit=1000`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
+  const filas = (await res.json()) as { id: string; total: number; createdAt: string; estado: string; aplicado: boolean; pago: { id?: string; auto?: boolean; manual?: boolean; fecha?: string } | null }[];
+  return filas.map((f) => ({
+    numero: f.id,
+    total: Number(f.total) || 0,
+    createdAt: f.createdAt,
+    estado: f.estado,
+    aplicado: f.aplicado === true,
+    pagoId: f.pago?.auto ? f.pago.id : undefined,
+    confirmadoAt: f.pago?.manual ? f.pago.fecha : undefined,
+  }));
 }
 
 export async function estadoPedidoEnHub(numero: string, estado: EstadoPedidoWeb, pago: PagoMP): Promise<string> {

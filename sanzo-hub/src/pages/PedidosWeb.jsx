@@ -551,7 +551,7 @@ function OrderCard({ order: o, reemplazo, intentos = 1, onConfirm, onCancel, onR
         </button>
       </div>
       {o.aplicado && o.pago && (
-        <div className="muted small">{o.pago.manual ? `Confirmado a mano${o.pago.por ? ` por ${o.pago.por}` : ''}` : `Mercado Pago${o.pago.medio ? ` · ${o.pago.medio}` : ''}`}</div>
+        <div className="muted small">{o.pago.auto ? 'Confirmado solo: la transferencia entró a Mercado Pago' : o.pago.manual ? `Confirmado a mano${o.pago.por ? ` por ${o.pago.por}` : ''}` : `Mercado Pago${o.pago.medio ? ` · ${o.pago.medio}` : ''}`}</div>
       )}
 
       <div className="pw-datos">

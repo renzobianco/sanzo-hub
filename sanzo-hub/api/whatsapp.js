@@ -12,7 +12,8 @@
 import crypto from 'node:crypto'
 import Anthropic from '@anthropic-ai/sdk'
 import { waitUntil } from '@vercel/functions'
-import { decidir, sinContestar } from '../src/lib/autoWa.js'
+import { decidir, sinContestar, hablaDePago } from '../src/lib/autoWa.js'
+import { WEB } from '../src/lib/seguimiento.js'
 import { clienteDe, promptAgente, contextoChat, ultimos8 } from '../src/lib/agenteWa.js'
 import { situacionesStickers, stickerDe } from '../src/lib/situacionesWa.js'
 import { armarCompras } from '../src/lib/compras.js'
@@ -259,14 +260,22 @@ export async function contestarSolo(telefono, idMensaje) {
     await new Promise((ok) => setTimeout(ok, ESPERA_MS))
     let chat = await sigue()
     if (!chat) return
-    const { pedidos, compras } = await datosDe(telefono)
+    let { pedidos, compras } = await datosDe(telefono)
+    let recienPagado = ''
+    const esperan = pedidos.filter((o) => o.estado === 'transferencia' && !o.aplicado)
+    if (esperan.length && hablaDePago(chat.mensajes)) {
+      await fetch(`${WEB}/api/verificar-transferencias`, { method: 'POST', signal: AbortSignal.timeout(20000) }).catch(() => null)
+      ;({ pedidos, compras } = await datosDe(telefono))
+      recienPagado = esperan.find((o) => pedidos.some((p) => p.id === o.id && p.aplicado))?.id || ''
+    }
     const cliente = clienteDe(telefono, { compras })
     const notas = await supabase('sanzo_notes?select=id,payload&payload->>tipo=in.(wa-sticker,wa-situacion)')
     const situaciones = situacionesStickers(notas.map((f) => ({ ...f.payload, id: f.id })))
+    const productos = await productosConStock()
     const pensarIA = env('ANTHROPIC_API_KEY')
-      ? async (mensajes) => borradorIA({ sistema: promptAgente(situaciones), contexto: contextoChat({ cliente, productos: await productosConStock() }), mensajes })
+      ? (mensajes) => borradorIA({ sistema: promptAgente(situaciones), contexto: contextoChat({ cliente, productos }), mensajes })
       : null
-    const r = await decidir({ mensajes: chat.mensajes, cliente, telefono, pedidos, compras, pensarIA })
+    const r = await decidir({ mensajes: chat.mensajes, cliente, telefono, pedidos, compras, productos, pensarIA, recienPagado })
     // Mientras pensaba pudo escribir de nuevo, contestarle alguien o apagarse: en ese caso no se manda.
     chat = await sigue()
     if (!chat) return

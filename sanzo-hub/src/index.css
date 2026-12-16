@@ -7886,3 +7886,26 @@ h2 { letter-spacing: -0.015em; }
 .wa-auto-listas { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; font-size: 13.5px; }
 .wa-auto-listas ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; }
 @media (max-width: 640px) { .wa-auto-listas { grid-template-columns: 1fr; } }
+
+/* Modo oscuro: textos que quedaban claro sobre claro. En oscuro --terra y compañía son tonos claros, así que encima va letra oscura. */
+:root[data-theme='dark'] .wa-chat { background: #12100e; border: 1px solid var(--line); }
+:root[data-theme='dark'] .wa-burbuja.cliente { background: #2b2520; }
+:root[data-theme='dark'] .wa-burbuja.nuestra { background: #1f4a37; }
+:root[data-theme='dark'] .wa-burbuja.celu { background: #24384f; }
+:root[data-theme='dark'] .wa-burbuja .wa-meta,
+:root[data-theme='dark'] .wa-burbuja.wa-escribiendo { color: #c9d3cb; }
+:root[data-theme='dark'] .wa-burbuja .wa-humano { background: rgba(0, 0, 0, 0.3); color: #ffb9a6; }
+:root[data-theme='dark'] .wa-sticker { background: rgba(0, 0, 0, 0.25); }
+:root[data-theme='dark'] .wa-foto-sin { color: #c9d3cb; }
+:root[data-theme='dark'] .wa-pasos li.ok .wa-paso-marca,
+:root[data-theme='dark'] .cobro-chip.falta,
+:root[data-theme='dark'] .comp-badge.hot,
+:root[data-theme='dark'] .paso-num { color: #1d1510; }
+:root[data-theme='dark'] .cal-retiro.cobrar,
+:root[data-theme='dark'] .cal-retiro.cobrar * { color: #1d1510 !important; }
+:root[data-theme='dark'] .comp-kind { background: #15110e; color: var(--ink); }
+:root[data-theme='dark'] .card.kpi.home-tint .kpi-value { color: color-mix(in srgb, var(--home-color) 50%, #fff); }
+:root[data-theme='dark'] .origen-chip:not(.sin),
+:root[data-theme='dark'] .origen-chip:not(.sin) b,
+:root[data-theme='dark'] .origen-select.on { color: color-mix(in srgb, var(--origen) 45%, #fff); }
+:root[data-theme='dark'] .txt.ancho.on { color: #1d1510; }

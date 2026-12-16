@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ofertaChapita, sitio, transferencia } from "@/data/products";
 import { formatearPrecio } from "@/lib/formato";
 import { retiro } from "@/data/envios";
@@ -94,7 +94,9 @@ export function ContenidoGracias() {
   const [revisando, setRevisando] = useState(false);
   const estado =
     estadoUrl !== "rechazado" && estadoUrl !== "pendiente"
-      ? estadoUrl
+      ? estadoUrl === "transferencia" && real === "aprobado"
+        ? "aprobado" // subió el comprobante y la plata ya figura
+        : estadoUrl
       : real === "aprobado" || real === "pendiente"
         ? real
         : estadoUrl === "pendiente"
@@ -194,7 +196,7 @@ export function ContenidoGracias() {
       )}
       <p className="mt-8 text-lg font-light leading-relaxed text-tinta/85">{t.texto}</p>
       <p className="mt-3 text-[15px] text-tinta/75">Gracias por elegir sanzo para sus paseos.</p>
-      {estado === "transferencia" && <DatosTransferencia numero={numero} monto={montoTransf} clave={claveComprobante} subido={comprobanteSubido} />}
+      {estado === "transferencia" && <DatosTransferencia numero={numero} monto={montoTransf} clave={claveComprobante} subido={comprobanteSubido} onAprobado={() => setReal("aprobado")} />}
       {/* Retira en persona: coordinamos el día por WhatsApp, con el pedido y el lugar ya escritos. */}
       {retiraEn && !sinPago && sitio.whatsapp.numero && (
         <div className="mt-10 w-full border border-tinta/20 px-5 py-6">
@@ -259,7 +261,7 @@ export function ContenidoGracias() {
 }
 
 /** Datos de la cuenta para transferir, cada uno con su botón de copiar, y dónde subir el comprobante. */
-function DatosTransferencia({ numero, monto, clave, subido }: { numero: string; monto: number; clave: string; subido: boolean }) {
+function DatosTransferencia({ numero, monto, clave, subido, onAprobado }: { numero: string; monto: number; clave: string; subido: boolean; onAprobado: () => void }) {
   const c = transferencia.cuenta;
   const filas: [string, string, boolean][] = [
     ["Monto", monto ? formatearPrecio(monto) : "", false],
@@ -289,7 +291,7 @@ function DatosTransferencia({ numero, monto, clave, subido }: { numero: string; 
       <p className="mt-4 text-[14px] leading-relaxed text-tinta/75">Pasá el monto exacto, así lo encontramos rápido.</p>
       {/* Con la clave del pedido (está en este navegador) lo sube acá; si no, queda el WhatsApp de siempre. */}
       {clave && numero ? (
-        <SubirComprobante numero={numero} clave={clave} subidoAntes={subido} linkWhatsapp={sitio.whatsapp.numero ? `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(mensaje)}` : ""} />
+        <SubirComprobante numero={numero} clave={clave} subidoAntes={subido} onAprobado={onAprobado} linkWhatsapp={sitio.whatsapp.numero ? `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(mensaje)}` : ""} />
       ) : (
         sitio.whatsapp.numero && (
           <div className="text-center">
@@ -326,7 +328,7 @@ async function archivoParaSubir(archivo: File, maxBytes = 4_000_000): Promise<Bl
   }
 }
 
-function SubirComprobante({ numero, clave, subidoAntes, linkWhatsapp }: { numero: string; clave: string; subidoAntes: boolean; linkWhatsapp: string }) {
+function SubirComprobante({ numero, clave, subidoAntes, linkWhatsapp, onAprobado }: { numero: string; clave: string; subidoAntes: boolean; linkWhatsapp: string; onAprobado: () => void }) {
   const textos = transferencia.comprobante;
   const [estado, setEstado] = useState<"nada" | "subiendo" | "listo">(subidoAntes ? "listo" : "nada");
   const [error, setError] = useState("");
@@ -334,6 +336,22 @@ function SubirComprobante({ numero, clave, subidoAntes, linkWhatsapp }: { numero
   useEffect(() => {
     if (subidoAntes) setEstado("listo");
   }, [subidoAntes]);
+
+  // Subido el comprobante, la web busca la plata: si entra mientras sigue acá, se lo mostramos confirmado.
+  const avisar = useRef(onAprobado);
+  avisar.current = onAprobado;
+  useEffect(() => {
+    if (estado !== "listo") return;
+    let vez = 0;
+    const t = setInterval(async () => {
+      if (++vez > 24) return clearInterval(t);
+      if ((await consultarEstadoPago(numero)) === "aprobado") {
+        clearInterval(t);
+        avisar.current();
+      }
+    }, 7000);
+    return () => clearInterval(t);
+  }, [estado, numero]);
 
   async function subir(archivo?: File) {
     if (!archivo) return;

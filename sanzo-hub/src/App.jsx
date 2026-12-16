@@ -1,3 +1,4 @@
+import VerificarTransferencias from './components/VerificarTransferencias.jsx'
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useApp } from './context/AppContext.jsx'
 import { Sidebar, BottomNav, TopBar, BackupBanner, UserPicker, useDocumentTitle } from './components/layout/Layout.jsx'
@@ -133,6 +134,7 @@ export default function App() {
       <MenuEditor open={editMenu} onClose={() => setEditMenu(false)} baseItems={NAV} />
       <Buscador nav={nav} onNavigate={navigate} />
       <AutoBuffer />
+      <VerificarTransferencias />
       <Toast toast={toast} />
     </div>
   )

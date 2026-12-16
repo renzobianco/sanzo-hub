@@ -1,8 +1,32 @@
+import { waitUntil } from "@vercel/functions";
 import { NextResponse } from "next/server";
 import { avisarAlCelular } from "@/lib/aviso";
-import { hubActivo, pedidoParaComprobante, subirArchivoComprobante, sumarComprobante } from "@/lib/hub";
+import { confirmarTransferencias } from "@/lib/confirmarTransferencias";
+import { hubActivo, leerPedidoEnHub, pedidoParaComprobante, subirArchivoComprobante, sumarComprobante } from "@/lib/hub";
 
 export const runtime = "nodejs";
+export const maxDuration = 180;
+
+/**
+ * Con el comprobante subido, se mira varias veces si la plata ya entró (a veces tarda un ratito en figurar). Si entró, el
+ * pedido pasa solo a ventas. La foto no alcanza para confirmar: se puede falsificar; la plata en la cuenta, no.
+ */
+async function buscarLaPlata(numero: string) {
+  for (const espera of [0, 10, 20, 40, 80]) {
+    if (espera) await new Promise((ok) => setTimeout(ok, espera * 1000));
+    try {
+      const pedido = await leerPedidoEnHub(numero);
+      if (!pedido || pedido.aplicado) return;
+      if ((await confirmarTransferencias()).confirmados.includes(numero)) return;
+    } catch (err) {
+      console.error(`[comprobante] No se pudo verificar la transferencia de ${numero}`, err);
+    }
+  }
+  // No apareció: ahí sí lo tienen que mirar ellos.
+  const pedido = await leerPedidoEnHub(numero).catch(() => null);
+  if (pedido && !pedido.aplicado)
+    await avisarAlCelular(`Revisar comprobante ${numero}`, `${pedido.cliente.nombre} subió el comprobante pero la plata no figura en Mercado Pago (o hay otro pedido por el mismo monto). Miralo en Pedidos web.`, "pago");
+}
 
 // Comprobante de la transferencia: lo sube el cliente en /gracias y aparece en "Pedidos web" del Hub
 // para verificarlo. Solo con el número de pedido y su clave (la guarda el navegador de quien compró).
@@ -43,8 +67,7 @@ export async function POST(req: Request) {
     const url = await subirArchivoComprobante(archivo, numero, ext);
     const nombre = archivo instanceof File && archivo.name ? archivo.name.slice(0, 120) : `comprobante.${ext}`;
     await sumarComprobante(numero, { url, tipo, nombre, subidoAt: new Date().toISOString() });
-    const cliente = (r.pedido.cliente as { nombre?: string } | undefined)?.nombre ?? "";
-    await avisarAlCelular(`Comprobante del pedido ${numero}`, `${cliente} subió el comprobante de la transferencia. Revisalo en Pedidos web y confirmá la venta si llegó la plata.`, "pago");
+    waitUntil(buscarLaPlata(numero));
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error(`[comprobante] No se pudo guardar el de ${numero}`, err);

@@ -108,6 +108,7 @@ export default function WhatsApp() {
 }
 
 const SOLO = ['Precios, combos, talles y envíos', 'Formas de pago y retiro', 'En qué anda su pedido, si escribe desde el celular con el que compró', '«Me descontaron y dice que no pagué»: mira si el pago entró', 'Saludos y agradecimientos']
+// En estos casos no le manda nada al cliente: el chat queda marcado acá con el motivo.
 const PERSONA = ['Reclamos, enojos y pedidos que llegaron mal', 'Comprobantes, audios y archivos', 'Mayoristas, canjes y propuestas', 'Cambios en un pedido y devoluciones', 'Todo lo que no sepa']
 /** El interruptor: contesta solo o deja borradores. Solo se puede prender con WhatsApp conectado y verificado. */
 function Automatico({ auto, listo, onCambio }) {
@@ -131,7 +132,7 @@ function Automatico({ auto, listo, onCambio }) {
           <ul>{SOLO.map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
         <div>
-          <b>Te lo pasa a vos</b>
+          <b>Se calla y te lo deja a vos</b>
           <ul>{PERSONA.map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
       </div>
@@ -191,7 +192,7 @@ function Burbuja({ m, onGuardarSticker }) {
         </div>
       )}
       {m.nada && <div className="muted small">No contesta nada (un sticker o una reacción)</div>}
-      {m.humano && <div className="wa-humano">👤 Pasa a una persona{m.motivo ? `: ${m.motivo}` : ''}</div>}
+      {m.humano && <div className="wa-humano">{m.texto ? '👤 Lo ven ustedes' : '🤫 No le manda nada y se los deja a ustedes'}{m.motivo ? `: ${m.motivo}` : ''}</div>}
       <div className="wa-meta">
         {m.de === 'celu' ? 'Desde el celu · ' : ''}
         {m.fuente === 'ia' ? 'IA · ' : m.fuente === 'reglas' ? 'Respuestas del hub · ' : ''}
@@ -238,7 +239,7 @@ function Simulador({ datos, base }) {
     setFoto('')
     setPensando(true)
     // La misma decisión que toma el servidor en automático.
-    const r = await decidir({ mensajes: nuevos, cliente, telefono: tel, pedidos: base.pedidos, compras: base.compras, pensarIA: base.ia ? (ms) => pedirIA(ms, { ...base, cliente }) : null })
+    const r = await decidir({ mensajes: nuevos, cliente, telefono: tel, pedidos: base.pedidos, compras: base.compras, productos: base.productos, pensarIA: base.ia ? (ms) => pedirIA(ms, { ...base, cliente }) : null })
     const st = r?.sticker ? stickerDe(base.situaciones, r.sticker) : null
     setMensajes((ms) => [...ms, { de: 'agente', ...(r || { texto: '', humano: false }), ...(r ? {} : { nada: true }), sticker: st ? r.sticker : '', stickerUrl: st?.url || '', fecha: new Date().toISOString() }])
     setPensando(false)

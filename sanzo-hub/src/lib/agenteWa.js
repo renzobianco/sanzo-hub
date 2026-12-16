@@ -35,7 +35,8 @@ export function motivoHumano(mensaje) {
   for (const [re, motivo] of HUMANO) if (re.test(t)) return motivo
   return ''
 }
-export const AVISO_HUMANO = 'Ya le paso tu mensaje a alguien del equipo y te responde por acá en un ratito 🤎'
+// Solo para el borrador (lo manda una persona si quiere). En automático, si no sabe, no manda nada: ver autoWa.js.
+export const AVISO_HUMANO = 'Dame un ratito que lo reviso y te contesto por acá 🤎'
 
 // ---------- Stickers ----------
 // Un sticker por situación, como mandaría una persona (Santino, 2026-12-14: "que mande stickers para cada situación").
@@ -157,7 +158,7 @@ ${stickersTxt}
 
 Qué hacés: respondés dudas de productos, precios, talles, envíos, retiro, pagos y el estado de los pedidos, y llevás a la persona a comprar en la web (${WEB}). Preguntás lo que falta (de dónde es, qué perro tiene) en vez de largar toda la lista.
 
-Pasale el chat a una persona (humano: true) y no inventes nada cuando: pide hablar con alguien; hay un reclamo, un pedido que llegó mal o un enojo; es mayorista, una propuesta comercial o de trabajo; pide un descuento o algo que no está en estas reglas; o no estás seguro de la respuesta. En ese caso contestá algo como "${AVISO_HUMANO}".
+Pasale el chat a una persona (humano: true) y no inventes nada cuando: pide hablar con alguien; hay un reclamo, un pedido que llegó mal o un enojo; es mayorista, una propuesta comercial o de trabajo; pide un descuento o algo que no está en estas reglas; o no estás seguro de la respuesta. En ese caso dejá "texto" vacío: no se le manda nada al cliente y lo leen ellos. Nunca le digas que lo vas a pasar o derivar. Ante la duda, humano: true: es mejor callarse que contestar algo que no tiene que ver con lo que preguntó.
 
 Nunca inventes precios, plazos, stock ni estados de pedidos: usá solo los datos de acá y del contexto del chat. No prometas cosas que no están escritas. No hables de temas que no tengan que ver con Sanzo.
 
