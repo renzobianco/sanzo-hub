@@ -41,7 +41,7 @@ export function ChipCobro({ g, grande = false }) {
   )
 }
 
-// ---- Dijo "efectivo" y al final pagó de otra forma (Santino, 2026-12-15) ----
+// ---- Cambiar cómo pagó: dijo que pagaba de una forma y al final pagó de otra (Santino, 2026-12-15) ----
 const centavos = (n) => Math.round(n * 100) / 100
 const MEDIO_WEB = { Efectivo: 'efectivo', Transferencia: 'transferencia', 'Mercado Pago': 'mp' }
 
@@ -52,14 +52,16 @@ function montosDe(g) {
 }
 
 /**
- * Envuelve el cartel de cobro: al tocarlo se elige cómo pagó. Solo en las compras en efectivo (o que ya se cambiaron).
- * Cambia el medio y el precio en las ventas y en el pedido web, así el total, la comisión y la etiqueta quedan bien.
+ * Envuelve el cartel de cobro: al tocarlo se elige cómo pagó. Sirve para cualquier pedido, venga como venga
+ * (efectivo, transferencia, Mercado Pago, etc.) — por ejemplo si rechazó el Mercado Pago y terminó pagando
+ * por transferencia. Cambia el medio y el precio en las ventas y en el pedido web, así el total, la comisión
+ * y la etiqueta quedan bien.
  */
 export function CambiarPago({ g, children }) {
   const { updateSale, updateItem, notify } = useApp()
   const medio = medioDe(g)
   const senado = (g.lineas || []).some((s) => s.status === 'Señado')
-  if (senado || !(medio === 'Efectivo' || pagoCambiado(g))) return children
+  if (senado) return children
   const { lleno, transferencia } = montosDe(g)
 
   const cambiar = (nuevo) => {
