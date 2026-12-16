@@ -154,7 +154,7 @@ function tablaFacil(compras) {
 }
 
 export default function Ventas() {
-  const { state, addSale, updateSale, removeSale, notify } = useApp()
+  const { state, addSale, updateSale, removeSale, rehacerPedido, notify } = useApp()
   const { sales, products } = state
   const webOrders = state.webOrders
   const [modal, setModal] = useState(null) // null | 'new' | sale
@@ -622,6 +622,7 @@ export default function Ventas() {
             sinRespuesta={viajando.filter((g) => estadosEnvio[g.seguimientoFacil]?.error).length}
             nombrePeriodo={nombrePeriodo}
             onCambio={guardarEnPedido}
+            onRehacer={rehacerPedido}
           />
         )}
 
