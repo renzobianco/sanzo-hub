@@ -6,10 +6,10 @@ export const PRECIOS = {
 }
 export const pesos = (n) => `$${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`
 
-const AMBA = { sucursal: 5910, domicilio: 8398 }
-const CENTRO = { sucursal: 7337, domicilio: 10069 }
-const INTERIOR = { sucursal: 8072, domicilio: 10968 }
-const EXTREMOS = { sucursal: 8432, domicilio: 11047 }
+const AMBA = { sucursal: 5938, domicilio: 9330 }
+const CENTRO = { sucursal: 7372, domicilio: 11188 }
+const INTERIOR = { sucursal: 8112, domicilio: 12186 }
+const EXTREMOS = { sucursal: 8473, domicilio: 12275 }
 export const ENVIO = {
   CABA: AMBA, GBA: AMBA,
   'Buenos Aires': CENTRO, Córdoba: CENTRO, 'Santa Fe': CENTRO, 'Entre Ríos': CENTRO, 'La Pampa': CENTRO,

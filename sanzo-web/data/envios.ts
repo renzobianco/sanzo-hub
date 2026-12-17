@@ -89,7 +89,7 @@ export const cotizacion = {
   pesoKg: 1,
   /** Desde dónde despachamos. */
   cpOrigen: "1414",
-  fuente: "Correo Argentino vía Fácil Uno, despachando desde CABA, cotizadas el 1 de diciembre de 2026",
+  fuente: "Correo Argentino vía Fácil Uno, despachando desde CABA, tarifario de diciembre de 2026 (cargado el 17/12)",
   /** Lo que tarda el Correo (se muestra en el cotizador). */
   plazo: "2 a 5 días hábiles",
 };
@@ -105,14 +105,14 @@ export interface ZonaEnvio {
   precio: Record<TipoEntrega, number | null>;
   /**
    * Escalones para pedidos más pesados (hasta 3 kg y hasta 5 kg). Todavía NO se usan: falta el peso de
-   * cada producto. Son los de noviembre (3 zonas): hay que volver a cotizarlos antes de usarlos.
+   * cada producto. Son del mismo tarifario.
    */
   porPeso: { hastaKg: number; domicilio: number; sucursal: number | null }[];
 }
 
 /**
- * Cotizado en Fácil Uno el 2026-12-01 (Correo Argentino, paquete de 600 g → franja de 501 a 1000 g, desde CABA),
- * provincia por provincia. Fácil Uno usa 4 zonas, no 3: antes la web cobraba de menos al NOA, NEA, Cuyo y Patagonia.
+ * Tarifario de Correo Argentino de Fácil Uno, diciembre 2026, IVA incluido (cargado el 2026-12-17).
+ * Se cobra la franja de hasta 1 kg. Fácil Uno usa 4 zonas, no 3: antes la web cobraba de menos al NOA, NEA, Cuyo y Patagonia.
  */
 export const zonas: ZonaEnvio[] = [
   {
@@ -120,10 +120,10 @@ export const zonas: ZonaEnvio[] = [
     nombre: "AMBA",
     detalle: "Ciudad de Buenos Aires y Gran Buenos Aires.",
     provincias: ["Ciudad Autónoma de Buenos Aires"],
-    precio: { domicilio: 8398, sucursal: 5910 },
+    precio: { domicilio: 9330, sucursal: 5938 },
     porPeso: [
-      { hastaKg: 3, domicilio: 12179, sucursal: null },
-      { hastaKg: 5, domicilio: 16096, sucursal: null },
+      { hastaKg: 3, domicilio: 12263, sucursal: 7622 },
+      { hastaKg: 5, domicilio: 16206, sucursal: 10074 },
     ],
   },
   {
@@ -131,10 +131,10 @@ export const zonas: ZonaEnvio[] = [
     nombre: "Centro",
     detalle: "Interior de la provincia de Buenos Aires, Córdoba, Santa Fe, Entre Ríos y La Pampa.",
     provincias: ["Córdoba", "Santa Fe", "Entre Ríos", "La Pampa"],
-    precio: { domicilio: 10069, sucursal: 7337 },
+    precio: { domicilio: 11188, sucursal: 7372 },
     porPeso: [
-      { hastaKg: 3, domicilio: 15842, sucursal: null },
-      { hastaKg: 5, domicilio: 23942, sucursal: null },
+      { hastaKg: 3, domicilio: 14142, sucursal: 11153 },
+      { hastaKg: 5, domicilio: 21515, sucursal: 17872 },
     ],
   },
   {
@@ -145,10 +145,10 @@ export const zonas: ZonaEnvio[] = [
       "Catamarca", "Chaco", "Corrientes", "Formosa", "La Rioja", "Mendoza", "Misiones", "San Juan",
       "San Luis", "Santiago del Estero", "Tucumán", "Neuquén", "Río Negro",
     ],
-    precio: { domicilio: 10968, sucursal: 8072 },
+    precio: { domicilio: 12186, sucursal: 8112 },
     porPeso: [
-      { hastaKg: 3, domicilio: 16901, sucursal: null },
-      { hastaKg: 5, domicilio: 26411, sucursal: null },
+      { hastaKg: 3, domicilio: 15952, sucursal: 12652 },
+      { hastaKg: 5, domicilio: 24108, sucursal: 21532 },
     ],
   },
   {
@@ -156,10 +156,10 @@ export const zonas: ZonaEnvio[] = [
     nombre: "Norte y sur",
     detalle: "Salta, Jujuy, Chubut, Santa Cruz y Tierra del Fuego.",
     provincias: ["Salta", "Jujuy", "Chubut", "Santa Cruz", "Tierra del Fuego"],
-    precio: { domicilio: 11047, sucursal: 8432 },
+    precio: { domicilio: 12275, sucursal: 8473 },
     porPeso: [
-      { hastaKg: 3, domicilio: 16901, sucursal: null },
-      { hastaKg: 5, domicilio: 26411, sucursal: null },
+      { hastaKg: 3, domicilio: 17018, sucursal: 14340 },
+      { hastaKg: 5, domicilio: 26593, sucursal: 25265 },
     ],
   },
 ];
