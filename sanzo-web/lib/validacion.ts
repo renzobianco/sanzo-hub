@@ -78,7 +78,7 @@ export function validarCheckout(d: DatosCheckout): ErroresCheckout {
 
   // Si lo retira en persona no hace falta su dirección: solo dónde lo retira.
   if (d.entrega === "retiro") {
-    if (!retiro.puntos.some((p) => p.id === d.puntoRetiro)) e.puntoRetiro = "Elegí dónde lo retirás.";
+    if (!retiro.activo || !retiro.puntos.some((p) => p.id === d.puntoRetiro)) e.puntoRetiro = "Elegí dónde lo retirás.";
     return e;
   }
 

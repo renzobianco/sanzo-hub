@@ -40,6 +40,7 @@ function datosGuardados(): Partial<DatosCheckout> {
       if (k !== "notas" && k !== "comoNosConociste" && typeof g[k] === "string") (out as Record<string, string>)[k] = g[k];
     }
     if (out.entrega !== "domicilio" && out.entrega !== "sucursal" && out.entrega !== "retiro") delete out.entrega;
+    if (out.entrega === "retiro" && !retiro.activo) delete out.entrega;
     return out;
   } catch {
     return {};

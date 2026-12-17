@@ -1,4 +1,5 @@
 import { efectivo, ofertaChapita } from "@/data/products";
+import { retiro } from "@/data/envios";
 import { IconoEscudo } from "./Iconos";
 
 /** Garantía de la chapita (1 año): recuadro fino marrón, como el 3x2 y el "Ahorrás" de los combos. */
@@ -18,7 +19,7 @@ export function GarantiaChapita({ className = "" }: { className?: string }) {
 
 /** Chapita en efectivo (Santino, 2026-12-06): mismo recuadro que la garantía. Solo si el efectivo está activo. */
 export function EfectivoChapita({ className = "" }: { className?: string }) {
-  if (!efectivo.activo || !efectivo.chapita) return null;
+  if (!retiro.activo || !efectivo.activo || !efectivo.chapita) return null;
   return (
     <p className={`flex items-center gap-3 rounded-lg border border-marron/40 px-3.5 py-2.5 text-marron ${className}`}>
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" className="shrink-0">

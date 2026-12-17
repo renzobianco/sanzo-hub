@@ -52,7 +52,9 @@ const todosLosPuntos: PuntoRetiro[] = [
 
 /** Retiro gratis en persona, en lo de Renzo o lo de Santi (Renzo, 2026-11-05). El día se coordina por WhatsApp. */
 export const retiro = {
-  activo: true,
+  // Apagado el 2026-12-17: no se retira gratis en ningún punto. Para volver a ofrecerlo, poner `true`
+  // (el checkout, el efectivo al retirar y los textos vuelven solos).
+  activo: false as boolean,
   texto: "Retiro gratis en CABA",
   /** Bajada de la opción en el cotizador del carrito. */
   bajada: "En persona, coordinamos el día por WhatsApp",
@@ -71,7 +73,7 @@ export function puntoRetiro(id?: string): PuntoRetiro {
 
 /** El id si es de un punto que se ofrece hoy; si no, undefined (p. ej. "moldes" guardado en el navegador). */
 export function idRetiroVigente(id?: string): string | undefined {
-  return retiro.puntos.some((p) => p.id === id) ? id : undefined;
+  return retiro.activo && retiro.puntos.some((p) => p.id === id) ? id : undefined;
 }
 
 /**
@@ -166,7 +168,7 @@ const [AMBA, CENTRO] = zonas;
 
 export const envioInfo = {
   correo: "Correo Argentino",
-  texto: "Enviamos a todo el país por Correo Argentino, a domicilio o a sucursal. En CABA también lo podés retirar gratis.",
+  texto: `Enviamos a todo el país por Correo Argentino, a domicilio o a sucursal.${retiro.activo ? " En CABA también lo podés retirar gratis." : ""}`,
   /** Envío gratis para pedidos desde este monto (en pesos). null → solo el kit viaja gratis. */
   gratisDesde: null as number | null,
   /** Si eligen la provincia de Buenos Aires sin código postal (se cobra Interior hasta saber si es GBA). */

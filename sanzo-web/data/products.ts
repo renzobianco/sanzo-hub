@@ -1,3 +1,4 @@
+import { retiro } from "./envios";
 // =============================================================================
 // SANZO — todo lo editable de la tienda vive acá.
 // Precios: number en pesos (sin puntos ni signo) o null → "Precio próximamente".
@@ -893,7 +894,9 @@ export const preguntas: { pregunta: string; respuesta: string }[] = [
   {
     pregunta: "¿Cómo pago?",
     respuesta:
-      "Con Mercado Pago (tarjeta de crédito, débito o dinero en cuenta), por transferencia bancaria con 3% de descuento o, si lo retirás en persona, en efectivo.",
+      retiro.activo
+      ? "Con Mercado Pago (tarjeta de crédito, débito o dinero en cuenta), por transferencia bancaria con 3% de descuento o, si lo retirás en persona, en efectivo."
+      : "Con Mercado Pago (tarjeta de crédito, débito o dinero en cuenta) o por transferencia bancaria con 3% de descuento.",
   },
   {
     pregunta: "¿Puedo cambiar el talle?",
@@ -902,7 +905,8 @@ export const preguntas: { pregunta: string; respuesta: string }[] = [
   {
     pregunta: "¿Hacen envíos a todo el país?",
     respuesta:
-      "Sí, a todo el país por Correo Argentino: a domicilio o para retirar en sucursal. En CABA también lo podés retirar gratis en Av. Scalabrini Ortiz 2083: miércoles a viernes de 11 a 16 h y sábados de 12 a 15 h.",
+      "Sí, a todo el país por Correo Argentino: a domicilio o para retirar en sucursal." +
+      (retiro.activo ? " En CABA también lo podés retirar gratis en Av. Scalabrini Ortiz 2083: miércoles a viernes de 11 a 16 h y sábados de 12 a 15 h." : ""),
   },
 ];
 
