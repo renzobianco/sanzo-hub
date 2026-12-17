@@ -156,6 +156,11 @@ function leerChapita(partes) {
   return r
 }
 
+/** Forma de la chapita de esta pieza ("Corazón", "Huesito"…) o '' si no es una chapita. */
+export function formaDeItem({ opcion }) {
+  return String(opcion || '').split(' · ').map((x) => x.trim()).find((x) => FORMAS.includes(x)) || ''
+}
+
 /** Cómo se llama esta pieza del pedido para el cartelito de "subir imagen lista para grabar" de cada una
  * (ej. "Chapita placa · BONARDA"): así no se mezcla cuál archivo va con cuál cuando el pedido trae varias. */
 export function piezaDeItem({ nombre, opcion }) {

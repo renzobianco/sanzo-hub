@@ -11,7 +11,7 @@ import { saleTotal, inRange, countPurchases, packagingPerLine } from '../utils/c
 import { desgloseCompra } from '../lib/rentabilidad.js'
 import { usePublicidadPorCompra } from '../lib/publicidadVenta.js'
 import { BUSCAR_VENTAS_KEY } from '../components/Buscador.jsx'
-import ItemPedido, { piezaDeItem } from '../components/ItemPedido.jsx'
+import ItemPedido, { piezaDeItem, formaDeItem, FORMAS } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
 import Rotulos, { queLleva, envioDe as envioRotulo, cargarRotulo, abrirRotulos, rotuloEnLista } from '../components/Rotulos.jsx'
 import SubirRotulos from '../components/SubirRotulos.jsx'
@@ -189,6 +189,7 @@ export default function Ventas() {
   const [masFiltros, setMasFiltros] = useState(false)
   const [abiertas, setAbiertas] = useState(() => new Set())
   const [marcarTodas, setMarcarTodas] = useState(false)
+  const [forma, setForma] = useState('') // en 1 y 2: ver solo las chapitas de una forma
 
   const productName = (id) => products.find((p) => p.id === id)?.name || '—'
   // Cuánto nos queda de cada compra (idea de Escalafy): cobrado − material − packaging − comisión MP/ML.
@@ -338,6 +339,11 @@ export default function Ventas() {
   const reimpresos = aImprimir.filter((g) => g.rotuloImpreso).length
   const sinRotulo = elegidas.filter((g) => !g.rotulo)
   const guardarEnPedido = (g, patch) => updateSale(g.lineas[0].id, patch)
+  // Nota del pedido: queda en la primera línea de la compra (se ve en todos los pasos).
+  const guardarNotaPedido = (g, texto) => {
+    g.lineas.forEach((s, i) => updateSale(s.id, { nota: i === 0 ? texto : '' }))
+    notify(texto ? 'Nota guardada' : 'Nota borrada')
+  }
   const alternarRotulo = (key) =>
     setParaRotulo((prev) => {
       const next = new Set(prev)
@@ -374,15 +380,28 @@ export default function Ventas() {
   const sinRotuloEnvio = paraAsignar.filter((g) => !g.rotulo && !g.despachada && (todasFiltradas === todasCompras || todasFiltradas.includes(g)))
 
   // Agrupadas por día, para ver de un vistazo de cuándo es cada una.
+  // Filtro por forma (1 Pendientes y 2 En proceso): las chapitas se graban por tanda de la misma forma.
+  // Solo cambia lo que se ve: los botones de arriba (marcar, Fácil Uno, rótulos) siguen tomando todo el paso.
+  const porForma = despacho === 'pendiente' || despacho === 'terminadas'
+  const chapitasPorForma = {}
+  if (porForma) {
+    for (const g of compras) {
+      for (const it of g.items) {
+        const f = formaDeItem(it)
+        if (f) chapitasPorForma[f] = (chapitasPorForma[f] || 0) + (Number(it.cant) || 1)
+      }
+    }
+  }
+  const formaActiva = chapitasPorForma[forma] ? forma : ''
   const porDia = useMemo(() => {
     const dias = []
-    for (const g of compras) {
+    for (const g of formaActiva ? compras.filter((c) => c.items.some((it) => formaDeItem(it) === formaActiva)) : compras) {
       const last = dias[dias.length - 1]
       if (last && last.date === g.date) last.compras.push(g)
       else dias.push({ date: g.date, compras: [g] })
     }
     return dias
-  }, [compras])
+  }, [compras, formaActiva])
 
   const nCompras = countPurchases(delPeriodo)
   const hayFiltrosExtra = Object.values(filters).some(Boolean)
@@ -622,6 +641,18 @@ export default function Ventas() {
 
         {copiadoFacil && <PasosFacil />}
 
+        {Object.keys(chapitasPorForma).length > 0 && (
+          <div className="filtro-forma">
+            <span className="muted small">Forma de chapita</span>
+            {['', ...FORMAS].filter((f) => !f || chapitasPorForma[f]).map((f) => (
+              <button key={f || 'todas'} type="button" className={`filtro-forma-chip ${formaActiva === f ? 'on' : ''}`} onClick={() => setForma(f)}>
+                {f || 'Todas'}
+                <b>{f ? chapitasPorForma[f] : Object.values(chapitasPorForma).reduce((a, n) => a + n, 0)}</b>
+              </button>
+            ))}
+          </div>
+        )}
+
         {despacho === 'retiros' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} onCambio={guardarEnPedido} />}
         {despacho === 'listo' && (
           // Todo desde 3 Rótulos (Santino, 2026-12-13): el cartel de rótulos de envío del paso 1, con copiar los que
@@ -649,6 +680,7 @@ export default function Ventas() {
             compras={todasFiltradas}
             estados={estadosEnvio}
             onCambio={(g, patch) => updateSale(g.lineas[0].id, patch)}
+            onNota={guardarNotaPedido}
           />
         )}
 
@@ -698,10 +730,7 @@ export default function Ventas() {
                       g.lineas.forEach((s) => updateSale(s.id, { origen: v }))
                       notify('Guardado cómo nos conoció')
                     }}
-                    onNota={(texto) => {
-                      g.lineas.forEach((s, i) => updateSale(s.id, { nota: i === 0 ? texto : '' }))
-                      notify(texto ? 'Nota guardada' : 'Nota borrada')
-                    }}
+                    onNota={(texto) => guardarNotaPedido(g, texto)}
                     onEdit={(s) => setModal(s)}
                     onDelete={(s) => {
                       setRestoreStock(true)
@@ -713,6 +742,7 @@ export default function Ventas() {
                     productName={productName}
                     neto={netoDe(g)}
                     verEnvio={despacho === 'pendiente' || despacho === 'terminadas'}
+                    forma={formaActiva}
                     onEtiqueta={g.destino?.retira ? () => imprimirEtiquetas([g]) : null}
                     rotulo={
                       eligiendo && paraFacil.some((x) => x.key === g.key)
@@ -811,7 +841,7 @@ const ENTREGAS = {
   retiro: '🤝 Retira',
   ml: '🟡 Mercado Libre',
 }
-function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, onCancelarTodo, onPerdida, onSumarChapita, productName, neto, verEnvio, onEtiqueta, rotulo }) {
+function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNota, onSeguimiento, onEdit, onDelete, onCancelarTodo, onPerdida, onSumarChapita, productName, neto, verEnvio, onEtiqueta, rotulo, forma = '' }) {
   const [editandoNota, setEditandoNota] = useState(false)
   const [textoNota, setTextoNota] = useState('')
   const recorrido = g.pedido ? recorridoDe(g.pedido) : null
@@ -874,7 +904,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
       </div>
 
       <div className="venta-que">
-        {g.items.map((it, i) => (
+        {g.items.map((it, i) => (forma && formaDeItem(it) !== forma ? null : (
           <ItemPedido
             key={i}
             {...it}
@@ -884,7 +914,13 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
             pedido={g.pedido?.numero}
             onCambioGrabados={(nuevos) => onSeguimiento({ grabados: [...g.grabados.filter((x) => x.pieza !== piezas[i]), ...nuevos] })}
           />
-        ))}
+        )))}
+        {/* Con el filtro de forma puesto se esconde el resto: se avisa, para no dar el pedido por hecho antes de tiempo. */}
+        {forma && g.items.some((it) => formaDeItem(it) !== forma) && (
+          <div className="filtro-forma-resto">
+            ⚠ Este pedido además lleva: {g.items.filter((it) => formaDeItem(it) !== forma).map((it) => `${it.cant > 1 ? `${it.cant}× ` : ''}${formaDeItem(it) ? `chapita ${formaDeItem(it).toLowerCase()}` : it.nombre}`).join(', ')}
+          </div>
+        )}
         {huerfanos.length > 0 && (
           <GrabadoListo
             grabados={huerfanos}

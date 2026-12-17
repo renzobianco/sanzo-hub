@@ -97,7 +97,7 @@ function CabezaDia({ fecha, compras, falta, verbo }) {
  * avisa que ya está listo y se le pide día y hora). `compras`: todas las compras (armarCompras).
  * `onCambio(g, patch)`: guarda en la venta.
  */
-export default function AvisarEnvios({ compras, estados, onCambio }) {
+export default function AvisarEnvios({ compras, estados, onCambio, onNota }) {
   const envios = paraSeguimiento(compras)
   const retiros = paraRetiro(compras)
   const enviosFaltan = envios.filter(envioSinAvisar).length
@@ -122,7 +122,7 @@ export default function AvisarEnvios({ compras, estados, onCambio }) {
       ) : (
         <>
           <FiltroRetiros filtro={filtroRet} onCambio={setFiltroRet} lista={retiros} />
-          <Retiros lista={filtrarRet(retiros)} onCambio={onCambio} />
+          <Retiros lista={filtrarRet(retiros)} onCambio={onCambio} onNota={onNota} />
         </>
       )}
     </div>
@@ -334,8 +334,61 @@ function Envios({ compras, lista, estados, onCambio }) {
   )
 }
 
+/** Nota de cada cliente que retira, para anotar en el momento. Es la misma del lápiz en Ventas. */
+function NotaRetiro({ g, onNota }) {
+  const [editando, setEditando] = useState(false)
+  const [texto, setTexto] = useState('')
+  const abrir = () => {
+    setTexto(g.nota)
+    setEditando(true)
+  }
+  const guardar = (t) => {
+    if (t !== g.nota) onNota(g, t)
+    setEditando(false)
+  }
+
+  return (
+    <div className="retiro-nota">
+      {/* Las notas cargadas con la venta se siguen viendo; la de abajo es la que se edita. */}
+      <NotasPedido g={{ notas: g.notas }} />
+      {editando ? (
+        <div className="venta-nota editando">
+          <textarea
+            className="textarea"
+            autoFocus
+            rows={2}
+            placeholder="Ej: viene el sábado a las 16, pasa la hermana…"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                guardar(texto.trim())
+              }
+              if (e.key === 'Escape') setEditando(false)
+            }}
+          />
+          <div className="row" style={{ gap: 6 }}>
+            <button className="btn btn-primary btn-sm" onClick={() => guardar(texto.trim())}>Guardar nota</button>
+            <button className="btn btn-sm" onClick={() => setEditando(false)}>Cancelar</button>
+            {g.nota && <button className="btn btn-sm danger" onClick={() => guardar('')}>Borrar</button>}
+          </div>
+        </div>
+      ) : g.nota ? (
+        <button className="venta-nota" onClick={abrir} title="Tocá para editar">
+          📝 <span>{g.nota}</span>
+        </button>
+      ) : (
+        <button className="btn btn-sm btn-ghost" onClick={abrir}>
+          📝 Agregar nota
+        </button>
+      )}
+    </div>
+  )
+}
+
 /** Retiros en persona: se le avisa que ya está listo y se le pide día y hora; cuando viene, "Ya lo retiró". */
-function Retiros({ lista, onCambio }) {
+function Retiros({ lista, onCambio, onNota }) {
   const { notify } = useApp()
   const [copiado, setCopiado] = useState('')
   const copiar = async (g) => {
@@ -400,7 +453,7 @@ function Retiros({ lista, onCambio }) {
                     <div style={{ marginTop: 4 }}>
                       <ChipCobro g={g} grande />
                     </div>
-                    <NotasPedido g={g} />
+                    <NotaRetiro g={g} onNota={onNota} />
                     {g.retiradoEl && <FotoResena g={g} onCambio={onCambio} />}
                   </div>
                   {!g.retiradoEl && (
