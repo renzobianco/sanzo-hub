@@ -245,3 +245,22 @@ export function zonaPorCP(cp: string): ZonaEnvio | null {
   const rango = RANGOS_CP.find(([d, h]) => n >= d && n <= h);
   return rango ? zonaPorProvincia(rango[2]) : CENTRO;
 }
+
+/**
+ * Provincia aproximada a partir del código postal, para completar el campo "Provincia" cuando en el
+ * cotizador del carrito solo puso el CP (ahí `ubicacion.provincia` queda "" a propósito: alcanza para
+ * cotizar con `zonaPorCP`). Sin esto, el selector de sucursal del checkout no puede cargar la lista
+ * (pide provincia) aunque ya sepamos la zona y el precio. CP inválido → null.
+ */
+export function provinciaPorCP(cp: string): string | null {
+  const t = cp.trim().toUpperCase();
+  const cpa = /^([A-HJ-NP-Z])\d{4}[A-Z]{3}$/.exec(t);
+  if (cpa) return cpa[1] === "B" ? "Buenos Aires" : (PROVINCIA_POR_LETRA[cpa[1]] ?? null);
+  if (!/^\d{4}$/.test(t)) return null;
+  const n = Number(t);
+  if (n < 1000) return null;
+  if (esGBA(t)) return "Buenos Aires";
+  const rango = RANGOS_CP.find(([d, h]) => n >= d && n <= h);
+  // Lo que no cae en ningún rango es Buenos Aires (interior) o Santa Fe, igual que en zonaPorCP.
+  return rango ? rango[2] : "Buenos Aires";
+}

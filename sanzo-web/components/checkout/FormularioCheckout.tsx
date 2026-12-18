@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { PROVINCIAS, idRetiroVigente, puntoRetiro, retiro } from "@/data/envios";
+import { PROVINCIAS, idRetiroVigente, provinciaPorCP, puntoRetiro, retiro } from "@/data/envios";
 import { LineaManada } from "@/components/carrito/LineaManada";
 import { MiniaturaLinea } from "@/components/carrito/MiniaturaLinea";
 import { PrecioLinea } from "@/components/carrito/PrecioLinea";
@@ -138,10 +138,14 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         if (r === "sin_pago" || r === "rechazado") setSinPagar(pendiente);
       });
     const g = datosGuardados();
+    // El cotizador del carrito permite cargar solo el CP (deja `provincia` vacía a propósito: alcanza
+    // para cotizar). Si pasa eso, la completamos acá por el CP: si no, "Retiro en sucursal" se queda sin
+    // poder mostrar el mapa de sucursales (pide provincia) aunque el envío ya esté cotizado.
     if (ubicacion.provincia) {
       setD({ ...datosVacios, ...g, provincia: ubicacion.provincia, codigoPostal: ubicacion.cp, entrega: ubicacion.entrega, puntoRetiro: ubicacion.entrega === "retiro" ? puntoRetiro(ubicacion.puntoRetiro ?? g.puntoRetiro).id : (idRetiroVigente(ubicacion.puntoRetiro ?? g.puntoRetiro) ?? "") });
     } else {
-      const next = { ...datosVacios, ...g, puntoRetiro: g.entrega === "retiro" ? puntoRetiro(g.puntoRetiro).id : (idRetiroVigente(g.puntoRetiro) ?? "") };
+      const provinciaPorCp = (g.provincia || provinciaPorCP(g.codigoPostal || ubicacion.cp) || "") as string;
+      const next = { ...datosVacios, ...g, provincia: provinciaPorCp, codigoPostal: g.codigoPostal || ubicacion.cp, puntoRetiro: g.entrega === "retiro" ? puntoRetiro(g.puntoRetiro).id : (idRetiroVigente(g.puntoRetiro) ?? "") };
       setD(next);
       if (next.provincia) setUbicacion({ provincia: next.provincia, cp: next.codigoPostal, entrega: next.entrega, puntoRetiro: next.puntoRetiro || undefined });
     }
@@ -181,6 +185,13 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
     if (c === "provincia" && v !== d.provincia) {
       next.sucursalNombre = "";
       next.sucursalDireccion = "";
+    }
+    // Completó el CP sin elegir provincia, o eligió "Retiro en sucursal" con el CP ya puesto así (puede
+    // pasar si quedó vacía desde el cotizador del carrito): la completamos sola, si no "Retiro en
+    // sucursal" no puede mostrar el mapa aunque ya tengamos el CP.
+    if ((c === "codigoPostal" || c === "entrega") && !next.provincia && next.codigoPostal) {
+      const prov = provinciaPorCP(next.codigoPostal);
+      if (prov) next.provincia = prov;
     }
     setD(next);
     // Retira en persona: arranca con el primer punto elegido (se puede cambiar).

@@ -6,6 +6,7 @@ import {
   envioInfo,
   esGBA,
   PROVINCIAS,
+  provinciaPorCP,
   retiro,
   type Entrega,
   type TipoEntrega,
@@ -33,7 +34,10 @@ export function SelectorZona({ elegir = true }: { elegir?: boolean }) {
   const [error, setError] = useState(false);
 
   const calcular = () => {
-    const nueva = { ...ubicacion, provincia: "", cp };
+    // La provincia no la pide este paso (solo el CP), pero el checkout la necesita para mostrar las
+    // sucursales al elegir "retiro en sucursal": la completamos sola por el CP (Renzo, 2026-12-18, bug
+    // reportado por una clienta de Córdoba que no podía elegir sucursal habiendo puesto solo su CP).
+    const nueva = { ...ubicacion, provincia: provinciaPorCP(cp) ?? "", cp };
     const z = zonaDeUbicacion(nueva);
     if (!z) return setError(true);
     // El retiro es solo en CABA: si es de otra zona, no le sirve.
