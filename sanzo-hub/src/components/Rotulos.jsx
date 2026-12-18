@@ -4,6 +4,7 @@ import { IconCheck, IconUpload, IconX, IconEye } from './ui/Icons.jsx'
 import { fmtDate, todayISO, fmtARS } from '../utils/format.js'
 import { useArrastrarTildar } from '../lib/arrastrarTildar.js'
 import { listarRotulos, subirRotulo, bajarRotulo, borrarRotulos, unirPdfs, leerSeguimiento, otraSucursal, PENDIENTES } from '../lib/rotulos.js'
+import { VistaChapita, formaDeItem, leerChapita } from './ItemPedido.jsx'
 
 // El PDF para imprimir es siempre el rótulo tal cual viene de Fácil Uno (solo se le saca la hoja de resumen).
 // La versión "térmica" (recortada, con "Qué lleva" abajo) salía más larga y la app de la impresora la achicaba
@@ -105,6 +106,34 @@ export async function abrirRotulos(cuales, { marcar, onCambio, notify }) {
   }
 }
 
+/** Qué pidió, con la chapita dibujada como en la web (foto + grabado): para reconocer de un vistazo cuál
+ * paquete es cada uno, sin tener que abrir el pedido. Renzo, 2026-12-18. */
+function QueLlevaFoto({ items }) {
+  return (
+    <div className="rotulo-fotos">
+      {items.map((it, i) => {
+        const forma = formaDeItem(it)
+        if (!forma) {
+          return (
+            <span key={i} className="rotulo-foto-texto">
+              {it.cant > 1 ? <span className="item-cant">{it.cant}× </span> : null}
+              {it.nombre}
+            </span>
+          )
+        }
+        const partes = String(it.opcion || '').split(' · ').map((x) => x.trim()).filter(Boolean)
+        const c = leerChapita(partes)
+        return (
+          <div key={i} className="rotulo-foto-item">
+            <VistaChapita forma={c.forma} nombre={c.nombre} tel={c.tel} letra={c.letra} tam={c.tam} alto={64} maxAncho={64} />
+            {it.cant > 1 && <span className="item-cant">{it.cant}×</span>}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 /**
  * Despachados que salen por correo: a cada uno se le sube el PDF del rótulo de Fácil Uno,
  * se eligen los que se quieren imprimir y salen todos juntos en un solo PDF.
@@ -124,6 +153,14 @@ export default function Rotulos({ compras, onCambio }) {
       localStorage.setItem('sanzo_rotulos_envio_min', v ? '0' : '1')
       return !v
     })
+  }
+  // Qué tanto mostrar de "qué pidió" cada uno (se recuerda en esta compu): el resumen de texto de siempre,
+  // ocultarlo (para no distraerse mirando el detalle mientras se despacha), o con la chapita dibujada para
+  // reconocer el pedido de un vistazo. Renzo, 2026-12-18.
+  const [queVer, setQueVer] = useState(() => localStorage.getItem('sanzo_rotulos_que_ver') || 'texto')
+  const cambiarQueVer = (v) => {
+    setQueVer(v)
+    localStorage.setItem('sanzo_rotulos_que_ver', v)
   }
   const inputs = useRef({})
 
@@ -229,6 +266,13 @@ export default function Rotulos({ compras, onCambio }) {
             {faltan ? ` A ${faltan === 1 ? '1 pedido le falta' : `${faltan} pedidos les falta`} subir el PDF.` : ''} La X lo saca a mano.
           </span>
         </div>
+        {!chico && (
+          <select className="select rotulos-formato" value={queVer} onChange={(e) => cambiarQueVer(e.target.value)} title="Qué mostrar de lo que pidió cada uno">
+            <option value="texto">Qué pidió: resumen</option>
+            <option value="oculto">Qué pidió: oculto</option>
+            <option value="foto">Qué pidió: con foto</option>
+          </select>
+        )}
         <button type="button" className="btn btn-ghost btn-sm" onClick={alternarChico} title={chico ? 'Mostrar la lista' : 'Minimizar'}>
           {chico ? `Mostrar (${lista.length})` : 'Minimizar'}
         </button>
@@ -263,7 +307,8 @@ export default function Rotulos({ compras, onCambio }) {
                   </button>
                 </span>
               )}
-              <div className="muted small">{queLleva(g)}</div>
+              {queVer === 'texto' && <div className="muted small">{queLleva(g)}</div>}
+              {queVer === 'foto' && <QueLlevaFoto items={g.items} />}
               {/* Envío y total en su renglón: con un resumen largo no se cortan. */}
               <div className="muted small">
                 {[envioDe(g) && `Envío ${envioDe(g)}`, g.total && `Total ${fmtARS(g.total)}`].filter(Boolean).join(' · ')}

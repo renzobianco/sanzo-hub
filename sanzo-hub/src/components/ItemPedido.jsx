@@ -120,7 +120,7 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
 }
 
 /** Separa la opción de la chapita: "Huesito · Loki · Tel. 11… · Letra Máquina · Tamaño 145 %" (en combos, antes va el talle). */
-function leerChapita(partes) {
+export function leerChapita(partes) {
   const r = { forma: '', nombre: '', tel: '', letra: '', tam: 1, foto: false, etiquetas: [], atrasTexto: '', atrasTel: '', atrasFoto: false }
   for (const x of partes) {
     if (FORMAS.includes(x)) r.forma = x

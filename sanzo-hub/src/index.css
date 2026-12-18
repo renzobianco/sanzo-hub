@@ -4859,6 +4859,32 @@ table.table {
 .rotulo.impreso .rotulo-quien b {
   color: var(--muted);
 }
+.rotulo-fotos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+.rotulo-foto-item {
+  position: relative;
+  flex-shrink: 0;
+}
+.rotulo-foto-item .item-cant {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--paper, #fff);
+  border: 1px solid var(--line);
+  font-size: 11px;
+}
+.rotulo-foto-texto {
+  font-size: 13px;
+  color: var(--muted);
+  align-self: center;
+}
 .rotulos-impresos-toggle {
   display: inline-flex;
   align-items: center;
