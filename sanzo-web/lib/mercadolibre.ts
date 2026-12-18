@@ -1,3 +1,4 @@
+import { claveSupabase } from "./claveSupabase";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { getProducto } from "@/data/products";
 import { avisarAlCelular } from "./aviso";
@@ -78,7 +79,7 @@ interface Tokens {
 }
 
 const cabeceras = () => {
-  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const key = claveSupabase();
   return { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
 };
 

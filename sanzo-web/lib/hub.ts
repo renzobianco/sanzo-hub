@@ -1,3 +1,4 @@
+import { claveSupabase } from "./claveSupabase";
 import { getProducto, personalizacion, type Producto } from "@/data/products";
 import type { Totales } from "./carrito";
 import { textoOpcion } from "./combos";
@@ -47,7 +48,7 @@ function urlVista(producto: string, p: Personalizacion) {
 }
 
 export function hubActivo() {
-  return !!(process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY);
+  return !!(process.env.SUPABASE_URL && claveSupabase());
 }
 
 const centavos = (n: number) => Math.round(n * 100) / 100;
@@ -104,7 +105,7 @@ export function baseSupabase() {
 }
 
 export async function supabase(path: string, body: unknown) {
-  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const key = claveSupabase();
   const res = await fetch(`${baseSupabase()}/rest/v1/${path}`, {
     method: "POST",
     headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -120,7 +121,7 @@ export const BUCKET_IMAGENES = "sanzo-pedidos";
 
 /** Sube la imagen original para grabar y devuelve su link público (el que se ve en el Hub). */
 export async function subirImagenPedido(archivo: Blob, extension: string): Promise<string> {
-  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const key = claveSupabase();
   const mes = new Date().toISOString().slice(0, 7);
   const ruta = `${mes}/${crypto.randomUUID()}.${extension}`;
   const res = await fetch(`${baseSupabase()}/storage/v1/object/${BUCKET_IMAGENES}/${ruta}`, {
@@ -162,7 +163,7 @@ export interface Comprobante {
 }
 
 export async function subirArchivoComprobante(archivo: Blob, numero: string, extension: string): Promise<string> {
-  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const key = claveSupabase();
   const mes = new Date().toISOString().slice(0, 7);
   const ruta = `comprobantes/${mes}/${numero}_${crypto.randomUUID()}.${extension}`;
   const res = await fetch(`${baseSupabase()}/storage/v1/object/${BUCKET_COMPROBANTES}/${ruta}`, {
@@ -176,7 +177,7 @@ export async function subirArchivoComprobante(archivo: Blob, numero: string, ext
 
 /** Pedido crudo (con la clave del comprobante y lo que fue sumando el Hub). */
 async function leerPayload(numero: string): Promise<Record<string, unknown> | null> {
-  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const key = claveSupabase();
   const res = await fetch(`${baseSupabase()}/rest/v1/sanzo_web_orders?id=eq.${encodeURIComponent(numero)}&select=payload`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
     cache: "no-store",
@@ -197,7 +198,7 @@ export async function pedidoParaComprobante(numero: string, clave: string) {
 
 /** Suma el comprobante al pedido (se vuelve a leer justo antes, así no pisa lo que haya cambiado el Hub). */
 export async function sumarComprobante(numero: string, c: Comprobante) {
-  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const key = claveSupabase();
   const p = await leerPayload(numero);
   if (!p) throw new Error("El pedido no existe");
   const previos = Array.isArray(p.comprobantes) ? (p.comprobantes as Comprobante[]) : [];
@@ -213,7 +214,7 @@ export async function sumarComprobante(numero: string, c: Comprobante) {
 
 /** Anota que ya le mandamos el mail de confirmación (transferencias), para no mandarlo dos veces. */
 export async function marcarConfirmacionEnviada(numero: string) {
-  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const key = claveSupabase();
   const p = await leerPayload(numero);
   if (!p) throw new Error("El pedido no existe");
   const ahora = new Date().toISOString();
@@ -230,7 +231,7 @@ export async function marcarConfirmacionEnviada(numero: string) {
  * en este momento): así dos pantallas del Hub abiertas no mandan el mismo mail dos veces. `valor` "" lo libera.
  */
 export async function anotarAviso(numero: string, campo: "mailSeguimiento", valor: string): Promise<boolean> {
-  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const key = claveSupabase();
   const auth = { apikey: key, Authorization: `Bearer ${key}` };
   const url = `${baseSupabase()}/rest/v1/sanzo_web_orders?id=eq.${encodeURIComponent(numero)}`;
   const res = await fetch(`${url}&select=payload,updated_at`, { headers: auth, cache: "no-store" });
@@ -335,7 +336,7 @@ export async function aplicarTransferenciaEnHub(numero: string, t: Transferencia
 
 /** Los pedidos por transferencia de los últimos `dias` (confirmados o no), con lo justo para emparejarlos. */
 export async function leerPedidosTransferencia(dias: number): Promise<PedidoTransferencia[]> {
-  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const key = claveSupabase();
   const desde = new Date(Date.now() - dias * 864e5).toISOString();
   const campos = "id,total:payload->total,createdAt:payload->>createdAt,estado:payload->>estado,aplicado:payload->aplicado,pago:payload->pago";
   const res = await fetch(`${baseSupabase()}/rest/v1/sanzo_web_orders?payload->>medioPago=eq.transferencia&created_at=gte.${desde}&select=${campos}&limit=1000`, {
@@ -382,7 +383,7 @@ export async function validarCupon(codigo: string): Promise<{ ok: true; codigo: 
 
 /** Marca el código como usado por el pedido nuevo (se vuelve a leer antes, así no pisa lo que cambió el Hub). */
 export async function marcarCuponUsado(origen: string, numeroNuevo: string) {
-  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const key = claveSupabase();
   const p = await leerPayload(origen);
   if (!p) return;
   const res = await fetch(`${baseSupabase()}/rest/v1/sanzo_web_orders?id=eq.${encodeURIComponent(origen)}`, {
@@ -396,7 +397,7 @@ export async function marcarCuponUsado(origen: string, numeroNuevo: string) {
 /** Pedido tal cual quedó guardado en "Pedidos web" (lo que arma guardarPedidoEnHub). null si no está. */
 export async function leerPedidoEnHub(numero: string): Promise<PedidoGuardado | null> {
   if (!hubActivo()) return null;
-  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const key = claveSupabase();
   const res = await fetch(`${baseSupabase()}/rest/v1/sanzo_web_orders?id=eq.${encodeURIComponent(numero)}&select=payload`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
   });
@@ -408,7 +409,7 @@ export async function leerPedidoEnHub(numero: string): Promise<PedidoGuardado | 
 /** Códigos de seguimiento que el Hub cargó en las ventas de un pedido web (los pone al subir el rótulo). */
 export async function seguimientosDelPedido(numero: string): Promise<{ seguimiento: string; facil: string }[]> {
   if (!hubActivo()) return [];
-  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const key = claveSupabase();
   const res = await fetch(`${baseSupabase()}/rest/v1/sanzo_sales?payload->>webOrderId=eq.${encodeURIComponent(numero)}&select=seguimiento:payload->>seguimiento,facil:payload->>seguimientoFacil`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
   });
