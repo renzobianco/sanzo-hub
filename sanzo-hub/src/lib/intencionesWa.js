@@ -2,11 +2,13 @@
 // sentido"). Antes se elegía la respuesta más parecida por palabras sueltas; acá cada pregunta se reconoce por cómo la
 // escribe la gente. Y si queda algo que no conocemos ("collares con LUZ"), no se contesta: lo ven ellos.
 import { RESPUESTAS, HORARIO, MAPAS } from '../data/respuestas.js'
-import { PUNTOS_RETIRO } from './entrega.js'
+import { PUNTOS_RETIRO, RETIRO_ACTIVO } from './entrega.js'
+import { WEB } from './seguimiento.js'
 
 export const plano = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const guardada = (clave) => () => RESPUESTAS.find((x) => x.clave === clave).texto
 const PUNTO = PUNTOS_RETIRO.scalabrini
+const SIN_RETIRO = 'No tenemos local a la calle ni retiro en persona por ahora, pero enviamos a todo el país por Correo Argentino 🥰 ¿De dónde sos? Así te paso el envío.'
 const CH = '(?:chapita|chapa|chapina|placa|placita|identificatoria|dije|medalla|medallita)s?'
 const FAMILIA = 'mama|papa|hermano|hermana|novio|novia|marido|esposa|esposo|amigo|amiga|hijo|hija|pareja|viejo|vieja'
 
@@ -15,7 +17,9 @@ const INTENCIONES = [
   ['como-compro', /\b(como|donde) (hago (para|el) |se |puedo |hay que |tengo que )?(compr|pid|ped|encarg)|\b(quiero|quisiera|me gustaria) (hacer un pedido|encargar|pedir)\b|\b(link|pagina|web|catalogo|tienda online)\b/, guardada('como-compro')],
   ['dos-telefonos', /\b(dos|2) (telefonos|numeros|celulares|contactos)\b|\botro (telefono|numero|celular)\b/, guardada('dos-telefonos')],
   ['dos-lados', /\b(dos|2|ambos|ambas) (lados|caras)\b|\b(atras|reverso|dorso|doble faz)\b/, guardada('dos-lados')],
-  ['foto-perro', /\b(foto|fotito|imagen|carita|cara|dibujo|silueta)\b.*\b(grab|chapita|perr|gat|mascota)|\b(grab|pon|hac)\w*\b.*\b(foto|imagen|carita|cara|dibujo|silueta)\b/, guardada('foto-perro')],
+  ['color-gorra', /\b(colou?r|colores)\b.*\b(gorras?|pilusos?)\b|\b(gorras?|pilusos?)\b.*\b(colou?r|colores)\b/, () => `La gorra viene en Beige y Océano, y el piluso en Granate y Jade 🥰 Los ves en la web: ${WEB}`],
+  ['nombre-chapita', new RegExp(`^(?!.*\\b(cuanto|precio|sale|cuesta|valor)\\b).*\\b(nombre|graban?|grabarle|poner|ponen|pueden poner)\\b.*\\b${CH}\\b|^(?!.*\\b(cuanto|precio|sale|cuesta|valor)\\b).*\\b${CH}\\b.*\\b(nombre|grabad\\w+|con el nombre)\\b`), () => `¡Sí! Le grabamos el nombre de tu peludo, y atrás el teléfono, con la forma y la letra que elijas 🥰 La armás y ves cómo queda acá: ${WEB}`],
+  ['foto-perro', /\bpersonaliz\w*\b.*\bfoto\b|\b(foto|fotito|imagen|carita|cara|dibujo|silueta)\b.*\b(grab|chapita|perr|gat|mascota)|\b(grab|pon|hac)\w*\b.*\b(foto|imagen|carita|cara|dibujo|silueta)\b/, guardada('foto-perro')],
   ['como-quedan', /\bcomo (quedan|se ven|queda|es la chapita|son las chapitas)\b|\b(me )?(mostras|muestran|pasas|mandas|tenes|tienen) (unas |algunas )?(fotos?|ejemplos|modelos)\b/, () => guardada('como-quedan')().split('\n\n')[0]],
   ['formas', /\b(que|cuales|cuantas?) (formas?|modelos?|tipos?|letras?|fuentes?|disenos?)\b|\b(formas?|modelos?|letras?|disenos?|tipos?) (hay|tienen|tenes|son|de letra)\b|\b(tienen|tenes|hay|hacen)\b.*\b(huesito|hueso|corazon|redondas?|circular)/, guardada('formas')],
   ['medidas', new RegExp(`\\b(que|cual|cuanto) (es (la|el) )?(medidas?|tamanos?|mide|miden)\\b(?!.*\\b(correa|collar|arnes|pecho|kit)\\b)|\\b(tamano|medidas?|pesad[ao]s?|pesan?)\\b.*\\b${CH}\\b|\\b${CH}\\b.*\\b(tamano|medidas?|mide|miden|pesad[ao]s?|pesan?|grandes?|chicas?)\\b`), guardada('medidas')],
@@ -30,8 +34,8 @@ const INTENCIONES = [
   ['medios', /\b(medios?|formas?|metodos?) de pago\b|\b(como|con que) (hago para |se |puedo |te )?(pago|paga|pagar|abono|abonar)\b|\b(tarjeta|debito|credito|mercado ?pago)\b/, guardada('medios')],
 
   ['retira-otro', new RegExp(`\\b(retir|busc|pas)\\w*\\b.*\\b(otra persona|alguien (mas|por mi)|mi (${FAMILIA}))\\b|\\bmi (${FAMILIA})\\b.*\\b(retir|busc)`), guardada('retira-otro')],
-  ['horario', /\b(horarios?|a que hora|que dias?|hasta que hora|desde que hora)\b/, () => `El retiro es en ${PUNTO}, CABA: ${HORARIO} 🥰`],
-  ['puntos', /\b(local|showroom|negocio|direccion de ustedes|ubicacion|ubicados?|ubicadas?)\b|\b(donde|de donde) (estan|son|queda|quedan|se retira|retiro|puedo retirar|lo retiro|los retiro|la retiro)\b|\b(se puede|puedo|podria|quiero|quisiera) (pasar a )?(retirar|buscar)\w*\b|\bretir(o|ar) (en persona|gratis|personalmente)\b/, () => `No tenemos local a la calle, pero lo podés retirar gratis en ${PUNTO}, CABA (${MAPAS.scalabrini}): ${HORARIO} 🥰`],
+  ['horario', /\b(horarios?|a que hora|que dias?|hasta que hora|desde que hora)\b/, () => (RETIRO_ACTIVO ? `El retiro es en ${PUNTO}, CABA: ${HORARIO} 🥰` : SIN_RETIRO)],
+  ['puntos', /\b(local|showroom|negocio|direccion de ustedes|ubicacion|ubicados?|ubicadas?)\b|\b(donde|de donde) (estan|son|queda|quedan|se retira|retiro|puedo retirar|lo retiro|los retiro|la retiro)\b|\b(se puede|puedo|podria|quiero|quisiera) (pasar a )?(retirar|buscar)\w*\b|\bretir(o|ar) (en persona|gratis|personalmente)\b/, () => (RETIRO_ACTIVO ? `No tenemos local a la calle, pero lo podés retirar gratis en ${PUNTO}, CABA (${MAPAS.scalabrini}): ${HORARIO} 🥰` : SIN_RETIRO)],
 
   ['demora', /\b(cuanto|cuantos dias) (se )?(tarda\w*|demora\w*)\b|\b(demora|tardan|demoran|tiempo de (entrega|envio))\b|\bcuando (me |les? )?(llega|llegaria|estaria)\b/, guardada('demora')],
   ['envio-precio', /\b(envios?|envian|enviar|mandan|correo)\b/, guardada('envio-precio')],
@@ -52,7 +56,8 @@ const INTENCIONES = [
 
 /** Respuestas que sobran si está alguna de la lista (más específica). */
 const SOBRA = {
-  precio: ['kit', 'kits-3', 'precio-combos', 'formas', 'foto-perro', 'medidas', 'gatos', 'dos-lados', 'dos-telefonos', 'gancho', 'garantia', 'como-quedan', 'm-precio', 'm-envio', 'm-talle'],
+  'kit-color': ['color-gorra'],
+  precio: ['nombre-chapita', 'kit', 'kits-3', 'precio-combos', 'formas', 'foto-perro', 'medidas', 'gatos', 'dos-lados', 'dos-telefonos', 'gancho', 'garantia', 'como-quedan', 'm-precio', 'm-envio', 'm-talle'],
   'precio-combos': ['kit', 'kits-3', 'm-precio', 'm-envio'],
   kit: ['kits-3', 'm-precio', 'kit-color', 'm-envio'],
   medios: ['cuotas', 'transferencia', 'efectivo'],
@@ -95,7 +100,7 @@ const CONOCIDAS = new Set(
   medida medidas medir mide miden mido tamano tamanos largo larga centimetros talle talles pecho contorno pesa pesan peso pesada color colores tono tonos terracota material acero inoxidable calidad garantia oxida oxidan borra borran gasta gastan despinta resiste resisten resistente argolla anillo gancho engancha enganchar ajustable regula regulable
   envio envios envian enviar enviarlo correo argentino domicilio casa sucursal interior provincia ciudad pais todo toda todos tarda tardan tardaria demora demoran tiempo entrega entregan semana semanas habiles retirar retiro retira retiran retirarlo retirarla buscar buscarlo pasar paso persona personalmente gratis local negocio showroom ubicacion ubicados horario horarios hora horas sabado sabados semana zona cerca link pagina web tienda catalogo online
   pago pagos pagar pagarlo pagando abonar abono medio medios metodo metodos tarjeta tarjetas debito credito mercado mercadopago cuotas cuota transferencia transferir transfiero transferirte alias cbu cvu efectivo
-  mama papa hermano hermana novio novia marido esposa esposo amigo amiga hijo hija pareja regalo regalar momento ejemplos ejemplo linda lindas lindo lindos hermosa hermosas hermoso divino divina encanta encantan`.split(/\s+/),
+  mama papa hermano hermana novio novia marido esposa esposo amigo amiga hijo hija pareja regalo regalar momento ejemplos ejemplo linda lindas lindo lindos hermosa hermosas hermoso divino divina encanta encantan descuento descuentos estar lista listas scalabrini moldes graben graban`.split(/\s+/),
 )
 
 /** Palabras importantes que no se entendieron. `sabidas`: las que reconoció otra parte (el lugar, la raza). */

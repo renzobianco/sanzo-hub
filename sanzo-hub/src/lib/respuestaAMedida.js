@@ -4,7 +4,7 @@
 import LOCALIDADES from '../data/localidades.json' with { type: 'json' } // datos.gob.ar (Georef), por zona de envío
 import { ENVIO, PRECIOS as P, pesos } from '../data/tienda.js'
 import { HORARIO, MAPAS } from '../data/respuestas.js'
-import { PUNTOS_RETIRO } from './entrega.js'
+import { PUNTOS_RETIRO, RETIRO_ACTIVO } from './entrega.js'
 import { linkFacil } from './seguimiento.js'
 
 const plano = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -87,8 +87,8 @@ function textoEnvio({ nombre, zona }, precio = '') {
   const e = ENVIO[zona]
   const cuanto = `${pesos(e.sucursal)} si lo retirás en la sucursal del Correo o ${pesos(e.domicilio)} a domicilio.`
   const base = precio ? `${precio} 🥰 El envío ${aLugar(nombre)} sale ${cuanto}` : `Sí, enviamos ${aLugar(nombre)} por Correo Argentino 🥰 Sale ${cuanto}`
-  if (zona === 'CABA') return `${base} También lo podés retirar gratis en ${PUNTOS_RETIRO.scalabrini} o en ${PUNTOS_RETIRO.moldes} 🤎`
-  if (zona === 'GBA') return `${base} Si te queda cómodo, también lo podés retirar gratis en CABA 🤎`
+  if (RETIRO_ACTIVO && zona === 'CABA') return `${base} También lo podés retirar gratis en ${PUNTOS_RETIRO.scalabrini} o en ${PUNTOS_RETIRO.moldes} 🤎`
+  if (RETIRO_ACTIVO && zona === 'GBA') return `${base} Si te queda cómodo, también lo podés retirar gratis en CABA 🤎`
   return `${base} Suele tardar de 2 a 5 días hábiles 🤎`
 }
 

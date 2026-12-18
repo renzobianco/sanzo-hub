@@ -15,10 +15,11 @@ const contesta = (texto, sticker = '') => ({ texto, humano: false, motivo: '', s
 
 /** Temas que siempre ven ellos. */
 const TEMAS = [
+  [/\b(xxl|xl|extra grande|mas grandes?|gigante|grande)\b.*\b(chapita|chapa|medalla|medallita|placa|huesito)s?\b|\b(chapita|chapa|medalla|medallita|placa|huesito)s?\b.*\b(xxl|xl|extra grande|mas grandes?|gigante|grande|tamano)\b/, 'Pregunta por un tamaño grande o XXL (hay medallas que no están en la web)'],
   [/\b(sos|eres|es|hablo con) (un |una )?(robot|bot|maquina|ia|persona|humano)\b/, 'Pregunta si es un robot'],
   [/\b(equivoqu\w*|equivoc\w*|confundi|me olvide|corregi\w*|modific\w*|cancel\w*|cambi(o|ar|arle|arlo|arla|ame|en)|devolu\w*|devolver\w*|arrepent\w*)\b/, 'Quiere cambiar, cancelar o devolver algo'],
   [/\b(factura|monotribut\w*|cuit)\b/, 'Pregunta por la factura'],
-  [/\b(descuento|rebaja|mas barato|me (haces|hacen|dejas) (un )?(precio|mejor)|precio por (cantidad|\d+)|codigo de)\b/, 'Pide un descuento'],
+  [/^(?!.*transfer).*\b(descuento|rebaja|mas barato|me (haces|hacen|dejas) (un )?(precio|mejor)|precio por (cantidad|\d+)|codigo de)\b/, 'Pide un descuento'],
   [/\b(urgente|apurad[oa]|para (hoy|manana|el (lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d+))|antes (de|del)|navidad|nochebuena|reyes|llega(n|ria)? (hoy|manana|para))\b/, 'Lo necesita para una fecha: confirmale si llega'],
   [/\b(puedo|podria|paso|voy|pasar|retiro|retirar|busco|buscar)\b.*\b(hoy|manana|ahora|en un rato|este (sabado|finde))\b/, 'Quiere pasar a retirar: coordinar'],
   [/\b(cumple|fallecio|murio|se (me )?(perdio|escapo)|perdid[oa])\b/, 'Cuenta algo personal: contestale ustedes'],

@@ -3,7 +3,7 @@
 // un dato (de dónde es, qué busca), la respuesta lo pregunta. Cuando el mensaje ya trae el dato, la arma lib/respuestaAMedida.js.
 // Desde la sección Respuestas se pueden editar, sacar o agregar otras: se guarda en la base (tabla de notas, tipo 'respuesta').
 // `buscar`: palabras con las que pregunta el cliente.
-import { PUNTOS_RETIRO } from '../lib/entrega.js'
+import { PUNTOS_RETIRO, RETIRO_ACTIVO } from '../lib/entrega.js'
 import { WEB } from '../lib/seguimiento.js'
 import { PRECIOS as P, pesos } from './tienda.js'
 
@@ -46,13 +46,13 @@ export const RESPUESTAS = [
     `Tenemos combos desde ${pesos(P.identidad)} hasta el Kit Completo, que sale ${pesos(P.kit)} y viene con una chapita grabada de regalo. Los ves todos acá: ${WEB}`,
     '¿Qué estás buscando para tu perro? Así te recomiendo el mejor 🥰',
   ], 'combo combos precios'),
-  r('medios', 'Precios y pago', '¿Qué medios de pago tienen?', 'Podés pagar con Mercado Pago, por transferencia (con 3% de descuento) o en efectivo si lo retirás en persona 🥰', 'medios formas pago tarjeta debito credito mercado pago cuotas aceptan'),
+  r('medios', 'Precios y pago', '¿Qué medios de pago tienen?', (RETIRO_ACTIVO ? 'Podés pagar con Mercado Pago, por transferencia (con 3% de descuento) o en efectivo si lo retirás en persona 🥰' : 'Podés pagar con Mercado Pago (tarjeta, con cuotas) o por transferencia, que tiene 3% de descuento 🥰'), 'medios formas pago tarjeta debito credito mercado pago cuotas aceptan'),
   r('mp-rechazado', 'Precios y pago', 'Mercado Pago rechazó el pago', 'A veces Mercado Pago rechaza un pago por seguridad. Podés probar con otra tarjeta o pagar por transferencia al alias sanzopets, que además tiene 3% de descuento. Tu pedido queda guardado 🤎', 'rechazo rechazado rechaza error pago mercado tarjeta deja'),
-  r('efectivo', 'Precios y pago', '¿Puedo pagar en efectivo?', 'Sí, si lo retirás en persona podés pagar en efectivo en el momento 🥰 Al finalizar la compra en la web, elegí retiro y efectivo.', 'efectivo efvo contraentrega abonar pagar retirar entrega'),
+  r('efectivo', 'Precios y pago', '¿Puedo pagar en efectivo?', (RETIRO_ACTIVO ? 'Sí, si lo retirás en persona podés pagar en efectivo en el momento 🥰 Al finalizar la compra en la web, elegí retiro y efectivo.' : 'Por ahora no recibimos efectivo: podés pagar con Mercado Pago o por transferencia, que tiene 3% de descuento 🥰'), 'efectivo efvo contraentrega abonar pagar retirar entrega'),
   r('transferencia', 'Precios y pago', 'Datos para transferir', 'Nuestro alias es sanzopets. Con transferencia tenés 3% de descuento, y el monto exacto te aparece al final de la compra. Cuando la hagas, mandanos el comprobante por acá 🤎', 'transferir transferencia alias cbu cvu pagar pago abonar datos realizar realizarte'),
   r('recibimos-pago', 'Precios y pago', 'Recibimos tu pago', '¡Genial, recibimos tu pago! Ya nos ponemos manos a la obra 🥰 Te avisamos por acá apenas esté listo. ¡Gracias por confiar en Sanzo!', 'comprobante pague transferi mando'),
 
-  r('envio-precio', 'Envíos', '¿Cuánto sale el envío?', 'Enviamos a todo el país por Correo Argentino 🥰 ¿De qué ciudad o provincia sos? Así te paso el precio exacto. Si estás en CABA, también lo podés retirar gratis.', 'envio envios envian mandan costo interior provincia correo'),
+  r('envio-precio', 'Envíos', '¿Cuánto sale el envío?', 'Enviamos a todo el país por Correo Argentino 🥰 ¿De qué ciudad o provincia sos? Así te paso el precio exacto.', 'envio envios envian mandan costo interior provincia correo'),
   r('demora', 'Envíos', '¿Cuánto tarda en llegar?', 'Lo preparamos en más o menos un día hábil. Después, el Correo suele tardar de 2 a 5 días hábiles, según la zona. Apenas sale te pasamos el link de seguimiento 🥰', 'demora tarda tardan llega llegar semana dias'),
   r('finde', 'Envíos', '¿Ya salió? (fin de semana)', 'Los fines de semana el Correo no recibe paquetes. Apenas abre lo despachamos y te mandamos el link de seguimiento 🤎', 'salio despacharon despachado despachan sabado domingo finde'),
   r('seguimiento', 'Envíos', '¿Dónde veo el seguimiento?', 'Te llega por mail y por acá apenas despachamos tu pedido 🥰 ¿Me pasás tu número de pedido (empieza con SZ)? Así lo reviso.', 'seguimiento codigo rastrear link pedido donde'),

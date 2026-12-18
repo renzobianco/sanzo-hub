@@ -23,7 +23,7 @@ const sinMoldes = (x) =>
 
 // ---------- Cuándo lo atiende una persona ----------
 const HUMANO = [
-  [/\b(persona|humano|alguien|asesor|operador|vendedor|due[nñ]o|encargad)/, 'Pidió hablar con una persona'],
+  [/\b(persona\b|personas\b|humano|alguien|asesor|operador|vendedor|due[nñ]o|encargad)/, 'Pidió hablar con una persona'],
   [/\b(estafa|denuncia|defensa del consumidor|abogad|verg[uü]enza|horrible|malisim|pesim|nunca mas|indignad|enojad|cansad[ao] de)/, 'Está enojado o hace un reclamo fuerte'],
   [/\b(no (me )?(llego|llegó|anda|sirve|funciona)|roto|rota|rompio|falla|defect|equivocad|mal grabad|vino mal|me cobraron (dos|2) veces|reembolso|devolu)/, 'Tiene un problema con su pedido'],
   [/\b(mayorista|por mayor|al por mayor|revend|reventa|distribu|local de mascotas|veterinaria|pet ?shop|cantidad grande)/, 'Consulta mayorista'],
