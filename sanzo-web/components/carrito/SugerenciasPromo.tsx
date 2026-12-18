@@ -213,7 +213,7 @@ export function SugerenciaManada({ sueltas }: { sueltas: number }) {
 
       <div className="mt-3 flex items-center gap-1.5">
         {Array.from({ length: total }, (_, i) => (
-          <Mini key={i} producto={{ ...chapita, miniatura: ofertaChapita.tipos[i % ofertaChapita.tipos.length]?.recorte.src ?? chapita.miniatura }} apagada={i >= sueltas} />
+          <Mini key={i} producto={{ ...chapita, miniatura: ofertaChapita.tipos.filter((t) => !t.agotado)[i % ofertaChapita.tipos.filter((t) => !t.agotado).length]?.recorte.src ?? chapita.miniatura }} apagada={i >= sueltas} />
         ))}
         <span className="ml-auto shrink-0 whitespace-nowrap pl-1 text-[12px] tabular-nums text-tinta/60">
           {sueltas} / {total}

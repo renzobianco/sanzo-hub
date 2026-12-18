@@ -75,8 +75,14 @@ const limpiarTelefono = (s: string) => s.trim().replace(/\s+/g, " ");
 
 export function validarGrabado(g: Grabado): ErroresGrabado {
   const e: ErroresGrabado = {};
-  if (!tipoChapita(g.tipo)) {
+  const t = tipoChapita(g.tipo);
+  if (!t) {
     e.tipo = "Elegí una chapita.";
+    return e;
+  }
+  // Forma agotada: no se vende (tampoco si quedó en un carrito de antes).
+  if (t.agotado) {
+    e.tipo = ofertaChapita.errorAgotado;
     return e;
   }
   const nombre = limpiarNombre(g.nombre);

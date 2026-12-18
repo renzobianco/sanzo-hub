@@ -530,7 +530,7 @@ export const combos: Producto[] = [
     id: "combo-manada",
     nombre: "Combo Manada",
     tipo: "combo",
-    descripcion: "Tres chapitas grabadas y pagás dos. Cada una con la forma y el grabado que quieras: pueden ser tres corazones.",
+    descripcion: "Tres chapitas grabadas y pagás dos. Cada una con la forma y el grabado que quieras: pueden ser las tres iguales o todas distintas.",
     incluye: ["chapita", "chapita", "chapita"],
     precio: 16000,
     chapitas: 3,
@@ -1136,7 +1136,8 @@ export const ofertaChapita = {
       zonaRecorte: { x: 0.505, y: 0.681, ancho: 0.62, alto: 0.255 },
     },
     {
-      id: "Corazón", texto: "Corazón", imagen: "/productos/chapitas/corazon.jpg", zona: { x: 278, y: 350, ancho: 185, alto: 120 },
+      // Sin corazones hasta nuevo aviso (Renzo, 2026-12-18): se ve apagado y no se puede elegir. Para volver, sacar `agotado`.
+      id: "Corazón", texto: "Corazón", agotado: true, imagen: "/productos/chapitas/corazon.jpg", zona: { x: 278, y: 350, ancho: 185, alto: 120 },
       linea: "/productos/chapitas/linea/corazon.jpg",
       recorte: { src: "/productos/chapitas/recortes/corazon-frente.webp", ancho: 595, alto: 1008 }, recorteAtras: "/productos/chapitas/recortes/corazon-atras.webp",
       zonaRecorte: { x: 0.5, y: 0.655, ancho: 0.62, alto: 0.251 },
@@ -1165,7 +1166,13 @@ export const ofertaChapita = {
     argolla?: { x: number; y: number; d: number };
     /** Foto de la parte de atrás (con la argolla ya puesta, como la de adelante). Sin ella, atrás es la de adelante espejada. */
     recorteAtras?: string;
+    /** Se muestra apagada con `textoAgotado` y no se puede elegir (ni entra al carrito). */
+    agotado?: boolean;
   }[],
+  /** Debajo de una forma agotada. */
+  textoAgotado: "Agotado",
+  /** Si queda elegida una forma agotada (o llega en un carrito viejo). */
+  errorAgotado: "Esa forma está agotada hasta nuevo aviso. Elegí otra.",
 };
 
 // -----------------------------------------------------------------------------

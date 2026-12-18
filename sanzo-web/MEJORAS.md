@@ -557,3 +557,10 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - Bug: el cotizador rápido del carrito (poner solo el código postal, sin elegir provincia) guarda `ubicacion.provincia` vacía a propósito (alcanza para cotizar por CP). Pero el selector de sucursal del checkout (`ElegirSucursal`) necesita `provincia` para cargar la lista/mapa, y se quedaba mostrando "Poné tu dirección arriba" para siempre: no había forma de elegir sucursal, aunque el envío a domicilio sí calculaba bien el precio.
 - Arreglo: nueva `provinciaPorCP` en `data/envios.ts` (misma lógica de rangos que ya usa `zonaPorCP`, pero devuelve el nombre de provincia). Se usa en tres puntos: 1) `SelectorZona.tsx` la completa sola al cotizar por CP (arregla el problema para pedidos nuevos), 2) `FormularioCheckout.tsx` la completa al cargar el checkout y al tocar el CP o elegir "Retiro en sucursal" si todavía está vacía (arregla los carritos/pedidos que ya habían quedado con `provincia: ""` guardada).
 - Reproducido en producción con Córdoba capital (CP 5000): antes de esto, "Retiro en sucursal" quedaba roto para cualquier cliente que cotizara solo con el CP (la mayoría, es el primer campo del cotizador).
+
+## 2026-12-18 — Chapita corazón agotada hasta nuevo aviso (Renzo)
+
+- En el paso "Forma" el corazón se ve apagado con "Agotado" y no se puede elegir; de entrada queda elegida la primera forma disponible.
+- `validarGrabado` rechaza una forma agotada: si quedó un corazón en un carrito de antes, no se vende.
+- Descripción del Combo Manada: ya no dice "pueden ser tres corazones".
+- Para volver a venderlo: sacar `agotado: true` del tipo "Corazón" en `data/products.ts`.

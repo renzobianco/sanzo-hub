@@ -56,7 +56,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
   useEffect(() => () => liberar.current?.(), []);
   const id = useId();
   const [paso, setPaso] = useState<"cartel" | "personalizar">("cartel");
-  const [tipo, setTipo] = useState(oferta.tipos[0]?.id ?? "");
+  const [tipo, setTipo] = useState((oferta.tipos.find((t) => !t.agotado) ?? oferta.tipos[0])?.id ?? "");
   // Cada cara (adelante y atrás) lleva lo mismo: imagen (ninguna, su carita u otra), nombre y teléfono
   // (Santino, 2026-12-12). La imagen que suben se guarda tal cual y llega al Hub con el pedido (en la vista solo se
   // ve un círculo con "Tu imagen"). Con imagen en una cara, el teléfono no entra bien: va en la otra.
@@ -412,13 +412,14 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                   </legend>
                   <div className="grid grid-cols-4 gap-2">
                     {oferta.tipos.map((t, i) => (
-                      <label key={t.id} className="cursor-pointer">
+                      <label key={t.id} className={t.agotado ? "cursor-not-allowed" : "cursor-pointer"}>
                         <input
                           id={i === 0 ? `${id}-tipo` : undefined}
                           type="radio"
                           name={`${id}-tipo`}
                           value={t.id}
                           checked={tipo === t.id}
+                          disabled={t.agotado}
                           onChange={() => {
                             setTipo(t.id);
                             setErrores({});
@@ -427,10 +428,11 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                         />
                         {/* Como las formas del parche: recuadro fino, la chapita sin fondo y el nombre abajo. */}
                         <span className="flex h-24 flex-col items-center justify-center gap-1.5 border border-tinta/20 px-1 transition-colors peer-checked:border-tinta peer-checked:bg-lino peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marron">
-                          <span className="relative block h-12 w-12">
+                          <span className={`relative block h-12 w-12 ${t.agotado ? "opacity-30 grayscale" : ""}`}>
                             <Image src={t.recorte.src} alt="" fill sizes="48px" className="object-contain" />
                           </span>
-                          <span className="text-[9px] uppercase tracking-[0.14em] text-tinta/70">{t.texto}</span>
+                          <span className={`text-[9px] uppercase tracking-[0.14em] ${t.agotado ? "text-tinta/40" : "text-tinta/70"}`}>{t.texto}</span>
+                          {t.agotado && <span className="text-[9px] leading-none text-marron">{oferta.textoAgotado}</span>}
                         </span>
                       </label>
                     ))}
