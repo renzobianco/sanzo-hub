@@ -43,6 +43,9 @@ async function paso(preparando) {
   return (await seVenDatos()) === false ? 'sin-permiso' : 'adentro'
 }
 
+// El QR llega como SVG sin codificar dentro del link: un «#» (un color) lo cortaba y no se veía.
+const imagenSvg = (u) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(u.replace(/^data:image\/svg\+xml;[^,]*,/, ''))}`
+
 export default function Ingreso({ children }) {
   const preparando = new URLSearchParams(window.location.search).has('ingresar')
   const [estado, setEstado] = useState(supabase ? 'cargando' : 'adentro')
@@ -117,7 +120,7 @@ export default function Ingreso({ children }) {
         {estado === 'alta' && alta && (
           <>
             <p>En Google Authenticator tocá <b>+</b> → <b>Escanear un código QR</b> y apuntá acá:</p>
-            <img src={alta.qr_code} alt="Código QR para Google Authenticator" style={{ width: 200, height: 200, margin: '0 auto', background: '#fff' }} />
+            <img src={imagenSvg(alta.qr_code)} alt="Código QR para Google Authenticator" style={{ width: 200, height: 200, margin: '0 auto', background: '#fff' }} />
             <p style={{ fontSize: 12, wordBreak: 'break-all' }}>Si estás en el celu, elegí «Ingresar clave de configuración» y pegá: <b style={{ userSelect: 'all' }}>{alta.secret}</b></p>
           </>
         )}
