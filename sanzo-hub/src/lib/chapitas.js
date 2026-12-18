@@ -6,9 +6,13 @@ import { unidadesRehechas } from './rehacer.js'
 // contado las que ya había.
 export const TIPOS_CHAPITA = [
   { id: 'huesito', nombre: 'Huesito', emoji: '🦴', re: /^huesito$/i },
+  { id: 'huesito-xxl', nombre: 'Huesito XXL', emoji: '🦴', re: /^huesito\s*xxl$/i },
   { id: 'circular', nombre: 'Circular', emoji: '⚪', re: /^circular$/i },
+  { id: 'circular-xxl', nombre: 'Circular XXL', emoji: '⚪', re: /^circular\s*xxl$/i },
   { id: 'corazon', nombre: 'Corazón', emoji: '❤️', re: /^coraz[oó]n$/i },
+  { id: 'corazon-xxl', nombre: 'Corazón XXL', emoji: '❤️', re: /^coraz[oó]n\s*xxl$/i },
   { id: 'placa', nombre: 'Placa', emoji: '🏷️', re: /^placa$/i },
+  { id: 'placa-xxl', nombre: 'Placa XXL', emoji: '🏷️', re: /^placa\s*xxl$/i },
 ]
 
 /**
