@@ -1,3 +1,4 @@
+import { sinSesion } from "@/lib/sesionHub";
 import { NextResponse } from "next/server";
 import { corsHub } from "@/lib/corsHub";
 import { leerPedidoEnHub, marcarConfirmacionEnviada } from "@/lib/hub";
@@ -15,6 +16,8 @@ export function OPTIONS(req: Request) {
 
 export async function POST(req: Request) {
   const h = corsHub(req, "POST, OPTIONS");
+  const no = await sinSesion(req, h);
+  if (no) return no;
   const responder = (ok: boolean, error?: string, status = 200) => NextResponse.json({ ok, error }, { status, headers: h });
   const body = (await req.json().catch(() => ({}))) as { numero?: unknown };
   const numero = typeof body.numero === "string" ? body.numero.trim().slice(0, 40) : "";

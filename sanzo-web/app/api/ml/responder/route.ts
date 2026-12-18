@@ -1,3 +1,4 @@
+import { sinSesion } from "@/lib/sesionHub";
 import { NextResponse } from "next/server";
 import { mlActivo, responderPregunta } from "@/lib/mercadolibre";
 import { corsHub } from "@/lib/corsHub";
@@ -13,6 +14,8 @@ export function OPTIONS(req: Request) {
 
 export async function POST(req: Request) {
   const h = corsHub(req, "POST, OPTIONS");
+  const no = await sinSesion(req, h);
+  if (no) return no;
   if (!mlActivo()) return NextResponse.json({ ok: false, error: "Falta configurar Mercado Libre en Vercel." }, { status: 503, headers: h });
   const body = (await req.json().catch(() => ({}))) as { id?: unknown };
   const id = Number(body.id);

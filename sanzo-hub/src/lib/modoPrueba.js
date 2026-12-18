@@ -18,7 +18,9 @@ if (modoPrueba) {
   window.fetch = (input, init = {}) => {
     const metodo = String(init.method || (input instanceof Request ? input.method : 'GET')).toUpperCase()
     if (metodo === 'GET' || metodo === 'HEAD' || metodo === 'OPTIONS') return fetchReal(input, init)
-    const url = typeof input === 'string' ? input : input.url
+    const url = typeof input === 'string' ? input : input.url || String(input)
+    // Ingresar (contraseña y código) no cambia datos del negocio: tiene que salir.
+    if (url.includes('/auth/v1/')) return fetchReal(input, init)
     console.info('[modo prueba] no se mandó:', metodo, url)
     return Promise.resolve(new Response('null', { status: 200, headers: { 'Content-Type': 'application/json' } }))
   }

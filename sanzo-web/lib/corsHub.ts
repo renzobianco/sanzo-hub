@@ -7,7 +7,7 @@ export function corsHub(req: Request, metodos = "GET, POST, OPTIONS") {
   return {
     "Access-Control-Allow-Origin": ok ? origen : HUB,
     "Access-Control-Allow-Methods": metodos,
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, x-sanzo-sesion",
     Vary: "Origin",
   };
 }

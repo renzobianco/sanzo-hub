@@ -69,7 +69,7 @@ async function correo(path, { method = 'GET', body } = {}) {
 const sbBase = () => String(process.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, '')
 
 async function supabase(path, { method = 'GET', body } = {}) {
-  const key = String(process.env.VITE_SUPABASE_ANON_KEY || '').trim()
+  const key = String(process.env.SUPABASE_SECRET_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim()
   const res = await fetch(`${sbBase()}/rest/v1/${path}`, {
     method,
     headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json', prefer: 'return=minimal' },

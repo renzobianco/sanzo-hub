@@ -1,3 +1,4 @@
+import { sinSesion } from "@/lib/sesionHub";
 import { NextResponse } from "next/server";
 import { leerPedidoEnHub } from "@/lib/hub";
 import { capiActiva, enviarCompraMeta } from "@/lib/meta/capi";
@@ -17,7 +18,7 @@ function cors(req: Request) {
   return {
     "Access-Control-Allow-Origin": ok ? origen : ORIGENES[0],
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, x-sanzo-sesion",
     Vary: "Origin",
   };
 }
@@ -28,6 +29,8 @@ export function OPTIONS(req: Request) {
 
 export async function POST(req: Request) {
   const h = cors(req);
+  const no = await sinSesion(req, h);
+  if (no) return no;
   const responder = (ok: boolean, error?: string, status = 200) => NextResponse.json({ ok, error }, { status, headers: h });
   if (!capiActiva()) return responder(false, "La API de Conversiones no está configurada.", 503);
   let body: Record<string, unknown>;

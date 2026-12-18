@@ -27,7 +27,7 @@ const VENTANA_MS = 24 * 3600 * 1000
 // ---------- Supabase (misma base y llave pública que usa el Hub) ----------
 const sbBase = () => env('VITE_SUPABASE_URL').replace(/\/+$/, '').replace(/\/rest\/v1$/, '')
 async function supabase(path, { method = 'GET', body, prefer = 'return=minimal' } = {}) {
-  const key = env('VITE_SUPABASE_ANON_KEY')
+  const key = env('SUPABASE_SECRET_KEY') || env('VITE_SUPABASE_ANON_KEY')
   const res = await fetch(`${sbBase()}/rest/v1/${path}`, {
     method,
     headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json', prefer },
