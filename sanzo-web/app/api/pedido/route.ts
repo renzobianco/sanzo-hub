@@ -5,7 +5,8 @@ import { detalleEnvio, formatearPrecio, textoEnvio } from "@/lib/formato";
 import { crearPreferencia, pagoOnlineActivo, sePuedeCobrar } from "@/lib/mercadopago";
 import type { PedidoEntrada, PedidoRespuesta } from "@/lib/pedido";
 import { avisarAlCelular } from "@/lib/aviso";
-import { esImagenNuestra, guardarPedidoEnHub, leerPedidoEnHub, marcarCuponUsado, validarCupon } from "@/lib/hub";
+import { esImagenNuestra, guardarPedidoEnHub, hubActivo, leerPedidoEnHub, leerPedidosTransferencia, marcarCuponUsado, validarCupon } from "@/lib/hub";
+import { montoLibre } from "@/lib/transferenciasMP";
 import { mandarConfirmacionAlCliente } from "@/lib/mailCliente";
 import { aplicarCupon } from "@/lib/cupon";
 import { imagenesPersonalizacion, textoPersonalizacion, type DisenoPieza, type Personalizacion } from "@/lib/personalizacion";
@@ -250,6 +251,16 @@ export async function POST(req: Request) {
     body.medioPago === "transferencia" && transferenciaLista() && sePuedeCobrar(totales)
       ? { monto: totalTransferencia(totales), descuento: descuentoTransferencia(totales), clave: crypto.randomUUID() }
       : undefined;
+  // Que no haya dos pedidos esperando la misma cifra: los pesos que se bajan cuentan como más descuento.
+  if (transf && hubActivo()) {
+    try {
+      const monto = montoLibre(transf.monto, await leerPedidosTransferencia(3));
+      transf.descuento += transf.monto - monto;
+      transf.monto = monto;
+    } catch (err) {
+      console.error("[pedido] No se pudo ver si otro pedido espera el mismo monto", err);
+    }
+  }
 
   // Efectivo: solo retirando en persona (no hay forma de cobrarlo si se manda por Correo). Sin Mercado Pago.
   const efectivo = !transf && body.medioPago === "efectivo" && cliente.entrega === "retiro";

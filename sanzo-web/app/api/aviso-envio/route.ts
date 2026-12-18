@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { leerPedidoEnHub, seguimientosDelPedido } from "@/lib/hub";
+import { anotarAviso, leerPedidoEnHub, seguimientosDelPedido } from "@/lib/hub";
 import { mandarSeguimientoAlCliente } from "@/lib/mailCliente";
 
 export const runtime = "nodejs";
@@ -36,6 +36,8 @@ export async function POST(req: Request) {
   }
   const numero = typeof body.numero === "string" ? body.numero.trim().slice(0, 40) : "";
   const codigo = typeof body.seguimiento === "string" ? body.seguimiento.replace(/\s+/g, "").toUpperCase() : "";
+  // `auto`: lo dispara el Hub solo, y sale una única vez. Los botones mandan siempre.
+  const auto = body.auto === true;
   if (!numero || !/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(codigo)) return responder(false, "Falta el pedido o el código no es de Correo Argentino.", 400);
   try {
     const [pedido, codigos] = await Promise.all([leerPedidoEnHub(numero), seguimientosDelPedido(numero)]);
@@ -43,7 +45,13 @@ export async function POST(req: Request) {
     const cargado = codigos.find((c) => c.seguimiento === codigo);
     if (!cargado) return responder(false, "Ese código no está cargado en el pedido.", 409);
     const facil = /^[A-Za-z0-9]{12,30}$/.test(cargado.facil) ? cargado.facil : "";
-    await mandarSeguimientoAlCliente(pedido, codigo, facil);
+    if (auto && !(await anotarAviso(numero, "mailSeguimiento", codigo))) return responder(true);
+    try {
+      await mandarSeguimientoAlCliente(pedido, codigo, facil);
+    } catch (e) {
+      if (auto) await anotarAviso(numero, "mailSeguimiento", "");
+      throw e;
+    }
     return responder(true);
   } catch (e) {
     console.error(`[aviso-envio] ${numero}`, e);

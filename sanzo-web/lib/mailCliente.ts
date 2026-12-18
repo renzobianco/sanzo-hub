@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { puntoRetiro, retiro } from "@/data/envios";
+import { puntoGuardado, retiro } from "@/data/envios";
 import { sitio } from "@/data/products";
 import { formatearPrecio } from "./formato";
 import { urlSitio, type PedidoGuardado } from "./hub";
@@ -15,7 +15,7 @@ function esc(s: string) {
 
 function textoEntrega(p: PedidoGuardado) {
   const c = p.cliente;
-  if (c.entrega === "retiro") return `Lo retirás en ${puntoRetiro(c.puntoRetiro).direccion}. ${retiro.horarios} Escribinos por WhatsApp para coordinar el día.`;
+  if (c.entrega === "retiro") return `Lo retirás en ${puntoGuardado(c.puntoRetiro).direccion}. ${retiro.horarios} Escribinos por WhatsApp para coordinar el día.`;
   if (c.entrega === "sucursal")
     return c.sucursalNombre
       ? `Te lo mandamos a la sucursal ${c.sucursalNombre} de Correo Argentino (${c.sucursalDireccion}). Te avisamos cuando lo despachemos.`

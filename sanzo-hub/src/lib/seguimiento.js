@@ -70,11 +70,11 @@ export function mensajeCupon(g) {
 }
 
 /** Le pide a la web que mande el mail con el seguimiento. Tira error con el motivo si no salió. */
-export async function mandarMailSeguimiento(g) {
+export async function mandarMailSeguimiento(g, { auto = false } = {}) {
   const res = await fetch(`${WEB}/api/aviso-envio`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ numero: g.pedido?.numero, seguimiento: g.seguimiento }),
+    body: JSON.stringify({ numero: g.pedido?.numero, seguimiento: g.seguimiento, auto }),
   })
   const r = await res.json().catch(() => ({}))
   if (!res.ok || !r.ok) throw new Error(r.error || `la web respondió ${res.status}`)

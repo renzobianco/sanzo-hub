@@ -889,7 +889,7 @@ export const preguntas: { pregunta: string; respuesta: string }[] = [
   {
     pregunta: "¿Cuánto tarda el envío?",
     respuesta:
-      "Despachamos por Correo Argentino apenas se confirma el pago. Te pasamos el número de seguimiento para que lo sigas.",
+      "Despachamos por Correo Argentino apenas se confirma el pago. Te mandamos el número de seguimiento por mail para que lo sigas (si no lo ves, fijate en spam).",
   },
   {
     pregunta: "¿Cómo pago?",

@@ -22,6 +22,7 @@ import { ENVIO_VACIO } from '../lib/envioManual.js'
 import { destinoPedido } from '../lib/entrega.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
+import { useAvisosAutomaticos } from '../lib/avisosAuto.js'
 import AvisarEnvios, { cuantosSinAvisar } from '../components/AvisarEnvios.jsx'
 import AgregarChapita from '../components/AgregarChapita.jsx'
 import RehacerPedido from '../components/RehacerPedido.jsx'
@@ -245,6 +246,7 @@ export default function Ventas() {
     return { ...n, publicidad: ads, sinPublicidad: !publicidad, neto, margen: n.cobrado > 0 ? (neto / n.cobrado) * 100 : 0 }
   }
   const sinAvisar = cuantosSinAvisar(todasCompras)
+  useAvisosAutomaticos(todasCompras, (g, patch) => updateSale(g.lineas[0].id, patch), notify)
   // Seguimiento del Correo: marca solas las que llegaron y junta los envíos con problemas (de cualquier fecha).
   const estadosEnvio = useEstadosEnvio(todasCompras, (llegaron) => {
     for (const { g, fecha } of llegaron) for (const s of g.lineas) updateSale(s.id, { status: 'Entregado', entregadoAt: fecha || todayISO() })

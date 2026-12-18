@@ -197,6 +197,15 @@ export function ContenidoGracias() {
       <p className="mt-8 text-lg font-light leading-relaxed text-tinta/85">{t.texto}</p>
       <p className="mt-3 text-[15px] text-tinta/75">Gracias por elegir sanzo para sus paseos.</p>
       {estado === "transferencia" && <DatosTransferencia numero={numero} monto={montoTransf} clave={claveComprobante} subido={comprobanteSubido} onAprobado={() => setReal("aprobado")} />}
+      {/* Muchos preguntan dónde les mandamos el link y estaba en spam (2026-12-17). */}
+      {(estado === "aprobado" || estado === "pendiente" || estado === "transferencia") && !retiraEn && (
+        <div className="mt-8 w-full border border-marron/40 bg-marron/5 px-5 py-4">
+          <p className="eyebrow">Revisá tu mail</p>
+          <p className="mt-2 text-[15px] leading-relaxed text-tinta/85">
+            La confirmación y el link de seguimiento te llegan por mail. Si no los ves, fijate en <strong>Spam</strong> (correo no deseado) o en Promociones.
+          </p>
+        </div>
+      )}
       {/* Retira en persona: coordinamos el día por WhatsApp, con el pedido y el lugar ya escritos. */}
       {retiraEn && !sinPago && sitio.whatsapp.numero && (
         <div className="mt-10 w-full border border-tinta/20 px-5 py-6">

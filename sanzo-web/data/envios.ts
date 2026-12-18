@@ -66,6 +66,11 @@ export const retiro = {
   mensajeWhatsapp: "Hola sanzo! Hice el pedido {numero} y lo quiero retirar en {direccion}. ¿Qué día y horario puedo pasar?",
 };
 
+/** El punto de un pedido ya hecho, aunque hoy no se ofrezca (para los mails: no cambiarle la dirección). */
+export function puntoGuardado(id?: string): PuntoRetiro {
+  return todosLosPuntos.find((p) => p.id === id) ?? todosLosPuntos[0];
+}
+
 /** El punto elegido si se ofrece hoy; si no (vacío, desconocido o apagado), el primero que se ofrece. */
 export function puntoRetiro(id?: string): PuntoRetiro {
   return retiro.puntos.find((p) => p.id === id) ?? retiro.puntos[0];

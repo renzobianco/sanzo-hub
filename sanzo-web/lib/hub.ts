@@ -225,6 +225,29 @@ export async function marcarConfirmacionEnviada(numero: string) {
   if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
 }
 
+/**
+ * Anota en el pedido que un aviso automático ya salió. false si ya estaba anotado (o lo está anotando otro
+ * en este momento): así dos pantallas del Hub abiertas no mandan el mismo mail dos veces. `valor` "" lo libera.
+ */
+export async function anotarAviso(numero: string, campo: "mailSeguimiento", valor: string): Promise<boolean> {
+  const key = process.env.SUPABASE_ANON_KEY!.trim();
+  const auth = { apikey: key, Authorization: `Bearer ${key}` };
+  const url = `${baseSupabase()}/rest/v1/sanzo_web_orders?id=eq.${encodeURIComponent(numero)}`;
+  const res = await fetch(`${url}&select=payload,updated_at`, { headers: auth, cache: "no-store" });
+  if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
+  const [fila] = (await res.json()) as { payload: Record<string, unknown>; updated_at: string }[];
+  if (!fila) throw new Error("El pedido no existe");
+  if (valor && fila.payload[campo] === valor) return false;
+  // Solo escribe si nadie tocó el pedido desde que se leyó.
+  const cambio = await fetch(`${url}&updated_at=eq.${encodeURIComponent(fila.updated_at)}`, {
+    method: "PATCH",
+    headers: { ...auth, "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify({ payload: { ...fila.payload, [campo]: valor }, updated_at: new Date().toISOString() }),
+  });
+  if (!cambio.ok) throw new Error(`Supabase ${cambio.status}: ${await cambio.text()}`);
+  return ((await cambio.json()) as unknown[]).length === 1;
+}
+
 /** Guarda el pedido en "Pedidos web" del Hub. Si falla, solo queda en los logs: el pedido ya salió por mail. */
 export async function guardarPedidoEnHub(numero: string, c: DatosCheckout, t: Totales, linkPago?: string, meta?: MetaPedido, transf?: Transferencia, efectivo?: boolean) {
   if (!hubActivo()) return;

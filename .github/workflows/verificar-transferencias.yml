@@ -1,0 +1,14 @@
+# Cada 30 minutos le pide a la web que mire si entró alguna transferencia a Mercado Pago (aunque nadie tenga el Hub
+# abierto). No publica nada ni usa claves. Cada corrida gasta 1 minuto del plan gratis de GitHub Actions.
+name: Verificar transferencias
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS -X POST --max-time 90 https://sanzo-web.vercel.app/api/verificar-transferencias

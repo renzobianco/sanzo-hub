@@ -28,6 +28,20 @@ const MARGEN_MS = 60_000;
 const ms = (iso?: string) => Date.parse(iso ?? "") || 0;
 const mismoMonto = (a: number, b: number) => Math.abs(a - b) < 1;
 
+/** Cuánto se le baja a un pedido para que no pida lo mismo que otro que todavía espera la plata. */
+const PASO = 3;
+
+/**
+ * El monto a transferir de un pedido nuevo: si otro pendiente (de los que todavía se confirman solos) ya espera esa
+ * cifra, baja de a $3 hasta encontrar una libre. Así el monto alcanza para saber de quién es la transferencia.
+ */
+export function montoLibre(monto: number, pedidos: PedidoTransferencia[], ahora = Date.now()): number {
+  const ocupados = pedidos.filter((p) => !p.aplicado && p.estado === "transferencia" && ahora - ms(p.createdAt) < HORAS_VALIDO * 3600e3).map((p) => p.total);
+  let libre = monto;
+  while (libre > PASO && ocupados.some((o) => mismoMonto(o, libre))) libre -= PASO;
+  return libre;
+}
+
 export interface Resultado {
   /** Una sola transferencia sin usar y un solo pedido posible: se confirma. */
   seguros: { numero: string; transferencia: TransferenciaMP }[];
