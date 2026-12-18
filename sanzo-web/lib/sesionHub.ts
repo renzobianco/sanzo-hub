@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
 // Rutas que solo usa el Hub (mandan mails, contestan Mercado Libre…). Con la base cerrada exigen la sesión de un socio; con
-// la base abierta dejan pasar, como siempre. El CORS solo frena a otros sitios, no a quien llama a mano.
+// la base abierta dejan pasar, como siempre. El CORS solo frena a otros sitios, no a quien llama a mano. La pantalla de
+// ingreso está en sanzo-hub/src/components/Ingreso.jsx.
 
 async function ve(token?: string) {
   const url = (process.env.SUPABASE_URL ?? "").trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
