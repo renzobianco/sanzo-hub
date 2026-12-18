@@ -771,7 +771,7 @@ export const resenasGoogle = {
    */
   respaldo: {
     promedio: 5,
-    cantidad: 18,
+    cantidad: 20,
     resenas: [
       { autor: "Tobi Liberto", foto: "https://lh3.googleusercontent.com/a-/ALV-UjUEFB_vIGQA5Z6GxwgKs3dfYKaqdSqoWGf2TBZD0J_BmXtFKvAp=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Compre el kit y la verdad lo recomiendo mucho para sus hijitos perrunos, es de muy buena calidad y muy original!!" },
       { autor: "Matias Romero", foto: "https://lh3.googleusercontent.com/a-/ALV-UjXC2BXV1GPLpA7x8NVz44xYroWlvxb-olVbOyf8pavNO_ms20hfnw=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muchas gracias por la buena atención, y muy buena la calidad de los productos" },
