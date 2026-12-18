@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 // Responde solo sí o no; nunca la clave ni datos.
 export async function GET() {
   const clave = process.env.SUPABASE_SECRET_KEY?.trim() ?? "";
-  const url = process.env.SUPABASE_URL?.trim().replace(/\/$/, "") ?? "";
+  const url = (process.env.SUPABASE_URL ?? "").trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
   let funciona = false;
   if (clave.startsWith("sb_secret_") && url) {
     const r = await fetch(`${url}/rest/v1/sanzo_products?select=id&limit=1`, { headers: { apikey: clave }, cache: "no-store" }).catch(() => null);
