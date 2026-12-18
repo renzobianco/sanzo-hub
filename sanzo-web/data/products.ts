@@ -184,13 +184,13 @@ export const sitio = {
   barraSuperior: "",
   /**
    * Cuenta regresiva en la portada, debajo de las estrellas (2026-12-16: se toman pedidos hasta el sábado 19 de
-   * diciembre a las 14 h; antes era el 24 a las 00). Se esconde sola cuando llega `hasta`. activa: false → no se muestra.
+   * diciembre a las 23:59; antes a las 14 h). Se esconde sola cuando llega `hasta`. activa: false → no se muestra.
    */
   cuentaRegresiva: {
     activa: true,
-    hasta: "2026-12-19T14:00:00-03:00",
+    hasta: "2026-12-19T23:59:00-03:00",
     /** Frase corta arriba de los números (Santino: "algo más simple"). aviso: línea de abajo, vacía = no va. */
-    titulo: "Pedidos hasta el 19 a las 14 h",
+    titulo: "Pedidos hasta el 19 a las 23:59",
     aviso: "",
   },
   /**
