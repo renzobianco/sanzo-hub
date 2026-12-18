@@ -179,15 +179,34 @@ async function borradorIA({ sistema, contexto, mensajes }) {
 }
 
 // ---------- Enviar ----------
-async function mandarGraph(cuerpo) {
+async function mandarGraphUna(cuerpo) {
   const r = await fetch(`${GRAPH()}/${env('WHATSAPP_PHONE_ID')}/messages`, {
     method: 'POST',
     headers: { authorization: `Bearer ${env('WHATSAPP_TOKEN')}`, 'content-type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', ...cuerpo }),
   })
   const data = await r.json().catch(() => ({}))
-  if (!r.ok) throw Object.assign(new Error(`WhatsApp respondió ${r.status}: ${data?.error?.message || ''}`), { status: 502 })
+  if (!r.ok) throw Object.assign(new Error(`WhatsApp respondió ${r.status}: ${data?.error?.message || ''}`), { status: 502, codigoMeta: data?.error?.code })
   return data
+}
+// Con el número de prueba de Meta, los celulares argentinos están en la lista como 54 + área + 15 + número (no 549...): si dice
+// 131030 (no está en la lista) se prueba esa forma. Con un número real de producción no hace falta y no se usa.
+async function mandarGraph(cuerpo) {
+  try {
+    return await mandarGraphUna(cuerpo)
+  } catch (e) {
+    const num = String(cuerpo.to || '')
+    if (e.codigoMeta !== 131030 || !/^549\d{10}$/.test(num)) throw e
+    const resto = num.slice(3)
+    for (const largoArea of [4, 3, 2]) {
+      try {
+        return await mandarGraphUna({ ...cuerpo, to: `54${resto.slice(0, largoArea)}15${resto.slice(largoArea)}` })
+      } catch (e2) {
+        if (e2.codigoMeta !== 131030) throw e2
+      }
+    }
+    throw e
+  }
 }
 
 // Solo stickers subidos al bucket del hub (carpeta stickers/): así no se puede mandar cualquier link.
