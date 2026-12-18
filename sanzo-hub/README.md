@@ -1,5 +1,7 @@
 # Sanzo Hub
 
+> Si cambiás variables en Vercel, el botón Redeploy se cancela cuando el último commit no toca `sanzo-hub/` (ignoreCommand): hace falta un commit acá adentro.
+
 App de gestión interna de **Sanzo**, accesorios premium para perros. Ventas, gastos, stock, pedidos a China, gráficos, objetivos y clientes, con las dos monedas (USD / ARS) y tipo de cambio configurable.
 
 ## Cómo correrla
