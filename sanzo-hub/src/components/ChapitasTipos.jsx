@@ -63,7 +63,7 @@ export default function ChapitasTipos() {
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNuevo(null)}>
               Cancelar
             </button>
-            <span className="muted small">{completo ? `El stock de chapitas queda en ${fmtNum(total)}.` : 'Completá las cuatro (si no hay, poné 0).'}</span>
+            <span className="muted small">{completo ? `El stock de chapitas queda en ${fmtNum(total)}.` : 'Completá todas (si no hay, poné 0).'}</span>
           </div>
         )}
       </form>
