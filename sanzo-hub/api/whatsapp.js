@@ -328,6 +328,14 @@ export default async function handler(req, res) {
       for (const [tel, id] of await recibirDeMeta(body)) waitUntil(contestarSolo(tel, id))
       return res.status(200).send('ok')
     }
+    // Une la cuenta de WhatsApp a la app para que Meta mande los mensajes (activar:true) o solo consulta cómo está.
+    if (body.accion === 'suscripcion') {
+      const waba = String(body.waba || '').replace(/\D/g, '')
+      if (!waba || !env('WHATSAPP_TOKEN')) return res.status(409).json({ error: 'Falta el ID de la cuenta o el token' })
+      const url = `${GRAPH()}/${waba}/subscribed_apps`
+      const r = await fetch(url, { method: body.activar ? 'POST' : 'GET', headers: { authorization: `Bearer ${env('WHATSAPP_TOKEN')}` } })
+      return res.status(200).json({ status: r.status, respuesta: await r.json().catch(() => null) })
+    }
     if (body.accion === 'borrador') {
       if (!env('ANTHROPIC_API_KEY')) return res.status(409).json({ error: 'Falta cargar ANTHROPIC_API_KEY' })
       return res.status(200).json(await borradorIA(body))
