@@ -139,7 +139,7 @@ function typicalMargin(line, products, costUnit, pack, pctMP = 0) {
     return 2 * precio * (1 - pctMP / 100) - 3 * ((costUnit.get('chapita') || 0) + num(pack.chapitas))
   }
   const kit = p('kit')
-  return num(kit?.priceARS) * (1 - pctMP / 100) - (costUnit.get('kit') || 0) - num(pack.kits)
+  return num(kit?.priceARS) * (1 - pctMP / 100) - (costUnit.get('kit') || 0) - num(pack.resto)
 }
 
 // Semáforo. m = margen por venta, cpa = costo por venta real.

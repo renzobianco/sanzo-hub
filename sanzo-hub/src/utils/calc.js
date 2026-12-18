@@ -281,7 +281,7 @@ export function breakEven(state) {
   const kitCost = num(kit?.costUSD) * rate
   const avgPriceKit = kitUnits > 0 ? kitRevenue / kitUnits : num(kit?.priceARS)
   // Lo que vuelve a la caja por kit (el costo del kit no se resta: es parte de la inversión).
-  const avgMarginKit = avgPriceKit - num(packagingPerLine(settings).kits)
+  const avgMarginKit = avgPriceKit - num(packagingPerLine(settings).resto)
   const rec = recovery(state)
   const remaining = Math.max(0, rec.investmentARS - rec.profitARS)
   const kitsNeeded = avgMarginKit > 0 ? Math.ceil(remaining / avgMarginKit) : null
@@ -296,10 +296,11 @@ function sortedByDate(items) {
 // Compras de stock: ya están dentro del costo de cada producto vendido.
 export const STOCK_EXPENSE_CATEGORIES = ['Mercadería', 'Flete y aduana']
 
-// Líneas para el neto: chapitas, kits y el resto de los productos.
+// Líneas para el neto y el packaging: chapitas y el resto de los productos (kit incluido: Renzo,
+// 2026-12-18, la bolsa grande es la misma para combos, kits y demás — antes "kits" tenía su propio
+// balde y quedaba sin compras de packaging reales cargadas).
 export function lineOfProduct(productId) {
   if (productId === 'chapita') return 'chapitas'
-  if (productId === 'kit') return 'kits'
   return 'resto'
 }
 
@@ -308,7 +309,7 @@ export function lineOfProduct(productId) {
 // calcula solo a partir de lo que salió cada insumo la última vez que se reestockeó, y pisa
 // el valor manual. Con esto, las compras de packaging cargadas en Gastos no se vuelven a
 // restar: ya van por unidad (acá, o en el valor manual de antes).
-export const PACKAGING_DEFAULT = { chapitas: 0, kits: 760, resto: 0 }
+export const PACKAGING_DEFAULT = { chapitas: 0, resto: 0 }
 
 // Costo por unidad que aportan los Insumos (anillos, bolsitas, etc.) a cada línea: suma de
 // costoUnitario × cantidadPorUnidad de cada insumo cargado para esa línea.

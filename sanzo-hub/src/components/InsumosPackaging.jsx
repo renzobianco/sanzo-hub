@@ -12,10 +12,12 @@ import { sonAnillos, sumarAnillos } from '../lib/anillos.js'
 // Packaging (anillos, bolsitas…): "compré 100 y pagué $5.000". De ahí sale cuánto cuesta cada uno (promediado
 // con lo que quedaba), la compra queda en Gastos y ese costo se le descuenta a la ganancia de cada venta.
 // El costo manual de "Neto por combo" (Inicio) queda reemplazado en los productos que tengan compras acá.
+// "Kits" se unificó con "Otros productos" el 2026-12-18 (Renzo): la bolsa grande es la misma para
+// combos, kits y el resto. Insumos viejos con linea: 'kits' (no debería haber ninguno) siguen
+// contando para "resto" en lineOfProduct, pero ya no se pueden crear nuevos con esa etiqueta.
 const VAN_EN = [
   { key: 'chapitas', label: 'Chapitas', cada: 'cada chapita' },
-  { key: 'kits', label: 'Kits', cada: 'cada kit' },
-  { key: 'resto', label: 'Otros productos', cada: 'cada producto' },
+  { key: 'resto', label: 'Otros productos (combos, kits y demás)', cada: 'cada producto' },
 ]
 const costoPorVenta = (i) => num(i.costoUnitario) * (num(i.cantidadPorUnidad) || 1)
 // Costo de cada uno juntando lo que quedaba (al precio viejo) con lo recién comprado.
@@ -111,6 +113,7 @@ export default function InsumosPackaging({ nueva, onCerrarNueva, onGasto }) {
                           ? `${fmtARS(i.costoUnitario)} cada uno · última compra: ${fmtNum(ultima.cantidad)} por ${fmtARS(ultima.costoTotal)} el ${fmtDate(ultima.fecha)}`
                           : 'Todavía no anotaste ninguna compra'}
                         {num(i.cantidadPorUnidad) > 1 ? ` · usa ${fmtNum(i.cantidadPorUnidad)} por venta` : ''}
+                        {ultima ? ` · quedan ${fmtNum(Math.round(num(i.stock)))} (aprox., se descuenta solo con cada venta)` : ''}
                       </div>
                     </div>
                     <button className="btn btn-primary btn-sm" onClick={() => setComprando(i)}>
@@ -215,7 +218,9 @@ function Compra({ insumo, productos, onClose, onPackaging, onMercaderia, onGasto
   const [moneda, setMoneda] = useState('ARS')
   const [nombre, setNombre] = useState('')
   const [linea, setLinea] = useState(VAN_EN[0].key)
-  const [quedaban, setQuedaban] = useState('')
+  // Arranca con lo que la app ya venía descontando sola (ventas desde la última compra): confirmá o
+  // corregí si se rompió alguna (Renzo, 2026-12-18).
+  const [quedaban, setQuedaban] = useState(insumo ? String(Math.max(0, Math.round(num(insumo.stock)))) : '')
   const [cantidad, setCantidad] = useState('')
   const [costoTotal, setCostoTotal] = useState('')
   const [porVenta, setPorVenta] = useState(1)
@@ -286,7 +291,10 @@ function Compra({ insumo, productos, onClose, onPackaging, onMercaderia, onGasto
             </>
           )}
           {!mercaderia && promedia && (
-            <Field label="¿Cuántos te quedaban?" hint={`Los que ya tenías te habían salido ${fmtARS(insumo.costoUnitario)} cada uno.`}>
+            <Field
+              label="¿Cuántos te quedaban?"
+              hint={`Ya te lo fuimos descontando solo con cada venta. Si se rompió o perdiste alguno, corregilo. Los que ya tenías te habían salido ${fmtARS(insumo.costoUnitario)} cada uno.`}
+            >
               <input className="input" type="number" min="0" step="1" placeholder="Ej: 20" value={quedaban} onChange={(e) => setQuedaban(e.target.value)} autoFocus />
             </Field>
           )}

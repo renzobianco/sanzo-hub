@@ -1165,13 +1165,13 @@ function HomeEditor({ open, onClose, hidden, colors }) {
 // ---------- Neto por línea (por combo) ----------
 // Cada línea es lo que la gente compró: Kit completo, cada Combo, Chapitas 3x2, chapitas sueltas y el resto.
 // Lo que se vendió, menos material, packaging, comisión y la publicidad de sus anuncios.
-// Packaging editable (por unidad): chapitas para las dos líneas de chapitas, kit para el kit, resto para lo demás.
+// Packaging editable (por unidad): chapitas para las dos líneas de chapitas, resto para todo lo demás
+// (kit incluido: la bolsa grande es la misma para combos, kits y demás — Renzo, 2026-12-18).
 const LINES = [
   { key: 'chapitas', label: 'Chapitas' },
-  { key: 'kits', label: 'Kits' },
   { key: 'resto', label: 'Resto de productos' },
 ]
-const PACK_DE = (linea) => (linea.startsWith('chapitas') ? 'chapitas' : linea === 'kit' ? 'kits' : 'resto')
+const PACK_DE = (linea) => (linea.startsWith('chapitas') ? 'chapitas' : 'resto')
 const ORDEN_LINEAS = (k) => (k === 'kit' ? 0 : k.startsWith('combo:') ? 1 : k === 'chapitas3x2' ? 2 : k === 'chapitas' ? 3 : 4)
 function nombreLinea(k) {
   if (k === 'kit') return 'Kit completo'
@@ -1450,7 +1450,7 @@ function NetoPorLinea({ periodo, ads, m, pack, tint, navigate, graficos, antes, 
       )}
       <div className="row small muted" style={{ marginTop: 10, gap: 8, flexWrap: 'wrap' }}>
         <span>
-          Packaging por unidad: chapita {fmtARS(pack.chapitas)} · kit {fmtARS(pack.kits)} · resto {fmtARS(pack.resto)}
+          Packaging por unidad: chapita {fmtARS(pack.chapitas)} · resto (kits incluidos) {fmtARS(pack.resto)}
           {m.gastosPackaging > 0 && ` · en Gastos, este período se compraron ${fmtARS(m.gastosPackaging)} de packaging`}
         </span>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditPack((v) => !v)}>

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { buildInitialState, DATA_VERSION, PRODUCT_DEFS } from '../data/defaults.js'
 import { todayISO, uid, fmtDate } from '../utils/format.js'
-import { mergeStockOps, stockTargets, withKitFromPieces, conStockReal } from '../utils/calc.js'
+import { mergeStockOps, stockTargets, withKitFromPieces, conStockReal, lineOfProduct } from '../utils/calc.js'
 import { supabase, supabaseReady, TABLES, COLLECTION_TABLES, PRODUCTS_TABLE, STATE_TABLE, MEDIA_BUCKET } from '../lib/supabase.js'
 import { BrandMark } from '../components/ui/Icons.jsx'
 import { fetchDolarQuotes, loadLastKnownDolar, DOLAR_CACHE_MS } from '../services/dolar.js'
@@ -18,6 +18,16 @@ function applyStockLocal(products, ops) {
     const op = ops.find((o) => o.productId === p.id)
     return op ? { ...p, stock: Math.max(0, (Number(p.stock) || 0) + op.delta) } : p
   })
+}
+
+// Packaging (anillos, bolsitas) que se gasta solo con cada venta: `qtyDelta` positivo son unidades
+// que salen (venta nueva, resta del insumo); negativo son las que vuelven (se borra o se achica una
+// venta). Es aproximado y puede quedar negativo (una bolsa rota, por ejemplo): se corrige a mano con
+// «Compré más» (Renzo, 2026-12-18).
+function applyInsumoDelta(insumos, productId, qtyDelta) {
+  if (!qtyDelta || !insumos?.length) return insumos
+  const linea = lineOfProduct(productId)
+  return insumos.map((i) => (i.linea === linea ? { ...i, stock: (Number(i.stock) || 0) - qtyDelta * (Number(i.cantidadPorUnidad) || 1) } : i))
 }
 
 // Caché local: arranque instantáneo + resguardo si Supabase no responde. NO es la fuente de verdad.
@@ -515,7 +525,9 @@ export function AppProvider({ children }) {
       const id = uid()
       const full = { id, createdAt: new Date().toISOString(), ...sale }
       const ops = stockTargets(sale.productId, -(Number(sale.qty) || 0))
-      setState((s) => ({ ...s, sales: [full, ...s.sales], products: applyStockLocal(s.products, ops) }))
+      const insumos = applyInsumoDelta(stateRef.current.settings.insumos, sale.productId, Number(sale.qty) || 0)
+      setState((s) => ({ ...s, sales: [full, ...s.sales], products: applyStockLocal(s.products, ops), settings: { ...s.settings, insumos } }))
+      if (insumos !== stateRef.current.settings.insumos) saveSettingsPatch({ insumos }, 'La venta se guardó pero no se pudo descontar el packaging')
       ;(async () => {
         const { error: e1 } = await supabase.from(TABLES.sales).insert({ id, payload: full })
         if (e1) return notify('No se pudo guardar la venta: ' + e1.message, 'error')
@@ -523,7 +535,7 @@ export function AppProvider({ children }) {
       })()
       return full
     },
-    [notify, pushStockOps],
+    [notify, pushStockOps, saveSettingsPatch],
   )
 
   const updateSale = useCallback(
@@ -533,17 +545,21 @@ export function AppProvider({ children }) {
       const next = { ...prev, ...patch, updatedAt: new Date().toISOString() }
       // Devuelve lo de antes y descuenta lo nuevo (si es un kit, pieza por pieza).
       const stockOps = mergeStockOps([...stockTargets(prev.productId, Number(prev.qty) || 0), ...stockTargets(next.productId, -(Number(next.qty) || 0))])
+      // Packaging: igual, se devuelve lo de antes y se descuenta lo nuevo.
+      let insumos = applyInsumoDelta(stateRef.current.settings.insumos, prev.productId, -(Number(prev.qty) || 0))
+      insumos = applyInsumoDelta(insumos, next.productId, Number(next.qty) || 0)
       // Queda anotado ya mismo (sin esperar al próximo render): si llegan dos cambios seguidos a la misma
       // venta (ej. subir el rótulo y marcarla despachada), el segundo no pisa al primero.
-      stateRef.current = { ...stateRef.current, sales: stateRef.current.sales.map((x) => (x.id === id ? next : x)) }
-      setState((s) => ({ ...s, products: applyStockLocal(s.products, stockOps), sales: s.sales.map((x) => (x.id === id ? { ...x, ...patch, updatedAt: next.updatedAt } : x)) }))
+      stateRef.current = { ...stateRef.current, sales: stateRef.current.sales.map((x) => (x.id === id ? next : x)), settings: { ...stateRef.current.settings, insumos } }
+      setState((s) => ({ ...s, products: applyStockLocal(s.products, stockOps), settings: { ...s.settings, insumos }, sales: s.sales.map((x) => (x.id === id ? { ...x, ...patch, updatedAt: next.updatedAt } : x)) }))
+      saveSettingsPatch({ insumos }, 'No se pudo reajustar el packaging')
       ;(async () => {
         const { error } = await supabase.from(TABLES.sales).update({ payload: next, updated_at: next.updatedAt }).eq('id', id)
         if (error) notify('No se pudo actualizar la venta: ' + error.message, 'error')
         await pushStockOps(stockOps, 'No se pudo reajustar el stock')
       })()
     },
-    [notify, pushStockOps],
+    [notify, pushStockOps, saveSettingsPatch],
   )
 
   const removeSale = useCallback(
@@ -551,7 +567,9 @@ export function AppProvider({ children }) {
       const prev = stateRef.current.sales.find((x) => x.id === id)
       if (!prev) return
       const ops = restoreStock ? stockTargets(prev.productId, Number(prev.qty) || 0) : []
-      setState((s) => ({ ...s, products: applyStockLocal(s.products, ops), sales: s.sales.filter((x) => x.id !== id) }))
+      const insumos = restoreStock ? applyInsumoDelta(stateRef.current.settings.insumos, prev.productId, -(Number(prev.qty) || 0)) : stateRef.current.settings.insumos
+      setState((s) => ({ ...s, products: applyStockLocal(s.products, ops), settings: { ...s.settings, insumos }, sales: s.sales.filter((x) => x.id !== id) }))
+      if (restoreStock && insumos !== stateRef.current.settings.insumos) saveSettingsPatch({ insumos }, 'No se pudo devolver el packaging')
       // Si esta venta venía de un pedido web y era la última que le quedaba, el pedido deja de
       // "estar en Ventas": si no, Pedidos web lo sigue contando como vendido aunque ya no haya
       // ninguna venta real detrás (pasa si lo borrás línea por línea desde acá en vez de
@@ -566,7 +584,7 @@ export function AppProvider({ children }) {
         await pushStockOps(ops, 'No se pudo devolver el stock')
       })()
     },
-    [notify, pushStockOps, updateItem],
+    [notify, pushStockOps, updateItem, saveSettingsPatch],
   )
 
   // ---- "rehacer" un pedido con problema de envío (5 Llegaron → "Hay que hacer algo") ----
