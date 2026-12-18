@@ -27,7 +27,9 @@ async function esDeMeta(request, url, env) {
 }
 
 export default async function middleware(request, _ctx, env = process.env) {
-  if (await esDeMeta(request, new URL(request.url), env)) return next()
+  const url = new URL(request.url)
+  if (await esDeMeta(request, url, env)) return next()
+  if (url.pathname === '/api/whatsapp' && request.method === 'POST' && request.headers.has('x-hub-signature-256')) console.error('whatsapp: la firma de Meta no coincide con WHATSAPP_APP_SECRET', { secreto: !!env.WHATSAPP_APP_SECRET })
   const token = request.headers.get('x-sanzo-sesion')
   if ((token && (await ve(env, token))) || (await ve(env))) return next()
   return Response.json({ error: 'sin_sesion' }, { status: 401 })

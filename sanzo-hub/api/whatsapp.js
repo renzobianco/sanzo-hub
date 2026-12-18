@@ -323,7 +323,7 @@ export default async function handler(req, res) {
     const body = crudo === null ? req.body || {} : JSON.parse(crudo || '{}')
 
     if (body.object === 'whatsapp_business_account') {
-      if (env('WHATSAPP_APP_SECRET') && (crudo === null || !firmaValida(req, crudo))) return res.status(401).send('firma')
+      if (env('WHATSAPP_APP_SECRET') && (crudo === null || !firmaValida(req, crudo))) { console.error('whatsapp: firma invalida'); return res.status(401).send('firma') }
       // Se le contesta a Meta enseguida; la respuesta al cliente sigue aparte.
       for (const [tel, id] of await recibirDeMeta(body)) waitUntil(contestarSolo(tel, id))
       return res.status(200).send('ok')
@@ -345,6 +345,7 @@ export default async function handler(req, res) {
     }
     return res.status(400).json({ error: 'Acción desconocida' })
   } catch (e) {
+    console.error('whatsapp: error', e?.message)
     if (e instanceof Anthropic.RateLimitError) return res.status(429).json({ error: 'La IA está saturada, probá en un minuto' })
     if (e instanceof Anthropic.APIError) return res.status(502).json({ error: `La IA respondió ${e.status}` })
     return res.status(e.status || 500).json({ error: e.message || 'Error' })
