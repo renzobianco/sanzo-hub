@@ -535,7 +535,8 @@ export const combos: Producto[] = [
     precio: 16000,
     chapitas: 3,
     // Fotos hechas con el ChatGPT de Sanzo a partir de las chapitas reales, sobre el fondo sábana.
-    imagenes: ["/productos/combo-manada/sabana-juan.jpg", "/productos/combo-manada/collares-lila.jpg"],
+    // collares-lila.jpg sacada mientras tanto (Renzo, 2026-12-18): van a entrar la del ad de Meta (la que más vendió) y la de antes.
+    imagenes: ["/productos/combo-manada/sabana-juan.jpg"],
     envioGratis: false,
     linkPago: "",
     disponible: true,
