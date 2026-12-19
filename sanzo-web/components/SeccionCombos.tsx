@@ -73,7 +73,7 @@ export function SeccionCombos() {
   };
   const suave = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
-  // Arranca en Estilo (la vuelta del medio), sin animación. También al pasar de celu a compu.
+  // Arranca en el primer combo (Manada, el más vendido) en la vuelta del medio, sin animación. También al pasar de celu a compu.
   // Con ?combo=<id> (lo pone /combos para los anuncios de chapitas) arranca en ese combo.
   useLayoutEffect(() => {
     const pedido = combos.findIndex((c) => c.id === new URLSearchParams(window.location.search).get("combo"));
@@ -153,7 +153,7 @@ export function SeccionCombos() {
         <Reveal>
           {/* Solapas: los 4 combos a la vista; mueven el carrusel y siguen al que está en el medio. */}
           {/* Solapas finas: los nombres como texto y una rayita que crece debajo del elegido. */}
-          <div role="tablist" aria-label="Combos" className="sin-scrollbar mb-4 flex justify-center gap-5 overflow-x-auto">
+          <div role="tablist" aria-label="Combos" className="sin-scrollbar mb-4 flex gap-5 overflow-x-auto px-2 [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto">
             {combos.map((c, i) => (
               <button
                 key={c.id}

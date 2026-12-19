@@ -7,8 +7,8 @@ import { IconoBolsa, IconoCerrar, IconoMenu } from "./Iconos";
 import { useCarrito } from "./carrito/CarritoProvider";
 
 const LINKS = [
-  { href: "/#kit", label: "Kit" },
   { href: "/#combos", label: "Combos" },
+  { href: "/#kit", label: "Kit" },
   { href: "/#productos", label: "Individuales" },
   { href: "/#preguntas", label: "Preguntas" },
 ];

@@ -468,6 +468,24 @@ export const promoKits = {
 // -----------------------------------------------------------------------------
 export const combos: Producto[] = [
   {
+    // Primero en el carrusel: es el más vendido (Santino, 2026-12-19).
+    // 3 chapitas sueltas (8.000 c/u) con el 3x2 → 16.000. No entra al carrito como combo: se agregan las 3 chapitas.
+    id: "combo-manada",
+    nombre: "Combo Manada",
+    tipo: "combo",
+    descripcion: "Tres chapitas grabadas y pagás dos. Cada una con la forma y el grabado que quieras: pueden ser las tres iguales o todas distintas.",
+    incluye: ["chapita", "chapita", "chapita"],
+    precio: 16000,
+    chapitas: 3,
+    // Fotos hechas con el ChatGPT de Sanzo a partir de las chapitas reales, sobre el fondo sábana.
+    // collares-lila.jpg sacada mientras tanto (Renzo, 2026-12-18): van a entrar la del ad de Meta (la que más vendió) y la de antes.
+    imagenes: ["/productos/combo-manada/sabana-juan.jpg"],
+    envioGratis: false,
+    linkPago: "",
+    disponible: true,
+    etiqueta: "3x2",
+  },
+  {
     id: "combo-estilo",
     nombre: "Combo Estilo",
     tipo: "combo",
@@ -524,23 +542,6 @@ export const combos: Producto[] = [
     disponible: true,
     // Mismos talles que el collar.
     opcion: { nombre: "Talle", valores: ["M"], agotados: ["S", ...TALLES_AGOTADOS] },
-  },
-  {
-    // 3 chapitas sueltas (8.000 c/u) con el 3x2 → 16.000. No entra al carrito como combo: se agregan las 3 chapitas.
-    id: "combo-manada",
-    nombre: "Combo Manada",
-    tipo: "combo",
-    descripcion: "Tres chapitas grabadas y pagás dos. Cada una con la forma y el grabado que quieras: pueden ser las tres iguales o todas distintas.",
-    incluye: ["chapita", "chapita", "chapita"],
-    precio: 16000,
-    chapitas: 3,
-    // Fotos hechas con el ChatGPT de Sanzo a partir de las chapitas reales, sobre el fondo sábana.
-    // collares-lila.jpg sacada mientras tanto (Renzo, 2026-12-18): van a entrar la del ad de Meta (la que más vendió) y la de antes.
-    imagenes: ["/productos/combo-manada/sabana-juan.jpg"],
-    envioGratis: false,
-    linkPago: "",
-    disponible: true,
-    etiqueta: "3x2",
   },
   {
     id: "combo-sol",
@@ -826,6 +827,14 @@ export const clientes = {
    * `esVideo`: muestra el ícono de video aunque todavía no esté cargado (lugar guardado para un video).
    */
   videos: [
+    // Santino (2026-12-19): fotos reales de clientes sacadas de los destacados de IG (sin el texto de la historia).
+    { video: "", foto: "/productos/clientes/frenchie-arnes.jpg", perro: "" },
+    { video: "", foto: "/productos/clientes/kira-mano.jpg", perro: "Kira, con su carita grabada" },
+    { video: "", foto: "/productos/clientes/frenchie-bandana.jpg", perro: "" },
+    { video: "", foto: "/productos/clientes/chapitas-semana.jpg", perro: "" },
+    { video: "", foto: "/productos/clientes/frenchie-sillon.jpg", perro: "" },
+    { video: "", foto: "/productos/clientes/vasca-mano.jpg", perro: "Vasca" },
+    { video: "", foto: "/productos/clientes/frenchie-arnes-perfil.jpg", perro: "" },
     // Renzo (2026-11-01): las que eligió él (recortadas a 9:16).
     { video: "", foto: "/productos/clientes/6.jpg", perro: "" },
     { video: "", foto: "/productos/clientes/gato-bandana.jpg", perro: "" },
@@ -1199,3 +1208,34 @@ export const comoNosConociste = {
     { valor: "otro", texto: "Otro" },
   ],
 } as const;
+
+// -----------------------------------------------------------------------------
+// Comparación con otras formas de identificar a tu perro + referencia de tamaño (Santino, 2026-12-19).
+// Tiene que ser creíble: la chapita Sanzo no gana en todo (no da la ubicación en tiempo real).
+// Valores: "si" (tilde), "no" (cruz), "masomenos" (raya neutra). Nada de material ni durabilidad.
+// -----------------------------------------------------------------------------
+export const comparacion = {
+  eyebrow: "Para que vuelva a casa",
+  titulo: "¿Cómo lo identificás?",
+  bajada: "Comparamos las formas más comunes de identificar a tu perro.",
+  columnas: ["Chapita Sanzo", "Chapita común", "Placa QR", "GPS"],
+  filas: [
+    { texto: "La lee cualquiera, sin celular ni app", valores: ["si", "si", "no", "no"] },
+    { texto: "Nombre y teléfono a la vista", valores: ["si", "si", "masomenos", "no"] },
+    { texto: "Su carita grabada", valores: ["si", "no", "no", "no"] },
+    { texto: "Elegís forma y letra", valores: ["si", "masomenos", "masomenos", "no"] },
+    { texto: "Sin batería ni suscripción", valores: ["si", "si", "masomenos", "no"] },
+    { texto: "Ubicación en tiempo real", valores: ["no", "no", "no", "si"] },
+  ] as { texto: string; valores: ("si" | "no" | "masomenos")[] }[],
+  nota: "Raya: depende del modelo o la marca.",
+  boton: { texto: "Ver el Combo Manada", href: "/combos?combo=combo-manada" },
+};
+
+export const tamanoChapita = {
+  titulo: "Así de grande es",
+  texto: "Entra en la palma de la mano: chiquita, pero el nombre y el teléfono se leen bien.",
+  foto: "/productos/clientes/kira-mano.jpg",
+  pie: "La chapita de Kira, recién grabada.",
+  /** Medidas reales de cada forma, ej. { forma: "Huesito", medida: "3,5 × 2 cm" }. Vacío → no se muestran (no inventar). */
+  medidas: [] as { forma: string; medida: string }[],
+};

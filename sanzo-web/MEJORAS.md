@@ -564,3 +564,10 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - `validarGrabado` rechaza una forma agotada: si quedó un corazón en un carrito de antes, no se vende.
 - Descripción del Combo Manada: ya no dice "pueden ser tres corazones".
 - Para volver a venderlo: sacar `agotado: true` del tipo "Corazón" en `data/products.ts`.
+
+## 2026-12-19 — Combos primero, comparación y fotos reales de clientes (Santino)
+
+- **Combos arriba del kit** y **Combo Manada primero** en el carrusel (arranca ahí): es lo más vendido. El menú también dice Combos antes que Kit. `/combos?combo=<id>` sigue funcionando igual.
+- **Nueva sección "¿Cómo lo identificás?"** (`SeccionComparacion`, datos en `comparacion` de data/products.ts), entre combos y kit: tabla de tildes/cruces/rayas contra chapita común, placa QR y GPS. Creíble a propósito: la nuestra tiene cruz en "Ubicación en tiempo real". Nada de material ni durabilidad.
+- **"Así de grande es"** debajo de la tabla: foto real de la chapita de Kira en la palma (`tamanoChapita`). Las medidas exactas por forma (`tamanoChapita.medidas`) quedan vacías hasta que las midan: no se inventan.
+- **Fotos reales de clientes** en la tira de "+150 clientes": 7 sacadas de los destacados de IG (frenchie con arnés y bandana, Kira, Vasca, chapitas de la semana), recortadas sin el logo ni el texto de la historia.

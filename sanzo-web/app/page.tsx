@@ -4,6 +4,7 @@ import { SeccionKit } from "@/components/SeccionKit";
 import { SeccionCombos } from "@/components/SeccionCombos";
 import { SeccionProductos } from "@/components/SeccionProductos";
 import { SeccionClientes } from "@/components/SeccionClientes";
+import { SeccionComparacion } from "@/components/SeccionComparacion";
 import { SeccionResenas } from "@/components/SeccionResenas";
 import { SeccionPreguntas } from "@/components/SeccionPreguntas";
 import { SeccionResenasGoogle } from "@/components/SeccionResenasGoogle";
@@ -18,10 +19,11 @@ export default async function Inicio() {
     <>
       <Hero google={google && { promedio: google.promedio, cantidad: google.cantidad }} />
       <Cinta />
-      {/* La tienda primero: kit, combos e individuales. */}
+      {/* La tienda primero. Combos arriba (el Manada, de chapitas, es lo más vendido: Santino 2026-12-19), después kit e individuales. */}
       <div>
-        <SeccionKit />
         <SeccionCombos />
+        <SeccionComparacion />
+        <SeccionKit />
         <SeccionResenasGoogle />
         <SeccionProductos />
       </div>
