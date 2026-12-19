@@ -167,13 +167,14 @@ function textoEspaciado(ctx, texto, x, y, espacio) {
   ctx.textAlign = prev
 }
 
-function logo(ctx, logos, color, y = 150, w = 300) {
-  const img = color === 'marron' ? logos?.marron : logos?.blanco
+function logo(ctx, o, color, y = 150, w = 300) {
+  const img = color === 'marron' ? o.logos?.marron : o.logos?.blanco
   if (!img) return
   const h = (img.height / img.width) * w
+  const d = o.desp?.logo || { x: 0, y: 0 }
   ctx.save()
   ctx.globalAlpha = 0.92
-  ctx.drawImage(img, (ANCHO - w) / 2, y, w, h)
+  ctx.drawImage(img, (ANCHO - w) / 2 + d.x, y + d.y, w, h)
   ctx.restore()
 }
 
@@ -252,9 +253,9 @@ const LIENZO = { x: 0, y: 0, w: ANCHO, h: ALTO }
 const ESTILO = {
   clasico(ctx, o) {
     dibujarMedia(ctx, o.media, LIENZO, o)
-    degradado(ctx, o.arriba, 820, 0.55)
-    if (!o.arriba) degradado(ctx, true, 380, 0.35)
-    if (o.conLogo) logo(ctx, o.logos, 'blanco')
+    degradado(ctx, o.gradArriba, 820, 0.55)
+    if (!o.gradArriba) degradado(ctx, true, 380, 0.35)
+    if (o.conLogo) logo(ctx, o, 'blanco')
     o.texto(() => {
       sombra(ctx, true)
       bloqueClasico(ctx, { ...o, x: ANCHO / 2, y: o.arriba ? 400 : ALTO - 640, ancho: ANCHO - 130, color: BLANCO })
@@ -263,9 +264,9 @@ const ESTILO = {
 
   editorial(ctx, o) {
     dibujarMedia(ctx, o.media, LIENZO, o)
-    degradado(ctx, o.arriba, 760, 0.45)
-    if (!o.arriba) degradado(ctx, true, 380, 0.3)
-    if (o.conLogo) logo(ctx, o.logos, 'blanco')
+    degradado(ctx, o.gradArriba, 760, 0.45)
+    if (!o.gradArriba) degradado(ctx, true, 380, 0.3)
+    if (o.conLogo) logo(ctx, o, 'blanco')
     o.texto(() => {
       sombra(ctx, true)
       ctx.fillStyle = BLANCO
@@ -297,7 +298,7 @@ const ESTILO = {
   etiqueta(ctx, o) {
     dibujarMedia(ctx, o.media, LIENZO, o)
     degradado(ctx, true, 360, 0.3)
-    if (o.conLogo) logo(ctx, o.logos, 'blanco')
+    if (o.conLogo) logo(ctx, o, 'blanco')
     o.texto(() => {
       ctx.font = `600 66px ${F}`
       const lineas = partir(ctx, o.titulo, 740, 3)
@@ -319,7 +320,7 @@ const ESTILO = {
   marco(ctx, o) {
     ctx.fillStyle = CREMA
     ctx.fillRect(0, 0, ANCHO, ALTO)
-    if (o.conLogo) logo(ctx, o.logos, 'marron', 140, 260)
+    if (o.conLogo) logo(ctx, o, 'marron', 140, 260)
     const r = rectoFoto('marco')
     ctx.save()
     ctx.shadowColor = 'rgba(60, 40, 20, 0.22)'
@@ -336,8 +337,8 @@ const ESTILO = {
     dibujarMedia(ctx, o.media, LIENZO, o)
     ctx.fillStyle = 'rgba(20, 14, 10, 0.25)'
     ctx.fillRect(0, 0, ANCHO, ALTO)
-    degradado(ctx, o.arriba, 900, 0.5)
-    if (o.conLogo) logo(ctx, o.logos, 'blanco')
+    degradado(ctx, o.gradArriba, 900, 0.5)
+    if (o.conLogo) logo(ctx, o, 'blanco')
     o.texto(() => {
       sombra(ctx, true)
       ctx.fillStyle = BLANCO
@@ -366,32 +367,35 @@ const ESTILO = {
     ctx.fillStyle = CREMA
     ctx.fillRect(0, 0, ANCHO, r.y)
     dibujarMedia(ctx, o.media, r, o)
-    if (o.conLogo) logo(ctx, o.logos, 'marron', 150, 240)
+    if (o.conLogo) logo(ctx, o, 'marron', 150, 240)
     o.texto(() => bloqueClasico(ctx, { ...o, x: ANCHO / 2, y: 300, ancho: ANCHO - 180, color: MARRON, tam: 72 }))
   },
 
   cinta(ctx, o) {
     dibujarMedia(ctx, o.media, LIENZO, o)
     degradado(ctx, true, 360, 0.3)
-    if (o.conLogo) logo(ctx, o.logos, 'blanco')
-    ctx.font = `600 70px ${F}`
-    const lineas = partir(ctx, o.titulo, ANCHO - 160, 3)
-    const h = 70 + lineas.length * 84 + 110
-    const y = o.arriba ? 420 : ALTO - 360 - h
-    const w = ANCHO * easeOut(o.anim === 'ninguna' ? 1 : o.a * 1.6)
-    ctx.fillStyle = 'rgba(76, 50, 34, 0.93)'
-    ctx.fillRect(0, y, w, h)
-    ctx.save()
-    ctx.beginPath(); ctx.rect(0, y, w, h); ctx.clip()
-    bloqueClasico(ctx, { ...o, anim: o.anim === 'letras' ? 'letras' : 'ninguna', x: ANCHO / 2, y: y + 22, ancho: ANCHO - 160, color: CREMA, tam: 70 })
-    ctx.restore()
+    if (o.conLogo) logo(ctx, o, 'blanco')
+    o.texto(() => {
+      ctx.font = `600 70px ${F}`
+      const lineas = partir(ctx, o.titulo, ANCHO - 160, 3)
+      const h = 70 + lineas.length * 84 + 110
+      const y = o.arriba ? 420 : ALTO - 360 - h
+      const w = ANCHO * easeOut(o.anim === 'ninguna' ? 1 : o.a * 1.6)
+      ctx.globalAlpha = 1
+      ctx.fillStyle = 'rgba(76, 50, 34, 0.93)'
+      ctx.fillRect(-(o.desp?.texto?.x || 0), y, w, h)
+      ctx.save()
+      ctx.beginPath(); ctx.rect(-(o.desp?.texto?.x || 0), y, w, h); ctx.clip()
+      bloqueClasico(ctx, { ...o, anim: o.anim === 'letras' ? 'letras' : 'ninguna', x: ANCHO / 2, y: y + 22, ancho: ANCHO - 160, color: CREMA, tam: 70 })
+      ctx.restore()
+    }, true)
   },
 
   minimal(ctx, o) {
     dibujarMedia(ctx, o.media, LIENZO, o)
-    degradado(ctx, o.arriba, 640, 0.4)
-    if (!o.arriba) degradado(ctx, true, 300, 0.25)
-    if (o.conLogo) logo(ctx, o.logos, 'blanco', 150, 240)
+    degradado(ctx, o.gradArriba, 640, 0.4)
+    if (!o.gradArriba) degradado(ctx, true, 300, 0.25)
+    if (o.conLogo) logo(ctx, o, 'blanco', 150, 240)
     o.texto(() => {
       sombra(ctx, true)
       bloqueClasico(ctx, { ...o, x: 90, y: o.arriba ? 380 : ALTO - 570, ancho: ANCHO - 260, color: BLANCO, tam: 64, alinear: 'left' })
@@ -416,12 +420,15 @@ export function dibujarHistoria(ctx, o) {
     anim,
     a,
     arriba: o.posicion !== 'abajo',
+    gradArriba: (o.posicion !== 'abajo' ? 520 : 1430) + (o.desp?.texto?.y || 0) < ALTO / 2,
     p: o.mov === 'quieto' ? 0 : t / dur,
-    texto: (fn) => {
+    texto: (fn, sinFundido) => {
       ctx.save()
+      const d = o.desp?.texto || { x: 0, y: 0 }
+      ctx.translate(d.x, d.y)
       const ea = easeOut(a)
-      if (anim === 'sube') { ctx.globalAlpha = ea; ctx.translate(0, (1 - ea) * 30) }
-      if (anim === 'aparece') ctx.globalAlpha = ea
+      if (anim === 'sube') { if (!sinFundido) ctx.globalAlpha = ea; ctx.translate(0, (1 - ea) * 30) }
+      if (anim === 'aparece' && !sinFundido) ctx.globalAlpha = ea
       fn()
       ctx.restore()
     },
@@ -430,8 +437,13 @@ export function dibujarHistoria(ctx, o) {
   const aExtra = o.animarTexto === false ? 1 : clamp01((t - 0.5) / 0.5)
   if (o.sticker) {
     // Siempre del lado contrario al texto, para no taparlo.
-    const yS = o.estilo === 'marco' ? 440 : o.estilo === 'mitad' ? 920 : opts.arriba ? 1260 : 560
+    const yTexto = (opts.arriba ? 520 : 1430) + (o.desp?.texto?.y || 0)
+    const yS = o.estilo === 'marco' ? 440 : o.estilo === 'mitad' ? 920 : yTexto < ALTO / 2 ? 1260 : 560
+    const dS = o.desp?.sticker || { x: 0, y: 0 }
+    ctx.save()
+    ctx.translate(dS.x, dS.y)
     stickerOferta(ctx, o.sticker, aExtra, yS)
+    ctx.restore()
   }
   if (o.link) {
     ctx.save()

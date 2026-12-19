@@ -12,6 +12,13 @@ const DUR_FOTO = 6
 const DUR_MAX_VIDEO = 30
 const GUARDADO = 'sanzo-historias-prefs'
 const ENCUADRE_INICIAL = { fx: 0.5, fy: 0.5, z: 1 }
+const DESP_INICIAL = { texto: { x: 0, y: 0 }, logo: { x: 0, y: 0 }, sticker: { x: 0, y: 0 } }
+const MODOS = [
+  { value: 'foto', label: '🖼️ Foto' },
+  { value: 'texto', label: '🔤 Texto' },
+  { value: 'logo', label: 'Logo' },
+  { value: 'sticker', label: '⭐ Sticker' },
+]
 const MINI_W = 108
 const MINI_H = 192
 const azar = (lista) => lista[Math.floor(Math.random() * lista.length)]
@@ -56,6 +63,8 @@ export default function CrearHistorias() {
   const [sticker, setSticker] = useState('')
   const [link, setLink] = useState('')
   const [encuadre, setEncuadre] = useState(ENCUADRE_INICIAL)
+  const [desp, setDesp] = useState(DESP_INICIAL)
+  const [modoElegido, setModo] = useState('foto')
   const [editando, setEditando] = useState(false)
   const [arrastrando, setArrastrando] = useState(false)
   const [estado, setEstado] = useState({ trabajando: false, progreso: 0, error: '' })
@@ -70,6 +79,8 @@ export default function CrearHistorias() {
   const miniRefs = useRef({})
   const dragRef = useRef(null)
 
+  // Si sacan el sticker o el logo mientras lo estaban moviendo, se vuelve a mover la foto.
+  const modo = (modoElegido === 'sticker' && !sticker) || (modoElegido === 'logo' && !conLogo) ? 'foto' : modoElegido
   const tipoInfo = TIPOS.find((t) => t.value === tipo) || TIPOS[0]
   const estiloInfo = ESTILOS.find((e) => e.value === estilo) || ESTILOS[0]
   const propuestas = useMemo(() => proponerFrases(tipo, producto, nombre), [tipo, producto, nombre])
@@ -84,7 +95,7 @@ export default function CrearHistorias() {
   const propuesta = elegida >= 0 ? propuestas[elegida] || propuestas[0] : null
   const tituloFinal = propuesta ? propuesta.titulo : titulo
   const subtituloFinal = propuesta ? propuesta.subtitulo : subtitulo
-  const opciones = { estilo, titulo: tituloFinal, subtitulo: subtituloFinal, posicion, mov, filtro, animTexto, conLogo, sticker, link, encuadre }
+  const opciones = { estilo, titulo: tituloFinal, subtitulo: subtituloFinal, posicion, mov, filtro, animTexto, conLogo, sticker, link, encuadre, desp }
   const opcionesRef = useRef(opciones)
   useEffect(() => {
     opcionesRef.current = opciones
@@ -170,7 +181,7 @@ export default function CrearHistorias() {
       })
     })
     return () => cancelAnimationFrame(id)
-  }, [listo, tituloFinal, subtituloFinal, posicion, filtro, conLogo, sticker, link, encuadre])
+  }, [listo, tituloFinal, subtituloFinal, posicion, filtro, conLogo, sticker, link, encuadre, desp])
 
   // ---------- acciones ----------
   const cargarArchivo = (f) => {
@@ -183,6 +194,8 @@ export default function CrearHistorias() {
     if (salida?.url) URL.revokeObjectURL(salida.url)
     setSalida(null)
     setEncuadre(ENCUADRE_INICIAL)
+    setDesp(DESP_INICIAL)
+    setModo('foto')
     setEstado({ trabajando: false, progreso: 0, error: '' })
     setArchivo({ url: URL.createObjectURL(f), esVideo: f.type.startsWith('video/'), nombre: f.name })
   }
@@ -293,20 +306,26 @@ export default function CrearHistorias() {
   const empezarDrag = (e) => {
     if (!archivo || !mediaRef.current) return
     e.currentTarget.setPointerCapture?.(e.pointerId)
-    dragRef.current = { x: e.clientX, y: e.clientY, enc: encuadre, ancho: e.currentTarget.getBoundingClientRect().width }
+    dragRef.current = { x: e.clientX, y: e.clientY, enc: encuadre, desp, ancho: e.currentTarget.getBoundingClientRect().width }
   }
   const moverDrag = (e) => {
     const d = dragRef.current
     if (!d) return
     const escala = ANCHO / d.ancho
-    const s = sobrante(mediaRef.current, estilo, d.enc.z)
     const dx = (e.clientX - d.x) * escala
     const dy = (e.clientY - d.y) * escala
-    setEncuadre({
-      ...d.enc,
-      fx: s.x > 0 ? Math.min(1, Math.max(0, d.enc.fx - dx / s.x)) : 0.5,
-      fy: s.y > 0 ? Math.min(1, Math.max(0, d.enc.fy - dy / s.y)) : 0.5,
-    })
+    if (modo === 'foto') {
+      const s = sobrante(mediaRef.current, estilo, d.enc.z)
+      setEncuadre({
+        ...d.enc,
+        fx: s.x > 0 ? Math.min(1, Math.max(0, d.enc.fx - dx / s.x)) : 0.5,
+        fy: s.y > 0 ? Math.min(1, Math.max(0, d.enc.fy - dy / s.y)) : 0.5,
+      })
+    } else {
+      const lim = (v, m) => Math.min(m, Math.max(-m, v))
+      const base = d.desp[modo]
+      setDesp({ ...d.desp, [modo]: { x: lim(base.x + dx, ANCHO * 0.45), y: lim(base.y + dy, ALTO * 0.45) } })
+    }
   }
   const terminarDrag = () => {
     dragRef.current = null
@@ -358,7 +377,7 @@ export default function CrearHistorias() {
               <span>Tocá acá o arrastralo</span>
             </div>
           )}
-          {archivo && !estado.trabajando && <div className="hst-pista">✋ Arrastrá para acomodar</div>}
+          {archivo && !estado.trabajando && <div className="hst-pista">✋ Arrastrá para mover {MODOS.find((m) => m.value === modo)?.label.replace(/^\S+ /, '').toLowerCase()}</div>}
           {estado.trabajando && (
             <div className="hst-armando">
               <div className="hst-barra"><span style={{ width: `${Math.round(estado.progreso * 100)}%` }} /></div>
@@ -367,13 +386,31 @@ export default function CrearHistorias() {
           )}
         </div>
         {archivo && !estado.trabajando && (
-          <div className="hst-encuadre">
-            <span>➖</span>
-            <input type="range" min="1" max="3" step="0.01" value={encuadre.z} onChange={(e) => setEncuadre((enc) => ({ ...enc, z: Number(e.target.value) }))} aria-label="Acercar o alejar la foto" />
-            <span>➕</span>
-            <button type="button" className="hst-link" onClick={() => setEncuadre(ENCUADRE_INICIAL)}>Centrar</button>
-            <button type="button" className="hst-link" onClick={() => inputRef.current?.click()}>Cambiar</button>
-          </div>
+          <>
+            <div className="hst-modos" role="group" aria-label="Qué mover">
+              <span>Mover:</span>
+              {MODOS.filter((m) => (m.value !== 'logo' || conLogo) && (m.value !== 'sticker' || sticker)).map((m) => (
+                <button key={m.value} type="button" className={modo === m.value ? 'on' : ''} onClick={() => setModo(m.value)}>
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <div className="hst-encuadre">
+              {modo === 'foto' ? (
+                <>
+                  <span>➖</span>
+                  <input type="range" min="1" max="3" step="0.01" value={encuadre.z} onChange={(e) => setEncuadre((enc) => ({ ...enc, z: Number(e.target.value) }))} aria-label="Acercar o alejar la foto" />
+                  <span>➕</span>
+                  <button type="button" className="hst-link" onClick={() => setEncuadre(ENCUADRE_INICIAL)}>Centrar</button>
+                </>
+              ) : (
+                <button type="button" className="hst-link" onClick={() => setDesp((d) => ({ ...d, [modo]: { x: 0, y: 0 } }))}>
+                  ↺ Volver a su lugar
+                </button>
+              )}
+              <button type="button" className="hst-link" onClick={() => inputRef.current?.click()}>Cambiar foto</button>
+            </div>
+          </>
         )}
       </div>
 

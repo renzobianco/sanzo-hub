@@ -8070,3 +8070,7 @@ h2 { letter-spacing: -0.015em; }
   .hst-tipos { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   .hst-estilos { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 }
+.hst-modos { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center; font-size: 12px; }
+.hst-modos > span { color: var(--muted); font-weight: 600; margin-right: 2px; }
+.hst-modos button { border: 1.5px solid var(--line); background: var(--white); color: var(--ink-soft); border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.hst-modos button.on { background: var(--caramel); border-color: var(--caramel); color: #fff; }
