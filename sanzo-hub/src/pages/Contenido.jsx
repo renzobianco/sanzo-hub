@@ -5,6 +5,7 @@ import { IconRefresh, IconSparkle } from '../components/ui/Icons.jsx'
 import { fmtNum, fmtPct, fmtDecimal, fmtDate } from '../utils/format.js'
 import { fetchMeta, igPost, contentSuggestions } from '../lib/meta.js'
 import CompetitorsTab from './Competencia.jsx'
+import CrearHistorias from '../components/CrearHistorias.jsx'
 
 const axisTick = { fontSize: 11, fill: '#8a7a6d' }
 const gridProps = { stroke: '#EFE6DB', vertical: false }
@@ -15,24 +16,45 @@ const PERIODS = [
 ]
 const isoDaysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10)
 
-// Instagram y Competencia y oportunidades: antes vivían como pestañas adentro de "Ads y estadísticas",
-// ahora son su propia página separada de los anuncios pagos (ver src/pages/Ads.jsx).
+// Contenido tiene dos partes separadas (Santino, 2026-12-18):
+//  - Crear: el editor de historias (foto/video crudo → historia lista para IG).
+//  - Análisis: Instagram y Competencia y oportunidades (solo lectura de Meta), como estaba antes.
 export default function Contenido() {
+  const [parte, setParte] = useState('crear')
   const [tab, setTab] = useState('ig')
   return (
     <div>
-      <PageHeader eyebrow="Meta · solo lectura" title="Contenido" subtitle="Lo que pasa con las publicaciones de Instagram y la competencia.">
+      <PageHeader
+        eyebrow={parte === 'crear' ? 'Crear' : 'Meta · solo lectura'}
+        title="Contenido"
+        subtitle={parte === 'crear' ? 'Subí una foto o un video crudo y bajalo listo para las historias.' : 'Lo que pasa con las publicaciones de Instagram y la competencia.'}
+      >
         <Segmented
           options={[
-            { value: 'ig', label: 'Instagram' },
-            { value: 'comp', label: 'Competencia y oportunidades' },
+            { value: 'crear', label: 'Crear historias' },
+            { value: 'analisis', label: 'Análisis' },
           ]}
-          value={tab}
-          onChange={setTab}
+          value={parte}
+          onChange={setParte}
         />
       </PageHeader>
-      {tab === 'ig' && <InstagramTab />}
-      {tab === 'comp' && <CompetitorsTab />}
+      {parte === 'crear' && <CrearHistorias />}
+      {parte === 'analisis' && (
+        <>
+          <div className="contenido-subtabs">
+            <Segmented
+              options={[
+                { value: 'ig', label: 'Instagram' },
+                { value: 'comp', label: 'Competencia y oportunidades' },
+              ]}
+              value={tab}
+              onChange={setTab}
+            />
+          </div>
+          {tab === 'ig' && <InstagramTab />}
+          {tab === 'comp' && <CompetitorsTab />}
+        </>
+      )}
     </div>
   )
 }
