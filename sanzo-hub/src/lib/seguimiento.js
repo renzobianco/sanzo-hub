@@ -69,6 +69,16 @@ export function mensajeCupon(g) {
   ].join('\n\n')
 }
 
+/** Verano 2027: ya lo usó unos días, le preguntamos qué mejoraría (producto, web, envío). */
+export function mensajePedirMejora(g) {
+  const nombre = (g.nombre || '').trim().split(/\s+/)[0]
+  return [
+    `¡Hola${nombre ? ` ${nombre}` : ''}! Te escribimos de Sanzo 🐾`,
+    'Queremos mejorar y nos sirve mucho tu opinión: ¿qué cambiarías o agregarías? Puede ser del producto, de la web o del envío, lo que sea.',
+    'Con una línea nos alcanza. ¡Gracias! 🤎',
+  ].join('\n\n')
+}
+
 /** Le pide a la web que mande el mail con el seguimiento. Tira error con el motivo si no salió. */
 export async function mandarMailSeguimiento(g, { auto = false } = {}) {
   const res = await fetch(`${WEB}/api/aviso-envio`, {

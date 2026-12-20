@@ -108,6 +108,7 @@ export function armarCompras(sales, webOrders, productName) {
         etiquetaOculta: lineas.some((s) => s.etiquetaOculta),
         pedidoFotoAt: lineas.map((s) => s.pedidoFotoAt).find(Boolean) || '',
         fotoRecibidaAt: lineas.map((s) => s.fotoRecibidaAt).find(Boolean) || '',
+        mejoraPedidaAt: lineas.map((s) => s.mejoraPedidaAt).find(Boolean) || '',
         entregada: lineas.every((s) => s.status === 'Entregado'),
         entregadoEl: lineas.map((s) => s.entregadoAt).find(Boolean) || '',
         // Problema del envío del que ya se ocuparon (5 Llegaron): vuelve a aparecer si pasa algo nuevo.

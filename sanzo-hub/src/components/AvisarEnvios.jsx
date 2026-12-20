@@ -4,7 +4,7 @@ import { Segmented } from './ui/Primitives.jsx'
 import { IconCheck } from './ui/Icons.jsx'
 import { fmtDate, todayISO, addDays, parseISO } from '../utils/format.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
-import { mensajeSeguimiento, mensajeRetiroListo, mensajeRecordatorioRetiro, mandarMailSeguimiento, linkFacil, SEGUIMIENTO_CORREO, mensajePedirFoto, mensajeCupon, cuponDe } from '../lib/seguimiento.js'
+import { mensajeSeguimiento, mensajeRetiroListo, mensajeRecordatorioRetiro, mandarMailSeguimiento, linkFacil, SEGUIMIENTO_CORREO, mensajePedirFoto, mensajeCupon, cuponDe, mensajePedirMejora } from '../lib/seguimiento.js'
 import { bajarRotulo, leerSeguimiento, esCodigoCorreo } from '../lib/rotulos.js'
 import { ChipCobro, NotasPedido } from '../lib/cobro.jsx'
 import FiltroRetiros, { useFiltroRetiros } from './FiltroRetiros.jsx'
@@ -536,6 +536,7 @@ function FotoResena({ g, onCambio }) {
   const items = resumenItems(g)
   const pedir = linkWhatsapp(g.celular, mensajePedirFoto(g))
   const darCodigo = linkWhatsapp(g.celular, mensajeCupon(g))
+  const mejora = linkWhatsapp(g.celular, mensajePedirMejora(g))
   const activar = () => {
     updateItem('webOrders', g.pedido.id, { cuponActivo: true })
     onCambio(g, { fotoRecibidaAt: todayISO() })
@@ -580,6 +581,19 @@ function FotoResena({ g, onCambio }) {
               </button>
             ))}
         </>
+      )}
+      {/* Verano 2027: preguntarle qué mejoraría. Queda marcado el día que se le preguntó. */}
+      {mejora && (
+        <a
+          className="btn btn-sm btn-ghost"
+          href={mejora}
+          target="_blank"
+          rel="noreferrer"
+          title="Abre WhatsApp para preguntarle qué cambiaría del producto, la web o el envío"
+          onClick={() => onCambio(g, { mejoraPedidaAt: g.mejoraPedidaAt || todayISO() })}
+        >
+          💬 {g.mejoraPedidaAt ? `Mejoras preguntadas ${dia(g.mejoraPedidaAt)}` : '¿Qué mejorarías?'}
+        </a>
       )}
     </div>
   )

@@ -659,6 +659,7 @@ export function AppProvider({ children }) {
         etiquetaOculta: false,
         pedidoFotoAt: '',
         fotoRecibidaAt: '',
+        mejoraPedidaAt: '',
         // Las imágenes listas para el láser (grabados) NO se tocan: sirven para grabarlo de nuevo.
       }
       // rehechoAt (en el patch) hace que vuelva a 1 Pendientes aunque la venta sea de antes del período elegido (ver Ventas.jsx).
