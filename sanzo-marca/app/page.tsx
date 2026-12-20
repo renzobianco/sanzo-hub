@@ -16,10 +16,10 @@ export default function Inicio() {
         <h1 className="mt-6 animate-entrada [animation-delay:120ms]">
           <span className="sr-only">sanzo</span>
           <Image
-            src="/logo-sanzo.png"
+            src="/logo-sanzo-general.png"
             alt=""
-            width={640}
-            height={214}
+            width={1549}
+            height={361}
             priority
             className="mx-auto h-auto w-[68vw] max-w-[420px]"
           />

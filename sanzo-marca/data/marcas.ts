@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Todo lo editable de la web madre de Sanzo va acá: marcas, textos, fotos y links.
  * Nada de contenido escrito a mano en los componentes.
  *
@@ -52,9 +52,9 @@ export const marcas: Marca[] = [
     id: "grabados",
     nombre: "sanzo",
     apellido: "grabados",
-    bajada: "Grabado láser con nombre, teléfono o la cara de tu perro.",
-    foto: "/marcas/grabados.jpg",
-    alt: "Cuatro chapitas grabadas con nombres y caras de perros",
+    bajada: "Mates, termos, bombillas y chapitas grabados con láser, con lo que quieras.",
+    foto: "/marcas/grabados-mate.jpg",
+    alt: "Mate y termo negros con un nombre y una huella grabados",
     boton: "Ver grabados",
     href: "/grabados",
   },
@@ -76,12 +76,12 @@ export const cinta = ["sanzo pets", "sanzo grabados", "buenos aires", "grabado l
 
 export const grabados = {
   titulo: "sanzo grabados",
-  bajada: "Grabamos con láser lo que quieras llevar con vos: un nombre, un teléfono o la cara de tu perro.",
-  foto: "/marcas/grabados.jpg",
-  alt: "Chapitas grabadas: hueso, corazón, placa y redonda",
+  bajada: "Grabamos con láser lo que quieras llevar con vos en el mate, el termo, la bombilla o la chapita: un nombre, una frase o la cara de tu perro.",
+  foto: "/marcas/grabados-mate.jpg",
+  alt: "Mate y termo negros con un nombre y una huella grabados",
   /** Cómo se pide. */
   pasos: [
-    { titulo: "Elegís la pieza", texto: "Hueso, corazón, placa o redonda." },
+    { titulo: "Elegís la pieza", texto: "Mate, termo, bombilla, vaso, llavero o chapita." },
     { titulo: "Nos pasás qué va", texto: "Nombre, teléfono o una foto de tu perro." },
     { titulo: "La grabamos", texto: "Pasamos la foto a dibujo y la grabamos con láser." },
   ],

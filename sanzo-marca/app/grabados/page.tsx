@@ -17,9 +17,19 @@ export default function Grabados() {
       <section className="px-5 pb-12 pt-24 md:pt-32">
         <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-2">
           <div>
-            <p className="animate-entrada text-[11px] uppercase tracking-amplio text-topo">sanzo</p>
-            <h1 className="mt-2 animate-entrada text-[3rem] font-light uppercase leading-none tracking-marca [animation-delay:100ms] md:text-[4.5rem]">
-              grabados
+            <h1 className="animate-entrada [animation-delay:100ms]">
+              <span className="sr-only">sanzo grabados</span>
+              <Image
+                src="/logo-sanzo-grabados.png"
+                alt=""
+                width={1549}
+                height={366}
+                priority
+                className="h-auto w-[62vw] max-w-[340px]"
+              />
+              <span aria-hidden className="mt-3 block text-[13px] font-light uppercase tracking-amplio text-marron">
+                grabados
+              </span>
             </h1>
             <p className="mt-5 max-w-sm animate-entrada text-[15px] leading-relaxed text-tinta/75 [animation-delay:200ms]">
               {g.bajada}
