@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { grabados, sitio } from "@/data/marcas";
 import { letras } from "../fuentes";
+import { Personalizador } from "@/components/grabados/Personalizador";
+import { textos as textosPersonalizador } from "@/data/grabados";
 
 export const metadata: Metadata = { title: "sanzo grabados", description: grabados.bajada };
 
@@ -22,6 +24,12 @@ export default function Grabados() {
             <p className="mt-5 max-w-sm animate-entrada text-[15px] leading-relaxed text-tinta/75 [animation-delay:200ms]">
               {g.bajada}
             </p>
+            <a
+              href="#armar"
+              className="mt-8 inline-flex animate-entrada items-center gap-3 rounded-full bg-tinta px-6 py-4 text-[11px] uppercase tracking-marca text-crema [animation-delay:300ms]"
+            >
+              Armá tu grabado <span aria-hidden>↓</span>
+            </a>
           </div>
           <div className="relative aspect-[31/33] overflow-hidden rounded-[1.6rem] shadow-[0_30px_60px_-30px_rgb(var(--tinta)/0.45)]">
             <Image src={g.foto} alt={g.alt} fill priority sizes="(min-width: 768px) 50vw, 100vw" className="animate-zoom-lento object-cover" />
@@ -42,6 +50,17 @@ export default function Grabados() {
             </li>
           ))}
         </ol>
+      </section>
+
+      {/* Personalizador */}
+      <section id="armar" className="scroll-mt-14 px-5 py-16">
+        <div className="mx-auto max-w-6xl">
+          <h2 className="text-[2rem] font-light leading-tight">{textosPersonalizador.titulo}</h2>
+          <p className="mt-2 max-w-md text-[15px] leading-relaxed text-tinta/70">{textosPersonalizador.bajada}</p>
+          <div className="mt-8">
+            <Personalizador />
+          </div>
+        </div>
       </section>
 
       {/* Letras */}
