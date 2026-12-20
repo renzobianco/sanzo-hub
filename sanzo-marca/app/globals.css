@@ -51,3 +51,8 @@
     animation: none !important;
   }
 }
+
+/* Los fieldset por defecto se estiran al contenido: con la fila de piezas que se desliza, empujaban la pantalla de costado en el celu. */
+fieldset {
+  min-width: 0;
+}

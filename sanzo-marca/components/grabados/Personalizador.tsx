@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { piezas, iconos, textos, type IconoId, type Pieza } from "@/data/grabados";
 import { grabados as datosGrabados, sitio, urlPets } from "@/data/marcas";
 import { letras } from "@/app/fuentes";
@@ -9,6 +9,8 @@ import { IconoGrabado } from "./Iconos";
 
 type CaraId = "frente" | "dorso";
 type Lineas = Record<CaraId, string[]>;
+
+const GUARDADO = "sanzo-grabado";
 
 const vacias = (p: Pieza): Lineas => ({
   frente: Array(p.caras.find((c) => c.id === "frente")?.lineas ?? 0).fill(""),
@@ -23,10 +25,55 @@ export function Personalizador() {
   const [icono, setIcono] = useState<IconoId>("ninguno");
   const [conFoto, setConFoto] = useState(false);
   const [escala, setEscala] = useState(1);
+  const [cargado, setCargado] = useState(false);
+  // La barra de abajo (celu) aparece solo mientras el personalizador está en pantalla.
+  const caja = useRef<HTMLDivElement>(null);
+  const [enPantalla, setEnPantalla] = useState(false);
+  useEffect(() => {
+    const el = caja.current;
+    if (!el) return;
+    const o = new IntersectionObserver(([e]) => setEnPantalla(e.isIntersecting), { rootMargin: "0px 0px -40% 0px" });
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+
+  // Lo armado queda guardado en el navegador: si recarga o vuelve más tarde, sigue donde estaba.
+  useEffect(() => {
+    try {
+      const g = JSON.parse(localStorage.getItem(GUARDADO) || "null");
+      const p = g && piezas.find((x) => x.id === g.pieza);
+      if (p) {
+        setPieza(p);
+        setLineas({ ...vacias(p), ...g.lineas });
+        const l = datosGrabados.letras.find((x) => x.nombre === g.letra);
+        if (l) setLetra(l);
+        if (iconos.some((i) => i.id === g.icono)) setIcono(g.icono);
+        setConFoto(!!g.conFoto && p.aceptaFoto);
+        if (typeof g.escala === "number") setEscala(g.escala);
+      }
+    } catch {}
+    setCargado(true);
+  }, []);
+  useEffect(() => {
+    if (!cargado) return;
+    try {
+      localStorage.setItem(GUARDADO, JSON.stringify({ pieza: pieza.id, lineas, letra: letra.nombre, icono, conFoto, escala }));
+    } catch {}
+  }, [cargado, pieza, lineas, letra, icono, conFoto, escala]);
 
   const caraActual = pieza.caras.find((c) => c.id === cara) ?? pieza.caras[0];
   const textoCara = lineas[caraActual.id].filter((l) => l.trim());
   const hayDorso = pieza.caras.some((c) => c.id === "dorso");
+  const hayTexto = Object.values(lineas).some((ls) => ls.some((l) => l.trim())) || conFoto;
+  const resumen = [pieza.nombre, ...pieza.caras.map((c) => { const t = lineas[c.id].filter((l) => l.trim()).join(" / "); return t && (hayDorso ? `${c.nombre}: ${t}` : t); }).filter(Boolean), letra.nombre].join(" · ");
+
+  function borrar() {
+    setLineas(vacias(pieza));
+    setIcono("ninguno");
+    setConFoto(false);
+    setEscala(1);
+    setCara("frente");
+  }
 
   function elegirPieza(p: Pieza) {
     setPieza(p);
@@ -66,7 +113,7 @@ export function Personalizador() {
   const linkWa = `https://wa.me/${sitio.whatsapp}?text=${encodeURIComponent(mensaje)}`;
 
   return (
-    <div className="flex flex-col gap-8 md:grid md:grid-cols-[1fr_1.1fr] md:items-start md:gap-12">
+    <div ref={caja} className="flex flex-col gap-8 md:grid md:grid-cols-[1fr_1.1fr] md:items-start md:gap-12">
       {/* Vista previa: queda arriba mientras bajás por las opciones. */}
       <div className="sticky top-14 z-10 -mx-5 min-w-0 bg-crema/95 px-5 pb-3 pt-3 backdrop-blur md:top-20 md:mx-0 md:rounded-[1.6rem] md:bg-lino/60 md:p-6">
         <Vista pieza={pieza} cara={caraActual.id} texto={textoCara} letra={letra.fuente} icono={icono} conFoto={conFoto} escala={escala} />
@@ -128,7 +175,7 @@ export function Personalizador() {
                   <input
                     value={valor}
                     onChange={(e) => escribir(i, e.target.value)}
-                    placeholder={i === 0 ? "Ej.: Kala" : i === 1 ? "Ej.: 11 5555 5555" : "Otra línea"}
+                    placeholder={pieza.ejemplos[i] ? `Ej.: ${pieza.ejemplos[i]}` : "Otra línea (opcional)"}
                     className="w-full bg-transparent px-4 py-3.5 text-[16px] outline-none placeholder:text-tinta/30"
                   />
                   <span className="pr-4 text-[11px] tabular-nums text-tinta/40">
@@ -199,7 +246,14 @@ export function Personalizador() {
         </fieldset>
 
         {/* Pedir */}
-        <div className="space-y-3 pb-4">
+        <div id="pedir" className="space-y-3 pb-4">
+          <div className="rounded-2xl border border-tinta/10 bg-lino/40 p-4">
+            <p className="text-[11px] uppercase tracking-amplio text-topo">{textos.resumen}</p>
+            <p className="mt-1 text-[15px]">{resumen}</p>
+            {icono !== "ninguno" && <p className="text-[13px] text-tinta/60">Con {iconos.find((i) => i.id === icono)?.nombre.toLowerCase()}</p>}
+            {conFoto && <p className="text-[13px] text-tinta/60">Con la cara de tu perro</p>}
+            {!hayTexto && <p className="mt-2 text-[13px] text-marron">{textos.faltaTexto}</p>}
+          </div>
           {pieza.enTiendaPets ? (
             <a href={urlPets} className="flex w-full items-center justify-center gap-3 rounded-full bg-tinta px-6 py-4 text-[12px] uppercase tracking-marca text-crema">
               {textos.pedirPets} <span aria-hidden>→</span>
@@ -215,6 +269,30 @@ export function Personalizador() {
           >
             {textos.pedir} <span aria-hidden>→</span>
           </a>
+          <button onClick={borrar} className="mx-auto block py-2 text-[12px] text-tinta/50 underline underline-offset-4">
+            {textos.borrar}
+          </button>
+        </div>
+      </div>
+
+      {/* En el celu: el botón para pedir siempre a mano, abajo. */}
+      <div className={`fixed inset-x-0 bottom-0 z-30 transition-transform duration-300 ${enPantalla ? "translate-y-0" : "translate-y-full"} border-t border-tinta/10 bg-crema/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden`}>
+        <div className="flex items-center gap-3">
+          <p className="min-w-0 flex-1 truncate text-[13px] text-tinta/70">{hayTexto ? resumen : textos.faltaTexto}</p>
+          {pieza.enTiendaPets ? (
+            <a href={urlPets} className="shrink-0 rounded-full bg-tinta px-5 py-3 text-[11px] uppercase tracking-marca text-crema">
+              Armarla →
+            </a>
+          ) : (
+            <a
+              href={hayTexto ? linkWa : "#armar"}
+              target={hayTexto ? "_blank" : undefined}
+              rel="noreferrer"
+              className={`shrink-0 rounded-full px-5 py-3 text-[11px] uppercase tracking-marca ${hayTexto ? "bg-marron text-crema" : "border border-tinta/20 text-tinta/60"}`}
+            >
+              Pedir →
+            </a>
+          )}
         </div>
       </div>
     </div>
@@ -250,7 +328,7 @@ function Vista({
   const hayFoto = conFoto && cara === "frente";
   const filas = muestra.length + (hayIcono ? 1 : 0) + (hayFoto ? 1.6 : 0);
   const masLarga = Math.max(...muestra.map((t) => t.length), 4);
-  const tam = Math.min(alto / (filas * 1.25), (ancho / (masLarga * 0.58)) * 1) * escala;
+  const tam = Math.min(alto / (filas * 1.25), (ancho / (masLarga * 0.52)) * 1) * escala;
   const cx = z.x + z.w / 2;
   const cy = z.y + z.h / 2;
   const totalAlto = filas * tam * 1.2;
@@ -293,7 +371,7 @@ function Vista({
   });
 
   return (
-    <svg viewBox="0 0 300 360" className="mx-auto h-[30vh] max-h-[420px] w-full md:h-[460px]" role="img" aria-label={`Vista de ${pieza.nombre}, ${cara}`}>
+    <svg viewBox="0 0 300 360" className="mx-auto h-[28vh] max-h-[420px] w-full md:h-[460px]" role="img" aria-label={`Vista de ${pieza.nombre}, ${cara}`}>
       <g key={`${pieza.id}-${cara}`} className="animate-entrada">
         <g transform={cara === "dorso" ? "translate(300 0) scale(-1 1)" : undefined}>
           <Silueta silueta={pieza.silueta} material={pieza.material} id={`vista-${pieza.id}`} />

@@ -25,6 +25,8 @@ export type Pieza = {
   caras: Cara[];
   /** Si se puede grabar la cara de tu perro (o una foto) en esta pieza. */
   aceptaFoto: boolean;
+  /** Ejemplos que se ven en los campos vacíos, por línea. */
+  ejemplos: string[];
   /** Chapitas: se compran en la tienda de pets. */
   enTiendaPets?: boolean;
 };
@@ -35,6 +37,7 @@ const dorso = (lineas = 2, maxLetras = 14): Cara => ({ id: "dorso", nombre: "Dor
 export const piezas: Pieza[] = [
   {
     id: "mate",
+    ejemplos: ["Juli", "Mate de la tarde"],
     nombre: "Mate",
     bajada: "Tu nombre, una frase o la cara de tu perro.",
     silueta: "mate",
@@ -44,6 +47,7 @@ export const piezas: Pieza[] = [
   },
   {
     id: "termo",
+    ejemplos: ["Juli", "Buenos Aires", "2027"],
     nombre: "Termo",
     bajada: "Grabado a lo largo, de los dos lados.",
     silueta: "termo",
@@ -53,6 +57,7 @@ export const piezas: Pieza[] = [
   },
   {
     id: "bombilla",
+    ejemplos: ["J.M."],
     nombre: "Bombilla",
     bajada: "Un nombre corto o iniciales en la caña.",
     silueta: "bombilla",
@@ -62,6 +67,7 @@ export const piezas: Pieza[] = [
   },
   {
     id: "vaso",
+    ejemplos: ["Juli", "Primero el café"],
     nombre: "Vaso térmico",
     bajada: "Para el café de todos los días.",
     silueta: "vaso",
@@ -71,6 +77,7 @@ export const piezas: Pieza[] = [
   },
   {
     id: "llavero",
+    ejemplos: ["Casa", "Juli y Kala"],
     nombre: "Llavero",
     bajada: "De los dos lados: nombre adelante, lo que quieras atrás.",
     silueta: "llavero",
@@ -80,6 +87,7 @@ export const piezas: Pieza[] = [
   },
   {
     id: "tabla",
+    ejemplos: ["Familia Pérez", "Desde 2019", "Buen provecho"],
     nombre: "Tabla de madera",
     bajada: "Para regalar: apellido, fecha o una frase.",
     silueta: "tabla",
@@ -89,6 +97,7 @@ export const piezas: Pieza[] = [
   },
   {
     id: "chapita",
+    ejemplos: ["Kala", "11 5555 5555"],
     nombre: "Chapita para perro",
     bajada: "Nombre y teléfono adelante, lo que quieras atrás.",
     silueta: "placa",
@@ -114,14 +123,17 @@ export type IconoId = (typeof iconos)[number]["id"];
 export const textos = {
   titulo: "Armá tu grabado",
   bajada: "Elegí la pieza, escribí lo que va y mirá cómo queda. Después nos lo mandás por WhatsApp y te pasamos el precio.",
-  pasoPieza: "1 · La pieza",
-  pasoTexto: "2 · Qué va grabado",
-  pasoLetra: "3 · La letra",
-  pasoIcono: "4 · Un ícono",
+  pasoPieza: "1 · Elegí la pieza",
+  pasoTexto: "2 · Escribí qué va",
+  pasoLetra: "3 · Elegí la letra",
+  pasoIcono: "4 · Sumá un ícono (opcional)",
   foto: "Quiero grabar la cara de mi perro (la foto la mandás por WhatsApp)",
   aviso: "La vista es de referencia: el grabado real se ajusta a la pieza.",
   pedir: "Pedir por WhatsApp",
   pedirPets: "Armarla en la tienda de pets",
   vacio: "Tu texto",
+  resumen: "Tu grabado",
+  borrar: "Empezar de nuevo",
+  faltaTexto: "Escribí qué va grabado para poder pedirlo.",
   mensaje: "Hola sanzo! Quiero este grabado:",
 };
