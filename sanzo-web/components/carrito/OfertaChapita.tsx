@@ -1,10 +1,10 @@
-"use client";
+﻿"use client";
 
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import { trabarScroll } from "@/lib/scroll";
 import { chapita, ofertaChapita as oferta } from "@/data/products";
-import { letrasChapita, tipoChapita, textoGrabado, validarGrabado, type ErroresGrabado } from "@/lib/chapita";
+import { MAX_ATRAS, letrasChapita, tipoChapita, textoGrabado, validarGrabado, type ErroresGrabado } from "@/lib/chapita";
 import { familia } from "@/lib/fuentes";
 import { imagenParaSubir } from "@/lib/laser";
 import { formatearPrecio } from "@/lib/formato";
@@ -15,9 +15,7 @@ import { EfectivoChapita, GarantiaChapita } from "../GarantiaChapita";
 const TAM_LETRA_CHAPITA = 1.2;
 
 /** Pasos del grabado, como en el personalizador de los parches. */
-// Atrás se sacó del flujo (Renzo, 2026-12-13): la chapita se graba solo adelante. `caras.atras` queda
-// siempre vacío (ver más abajo), así que `grabado()`/`validarGrabado` no cambian: no mandan nada de atrás.
-const PASOS = ["Forma", "Adelante", "Letra"];
+const PASOS = ["Forma", "Adelante", "Atrás", "Letra"];
 /** Paso de cada campo con error, para volver ahí. */
 type Lado = "adelante" | "atras";
 type ImagenTipo = "" | "carita" | "otra";
@@ -66,6 +64,8 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
   const ad = caras.adelante;
   const at = caras.atras;
   const cambiarCara = (lado: Lado, cambios: Partial<Cara>) => setCaras((c) => ({ ...c, [lado]: { ...c[lado], ...cambios } }));
+  // Qué se ve en la vista: una cara, o las dos juntas (en el último paso, para ver cómo queda).
+  const [caraVista, setCaraVista] = useState<Lado | "ambas">("adelante");
   const [letra, setLetra] = useState(letrasChapita[0]?.id ?? "jost");
   // Tamaño de letra fijo (Santino, 2026-12-03): 120 %, que queda bien en todas las formas. Solo se elige el tipo de letra.
   const tamLetra = TAM_LETRA_CHAPITA;
@@ -80,6 +80,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
     if (abierta && !d.open) {
       setErrores({});
       setPasoGrabado(0);
+      setCaraVista("adelante");
       // Black Friday con el kit: la chapita es gratis, así que va directo a grabarla (Renzo, 2026-11-27).
       setPaso(modo === "combo" || regalo ? "personalizar" : "cartel");
       liberar.current?.();
@@ -111,24 +112,28 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
     return false;
   }
 
-  /** Cambia de paso (ya no hay que dar vuelta la vista: sin "Atrás" solo existe la cara de adelante). */
+  /** Cambia de paso y da vuelta la vista: en "Atrás" se ve la parte de atrás y en "Letra" las dos. */
   function cambiarPaso(i: number) {
     setPasoGrabado(i);
+    setCaraVista(PASOS[i] === "Atrás" ? "atras" : PASOS[i] === "Letra" ? "ambas" : "adelante");
   }
 
-  /** Ir a un paso: para pasar a "Letra" lo de adelante tiene que estar completo. */
+  /** Ir a un paso: para pasar a "Letra" lo de adelante y atrás tiene que estar completo. */
   function irAPaso(i: number) {
-    if (i > PASOS.indexOf("Adelante") && !revisar()) return;
+    if (i > PASOS.indexOf("Atrás") && !revisar()) return;
     cambiarPaso(i);
   }
 
   /** Elegir imagen en una cara: si ya había puesto teléfono ahí, se pasa solo a la otra (si la otra no tiene imagen). */
   function elegirImagen(lado: Lado, v: ImagenTipo) {
     setErrores({});
+    const otro: Lado = lado === "adelante" ? "atras" : "adelante";
     setCaras((c) => {
       const n = { ...c, [lado]: { ...c[lado], imagenTipo: v } };
-      // Con imagen no entra el teléfono (ya no hay atrás donde ponerlo): se borra.
-      if (v && c[lado].telefono.trim()) n[lado] = { ...n[lado], telefono: "" };
+      if (v && c[lado].telefono.trim()) {
+        if (!c[otro].imagenTipo && !c[otro].telefono.trim()) n[otro] = { ...c[otro], telefono: c[lado].telefono };
+        n[lado] = { ...n[lado], telefono: "" };
+      }
       if (!v) n[lado] = { ...n[lado], imagen: null };
       return n;
     });
@@ -165,13 +170,16 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
     })();
   }
 
-  /** El formulario de la chapita: imagen y dos textos libres (nombre, teléfono, lo que sea); el segundo no va si lleva imagen. */
-  function formCara(lado: "adelante") {
+  /** El formulario de una cara (adelante o atrás): imagen y dos textos libres; el segundo no va si esa cara lleva imagen. */
+  function formCara(lado: Lado) {
     const c = caras[lado];
-    const campo = (n: "nombre" | "telefono") => n as keyof ErroresGrabado;
-    const maxNombre = oferta.maxNombre;
+    const otra = caras[lado === "adelante" ? "atras" : "adelante"];
+    const pre = lado === "adelante" ? "" : "atras";
+    const campo = (n: "nombre" | "telefono") => (pre ? `${pre}${n === "nombre" ? "Texto" : "Telefono"}` : n) as keyof ErroresGrabado;
+    const maxNombre = lado === "adelante" ? oferta.maxNombre : MAX_ATRAS;
     return (
       <>
+        {lado === "atras" && <p className="text-[13px] leading-relaxed text-tinta/65">Opcional: grabá también la parte de atrás. Si la querés lisa, seguí.</p>}
         <fieldset>
           <legend className="eyebrow mb-3">¿Lleva imagen?</legend>
           <div className="grid grid-cols-3 gap-2">
@@ -241,8 +249,9 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
             className="campo mt-1.5"
             maxLength={maxNombre}
             autoComplete="off"
+            autoCapitalize={lado === "adelante" ? "words" : "sentences"}
             enterKeyHint="next"
-            placeholder="Ej. Kala o 11 2345 6789"
+            placeholder={lado === "adelante" ? "Ej. Kala o 11 2345 6789" : "Ej. Si me perdí, llamá"}
             value={c.nombre}
             onChange={(e) => {
               cambiarCara(lado, { nombre: e.target.value });
@@ -254,8 +263,17 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
         </div>
 
         {c.imagenTipo ? (
-          // Con imagen no entra bien un segundo texto (ya no hay atrás donde ponerlo).
-          <p className="border-l-2 border-marron/50 pl-3 text-[12px] leading-relaxed text-tinta/70">Con imagen no entra un segundo texto.</p>
+          // Con imagen, el segundo texto no entra bien en esa cara: va en la otra (Santino, 2026-12-12 y 2026-12-20).
+          <p className="border-l-2 border-marron/50 pl-3 text-[12px] leading-relaxed text-tinta/70">
+            {otra.imagenTipo ? (
+              "Con imagen de los dos lados no entra un segundo texto. Si lo querés, sacale la imagen a uno de los lados."
+            ) : (
+              <>
+                ¿Querés un segundo texto, como tu teléfono? Con imagen no entra bien, así que va <strong className="font-normal text-tinta">{lado === "adelante" ? "atrás" : "adelante"}</strong>
+                {lado === "adelante" ? ": lo ponés en el paso siguiente." : "."}
+              </>
+            )}
+          </p>
         ) : (
           <div>
             <label htmlFor={`${id}-${campo("telefono")}`} className="etiqueta flex justify-between">
@@ -375,7 +393,42 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
           {/* La vista queda fija arriba para ver los cambios mientras elige. */}
           <div className="shrink-0 bg-lino px-4 pt-4 sm:row-span-2 sm:flex sm:flex-col sm:justify-center sm:px-8 sm:pt-6">
             <div className="flex h-[30dvh] items-center justify-center [--alto-vista:30dvh] sm:h-[52vh] sm:[--alto-vista:52vh]">
-              <VistaChapita tipo={tipo} imagenTipo={ad.imagenTipo} nombre={ad.nombre} telefono={ad.telefono} letra={letra} tamLetra={tamLetra} />
+              {caraVista === "ambas" ? (
+                // Las dos caras juntas, para ver cómo queda la chapita entera.
+                <div className="flex h-full w-full items-center justify-center gap-3 [--alto-vista:26dvh] sm:[--alto-vista:44vh]">
+                  {(["adelante", "atras"] as const).map((l) => (
+                    <div key={l} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                      <VistaChapita atras={l === "atras"} tipo={tipo} imagenTipo={caras[l].imagenTipo} nombre={caras[l].nombre} telefono={caras[l].telefono} letra={letra} tamLetra={tamLetra} />
+                      <span className="text-[9px] uppercase tracking-[0.16em] text-tinta/55">{l === "adelante" ? "Adelante" : "Atrás"}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <VistaChapita key={caraVista} atras={caraVista === "atras"} tipo={tipo} imagenTipo={caras[caraVista].imagenTipo} nombre={caras[caraVista].nombre} telefono={caras[caraVista].telefono} letra={letra} tamLetra={tamLetra} />
+              )}
+            </div>
+            {/* Dar vuelta la chapita para ver la otra cara. */}
+            <div className="mt-2 flex justify-center">
+              <div className="inline-flex rounded-full border border-tinta/20 p-0.5" role="group" aria-label="Qué cara ver">
+                {(
+                  [
+                    ["adelante", "Adelante"],
+                    ["atras", "Atrás"],
+                    ["ambas", "Las dos"],
+                  ] as const
+                ).map(([v, texto]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={caraVista === v}
+                    // Adelante / Atrás llevan a ese paso (con su formulario); "Las dos" solo muestra las dos caras.
+                    onClick={() => (v === "ambas" ? setCaraVista(v) : cambiarPaso(PASOS.indexOf(v === "adelante" ? "Adelante" : "Atrás")))}
+                    className={`rounded-full px-3.5 py-1 text-[10px] uppercase tracking-[0.14em] transition-colors ${caraVista === v ? "bg-tinta text-crema" : "text-tinta/60"}`}
+                  >
+                    {texto}
+                  </button>
+                ))}
+              </div>
             </div>
             <p className="pb-3 pt-2 text-center text-[11px] text-tinta/60">
               {elegido.texto} · grabado láser · {oferta.argolla}
@@ -442,6 +495,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
               )}
 
               {PASOS[pasoGrabado] === "Adelante" && formCara("adelante")}
+              {PASOS[pasoGrabado] === "Atrás" && formCara("atras")}
 
               {PASOS[pasoGrabado] === "Letra" && (
                 <fieldset>

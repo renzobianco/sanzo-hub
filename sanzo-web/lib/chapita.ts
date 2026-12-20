@@ -1,4 +1,4 @@
-import { chapita, ofertaChapita, personalizacion, type Producto } from "@/data/products";
+﻿import { chapita, ofertaChapita, personalizacion, type Producto } from "@/data/products";
 import { tamLetraValido } from "./personalizacion";
 
 /** Lo que el cliente pidió grabar en la chapita: la cara de su perro u otra imagen, el nombre, el teléfono (al menos uno). */
@@ -30,7 +30,6 @@ const TEXTO_ATRAS = /^[\p{L}\p{N} .,:;'¿?¡!-]+$/u;
 export const MAX_ATRAS = 20;
 /** Lo de atrás va marcado: "… · Atrás: Kala" / "… · Atrás: Tel. 11 2345 6789". */
 const ATRAS = "Atrás: ";
-const TELEFONO = /^[\d +-]+$/;
 const SEP = " · ";
 /** El teléfono va marcado para no confundirlo con un nombre: "Corazón · Coco · Tel. 11 2345 6789". */
 const TEL = "Tel. ";
@@ -94,14 +93,15 @@ export function validarGrabado(g: Grabado): ErroresGrabado {
     e.nombre = "Elegí una imagen o escribí algo para grabar.";
     return e;
   }
-  // Con imagen no entra bien un segundo texto (ya no hay atrás donde ponerlo).
-  if ((g.foto || g.imagen) && tel) e.telefono = "Con imagen no entra un segundo texto.";
-  if (atrasConImagen && atrasTel) e.atrasTelefono = "Con imagen, el teléfono va adelante.";
+  // Con imagen no entra bien un segundo texto en esa cara: va en la otra.
+  if ((g.foto || g.imagen) && tel) e.telefono = "Con imagen, el segundo texto va atrás.";
+  if (atrasConImagen && atrasTel) e.atrasTelefono = "Con imagen, el segundo texto va adelante.";
   if (atrasTexto.length > MAX_ATRAS) e.atrasTexto = `Hasta ${MAX_ATRAS} caracteres.`;
   else if (atrasTexto && !TEXTO_ATRAS.test(atrasTexto)) e.atrasTexto = "Hay un símbolo que no se puede grabar.";
+  // El segundo texto de atrás también es libre (2026-12-20): mismas reglas que el primero de atrás.
   if (atrasTel && !e.atrasTelefono) {
-    const digitos = atrasTel.replace(/\D/g, "").length;
-    if (!TELEFONO.test(atrasTel) || digitos < 8 || digitos > 13) e.atrasTelefono = "Revisá el teléfono (ej. 11 2345 6789).";
+    if (atrasTel.length > MAX_ATRAS) e.atrasTelefono = `Hasta ${MAX_ATRAS} caracteres.`;
+    else if (!TEXTO_ATRAS.test(atrasTel)) e.atrasTelefono = "Hay un símbolo que no se puede grabar.";
   }
   if (nombre.length > ofertaChapita.maxNombre) e.nombre = `Hasta ${ofertaChapita.maxNombre} letras.`;
   else if (nombre && !NOMBRE.test(nombre)) e.nombre = "Usá solo letras y números.";

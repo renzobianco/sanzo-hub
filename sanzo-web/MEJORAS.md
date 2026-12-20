@@ -1,4 +1,4 @@
-# sanzo-web — mejoras
+﻿# sanzo-web — mejoras
 
 Hoja de ruta de la web de clientes. La lee `/web` antes de tocar nada. Anotar acá cada idea nueva, cada decisión y cada cosa que Santi corrija.
 
@@ -564,3 +564,9 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - `validarGrabado` rechaza una forma agotada: si quedó un corazón en un carrito de antes, no se vende.
 - Descripción del Combo Manada: ya no dice "pueden ser tres corazones".
 - Para volver a venderlo: sacar `agotado: true` del tipo "Corazón" en `data/products.ts`.
+
+## 2026-12-20 — Chapita: vuelve el grabado de atrás (Santino)
+
+- Se deshace lo del 13/12: vuelven los 4 pasos (Forma, Adelante, Atrás, Letra) y la vista Adelante / Atrás / Las dos.
+- Los textos siguen libres (lo del 13/12 de Renzo se mantiene). Atrás es opcional.
+- Con imagen en una cara, el segundo texto pasa solo a la otra cara, como antes del 13/12.
