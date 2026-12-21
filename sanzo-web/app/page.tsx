@@ -1,33 +1,16 @@
-import { Hero } from "@/components/Hero";
-import { Cinta } from "@/components/Cinta";
-import { SeccionKit } from "@/components/SeccionKit";
-import { SeccionCombos } from "@/components/SeccionCombos";
-import { SeccionProductos } from "@/components/SeccionProductos";
+import { SliderInicio } from "@/components/SliderInicio";
+import { NuestrosProductos } from "@/components/NuestrosProductos";
 import { SeccionClientes } from "@/components/SeccionClientes";
-import { SeccionResenas } from "@/components/SeccionResenas";
-import { SeccionPreguntas } from "@/components/SeccionPreguntas";
-import { SeccionResenasGoogle } from "@/components/SeccionResenasGoogle";
-import { traerResenasGoogle } from "@/lib/resenasGoogle";
 
-// Las reseñas de Google se vuelven a pedir cada 6 h (lib/resenasGoogle.ts → CADA).
-export const revalidate = 21600;
-
-export default async function Inicio() {
-  const google = await traerResenasGoogle();
+// Inicio de Sanzo general (Renzo, 2026-12-21): fotos corredizas, "Nuestros productos" con su "Ver más" y,
+// abajo, Clientes (en vez del "Seguinos en Instagram" de la página de referencia).
+// Lo que era el inicio (kit, combos, individuales, reseñas, preguntas) ahora está en /mascotas.
+export default function Inicio() {
   return (
     <>
-      <Hero google={google && { promedio: google.promedio, cantidad: google.cantidad }} />
-      <Cinta />
-      {/* La tienda primero: kit, combos e individuales. */}
-      <div>
-        <SeccionKit />
-        <SeccionCombos />
-        <SeccionResenasGoogle />
-        <SeccionProductos />
-      </div>
+      <SliderInicio />
+      <NuestrosProductos />
       <SeccionClientes />
-      <SeccionResenas />
-      <SeccionPreguntas />
     </>
   );
 }

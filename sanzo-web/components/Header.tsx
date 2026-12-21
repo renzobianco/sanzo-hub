@@ -6,16 +6,13 @@ import { Logo } from "./Logo";
 import { IconoBolsa, IconoCerrar, IconoMenu } from "./Iconos";
 import { useCarrito } from "./carrito/CarritoProvider";
 
-const LINKS = [
-  { href: "/#kit", label: "Kit" },
-  { href: "/#combos", label: "Combos" },
-  { href: "/#productos", label: "Individuales" },
-  { href: "/#preguntas", label: "Preguntas" },
-];
+import { usePathname } from "next/navigation";
+import { menu as LINKS } from "@/data/inicio";
 
 export function Header({ hayLogo }: { hayLogo: boolean }) {
   const { totales, abrir, listo } = useCarrito();
   const [menu, setMenu] = useState(false);
+  const ruta = usePathname();
   // Se esconde al bajar y vuelve al subir (como en las apps); con sombra apenas te movés.
   const [oculto, setOculto] = useState(false);
   const [movido, setMovido] = useState(false);
@@ -80,13 +77,14 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
           <ul className="flex items-center gap-9">
             {LINKS.map((l) => (
               <li key={l.href}>
-                <a
+                <Link
                   href={l.href}
-                  className="group relative text-[12px] uppercase tracking-marca text-tinta/80 transition-colors hover:text-marron"
+                  aria-current={ruta === l.href ? "page" : undefined}
+                  className="group relative text-[12px] uppercase tracking-marca text-tinta/80 transition-colors hover:text-marron aria-[current=page]:text-tinta"
                 >
                   {l.label}
-                  <span aria-hidden="true" className="absolute -bottom-1.5 left-0 h-px w-full origin-left scale-x-0 bg-marron transition-transform duration-500 ease-suave group-hover:scale-x-100" />
-                </a>
+                  <span aria-hidden="true" className={`absolute -bottom-1.5 left-0 h-px w-full origin-left bg-marron transition-transform duration-500 ease-suave group-hover:scale-x-100 ${ruta === l.href ? "scale-x-100" : "scale-x-0"}`} />
+                </Link>
               </li>
             ))}
           </ul>
@@ -119,13 +117,14 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
         <ul className="flex flex-col px-4 py-4">
           {LINKS.map((l) => (
             <li key={l.href}>
-              <a
+              <Link
                 href={l.href}
                 onClick={() => setMenu(false)}
-                className="block py-3 text-sm uppercase tracking-marca text-tinta/85"
+                aria-current={ruta === l.href ? "page" : undefined}
+                className="block py-3 text-sm uppercase tracking-marca text-tinta/85 aria-[current=page]:text-marron"
               >
                 {l.label}
-              </a>
+              </Link>
             </li>
           ))}
         </ul>

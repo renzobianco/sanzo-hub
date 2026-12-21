@@ -389,14 +389,14 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
             <a href={sinPagar.pago} className="btn-primario">
               Terminar de pagar
             </a>
-            <Link href="/#kit" className="btn-borde">
+            <Link href="/mascotas#kit" className="btn-borde">
               Ver la tienda
             </Link>
           </>
         ) : (
           <>
             <p className="text-xl font-light">Tu carrito está vacío.</p>
-            <Link href="/#kit" className="btn-primario">
+            <Link href="/mascotas#kit" className="btn-primario">
               Ver el kit
             </Link>
           </>

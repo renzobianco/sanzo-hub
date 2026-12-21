@@ -17,7 +17,7 @@ export function CartelBlackFriday() {
   const textos = [...(blackFriday ? ofertaChapita.regaloKit.cartel : []), ...(transferencia.activo ? [transferencia.cartel] : [])];
   if (!textos.length) return null;
   return (
-    <a href="/#kit" className="block overflow-hidden bg-tinta py-2.5 text-crema" aria-label={textos.join(" · ")}>
+    <a href="/mascotas#kit" className="block overflow-hidden bg-tinta py-2.5 text-crema" aria-label={textos.join(" · ")}>
       <ul className="flex w-max animate-cinta" aria-hidden="true">
         {[0, 1, 2, 3].map((copia) =>
           textos.map((t, i) => (
