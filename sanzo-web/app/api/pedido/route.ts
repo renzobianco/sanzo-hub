@@ -1,6 +1,6 @@
 import { puntoRetiro } from "@/data/envios";
 import { NextResponse } from "next/server";
-import { pausa, tiendaEnPausa } from "@/data/pausa";
+import { pausa, pedidosEnPausa } from "@/data/pausa";
 import { calcularTotales, type LineaCarrito, type Totales } from "@/lib/carrito";
 import { detalleEnvio, formatearPrecio, textoEnvio } from "@/lib/formato";
 import { crearPreferencia, pagoOnlineActivo, sePuedeCobrar } from "@/lib/mercadopago";
@@ -194,7 +194,7 @@ function armarMail(numero: string, c: DatosCheckout, t: Totales, pago: string, t
 }
 
 export async function POST(req: Request) {
-  if (tiendaEnPausa) return NextResponse.json<PedidoRespuesta>({ ok: false, error: pausa.errorPedido }, { status: 503 });
+  if (pedidosEnPausa) return NextResponse.json<PedidoRespuesta>({ ok: false, error: pausa.errorPedido }, { status: 503 });
 
   let body: PedidoEntrada;
   try {
