@@ -3,7 +3,7 @@ import { nuestrosProductos } from "@/data/inicio";
 import { Palabras } from "./Palabras";
 import { Reveal } from "./Reveal";
 
-/** "Nuestros productos" del inicio: una tarjeta por cada cosa que vendemos, con foto, texto y "Ver más". */
+/** "Nuestros productos" del inicio: una tarjeta por sector, con foto, texto y "Ver más". */
 export function NuestrosProductos() {
   const { titulo, bajada, boton, tarjetas } = nuestrosProductos;
   return (
@@ -15,22 +15,22 @@ export function NuestrosProductos() {
           </h2>
           {bajada && <p className="mt-3 text-[15px] text-tinta/75">{bajada}</p>}
         </Reveal>
-        <ul className="grid grid-cols-2 gap-x-3 gap-y-9 md:grid-cols-4 md:gap-x-6 md:gap-y-12">
+        <ul className="mx-auto grid max-w-5xl grid-cols-3 gap-x-3 md:gap-x-8">
           {tarjetas.map((t, i) => (
             <li key={t.titulo}>
-              <Reveal delay={(i % 4) * 80} className="h-full">
+              <Reveal delay={i * 80} className="h-full">
                 <a href={t.link} className="group flex h-full flex-col">
                   <span className="relative block aspect-[4/5] overflow-hidden rounded-[0.9rem] bg-lino">
                     <Image
                       src={t.foto}
                       alt=""
                       fill
-                      sizes="(min-width: 768px) 25vw, 50vw"
-                      className="object-cover transition-transform duration-700 ease-suave md:group-hover:scale-[1.04]"
+                      sizes="33vw"
+                      className="object-contain"
                     />
                   </span>
-                  <span className="mt-4 block text-[14px] uppercase tracking-[0.16em] md:text-[15px]">{t.titulo}</span>
-                  <span className="mt-1.5 block text-[13px] leading-snug text-tinta/70 md:text-sm">{t.texto}</span>
+                  <span className="mt-3 block text-[13px] uppercase tracking-[0.14em] md:mt-4 md:text-[17px] md:tracking-[0.18em]">{t.titulo}</span>
+                  <span className="mt-1.5 hidden text-[14px] leading-snug text-tinta/70 md:block">{t.texto}</span>
                   <span className="mt-auto pt-3">
                     <span className="inline-block border-b border-tinta/60 pb-0.5 text-[11px] uppercase tracking-marca transition-colors group-hover:border-marron group-hover:text-marron">
                       {boton}

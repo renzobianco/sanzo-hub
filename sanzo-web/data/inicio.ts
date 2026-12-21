@@ -16,7 +16,7 @@ export const menu = [
 
 /**
  * Fotos corredizas del principio del inicio. Pasan solas cada `cada` ms y se pueden deslizar con el dedo.
- * posicion: qué parte de la foto queda a la vista cuando se recorta (en la compu se ve apaisada).
+ * Las fotos se ven enteras (sin recortar): usar fotos verticales 4:5 (1080×1350), como las de Instagram.
  */
 export const slider = {
   cada: 5000,
@@ -28,16 +28,14 @@ export const slider = {
       texto: "Chapitas grabadas con láser, en la forma que elijas.",
       boton: "Ver grabados",
       link: "/grabados",
-      posicion: "50% 50%",
     },
     {
-      foto: "/productos/hero/gorra.jpg",
+      foto: "/productos/combo-sol/pana-cuatro.jpg",
       previa: "Gorras y pilusos",
       titulo: "Para los días de sol",
       texto: "Gorra y piluso, en cuatro colores.",
       boton: "Ver gorras",
       link: "/mascotas#productos",
-      posicion: "50% 30%",
     },
     {
       foto: "/productos/combo-aventura/pasto.jpg",
@@ -46,25 +44,19 @@ export const slider = {
       texto: "Arnés, correa y todo lo que necesita para salir. Combinado.",
       boton: "Ver arneses",
       link: "/mascotas#kit",
-      posicion: "50% 25%",
     },
   ],
 };
 
-/** "Nuestros productos": una tarjeta por cada cosa que vendemos, con su "Ver más". */
+/** "Nuestros productos": una tarjeta por sector (no cada producto), con su "Ver más" (Renzo, 2026-12-21). */
 export const nuestrosProductos = {
   titulo: "Nuestros productos",
-  bajada: "Elegí lo que buscás y sumale lo tuyo.",
+  bajada: "Elegí qué buscás.",
   boton: "Ver más",
   tarjetas: [
-    { titulo: "Kit Completo", texto: "Arnés, correa, collar, moño, bandana y porta bolsitas.", foto: "/productos/kit/1-v2.jpg", link: "/mascotas#kit" },
-    { titulo: "Combos", texto: "Estilo, Paseo, Aventura, Sol, Identidad y Manada.", foto: "/productos/combo-estilo/banco.jpg", link: "/promos" },
-    { titulo: "Arneses", texto: "Liviano y a su medida, en talles S y M.", foto: "/productos/solo/arnes/1.jpg", link: "/mascotas#productos" },
-    { titulo: "Correas y collares", texto: "Los que combinan con todo lo demás.", foto: "/productos/solo/correa/1.jpg", link: "/mascotas#productos" },
-    { titulo: "Moños y bandanas", texto: "Para las fotos y para todos los días.", foto: "/productos/solo/bandana/1.jpg", link: "/mascotas#productos" },
-    { titulo: "Gorras y pilusos", texto: "Gorra beige u océano, piluso granate o jade.", foto: "/productos/combo-sol/pana-cuatro.jpg", link: "/mascotas#productos" },
-    { titulo: "Porta bolsitas", texto: "Las bolsitas siempre a mano en el paseo.", foto: "/productos/solo/poo-bag/1.jpg", link: "/mascotas#productos" },
-    { titulo: "Chapitas grabadas", texto: "Su nombre, tu teléfono o su carita. 3x2.", foto: "/productos/combo-manada/sabana-juan.jpg", link: "/grabados" },
+    { titulo: "Arneses", texto: "Arnés, correa, collar y todo para el paseo. Solo o en kit.", foto: "/productos/solo/arnes/1.jpg", link: "/mascotas" },
+    { titulo: "Grabados", texto: "Chapitas grabadas con láser: su nombre, tu teléfono o su carita.", foto: "/productos/piezas/chapita-grabadas.jpg", link: "/grabados" },
+    { titulo: "Gorras", texto: "Gorras y pilusos para los días de sol.", foto: "/productos/combo-sol/pana-cuatro.jpg", link: "/mascotas#productos" },
   ],
 };
 

@@ -59,32 +59,23 @@ export function SliderInicio() {
             aria-label={`${f.titulo}. ${f.boton}`}
             aria-hidden={i !== activa}
             tabIndex={i === activa ? 0 : -1}
-            className="relative block aspect-[4/5] w-full shrink-0 snap-start snap-always overflow-hidden bg-lino md:aspect-[16/7]"
+            className="block w-full shrink-0 snap-start snap-always bg-lino md:grid md:grid-cols-2 md:items-center"
           >
-            {/* En la compu la foto va a la derecha (estirada a todo el ancho se veía borrosa) y el texto a la izquierda. */}
-            <span className="absolute inset-0 md:left-1/2">
-              <Image
-                src={f.foto}
-                alt=""
-                fill
-                priority={i === 0}
-                sizes="(min-width: 768px) 50vw, 100vw"
-                className="object-cover"
-                style={{ objectPosition: f.posicion }}
-              />
+            {/* La foto siempre entera, sin recortar ni taparla con texto (Renzo, 2026-12-21). En la compu va a la derecha. */}
+            <span className="relative mx-auto block aspect-[4/5] w-full md:order-2 md:h-[min(70vh,640px)] md:w-auto">
+              <Image src={f.foto} alt="" fill priority={i === 0} sizes="(min-width: 768px) 32rem, 100vw" className="object-contain" />
             </span>
-            <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-tinta/85 via-tinta/30 to-transparent md:hidden" />
-            <span className="absolute inset-x-0 bottom-0 px-5 pb-14 text-crema md:inset-y-0 md:left-0 md:right-1/2 md:flex md:flex-col md:justify-center md:px-16 md:pb-0 md:text-tinta lg:px-24">
-              <span className="block text-[11px] uppercase tracking-amplio text-crema/85 md:text-marron">{f.previa}</span>
-              <span className="mt-3 block text-[2rem] font-light uppercase leading-[1.05] tracking-[0.1em] md:text-5xl">{f.titulo}</span>
-              <span className="mt-3 block text-[15px] text-crema/90 md:text-base md:text-tinta/75">{f.texto}</span>
-              <span className="btn-claro mt-6 w-fit self-start px-6 py-3 text-[11px] md:bg-tinta md:text-crema">{f.boton}</span>
+            <span className="block px-5 pb-14 pt-7 md:order-1 md:px-16 md:pb-0 md:pt-0 lg:px-24">
+              <span className="block text-[11px] uppercase tracking-amplio text-marron">{f.previa}</span>
+              <span className="mt-3 block text-[1.9rem] font-light uppercase leading-[1.05] tracking-[0.1em] md:text-5xl">{f.titulo}</span>
+              <span className="mt-3 block text-[15px] text-tinta/75 md:text-base">{f.texto}</span>
+              <span className="btn-primario mt-6 inline-flex px-6 py-3 text-[11px]">{f.boton}</span>
             </span>
           </a>
         ))}
       </div>
       {fotos.length > 1 && (
-        <div className="absolute inset-x-0 bottom-5 flex justify-center gap-2 md:right-1/2">
+        <div className="absolute inset-x-0 bottom-4 flex justify-center gap-2 md:bottom-6 md:right-1/2">
           {fotos.map((f, i) => (
             <button
               key={f.foto}
@@ -97,7 +88,7 @@ export function SliderInicio() {
               }}
               className="flex h-6 items-center px-1"
             >
-              <span className={`block h-1.5 rounded-full bg-crema md:bg-tinta transition-all duration-500 ease-suave ${i === activa ? "w-6" : "w-1.5 opacity-60"}`} />
+              <span className={`block h-1.5 rounded-full bg-tinta transition-all duration-500 ease-suave ${i === activa ? "w-6" : "w-1.5 opacity-60"}`} />
             </button>
           ))}
         </div>
