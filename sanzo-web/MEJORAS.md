@@ -571,3 +571,4 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - Siguen andando /gracias (subir comprobante), /arrepentimiento, /privacidad, los avisos de Mercado Pago y todo lo que usa el búnker.
 - **Para volver a abrir:** `activa: false` en `data/pausa.ts` y publicar.
 - En local (`npm run dev`) la tienda se ve completa, para seguir trabajando. La pantalla de pausa se mira en `/pausa`.
+- 2026-12-21, más tarde: **reabierta** (Renzo, había alguien por comprar). Para volver a pausar: `activa: true`. Lo avisa él.
