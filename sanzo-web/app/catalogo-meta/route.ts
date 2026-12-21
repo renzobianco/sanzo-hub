@@ -1,4 +1,5 @@
 import { todosLosProductos, type Producto } from "@/data/products";
+import { tiendaEnPausa } from "@/data/pausa";
 import { urlSitio } from "@/lib/hub";
 
 // Feed del catálogo para Meta (Administrador de ventas → Catálogo → Fuente de datos → URL programada).
@@ -22,7 +23,7 @@ export function GET() {
       p.id,
       p.nombre,
       p.descripcion || p.nombre,
-      p.disponible ? "in stock" : "out of stock",
+      p.disponible && !tiendaEnPausa ? "in stock" : "out of stock",
       "new",
       `${p.precio} ARS`,
       `${urlSitio()}/#${SECCION[p.tipo]}`,

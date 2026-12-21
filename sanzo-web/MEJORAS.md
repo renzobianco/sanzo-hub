@@ -564,3 +564,10 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - `validarGrabado` rechaza una forma agotada: si quedó un corazón en un carrito de antes, no se vende.
 - Descripción del Combo Manada: ya no dice "pueden ser tres corazones".
 - Para volver a venderlo: sacar `agotado: true` del tipo "Corazón" en `data/products.ts`.
+
+## 2026-12-21 — Tienda en pausa (Renzo)
+
+- Renzo y Santino están de viaje y no pueden gestionar ventas: toda la web muestra "Estamos de actualización" y no se toman pedidos ni pagos con tarjeta. El catálogo de Meta sale todo como no disponible.
+- Siguen andando /gracias (subir comprobante), /arrepentimiento, /privacidad, los avisos de Mercado Pago y todo lo que usa el búnker.
+- **Para volver a abrir:** `activa: false` en `data/pausa.ts` y publicar.
+- En local (`npm run dev`) la tienda se ve completa, para seguir trabajando. La pantalla de pausa se mira en `/pausa`.

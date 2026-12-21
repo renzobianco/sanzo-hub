@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { pausa, tiendaEnPausa } from "@/data/pausa";
 import { leerPedidoEnHub } from "@/lib/hub";
 import { cobrarConTarjeta, pagoOnlineActivo, type DatosTarjeta, type ResultadoTarjeta } from "@/lib/mercadopago";
 
@@ -10,6 +11,8 @@ export const runtime = "nodejs";
 type Respuesta = ({ ok: true } & ResultadoTarjeta) | { ok: false; error: string };
 
 export async function POST(req: Request) {
+  if (tiendaEnPausa) return NextResponse.json<Respuesta>({ ok: false, error: pausa.errorPedido }, { status: 503 });
+
   const body = (await req.json().catch(() => null)) as { numero?: unknown; tarjeta?: Partial<DatosTarjeta> } | null;
   const numero = typeof body?.numero === "string" ? body.numero : "";
   const t = body?.tarjeta;

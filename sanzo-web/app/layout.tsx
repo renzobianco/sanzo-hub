@@ -14,6 +14,8 @@ import { BotonWhatsapp } from "@/components/BotonWhatsapp";
 import Script from "next/script";
 import { Suspense } from "react";
 import { EventosMeta } from "@/components/meta/EventosMeta";
+import { Logo } from "@/components/Logo";
+import { tiendaEnPausa } from "@/data/pausa";
 import { META_PIXEL_ID } from "@/lib/meta/datos";
 
 // Código base del Pixel de Meta. NO dispara ningún PageView: el único es el de EventosMeta, con event_id
@@ -80,13 +82,26 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             Saltar al contenido
           </a>
           <ReAnclar />
-          <CartelBlackFriday />
-          <BarraSuperior />
-          <Header hayLogo={hayLogo} />
+          {tiendaEnPausa ? (
+            // En pausa: solo el logo, sin menú, carrito ni promos.
+            <header className="flex h-16 items-center justify-center border-b border-tinta px-4">
+              <Logo hayLogo={hayLogo} />
+            </header>
+          ) : (
+            <>
+              <CartelBlackFriday />
+              <BarraSuperior />
+              <Header hayLogo={hayLogo} />
+            </>
+          )}
           <main id="contenido">{children}</main>
           <Footer hayLogo={hayLogo} />
-          <BotonWhatsapp />
-          <CarritoDrawer />
+          {!tiendaEnPausa && (
+            <>
+              <BotonWhatsapp />
+              <CarritoDrawer />
+            </>
+          )}
         </CarritoProvider>
         {META_PIXEL_ID && (
           <>

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { paginaEnPausa } from "@/data/pausa";
 import { COOKIE_ULTIMA, COOKIE_VISITAS, anotarVisita, leerVisitas } from "@/lib/visitas";
 
 // Cookies propias para la API de Conversiones de Meta, puestas desde el servidor en la primera visita
@@ -12,8 +13,9 @@ import { COOKIE_ULTIMA, COOKIE_VISITAS, anotarVisita, leerVisitas } from "@/lib/
 const DIA = 24 * 60 * 60;
 
 export function middleware(req: NextRequest) {
-  const res = NextResponse.next();
   const url = req.nextUrl;
+  // Tienda en pausa (data/pausa.ts): misma dirección, pero se ve /pausa. Las cookies de abajo se ponen igual.
+  const res = paginaEnPausa(url.pathname) ? NextResponse.rewrite(new URL("/pausa", req.url)) : NextResponse.next();
   const opciones = (dias: number) => ({
     path: "/",
     maxAge: dias * DIA,
