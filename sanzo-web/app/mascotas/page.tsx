@@ -3,6 +3,7 @@ import { Hero } from "@/components/Hero";
 import { Cinta } from "@/components/Cinta";
 import { Comparacion } from "@/components/Comparacion";
 import { comparaciones } from "@/data/comparaciones";
+import { SeccionTalles } from "@/components/SeccionTalles";
 import { SeccionKit } from "@/components/SeccionKit";
 import { SeccionCombos } from "@/components/SeccionCombos";
 import { SeccionProductos } from "@/components/SeccionProductos";
@@ -26,6 +27,7 @@ export default async function Mascotas() {
       {/* La tienda primero: kit, combos e individuales. */}
       <div>
         <SeccionKit />
+        <SeccionTalles />
         <SeccionCombos />
         <SeccionResenasGoogle />
         <SeccionProductos />

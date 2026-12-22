@@ -67,12 +67,23 @@ export const nuestrosProductos = {
   ],
 };
 
-/** Apartado Grabados: arriba las chapitas (se compran con el carrito) y abajo "Armá tu grabado" (data/grabados.ts). */
+/** Apartado Grabados: arriba las chapitas (se compran con el carrito) y abajo la chapita de los dos lados, para armarla. */
 export const grabados = {
   previa: "Sanzo Grabados",
   titulo: "Grabados",
   bajada: "Grabamos con láser lo que quieras: un nombre, una frase, una fecha o una foto.",
   chapitas: "Chapitas",
+  dosLados: {
+    previa: "Adelante y atrás",
+    titulo: "Grabala de los dos lados",
+    bajada: "Su nombre o su carita adelante, tu teléfono atrás. Elegí la forma, armala y mirá cómo queda antes de comprarla.",
+    boton: "Armar mi chapita",
+    otra: "¿Querés grabar otra cosa?",
+    otraLink: "Escribinos",
+    otraMensaje: "Hola sanzo! Quiero consultar por un grabado.",
+    /** Lo que se ve de ejemplo en la vista. */
+    ejemplo: { nombre: "Kala", atras: "Si me perdí, llamá", telefono: "11 2345 6789" },
+  },
   resenas: "Lo que dicen de las chapitas",
 };
 

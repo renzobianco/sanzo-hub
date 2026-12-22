@@ -10,6 +10,7 @@ import { AgregarAlCarrito } from "./AgregarAlCarrito";
 import { TallesPorRaza } from "./TallesPorRaza";
 import { useCarrito } from "./carrito/CarritoProvider";
 import { SelectorZona } from "./carrito/SelectorZona";
+import { CuandoLlega } from "./CuandoLlega";
 import { ConZoom } from "./ConZoom";
 import { Detalles } from "./Detalles";
 import { FlechasGaleria } from "./FlechasGaleria";
@@ -269,6 +270,8 @@ export function FichaProducto({
 
               <div className="mt-6">
                 <AgregarAlCarrito producto={producto} grande onSeleccion={setElegido} />
+                {/* En kits y combos ya la muestra el cálculo de envío de abajo. */}
+                {producto.tipo === "individual" && <CuandoLlega className="mt-4" />}
               </div>
 
               <ResenasProducto id={producto.id} className="mt-8" />

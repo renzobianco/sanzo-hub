@@ -404,14 +404,32 @@ export const guiaTalles = {
   nota: "Medí a tu perro con una cinta métrica blanda: el cuello en la base, donde iría el collar, y el pecho en la parte más ancha, justo detrás de las patas delanteras. Si queda en la zona donde entran los dos talles, elegí el M así tiene margen para ajustar.",
   // Medidas del arnés (el talle del kit y de los combos con arnés es el del arnés).
   filas: [
-    { talle: "S", pecho: "41 a 54 cm", cuello: "35 a 44 cm" },
-    { talle: "M", pecho: "46 a 61 cm", cuello: "39 a 51 cm" },
+    { talle: "S", pecho: "41 a 54 cm", cuello: "35 a 44 cm", rango: { pecho: [41, 54], cuello: [35, 44] } },
+    { talle: "M", pecho: "46 a 61 cm", cuello: "39 a 51 cm", rango: { pecho: [46, 61], cuello: [39, 51] } },
   ],
   /**
    * "¿Qué talle le va?" (nota "Upgrade WEB" de Santino, 2026-11-28): razas comunes y el talle de arnés que
    * suele entrarles, para no tener que medir a cada uno. Sale del contorno de pecho típico de cada raza
    * comparado con los rangos de arriba (S 41–54, M 46–61). Orientativo: cada perro es distinto.
    */
+  /** Apartado "Encontrá su talle" de /mascotas (Santi, 2026-12-22): con las medidas dice el talle. */
+  buscador: {
+    previa: "Talles",
+    titulo: "Encontrá su talle",
+    bajada: "Poné las medidas de tu perro o buscá una raza parecida. El talle vale para el arnés, el kit y los combos con arnés.",
+    pecho: "Contorno de pecho",
+    pechoAyuda: "La parte más ancha, justo detrás de las patas de adelante.",
+    cuello: "Contorno de cuello",
+    cuelloAyuda: "En la base, donde iría el collar.",
+    entreDos: "Entra en los dos: con el M tiene margen para ajustar.",
+    justo: "Le queda bien con esas medidas.",
+    distinto: "El pecho y el cuello le dan talles distintos. Escribinos y lo vemos juntos.",
+    fuera: "Con esas medidas todavía no tenemos talle.",
+    collar: "Collar: talle M, regula de 33 a 51 cm.",
+    gorra: "Gorra: S 16 cm, M 18 cm de ancho.",
+    piluso: "Piluso: S 21 cm, M 23 cm de ancho.",
+    boton: "Ver el kit",
+  },
   porRaza: {
     titulo: "¿Qué talle le va?",
     bajada: "Buscá su raza o la más parecida en tamaño.",

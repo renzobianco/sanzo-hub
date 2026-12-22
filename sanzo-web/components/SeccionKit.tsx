@@ -1,5 +1,6 @@
 import { Rollito } from "./Rollito";
 import { PiezaCirculo } from "./PiezaCirculo";
+import { CuandoLlega } from "./CuandoLlega";
 import { Palabras } from "./Palabras";
 import { ValoracionProducto } from "./Valoraciones";
 import { contadorKits, getProducto, kit, sitio } from "@/data/products";
@@ -99,6 +100,7 @@ export function SeccionKit() {
               acento="fuerte"
               extraOpcion={kit.opcion?.nombre === "Talle" ? <GuiaTalles /> : null}
             />
+            <CuandoLlega className="mt-4" />
           </div>
         </Reveal>
       </div>

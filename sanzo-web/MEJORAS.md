@@ -579,6 +579,9 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 
 - Logo: en toda la web va "sanzo" solo (`logo-sanzo-general.png`, el de la marca madre que aprobó Santi); el de Pets queda en /mascotas.
 - Fotos del inicio y de "Nuestros productos" sin costados desenfocados: llenan el recuadro. En la compu la foto ocupa media pantalla y el texto la otra mitad. Las corredizas de Gorras y Mascotas ahora muestran a los perros con lo puesto.
-- /grabados: arriba las chapitas (carrito, como siempre) y abajo "Armá tu grabado" (traído de la rama `marca-sanzo`): pieza, texto, letra e ícono con vista previa, y se pide por WhatsApp. Las piezas (`data/grabados.ts`) están **a confirmar con Santi**.
+- /grabados: las chapitas, la sección "Grabala de los dos lados" y las reseñas. Lo demás para grabar se consulta por WhatsApp (el personalizador de termos, mates, etc. de `marca-sanzo` no le gustó a Santi: sacado).
 - "¡No te lo pierdas!" guarda los mails (`/api/suscribir`). Antes de publicar: correr `sanzo-hub/supabase/migrations/009_suscriptores.sql` en Supabase. Si falta la tabla, cada mail nos llega al correo de los pedidos.
 - Confianza (Santi): cuadro "lo nuestro y lo de siempre" (`data/comparaciones.ts`): arnés o solo collar en /mascotas, chapitas en /grabados. Valoraciones por producto (tarjeta y ficha) con las reseñas reales de Google que lo nombran: chapita 5, kit 2, collar 1, gorra 1. Los demás no muestran nada hasta tener una.
+- **Chapita: vuelve el grabado de atrás (Santi)**. Pasos: Forma, Adelante, Atrás, Letra, con la vista "Adelante / Atrás / Las dos". Renzo lo había sacado el 13/12: **hablarlo entre los dos antes de publicar**. Se mantiene el segundo texto libre de adelante; atrás ese campo es el teléfono.
+- Apartado "Encontrá su talle" en /mascotas, debajo del kit: con pecho y cuello, o tocando una raza, dice S o M (`guiaTalles.buscador`).
+- "Comprando hoy, te llega entre el … y el …" en el kit, las fichas, /grabados y el cotizador (`llegada` en `data/envios.ts`, `lib/llegada.ts`). Mientras están de viaje se cuenta desde `despachamosDesde` (15/01/2027). A confirmar: 1 día hábil de preparación.

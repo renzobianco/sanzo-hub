@@ -6,8 +6,7 @@ import { comparaciones } from "@/data/comparaciones";
 import { TarjetaProducto } from "@/components/TarjetaProducto";
 import { chapita, combos, ofertaChapita } from "@/data/products";
 import { grabados } from "@/data/inicio";
-import { textos } from "@/data/grabados";
-import { Personalizador } from "@/components/grabados/Personalizador";
+import { ArmarChapita } from "@/components/ArmarChapita";
 import { formatearPrecio } from "@/lib/formato";
 import Image from "next/image";
 
@@ -49,21 +48,10 @@ export default function Grabados() {
           )}
         </ul>
       </section>
+      <ArmarChapita />
       <Comparacion datos={comparaciones.chapita} />
       <section className="mx-auto max-w-5xl px-4 py-16 md:px-8 md:py-24">
         <ResenasProducto id={chapita.id} titulo={grabados.resenas} grilla />
-      </section>
-      <section id="armar" aria-labelledby="armar-titulo" className="scroll-mt-16 border-t border-tinta/10 px-5 py-16 md:py-24">
-        <div className="mx-auto max-w-6xl">
-          <div className="mb-8 text-center md:mb-12">
-            <p className="eyebrow">{textos.previa}</p>
-            <h2 id="armar-titulo" className="titulo-seccion mt-3">
-              {textos.titulo}
-            </h2>
-            <p className="mx-auto mt-4 max-w-xl text-[15px] text-tinta/75 md:text-base">{textos.bajada}</p>
-          </div>
-          <Personalizador />
-        </div>
       </section>
     </>
   );
