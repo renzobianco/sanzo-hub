@@ -16,7 +16,8 @@ export const menu = [
 
 /**
  * Fotos corredizas del principio del inicio. Pasan solas cada `cada` ms y se pueden deslizar con el dedo.
- * Las fotos se ven enteras (sin recortar): usar fotos verticales 4:5 (1080×1350), como las de Instagram.
+ * Se ven en un recuadro horizontal grande: la foto entera al medio y de fondo la misma desenfocada.
+ * Sirven las verticales 4:5 de Instagram; una foto horizontal llenaría todo el recuadro.
  */
 export const slider = {
   cada: 5000,

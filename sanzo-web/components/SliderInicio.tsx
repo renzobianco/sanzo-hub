@@ -6,7 +6,7 @@ import { slider } from "@/data/inicio";
 
 /**
  * Fotos corredizas del principio del inicio (como miradaselementales.com): pasan solas de costado,
- * se deslizan con el dedo y tienen puntitos abajo. Si alguien la toca, deja de pasar sola un rato.
+ * se deslizan con el dedo y se pasan con flechitas. Si alguien la toca, deja de pasar sola un rato.
  * Con "reducir movimiento" no pasa sola.
  */
 export function SliderInicio() {
@@ -44,6 +44,13 @@ export function SliderInicio() {
 
   const tocar = () => (quieto.current = Date.now() + cada * 2);
 
+  const paso = (d: number) => {
+    tocar();
+    const el = pista.current;
+    const actual = el ? Math.round(el.scrollLeft / Math.max(1, el.clientWidth)) : activa;
+    ir((actual + d + fotos.length) % fotos.length);
+  };
+
   return (
     <section aria-label="Destacados" aria-roledescription="carrusel" className="relative">
       <div
@@ -59,40 +66,52 @@ export function SliderInicio() {
             aria-label={`${f.titulo}. ${f.boton}`}
             aria-hidden={i !== activa}
             tabIndex={i === activa ? 0 : -1}
-            className="block w-full shrink-0 snap-start snap-always bg-lino md:grid md:grid-cols-2 md:items-center"
+            className="block w-full shrink-0 snap-start snap-always"
           >
-            {/* La foto siempre entera, sin recortar ni taparla con texto (Renzo, 2026-12-21). En la compu va a la derecha. */}
-            <span className="relative mx-auto block aspect-[4/5] w-full md:order-2 md:h-[min(70vh,640px)] md:w-auto">
-              <Image src={f.foto} alt="" fill priority={i === 0} sizes="(min-width: 768px) 32rem, 100vw" className="object-contain" />
+            {/*
+              Foto grande horizontal, como miradaselementales.com (Renzo, 2026-12-22): la foto entera al medio y de fondo
+              la misma estirada y desenfocada (las nuestras son verticales). En la compu el texto va sobre el costado izquierdo;
+              en el celu, debajo, para no tapar la foto.
+            */}
+            <span className="relative block aspect-[4/3] w-full overflow-hidden bg-lino md:aspect-[21/8]">
+              <Image src={f.foto} alt="" fill aria-hidden priority={i === 0} sizes="50vw" className="scale-110 object-cover opacity-80 blur-2xl" />
+              <Image src={f.foto} alt="" fill priority={i === 0} sizes="(min-width: 768px) 40vw, 70vw" className="object-contain" />
+              <span className="absolute inset-y-0 left-[6%] hidden w-[28%] flex-col justify-center md:flex">
+                <span className="rounded-2xl bg-crema/85 p-7 backdrop-blur-sm lg:p-9">
+                  <span className="block text-[11px] uppercase tracking-amplio text-marron">{f.previa}</span>
+                  <span className="mt-3 block text-3xl font-light uppercase leading-[1.05] tracking-[0.1em] lg:text-4xl">{f.titulo}</span>
+                  <span className="mt-3 block text-[15px] text-tinta/75">{f.texto}</span>
+                  <span className="btn-primario mt-6 inline-flex px-6 py-3 text-[11px]">{f.boton}</span>
+                </span>
+              </span>
             </span>
-            <span className="block px-5 pb-14 pt-7 md:order-1 md:px-16 md:pb-0 md:pt-0 lg:px-24">
+            <span className="block bg-crema px-5 pb-2 pt-6 text-center md:hidden">
               <span className="block text-[11px] uppercase tracking-amplio text-marron">{f.previa}</span>
-              <span className="mt-3 block text-[1.9rem] font-light uppercase leading-[1.05] tracking-[0.1em] md:text-5xl">{f.titulo}</span>
-              <span className="mt-3 block text-[15px] text-tinta/75 md:text-base">{f.texto}</span>
-              <span className="btn-primario mt-6 inline-flex px-6 py-3 text-[11px]">{f.boton}</span>
+              <span className="mt-2 block text-[1.7rem] font-light uppercase leading-[1.05] tracking-[0.1em]">{f.titulo}</span>
+              <span className="mt-2 block text-[15px] text-tinta/75">{f.texto}</span>
+              <span className="btn-primario mt-5 inline-flex px-6 py-3 text-[11px]">{f.boton}</span>
             </span>
           </a>
         ))}
       </div>
-      {fotos.length > 1 && (
-        <div className="absolute inset-x-0 bottom-4 flex justify-center gap-2 md:bottom-6 md:right-1/2">
-          {fotos.map((f, i) => (
-            <button
-              key={f.foto}
-              type="button"
-              aria-label={`Ver ${f.previa}`}
-              aria-current={i === activa}
-              onClick={() => {
-                tocar();
-                ir(i);
-              }}
-              className="flex h-6 items-center px-1"
-            >
-              <span className={`block h-1.5 rounded-full bg-tinta transition-all duration-500 ease-suave ${i === activa ? "w-6" : "w-1.5 opacity-60"}`} />
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Flechitas para pasar de foto (en vez de puntitos), sobre la foto grande. */}
+      {fotos.length > 1 &&
+        ([
+          [-1, "Foto anterior", "left-3 md:left-6", "M15 5l-7 7 7 7"],
+          [1, "Foto siguiente", "right-3 md:right-6", "M9 5l7 7-7 7"],
+        ] as const).map(([d, label, lado, trazo]) => (
+          <button
+            key={d}
+            type="button"
+            aria-label={label}
+            onClick={() => paso(d)}
+            className={`absolute top-[37.5vw] flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-crema/90 text-tinta shadow-md transition-[background-color,transform] duration-300 hover:bg-crema active:scale-95 md:top-[19vw] md:h-12 md:w-12 ${lado}`}
+          >
+            <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={trazo} />
+            </svg>
+          </button>
+        ))}
     </section>
   );
 }
