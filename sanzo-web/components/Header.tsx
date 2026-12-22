@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Logo } from "./Logo";
-import { IconoBolsa, IconoCerrar, IconoMenu } from "./Iconos";
+import { IconoBolsa, IconoCerrar, IconoMenu, IconoPersona } from "./Iconos";
 import { useCarrito } from "./carrito/CarritoProvider";
 
 import { usePathname } from "next/navigation";
-import { menu as LINKS } from "@/data/inicio";
+import { menu as LINKS, registro } from "@/data/inicio";
 
 export function Header({ hayLogo }: { hayLogo: boolean }) {
   const { totales, abrir, listo } = useCarrito();
@@ -90,10 +90,16 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
           </ul>
         </nav>
 
+        <div className="-mr-2 flex items-center gap-1 md:gap-4">
+        {/* Registrate (Renzo, 2026-12-22): todavía sin cuentas, lleva a /registrate que lo avisa. */}
+        <Link href="/registrate" className="flex items-center gap-1.5 p-2 text-[12px] uppercase tracking-marca text-tinta/80 transition-colors hover:text-marron" >
+          <IconoPersona />
+          <span className="hidden md:inline">{registro.boton}</span>
+        </Link>
         <button
           type="button"
           onClick={abrir}
-          className={`relative -mr-2 p-2 transition-colors hover:text-marron ${salto ? "animate-salto" : ""}`}
+          className={`relative p-2 transition-colors hover:text-marron ${salto ? "animate-salto" : ""}`}
           aria-label={`Abrir carrito, ${cantidad} ${cantidad === 1 ? "producto" : "productos"}`}
         >
           <IconoBolsa />
@@ -103,6 +109,7 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
             </span>
           )}
         </button>
+        </div>
       </div>
       <div aria-hidden="true" className="h-px bg-tinta" />
 

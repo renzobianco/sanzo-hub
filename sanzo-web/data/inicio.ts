@@ -38,23 +38,26 @@ export const slider = {
       link: "/mascotas#productos",
     },
     {
-      foto: "/productos/combo-aventura/pasto.jpg",
-      previa: "Arnés",
+      foto: "/productos/kit/1-v2.jpg",
+      previa: "Mascotas",
       titulo: "Sacalo como se merece",
       texto: "Arnés, correa y todo lo que necesita para salir. Combinado.",
-      boton: "Ver arneses",
+      boton: "Ver el kit",
       link: "/mascotas#kit",
     },
   ],
 };
 
-/** "Nuestros productos": una tarjeta por sector (no cada producto), con su "Ver más" (Renzo, 2026-12-21). */
+/**
+ * "Nuestros productos": una tarjeta por sector (no cada producto), con su "Ver más" (Renzo, 2026-12-21).
+ * Como miradaselementales.com: foto entera en un recuadro apaisado, título, una línea y el botón "Ver más" relleno (Renzo, 2026-12-22).
+ */
 export const nuestrosProductos = {
   titulo: "Nuestros productos",
-  bajada: "Elegí qué buscás.",
+  bajada: "Elegí qué buscás y hacelo tuyo.",
   boton: "Ver más",
   tarjetas: [
-    { titulo: "Arneses", texto: "Arnés, correa, collar y todo para el paseo. Solo o en kit.", foto: "/productos/solo/arnes/1.jpg", link: "/mascotas" },
+    { titulo: "Mascotas", texto: "Arnés, correa, collar y todo para el paseo.", foto: "/productos/kit/1-v2.jpg", link: "/mascotas" },
     { titulo: "Grabados", texto: "Chapitas grabadas con láser: su nombre, tu teléfono o su carita.", foto: "/productos/piezas/chapita-grabadas.jpg", link: "/grabados" },
     { titulo: "Gorras", texto: "Gorras y pilusos para los días de sol.", foto: "/productos/combo-sol/pana-cuatro.jpg", link: "/mascotas#productos" },
   ],
@@ -84,4 +87,19 @@ export const nosotros = {
     "Empezamos con Sanzo Pets, los accesorios para sacarlo como se merece. Ahora sumamos Sanzo Grabados y vamos por más: cada cosa que traigamos va a tener su propio apartado, con el mismo cuidado.",
     "Somos dos socios y armamos cada pedido nosotros. Si tenés una duda, escribinos por WhatsApp.",
   ],
+};
+
+/** "No te lo pierdas", abajo de todo del inicio (como miradaselementales.com). Todavía no guarda mails: muestra `aviso`. */
+export const noTeLoPierdas = {
+  titulo: "¡No te lo pierdas!",
+  texto: "Dejanos tu mail y enterate primero de las novedades y promos.",
+  boton: "Suscribirme",
+  aviso: "Muy pronto vas a poder suscribirte. Mientras, seguinos en Instagram.",
+};
+
+/** Botón "Registrate" de arriba a la derecha. Todavía no hay cuentas: lleva a una página que lo avisa. */
+export const registro = {
+  boton: "Registrate",
+  titulo: "Registrate",
+  texto: "Muy pronto vas a poder crear tu cuenta para seguir tus pedidos y comprar más rápido.",
 };

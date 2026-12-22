@@ -17,6 +17,13 @@ export const IconoBolsa = (p: P) => (
   </svg>
 );
 
+export const IconoPersona = (p: P) => (
+  <svg viewBox="0 0 24 24" width={22} height={22} {...base} {...p}>
+    <circle cx="12" cy="8.5" r="3.5" />
+    <path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" />
+  </svg>
+);
+
 export const IconoEscudo = (p: P) => (
   <svg viewBox="0 0 24 24" width={22} height={22} {...base} {...p}>
     <path d="M12 3 5 5.8v5.4c0 4.4 3 8.2 7 9.8 4-1.6 7-5.4 7-9.8V5.8L12 3Z" />
