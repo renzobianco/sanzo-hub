@@ -39,12 +39,12 @@ export const puertas = {
 /** Apartado Grabados (Santi, 2026-12-22): primero el personalizador y después lo demás. Las chapitas sueltas van al final. */
 export const grabados = {
   previa: "Sanzo Grabados",
-  titulo: "Personalizá tu grabado",
-  bajada: "Elegí la pieza, sumale textos e imágenes y girala para ver cómo queda de los dos lados.",
+  titulo: "¿Qué querés grabar?",
+  bajada: "Elegí una pieza y armala con tus textos e imágenes.",
   como: {
     titulo: "Cómo sigue",
     pasos: [
-      { titulo: "Lo armás", texto: "Acá arriba, y nos lo mandás por WhatsApp con un toque." },
+      { titulo: "Lo armás", texto: "Elegís la pieza, ves cómo queda y nos lo mandás por WhatsApp con un toque." },
       { titulo: "Te lo mostramos", texto: "Pasamos tu diseño a grabado y te mandamos cómo queda. Si algo no te gusta, lo cambiamos." },
       { titulo: "Lo grabamos", texto: "Con láser: no es una tinta ni un sticker, queda marcado en la pieza." },
     ],

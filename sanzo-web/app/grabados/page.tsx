@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { CabezaApartado } from "@/components/CabezaApartado";
 import { Comparacion } from "@/components/Comparacion";
 import { ResenasProducto } from "@/components/Valoraciones";
 import { comparaciones } from "@/data/comparaciones";
 import { TarjetaProducto } from "@/components/TarjetaProducto";
 import { chapita, combos, ofertaChapita } from "@/data/products";
 import { grabados } from "@/data/inicio";
-import { EstudioGrabados } from "@/components/tresd/EstudioGrabados";
+import { GaleriaGrabados } from "@/components/tresd/GaleriaGrabados";
 import { formatearPrecio } from "@/lib/formato";
 import Image from "next/image";
 
@@ -17,8 +16,7 @@ const manada = combos.find((c) => c.id === "combo-manada");
 export default function Grabados() {
   return (
     <>
-      <CabezaApartado previa={grabados.previa} titulo={grabados.titulo} bajada={grabados.bajada} />
-      <EstudioGrabados />
+      <GaleriaGrabados />
       <section aria-labelledby="como-grabados" className="border-t border-tinta/10 bg-lino px-4 py-16 md:px-8 md:py-24">
         <h2 id="como-grabados" className="titulo-seccion text-center">
           {grabados.como.titulo}

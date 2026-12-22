@@ -26,7 +26,9 @@ export interface PiezaGrabable {
   /** Piezas finitas: cada texto va en un solo renglón y los elementos, uno al lado del otro. */
   finita?: boolean;
   /** Formas para elegir. `precio` reemplaza al de la pieza (null = se confirma por WhatsApp). */
-  formas?: { id: string; nombre: string; precio?: number | null }[];
+  formas?: { id: string; nombre: string; precio?: number | null; foto: string; /** Tamaño de la foto en el botón (1 = lo normal). */ escala: number }[];
+  /** Lo que se ve en la galería. Las de public/grabados/ son capturas del mismo 3D. */
+  foto: string;
 }
 
 const acero: ColorPieza = { id: "acero", nombre: "Acero", hex: "#c9c6c1", metal: true };
@@ -43,20 +45,28 @@ export const extraGrabado = { incluidos: 2, precio: 2000, maximoPorLado: 4 };
 
 export const piezasGrabables: PiezaGrabable[] = [
   {
-    id: "chapita", nombre: "Chapita", detalle: "Acero, con argolla", colores: [acero], precio: chapita.precio, ejemplo: { adelante: "Kala", atras: "11 2345 6789" },
+    id: "chapita", nombre: "Chapita", foto: "/productos/piezas/chapita-grabadas.jpg", detalle: "Acero, con argolla", colores: [acero], precio: chapita.precio, ejemplo: { adelante: "Kala", atras: "11 2345 6789" },
     // Los nombres tienen que ser iguales a los del Hub (sanzo-hub/src/lib/chapitas.js). Falta el precio de la XXL.
-    formas: [{ id: "Huesito", nombre: "Huesito" }, { id: "Circular", nombre: "Circular" }, { id: "Circular XXL", nombre: "Circular XXL", precio: null }, { id: "Corazón", nombre: "Corazón" }, { id: "Placa", nombre: "Placa" }],
+    formas: [
+      { id: "Huesito", nombre: "Huesito", foto: "/productos/chapitas/recortes/huesito-frente.webp", escala: 0.85 },
+      { id: "Circular", nombre: "Circular", foto: "/productos/chapitas/recortes/circular-frente.webp", escala: 0.75 },
+      { id: "Circular XXL", nombre: "Circular XXL", precio: null, foto: "/productos/chapitas/recortes/circular-frente.webp", escala: 1 },
+      { id: "Corazón", nombre: "Corazón", foto: "/productos/chapitas/recortes/corazon-frente.webp", escala: 0.85 },
+      { id: "Placa", nombre: "Placa", foto: "/productos/chapitas/recortes/placa-frente.webp", escala: 0.9 },
+    ],
   },
-  { id: "llavero", nombre: "Llavero", detalle: "Acero inoxidable", colores: [acero, { ...negro, metal: true, hex: "#34322f" }], precio: null, ejemplo: { adelante: "Casa", atras: "Volvé siempre" } },
-  { id: "termo", nombre: "Termo", detalle: "Acero, 1 litro", colores: [verde, negro, arena, azul, acero], precio: null, ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },
-  { id: "vaso", nombre: "Vaso térmico", detalle: "Acero con tapa", colores: [arena, negro, verde, azul, acero], precio: null, ejemplo: { adelante: "Juli", atras: "Primero café" } },
-  { id: "pulsera", nombre: "Pulsera", detalle: "Placa de acero", colores: [acero, { ...negro, metal: true, hex: "#34322f" }], precio: null, ejemplo: { adelante: "Mora", atras: "12.04.2021" }, finita: true },
-  { id: "tabla", nombre: "Tabla", detalle: "Madera", colores: [{ id: "clara", nombre: "Clara", hex: "#d2a673" }, { id: "oscura", nombre: "Oscura", hex: "#8a5a35" }], precio: null, ejemplo: { adelante: "Los asados\nde papá", atras: "Feliz día" } },
-  { id: "bombilla", nombre: "Bombilla", detalle: "Acero inoxidable", colores: [acero], precio: null, ejemplo: { adelante: "Santiago", atras: "Mi viejo" }, finita: true },
+  { id: "llavero", foto: "/grabados/llavero.jpg", nombre: "Llavero", detalle: "Acero inoxidable", colores: [acero, { ...negro, metal: true, hex: "#34322f" }], precio: null, ejemplo: { adelante: "Casa", atras: "Volvé siempre" } },
+  { id: "termo", foto: "/grabados/termo.jpg", nombre: "Termo", detalle: "Acero, 1 litro", colores: [verde, negro, arena, azul, acero], precio: null, ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },
+  { id: "vaso", foto: "/grabados/vaso.jpg", nombre: "Vaso térmico", detalle: "Acero con tapa", colores: [arena, negro, verde, azul, acero], precio: null, ejemplo: { adelante: "Juli", atras: "Primero café" } },
+  { id: "pulsera", foto: "/grabados/pulsera.jpg", nombre: "Pulsera", detalle: "Placa de acero", colores: [acero, { ...negro, metal: true, hex: "#34322f" }], precio: null, ejemplo: { adelante: "Mora", atras: "12.04.2021" }, finita: true },
+  { id: "tabla", foto: "/grabados/tabla.jpg", nombre: "Tabla", detalle: "Madera", colores: [{ id: "clara", nombre: "Clara", hex: "#d2a673" }, { id: "oscura", nombre: "Oscura", hex: "#8a5a35" }], precio: null, ejemplo: { adelante: "Los asados\nde papá", atras: "Feliz día" } },
+  { id: "bombilla", foto: "/grabados/bombilla.jpg", nombre: "Bombilla", detalle: "Acero inoxidable", colores: [acero], precio: null, ejemplo: { adelante: "Santiago", atras: "Mi viejo" }, finita: true },
 ];
 
 export const estudioGrabados = {
-  pasos: { pieza: "Pieza", adelante: "Adelante", atras: "Atrás", letra: "Letra" },
+  galeria: { boton: "Personalizar" },
+  volver: "Todas las piezas",
+  pasos: { forma: "Forma", color: "Color", adelante: "Adelante", atras: "Atrás", letra: "Letra" },
   textoPlaceholder: { adelante: "Un nombre, una frase…", atras: "Una fecha, un teléfono…" },
   largoMaximo: 60,
   largoMaximoCorto: 18,

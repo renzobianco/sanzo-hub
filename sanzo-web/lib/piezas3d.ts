@@ -289,7 +289,7 @@ function argolla(r: number, tubo: number) {
 
 /** Las formas de las chapitas reales, con el pasador y la argolla doble. Todas en la misma escala, para que se note cuál es más grande. */
 function chapita(g: THREE.Group, forma: string): PiezaArmada {
-  const metal = new THREE.MeshPhysicalMaterial({ color: "#e6e3de", metalness: 1, roughness: 0.27, envMapIntensity: 1.35 });
+  const metal = new THREE.MeshPhysicalMaterial({ color: "#e6e3de", metalness: 1, roughness: 0.12, envMapIntensity: 1.35 });
   const cuerpo = new THREE.Group();
   const s = new THREE.Shape();
   const redonda = (y: number) => Math.sqrt(Math.max(0, 1 - (2 * y - 1) ** 2));
@@ -340,6 +340,13 @@ function chapita(g: THREE.Group, forma: string): PiezaArmada {
   }
   if (forma === "Placa") agujero(s, arriba, 0.13);
   cuerpo.add(malla(chapa(s, 0.15, 0.04), metal));
+  // El frente es brilloso y la parte de atrás, opaca, como las de verdad (Santi, 2026-12-22).
+  const dorso = new THREE.ShapeGeometry(s, 32);
+  dorso.rotateY(Math.PI);
+  dorso.translate(0, 0, -0.0765);
+  const grano = ruidoLineal(false);
+  grano.repeat.set(0.35, 0.35);
+  cuerpo.add(malla(dorso, new THREE.MeshPhysicalMaterial({ color: "#d9d8d6", metalness: 0.6, roughness: 1, roughnessMap: grano, bumpMap: grano, bumpScale: 0.45, envMapIntensity: 1.25, anisotropy: 0.6, anisotropyRotation: Math.PI / 2 })));
   if (forma !== "Placa") {
     // Orejita con el agujero.
     const o = new THREE.Shape();

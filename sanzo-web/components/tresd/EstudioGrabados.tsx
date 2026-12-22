@@ -1,41 +1,42 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { estudioGrabados as t, extraGrabado, piezasGrabables } from "@/data/grabados";
+import { estudioGrabados as t, extraGrabado, type PiezaGrabable } from "@/data/grabados";
 import { sitio } from "@/data/products";
 import { letrasChapita } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
 import { familia } from "@/lib/fuentes";
 import type { Elemento, ponerPieza } from "@/lib/piezas3d";
-import { Campo, Colores, Opciones, Pestanas } from "./Controles";
+import { Campo, Opciones, Pestanas } from "./Controles";
 import { useEscena } from "./useEscena";
 
 type Lado = "adelante" | "atras";
-type Paso = "pieza" | Lado | "letra";
+type Paso = "base" | Lado | "letra";
 /** `miniatura` = la imagen ya pasada a grabado. */
-type Item = Elemento & { id: number; miniatura?: string };
+export type Item = Elemento & { id: number; miniatura?: string };
+export type Caras = Record<Lado, Item[]>;
+let proximoId = 1;
 const LADOS = ["adelante", "atras"] as const;
 const lleno = (e: Item) => e.tipo === "imagen" || !!e.texto.trim();
 
-/** Personalizador de todos los grabados: la pieza en 3D, que se gira con el dedo, con textos e imágenes adelante y atrás (Santi, 2026-12-22). */
-export function EstudioGrabados() {
+/** El personalizador de una pieza: se gira con el dedo y lleva textos e imágenes adelante y atrás (Santi, 2026-12-22). */
+export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: PiezaGrabable; caras: Caras; setCaras: (cambio: (antes: Caras) => Caras) => void; onVolver: () => void }) {
   const seccion = useRef<HTMLElement>(null);
   const { caja, escena, estado, tocada, fallo, prender } = useEscena(seccion, { giro: -0.35 });
   const grabar = useRef<ReturnType<typeof ponerPieza> | null>(null);
   const [version, setVersion] = useState(0);
 
-  const [piezaId, setPiezaId] = useState(piezasGrabables[0].id);
-  const pieza = piezasGrabables.find((p) => p.id === piezaId)!;
   const [colorId, setColorId] = useState(pieza.colores[0].id);
   const color = pieza.colores.find((c) => c.id === colorId) ?? pieza.colores[0];
-  const [formaId, setFormaId] = useState(piezasGrabables.find((p) => p.formas)?.formas?.[0].id ?? "");
+  const [formaId, setFormaId] = useState(pieza.formas?.[0].id ?? "");
   const forma = pieza.formas?.find((f) => f.id === formaId);
-  const [paso, setPaso] = useState<Paso>("pieza");
-  const [caras, setCaras] = useState<Record<Lado, Item[]>>({ adelante: [], atras: [] });
+  // El primer paso es la forma o el color; si no hay nada para elegir, directo a escribir.
+  const tieneBase = !!pieza.formas || pieza.colores.length > 1;
+  const [paso, setPaso] = useState<Paso>(tieneBase ? "base" : "adelante");
   const [letra, setLetra] = useState(letrasChapita[0].id);
   const [tamano, setTamano] = useState(1);
   const [foto, setFoto] = useState<"" | "cargando" | "error">("");
-  const proximo = useRef(1);
   const campos = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
@@ -77,12 +78,12 @@ export function EstudioGrabados() {
     if (p === "adelante") escena.current?.girarA(0);
     if (p === "atras") escena.current?.girarA(Math.PI);
     // Al entrar a un lado vacío ya hay un renglón para escribir.
-    if (p === "adelante" || p === "atras") setCaras((v) => (v[p].length ? v : { ...v, [p]: [{ id: proximo.current++, tipo: "texto", texto: "" }] }));
+    if (p === "adelante" || p === "atras") setCaras((v) => (v[p].length ? v : { ...v, [p]: [{ id: proximoId++, tipo: "texto", texto: "" }] }));
   };
 
   const cambiar = (l: Lado, f: (v: Item[]) => Item[]) => setCaras((v) => ({ ...v, [l]: f(v[l]) }));
   const sumarTexto = (l: Lado) => {
-    cambiar(l, (v) => [...v, { id: proximo.current++, tipo: "texto", texto: "" }]);
+    cambiar(l, (v) => [...v, { id: proximoId++, tipo: "texto", texto: "" }]);
     window.setTimeout(() => campos.current?.querySelector<HTMLTextAreaElement>("li:last-child textarea")?.focus(), 30);
   };
   const mover = (l: Lado, i: number, d: number) =>
@@ -101,7 +102,7 @@ export function EstudioGrabados() {
       const img = document.createElement("img");
       img.src = grabado;
       await img.decode();
-      const nueva: Item = { id: proximo.current++, tipo: "imagen", imagen: img, miniatura: grabado };
+      const nueva: Item = { id: proximoId++, tipo: "imagen", imagen: img, miniatura: grabado };
       // El renglón vacío del comienzo deja su lugar a la imagen.
       cambiar(l, (v) => [...(v.length === 1 && !lleno(v[0]) ? [] : v), nueva]);
       setFoto("");
@@ -202,11 +203,20 @@ export function EstudioGrabados() {
   };
 
   return (
-    <section ref={seccion} id="personalizar" aria-label="Personalizador" className="scroll-mt-16 pb-16 md:px-8 md:pb-24">
+    <section ref={seccion} aria-label={`Personalizar: ${pieza.nombre}`} className="animate-entrada pb-16 md:px-8 md:pb-24">
       <div className="mx-auto max-w-6xl">
+        <div className="flex min-h-[64px] items-center justify-between gap-4 px-4 md:min-h-[88px] md:px-0">
+          <button type="button" onClick={onVolver} className="-ml-2 flex min-h-[44px] items-center gap-2 px-2 text-[15px] text-tinta/75 hover:text-tinta">
+            <svg aria-hidden="true" viewBox="0 0 8 14" className="h-3 w-2 fill-none stroke-current stroke-[1.4]">
+              <path d="M7 1 1 7l6 6" />
+            </svg>
+            {t.volver}
+          </button>
+          <h1 className="text-xl md:text-3xl">{pieza.nombre}</h1>
+        </div>
         <div className="grid md:grid-cols-[1.25fr_1fr] md:gap-12">
           {/* En el celu la pieza queda a la vista mientras se escribe. */}
-          <div className="sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-gradient-to-b from-lino to-[#dccbb3] md:top-20 md:h-[620px] md:rounded-[1.4rem]">
+          <div className="sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-[url(/inicio/mesa.jpg)] bg-cover bg-bottom md:top-20 md:h-[620px] md:rounded-[1.4rem]">
             <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`h-full w-full transition-opacity duration-700 ${version && estado === "3d" ? "opacity-100" : "opacity-0"}`} />
             {estado === "sin3d" && <p className="absolute inset-0 flex items-center justify-center px-8 text-center text-[15px] text-tinta/70">Tu navegador no puede mostrar la pieza en 3D, pero podés armar el pedido igual.</p>}
             {estado === "boton" && (
@@ -217,7 +227,7 @@ export function EstudioGrabados() {
               </div>
             )}
             {!tocada && estado === "3d" && (
-              <span className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-crema/85 px-3.5 py-1.5 text-[13px] text-tinta/75">{t.girar}</span>
+              <span className="pointer-events-none absolute left-3 top-3 whitespace-nowrap rounded-full bg-crema/85 px-3.5 py-1.5 text-[13px] text-tinta/75">{t.girar}</span>
             )}
             <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 rounded-full bg-crema/90 p-1 shadow-sm">
               {LADOS.map((l) => (
@@ -234,48 +244,48 @@ export function EstudioGrabados() {
               valor={paso}
               onCambio={irA}
               opciones={[
-                { id: "pieza", texto: t.pasos.pieza },
+                ...(tieneBase ? [{ id: "base" as const, texto: pieza.formas ? t.pasos.forma : t.pasos.color }] : []),
                 { id: "adelante", texto: t.pasos.adelante, hecho: caras.adelante.some(lleno) },
                 { id: "atras", texto: t.pasos.atras, hecho: caras.atras.some(lleno) },
                 { id: "letra", texto: t.pasos.letra },
               ]}
             />
             <div className="min-h-[19rem] space-y-6 py-6">
-              {paso === "pieza" && (
-                <>
-                  <ul className="divide-y divide-tinta/10 border-y border-tinta/10">
-                    {piezasGrabables.map((p) => (
-                      <li key={p.id}>
-                        <button
-                          type="button"
-                          aria-pressed={p.id === piezaId}
-                          onClick={() => {
-                            setPiezaId(p.id);
-                            setColorId(p.colores[0].id);
-                            escena.current?.girarA(-0.35);
-                          }}
-                          className="flex min-h-[48px] w-full items-center gap-3 text-left"
-                        >
-                          <span aria-hidden="true" className={`flex h-[18px] w-[18px] items-center justify-center rounded-full border ${p.id === piezaId ? "border-tinta" : "border-tinta/35"}`}>
-                            {p.id === piezaId && <span className="h-2.5 w-2.5 rounded-full bg-tinta" />}
-                          </span>
-                          <span className="text-[16px]">{p.nombre}</span>
-                          <span className="ml-auto text-[13px] text-tinta/60">{p.detalle}</span>
-                        </button>
-                        {p.id === piezaId && p.formas && (
-                          <div className="pb-4 pt-1">
-                            <Opciones label="Forma" opciones={p.formas} valor={formaId} onCambio={setFormaId} />
-                          </div>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                  {pieza.colores.length > 1 && (
-                    <Campo titulo="Color" extra={color.nombre}>
-                      <Colores label="Color de la pieza" colores={pieza.colores} valor={color.id} onCambio={setColorId} />
-                    </Campo>
-                  )}
-                </>
+              {paso === "base" && pieza.formas && (
+                <div role="radiogroup" aria-label="Forma" className="grid grid-cols-3 gap-2.5">
+                  {pieza.formas.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={formaId === f.id}
+                      onClick={() => setFormaId(f.id)}
+                      className={`flex flex-col items-center rounded-2xl border px-1 pb-3 pt-4 transition-colors ${formaId === f.id ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}
+                    >
+                      <span className="relative block h-24 w-full md:h-28">
+                        <Image src={f.foto} alt="" fill sizes="140px" className="object-contain object-bottom" style={{ transform: `scale(${f.escala})`, transformOrigin: "50% 100%" }} />
+                      </span>
+                      <span className="mt-3 text-[15px] leading-tight">{f.nombre}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {paso === "base" && pieza.colores.length > 1 && (
+                <div role="radiogroup" aria-label="Color" className="grid grid-cols-3 gap-2.5">
+                  {pieza.colores.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={color.id === c.id}
+                      onClick={() => setColorId(c.id)}
+                      className={`flex flex-col items-center gap-3 rounded-2xl border px-1 pb-3 pt-4 text-[15px] transition-colors ${color.id === c.id ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}
+                    >
+                      <span aria-hidden="true" className="h-14 w-14 rounded-full border border-tinta/15" style={{ background: c.metal ? `linear-gradient(135deg, ${c.hex}, color-mix(in srgb, ${c.hex} 60%, white) 45%, ${c.hex} 70%)` : c.hex }} />
+                      {c.nombre}
+                    </button>
+                  ))}
+                </div>
               )}
 
               {(paso === "adelante" || paso === "atras") && lado(paso)}
