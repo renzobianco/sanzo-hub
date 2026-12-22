@@ -10,7 +10,7 @@ import { esImagenNuestra, guardarPedidoEnHub, hubActivo, leerPedidoEnHub, leerPe
 import { montoLibre } from "@/lib/transferenciasMP";
 import { mandarConfirmacionAlCliente } from "@/lib/mailCliente";
 import { aplicarCupon } from "@/lib/cupon";
-import { imagenesPersonalizacion, textoPersonalizacion, type DisenoPieza, type Personalizacion } from "@/lib/personalizacion";
+import { imagenesLinea, textoPersonalizacion, type DisenoPieza, type Personalizacion } from "@/lib/personalizacion";
 import { textoOpcion } from "@/lib/combos";
 import { validarCheckout, type DatosCheckout } from "@/lib/validacion";
 import { metaDelPedido } from "@/lib/meta/capi";
@@ -137,14 +137,7 @@ function armarMail(numero: string, c: DatosCheckout, t: Totales, pago: string, t
       l.producto.nombre +
       (l.opcion ? ` (${textoOpcion(l.producto, l.opcion)})` : "") +
       (l.personalizacion ? ` — PERSONALIZADO: ${textoPersonalizacion(l.personalizacion)}` : ""),
-    imagenes: l.personalizacion
-      ? imagenesPersonalizacion(l.personalizacion).map((i) => ({ pieza: i.pieza, url: i.url ?? "FALTA LA IMAGEN: la manda por WhatsApp" }))
-      : l.imagen || l.imagenAtras
-        ? [
-            ...(l.imagen ? [{ pieza: l.imagenAtras ? "Chapita adelante" : "Chapita", url: l.imagen }] : []),
-            ...(l.imagenAtras ? [{ pieza: "Chapita atrás", url: l.imagenAtras }] : []),
-          ]
-        : [],
+    imagenes: imagenesLinea(l).map((i) => ({ pieza: i.pieza, url: i.url ?? "FALTA LA IMAGEN: la manda por WhatsApp" })),
     cantidad: l.cantidad,
     unitario: formatearPrecio(l.unitario),
     subtotal: formatearPrecio(l.subtotal),

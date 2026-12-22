@@ -355,6 +355,18 @@ export function imagenesPersonalizacion(p: Personalizacion): { pieza: string; ur
   return conImagen(p) ? [{ pieza: p.modo === "imagen" ? "" : "letra a mano", url: p.imagenUrl }] : [];
 }
 
+/**
+ * Todas las imágenes a grabar de una línea del pedido: las del parche y las de la chapita. Un combo con chapita
+ * puede traer las dos cosas (Combo Identidad: foto en la chapita y parche en el collar).
+ */
+export function imagenesLinea(l: { personalizacion?: Personalizacion; imagen?: string; imagenAtras?: string }): { pieza: string; url?: string }[] {
+  return [
+    ...(l.personalizacion ? imagenesPersonalizacion(l.personalizacion) : []),
+    ...(l.imagen ? [{ pieza: l.imagenAtras ? "Chapita adelante" : "Chapita", url: l.imagen }] : []),
+    ...(l.imagenAtras ? [{ pieza: "Chapita atrás", url: l.imagenAtras }] : []),
+  ];
+}
+
 /** ¿Lleva una imagen para grabar? (su imagen, o el nombre escrito a mano) */
 function conImagen(d: DisenoPieza) {
   return d.modo === "imagen" || !!fuentePorId(d.fuente)?.propia;

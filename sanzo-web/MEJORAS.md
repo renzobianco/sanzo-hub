@@ -572,3 +572,7 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - **Para volver a abrir:** `activa: false` en `data/pausa.ts` y publicar.
 - En local (`npm run dev`) la tienda se ve completa, para seguir trabajando. La pantalla de pausa se mira en `/pausa`.
 - 2026-12-21, más tarde: **reabierta** (Renzo, había alguien por comprar). Para volver a pausar: `activa: true`. Lo avisa él.
+
+## 2026-12-22 — La imagen de la chapita se perdía si el combo además llevaba parche
+
+- Bug: en un combo con chapita (Combo Identidad) con parche personalizado, la imagen subida para la chapita no llegaba ni al búnker ni al mail del pedido: solo se mandaban las del parche. Ahora van las dos (`imagenesLinea` en `lib/personalizacion.ts`).

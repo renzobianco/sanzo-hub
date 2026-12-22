@@ -271,15 +271,16 @@ export default function ItemPedido({
             )}
           </div>
           {otras.length > 0 && <MasPiezas piezas={otras} />}
-          {(etiquetas.length > 0 || personalizacion || extra) && (
+          {(etiquetas.length > 0 || extra) && (
             <div className="item-etiquetas">
               {extra && <Etiqueta texto="➕ Agregada al pedido" />}
               {etiquetas.map((t) => (
                 <Etiqueta key={t} texto={t} />
               ))}
-              {personalizacion && <Etiqueta texto={`Parche: ${conLetraLightburn(personalizacion)}`} />}
             </div>
           )}
+          {/* Combo con chapita y además el parche del collar o arnés: el mismo dibujo que en kits y piezas sueltas. */}
+          {personalizacion && <ParchePedido texto={personalizacion} vista={vista} ubicacion={ubicacion} />}
           {imgs.map((m, j) => (
             <a key={j} href={m.url} target="_blank" rel="noreferrer" className="small item-imagen-cliente">
               <img src={m.url} alt="Imagen para grabar" />
