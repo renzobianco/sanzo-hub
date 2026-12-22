@@ -163,7 +163,17 @@ function Envios({ compras, lista, estados, onCambio }) {
   const confirmarRotulo = async (g) => {
     setConfirmando(g.key)
     try {
-      const { codigo, facil } = g.rotulo ? await leerSeguimiento(await bajarRotulo(g.rotulo), g.nombre, { confiar: true }) : {}
+      // Releer el PDF es solo para completar el código. Si ya no está guardado (Object not found) y el código ya está
+      // cargado, se confirma igual: antes el error cortaba acá y la marca no se iba nunca (Iara, 2026-12-22).
+      let leido = {}
+      if (g.rotulo) {
+        try {
+          leido = await leerSeguimiento(await bajarRotulo(g.rotulo), g.nombre, { confiar: true })
+        } catch (e) {
+          if (!g.seguimiento) throw e
+        }
+      }
+      const { codigo, facil } = leido
       // La marca puede estar en cualquier línea del pedido (p. ej. 2 chapitas): se saca de todas, no solo de la primera.
       g.lineas.slice(1).filter((s) => s.rotuloDeOtro).forEach((s) => onCambio({ ...g, lineas: [s] }, { rotuloDeOtro: false }))
       onCambio(g, { rotuloDeOtro: false, rotuloConfirmado: true, ...(codigo && codigo !== g.seguimiento ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}), ...(facil ? { seguimientoFacil: facil } : {}) })
