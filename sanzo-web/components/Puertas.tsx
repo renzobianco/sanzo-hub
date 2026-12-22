@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { getImageProps } from "next/image";
 import { puertas } from "@/data/inicio";
 
 const LOGO = "url(/logo-sanzo-general.png)";
@@ -15,17 +15,9 @@ export function Puertas() {
         {marcas.map((m, i) => (
           <li key={m.link}>
             <a href={m.link} aria-label={`Sanzo ${m.apellido}. ${m.texto}`} className="group relative block h-[calc((100svh-6.5rem)/3)] min-h-[205px] overflow-hidden text-crema md:h-[calc(100svh-6.5rem)] md:min-h-[540px]">
-              <Image
-                src={m.foto}
-                alt=""
-                fill
-                priority
-                sizes="(min-width: 768px) 34vw, 100vw"
-                className="object-cover [object-position:var(--celu)] max-md:origin-right max-md:[scale:var(--zoom)] transition-transform duration-[1200ms] ease-suave md:[object-position:var(--pc)] md:group-hover:scale-[1.04]"
-                style={{ "--celu": m.encuadreCelu, "--pc": m.encuadre, "--zoom": m.acercarCelu ?? 1 } as React.CSSProperties}
-              />
+              <Foto {...m} />
               <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-tr from-tinta/95 via-tinta/40 to-transparent md:bg-gradient-to-t md:from-tinta/90 md:via-tinta/25" />
-              {m.cartel && <span className="absolute right-4 top-4 rounded-full bg-crema px-3 py-1 text-[13px] text-tinta md:right-6 md:top-6">{m.cartel}</span>}
+              {m.cartel && <span className="absolute left-5 top-4 rounded-full bg-crema px-3 py-1 text-[13px] text-tinta md:left-auto md:right-6 md:top-6">{m.cartel}</span>}
               <span className="absolute inset-x-0 bottom-0 flex animate-entrada items-end justify-between gap-4 p-5 md:flex-col md:items-center md:gap-0 md:p-10 md:text-center" style={{ animationDelay: `${i * 90}ms` }}>
                 <span className="block md:flex md:flex-col md:items-center">
                   {/* El logo real, en claro (la imagen usada como recorte). */}
@@ -44,5 +36,23 @@ export function Puertas() {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** La vertical en la compu y la apaisada en el celu: el navegador baja una sola. */
+function Foto({ foto, encuadre, fotoCelu, encuadreCelu }: (typeof puertas.marcas)[number]) {
+  const comun = { alt: "", fill: true, sizes: "(min-width: 768px) 34vw, 100vw" } as const;
+  const pc = getImageProps({ ...comun, src: foto }).props;
+  const { style, ...celu } = getImageProps({ ...comun, src: fotoCelu, priority: true }).props;
+  return (
+    <picture>
+      <source media="(min-width: 768px)" srcSet={pc.srcSet} sizes={pc.sizes} />
+      {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- props de next/image */}
+      <img
+        {...celu}
+        className="object-cover [object-position:var(--celu)] transition-transform duration-[1200ms] ease-suave md:[object-position:var(--pc)] md:group-hover:scale-[1.04]"
+        style={{ ...style, "--celu": encuadreCelu, "--pc": encuadre } as React.CSSProperties}
+      />
+    </picture>
   );
 }

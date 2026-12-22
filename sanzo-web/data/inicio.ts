@@ -16,15 +16,15 @@ export const menu: { href: string; label: string; soloEn?: string[] }[] = [
 
 /**
  * Inicio = la puerta de entrada (Santi, 2026-12-22): solo te lleva a cada Sanzo, sin productos sueltos.
- * `encuadre` = qué parte de la foto se cuida al recortar (en el celu cada puerta es apaisada; `acercarCelu` la agranda desde la derecha).
+ * `foto` es la de la compu (vertical) y `fotoCelu` la del celu (apaisada). `encuadre` = qué parte se cuida al recortar.
  */
 export const puertas = {
   titulo: "Elegí tu Sanzo",
   boton: "Entrar",
   marcas: [
-    { link: "/mascotas", apellido: "Pets", texto: "Todo para sacarlo a pasear.", foto: "/productos/hero/salchicha.jpg", encuadre: "50% 35%", encuadreCelu: "50% 32%" },
-    { link: "/grabados", apellido: "Grabados", texto: "Tu nombre, tu frase o tu foto, con láser.", foto: "/productos/piezas/chapita-grabadas.jpg", encuadre: "50% 50%", encuadreCelu: "50% 22%", acercarCelu: 1.5 },
-    { link: "/3d", apellido: "3D", texto: "Tu perro y vos, en una figura.", foto: "/inicio/tresd.jpg", encuadre: "50% 60%", encuadreCelu: "50% 24%", cartel: "Muy pronto" },
+    { link: "/mascotas", apellido: "Pets", texto: "Todo para sacarlo a pasear.", foto: "/productos/hero/salchicha.jpg", encuadre: "50% 35%", fotoCelu: "/productos/hero/salchicha.jpg", encuadreCelu: "50% 32%" },
+    { link: "/grabados", apellido: "Grabados", texto: "Tu nombre, tu frase o tu foto, con láser.", foto: "/inicio/grabados.jpg", encuadre: "50% 0%", fotoCelu: "/inicio/grabados-celu.jpg", encuadreCelu: "100% 50%" },
+    { link: "/3d", apellido: "3D", texto: "Tu perro y vos, en una figura.", foto: "/inicio/figura.jpg", encuadre: "50% 8%", fotoCelu: "/inicio/figura-celu.jpg", encuadreCelu: "92% 40%", cartel: "Muy pronto" },
   ],
 };
 
