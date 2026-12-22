@@ -1,10 +1,10 @@
 // -----------------------------------------------------------------------------
-// Tienda en pausa (Renzo, 2026-12-21): toda la web muestra "Estamos de actualización" y no se toman pedidos.
+// Tienda en pausa (Renzo, 2026-12-21). Con activa: true toda la web muestra "Estamos de actualización" y no se toman pedidos.
 // Para volver a abrirla: activa: false y publicar.
 // En local (npm run dev) no se aplica: se ve la tienda completa. La pantalla se mira en http://localhost:3000/pausa.
 // -----------------------------------------------------------------------------
 export const pausa = {
-  activa: true,
+  activa: false,
   titulo: "Estamos de actualización",
   texto: "La tienda no está disponible por el momento. Estamos preparando novedades y volvemos pronto.",
   boton: "Seguinos en Instagram",
