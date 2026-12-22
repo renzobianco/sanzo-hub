@@ -1,12 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { sitio } from "@/data/products";
 import { accesorios, filamentos, letrasNombre, orejas, peinados, perros, pieles, tresd } from "@/data/tresd";
 import { colorMasCercano, colorEnFoto } from "@/lib/colorFoto";
-import type { Escena } from "@/lib/escena3d";
 import type { Figura, ParteColor } from "@/lib/figuras3d";
-import { Campo, Colores, Opciones, Pestanas, useCerca } from "./Controles";
+import { Campo, Colores, Opciones, Pestanas } from "./Controles";
+import { useEscena } from "./useEscena";
 
 const t = tresd.estudio;
 type Producto = "figura" | "nombre";
@@ -31,13 +32,8 @@ const PARTES: Record<ParteColor, string> = {
 /** Prototipo de Sanzo 3D: la figura (o el nombre) en 3D, con colores de filamento y la foto al lado para copiarlos (Santi, 2026-12-22). */
 export function Estudio3D() {
   const seccion = useRef<HTMLElement>(null);
-  const caja = useRef<HTMLDivElement>(null);
-  const escena = useRef<Escena | null>(null);
-  const cerca = useCerca(seccion);
-  const [lista, setLista] = useState(false);
+  const { caja, escena, estado, tocada, fallo, prender } = useEscena(seccion, { casa: true, pesada: true, giro: -0.12 });
   const [puesta, setPuesta] = useState(false);
-  const [sin3d, setSin3d] = useState(false);
-  const [tocada, setTocada] = useState(false);
 
   const [producto, setProducto] = useState<Producto>("figura");
   const [paso, setPaso] = useState<Paso>("perro");
@@ -66,26 +62,7 @@ export function Estudio3D() {
   const [tomado, setTomado] = useState<{ x: number; y: number; hex: string } | null>(null);
 
   useEffect(() => {
-    if (!cerca || !caja.current) return;
-    let vivo = true;
-    import("@/lib/escena3d")
-      .then(({ crearEscena }) => {
-        if (!vivo || !caja.current) return;
-        escena.current = crearEscena(caja.current, { luz: 1, casa: true, alTocar: () => setTocada(true) });
-        escena.current.grupo.rotation.y = -0.12;
-        setLista(true);
-      })
-      .catch(() => vivo && setSin3d(true));
-    return () => {
-      vivo = false;
-      escena.current?.destruir();
-      escena.current = null;
-      setLista(false);
-    };
-  }, [cerca]);
-
-  useEffect(() => {
-    if (!lista) return;
+    if (estado !== "3d") return;
     let vivo = true;
     const sigue = () => vivo && !!escena.current;
     import("@/lib/figuras3d")
@@ -100,11 +77,11 @@ export function Estudio3D() {
           );
         if (vivo) setPuesta(true);
       })
-      .catch(() => vivo && setSin3d(true));
+      .catch(() => vivo && fallo());
     return () => {
       vivo = false;
     };
-  }, [lista, producto, quienes, perroId, oreja, accesorio, peinado, barba, nombre, letra, colores]);
+  }, [estado, escena, fallo, producto, quienes, perroId, oreja, accesorio, peinado, barba, nombre, letra, colores]);
 
   useEffect(() => () => void (foto && URL.revokeObjectURL(foto)), [foto]);
 
@@ -200,12 +177,18 @@ export function Estudio3D() {
                 </div>
               )}
               <div className="relative min-w-0 flex-1 bg-[url(/inicio/mesa.jpg)] bg-cover bg-bottom">
-                <div ref={caja} role="img" aria-label="Vista en 3D de la figura" className={`absolute inset-0 transition-opacity duration-700 ${puesta ? "opacity-100" : "opacity-0"}`} />
-                {sin3d && <p className="absolute inset-0 flex items-center justify-center px-8 text-center text-[15px] text-tinta/70">Tu navegador no puede mostrar la figura en 3D.</p>}
-                {!tocada && !sin3d && (
+                {(estado === "boton" || estado === "sin3d") && <Image src={producto === "nombre" ? "/3d/nombre-listo.jpg" : "/3d/figura-lista.jpg"} alt="" fill sizes="(min-width: 768px) 640px, 100vw" className="object-cover" />}
+                <div ref={caja} role="img" aria-label="Vista en 3D de la figura" className={`absolute inset-0 transition-opacity duration-700 ${puesta && estado === "3d" ? "opacity-100" : "opacity-0"}`} />
+                {estado === "sin3d" && <p className="absolute inset-x-0 top-3 mx-auto w-fit rounded-full bg-crema/90 px-3.5 py-1.5 text-center text-[13px]">Tu navegador no puede girarla en 3D.</p>}
+                {estado === "boton" && (
+                  <button type="button" onClick={prender} className="absolute left-1/2 top-3 min-h-[44px] -translate-x-1/2 whitespace-nowrap rounded-full bg-crema px-5 text-[14px] text-tinta shadow-sm">
+                    Ver en 3D con mis colores
+                  </button>
+                )}
+                {!tocada && estado === "3d" && (
                   <span className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-crema/85 px-3.5 py-1.5 text-[13px] text-tinta/75">{t.girar}</span>
                 )}
-                {!sin3d && <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-tinta/80 px-3.5 py-1.5 text-[13px] text-crema">{t.ilustrativo}</span>}
+                <span className="pointer-events-none absolute bottom-3 left-3 whitespace-nowrap rounded-full bg-tinta/80 px-3.5 py-1.5 text-[13px] text-crema">{t.ilustrativo}</span>
               </div>
             </div>
           </div>

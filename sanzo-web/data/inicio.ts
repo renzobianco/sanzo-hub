@@ -5,12 +5,20 @@
 // Pendiente (Renzo): entrar / registrate y el buscador ("¿qué estás buscando?"), todavía no.
 // -----------------------------------------------------------------------------
 
-/** Menú de arriba, en este orden. `soloEn` = aparece únicamente en esas páginas (Promos es de Pets). */
+/** Las marcas de Sanzo: la barra finita de arriba (en todas las páginas menos el inicio). `rutas` = páginas que son de esa marca y llevan su logo. */
+export const marcas = [
+  { href: "/mascotas", nombre: "Pets", logo: { src: "/logo-sanzo.png", ancho: 929, alto: 230 }, rutas: ["/mascotas", "/promos", "/combos", "/kit"] },
+  { href: "/grabados", nombre: "Grabados", logo: { src: "/logo-sanzo-grabados.png", ancho: 1160, alto: 288 }, rutas: ["/grabados"] },
+  { href: "/3d", nombre: "3D", logo: { src: "/logo-sanzo-3d.png", ancho: 1160, alto: 288 }, rutas: ["/3d"] },
+];
+export const marcaDe = (ruta: string) => marcas.find((m) => m.rutas.some((r) => ruta === r || ruta.startsWith(`${r}/`)));
+
+const DE_PETS = ["/mascotas", "/promos"];
+/** Menú de arriba, en este orden. `soloEn` = aparece únicamente en esas páginas (Promos es de Pets; las marcas, en el inicio, porque después están en la barra). */
 export const menu: { href: string; label: string; soloEn?: string[] }[] = [
-  { href: "/mascotas", label: "Sanzo Pets" },
-  { href: "/promos", label: "Promos", soloEn: ["/mascotas", "/promos"] },
-  { href: "/grabados", label: "Sanzo Grabados" },
-  { href: "/3d", label: "Sanzo 3D" },
+  ...marcas.map((m) => ({ href: m.href, label: `Sanzo ${m.nombre}`, soloEn: ["/"] })),
+  { href: "/mascotas", label: "Productos", soloEn: DE_PETS },
+  { href: "/promos", label: "Promos", soloEn: DE_PETS },
   { href: "/nosotros", label: "Nosotros" },
 ];
 
@@ -28,23 +36,21 @@ export const puertas = {
   ],
 };
 
-/** Apartado Grabados: arriba las chapitas (se compran con el carrito) y abajo la chapita de los dos lados, para armarla. */
+/** Apartado Grabados (Santi, 2026-12-22): primero el personalizador y después lo demás. Las chapitas sueltas van al final. */
 export const grabados = {
   previa: "Sanzo Grabados",
-  titulo: "Grabados",
-  bajada: "Grabamos con láser lo que quieras: un nombre, una frase, una fecha o una foto.",
-  chapitas: "Chapitas",
-  dosLados: {
-    previa: "Adelante y atrás",
-    titulo: "Grabala de los dos lados",
-    bajada: "Su nombre o su carita adelante, tu teléfono atrás. Elegí la forma, armala y mirá cómo queda antes de comprarla.",
-    boton: "Armar mi chapita",
-    otra: "¿Querés grabar otra cosa?",
-    otraLink: "Escribinos",
-    otraMensaje: "Hola sanzo! Quiero consultar por un grabado.",
-    /** Lo que se ve de ejemplo en la vista. */
-    ejemplo: { nombre: "Kala", atras: "Si me perdí, llamá", telefono: "11 2345 6789" },
+  titulo: "Personalizá tu grabado",
+  bajada: "Elegí la pieza, sumale textos e imágenes y girala para ver cómo queda de los dos lados.",
+  como: {
+    titulo: "Cómo sigue",
+    pasos: [
+      { titulo: "Lo armás", texto: "Acá arriba, y nos lo mandás por WhatsApp con un toque." },
+      { titulo: "Te lo mostramos", texto: "Pasamos tu diseño a grabado y te mandamos cómo queda. Si algo no te gusta, lo cambiamos." },
+      { titulo: "Lo grabamos", texto: "Con láser: no es una tinta ni un sticker, queda marcado en la pieza." },
+    ],
   },
+  chapitas: "Chapitas para tu mascota",
+  chapitasBajada: "Si ya sabés lo que querés, compralas directo.",
   resenas: "Lo que dicen de las chapitas",
 };
 

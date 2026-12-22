@@ -24,10 +24,14 @@ const piezas: Record<string, Promise<THREE.BufferGeometry>> = {};
 function traerPieza(nombre: string) {
   piezas[nombre] ??= fetch(`/3d/figura/${nombre}.bin.gz`)
     .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(nombre))))
-    .then((buf) => {
+    .then(async (buf) => {
       // Si el servidor ya lo descomprimió (Content-Encoding), llega listo: un gzip empieza con 1f 8b.
       const [a, b] = new Uint8Array(buf, 0, 2);
-      return a === 0x1f && b === 0x8b ? new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : buf;
+      if (a !== 0x1f || b !== 0x8b) return buf;
+      if ("DecompressionStream" in window) return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+      // Celulares viejos: se descomprime a mano.
+      const { gunzipSync } = await import("three/examples/jsm/libs/fflate.module.js");
+      return new Uint8Array(gunzipSync(new Uint8Array(buf))).buffer;
     })
     .then((buf) => {
       const cab = new DataView(buf);
@@ -64,14 +68,17 @@ const traerLetra = (id: string) => (letras[id] ??= new FontLoader().loadAsync(`/
  * Plástico PLA mate con las capas de la impresora. `segundo` = el otro color de la pieza (pecho, hocico): la malla dice dónde va.
  * En las partes de la figura, los rincones (entre mechones, debajo de los brazos) vienen oscurecidos en la malla (`luz`).
  */
-function pla(hex: string, { capas = 26, segundo, figura = false }: { capas?: number; segundo?: string; figura?: boolean } = {}) {
+function pla(hex: string, { capas = 26, segundo, figura = false }: { capas?: number; segundo?: string; figura?: boolean } = {}, simple = false) {
   // La luz cálida del living satura los colores: se los baja un poco para que se vean como el rollo.
   const tono = (h: string) => {
     const c = new THREE.Color(h);
     const gris = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
     return c.lerp(new THREE.Color(gris, gris, gris), 0.24);
   };
-  const m = new THREE.MeshPhysicalMaterial({ color: tono(hex), roughness: 0.62, specularIntensity: 0.55, sheen: 0.12, sheenRoughness: 0.6, sheenColor: new THREE.Color(hex).lerp(new THREE.Color("#ffffff"), 0.4) });
+  // `simple`: en celulares, un material que cuesta menos dibujar.
+  const m = simple
+    ? new THREE.MeshStandardMaterial({ color: tono(hex), roughness: 0.68 })
+    : new THREE.MeshPhysicalMaterial({ color: tono(hex), roughness: 0.62, specularIntensity: 0.55, sheen: 0.12, sheenRoughness: 0.6, sheenColor: new THREE.Color(hex).lerp(new THREE.Color("#ffffff"), 0.4) });
   m.onBeforeCompile = (s) => {
     s.uniforms.otro = { value: tono(segundo ?? hex) };
     s.vertexShader = s.vertexShader
@@ -95,7 +102,7 @@ function pla(hex: string, { capas = 26, segundo, figura = false }: { capas?: num
         normal = normalize(normal + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz * sin(vCapa * ${(capas * Math.PI * 2).toFixed(2)}) * 0.1 * (1.0 - smoothstep(0.15, 0.5, paso)));`,
       );
   };
-  m.customProgramCacheKey = () => `pla${capas}${figura}`;
+  m.customProgramCacheKey = () => `pla${capas}${figura}${simple}`;
   return m;
 }
 
@@ -133,8 +140,10 @@ const ALTO_BASE = 0.6;
 
 export async function ponerFigura(e: Escena, f: Figura, sigue: () => boolean) {
   const c = f.colores;
+  const simple = e.nivel !== "alto";
+  const carpeta = simple ? "liviana/" : "";
   const estilo = perros.find((x) => x.id === f.perro) ?? perros[0];
-  const figura = (hex: string, segundo?: string) => () => pla(hex, { figura: true, segundo });
+  const figura = (hex: string, segundo?: string) => () => pla(hex, { figura: true, segundo }, simple);
   const dePerro: [string, () => THREE.Material][] = [
     [`perro-${estilo.id}`, figura(c.pelo, c.detalle)],
     [`oreja-${f.oreja}`, figura(c.pelo)],
@@ -149,7 +158,7 @@ export async function ponerFigura(e: Escena, f: Figura, sigue: () => boolean) {
     if (f.peinado !== "nada") dePersona.push([`pelo-${f.peinado}`, figura(c.cabello)]);
     if (f.barba) dePersona.push(["barba", figura(c.cabello)]);
   }
-  const [fuente, geoPerro, geoPersona] = await Promise.all([traerLetra("redonda"), Promise.all(dePerro.map(([n]) => traerPieza(n))), Promise.all(dePersona.map(([n]) => traerPieza(n)))]);
+  const [fuente, geoPerro, geoPersona] = await Promise.all([traerLetra("redonda"), Promise.all(dePerro.map(([n]) => traerPieza(carpeta + n))), Promise.all(dePersona.map(([n]) => traerPieza(carpeta + n)))]);
   if (!sigue()) return;
   vaciar(e.grupo);
   const armar = (partes: typeof dePerro, geos: THREE.BufferGeometry[]) => {
@@ -172,7 +181,7 @@ export async function ponerFigura(e: Escena, f: Figura, sigue: () => boolean) {
   // Base redonda, con el nombre en relieve siguiendo el borde.
   const perfil = [[0, 0], [radio - 0.08, 0], [radio, 0.08], [radio, 0.5], [radio - 0.1, ALTO_BASE], [0, ALTO_BASE]].map(([x, y]) => new THREE.Vector2(x, y));
   const base = new THREE.LatheGeometry(perfil, 128);
-  e.grupo.add(malla(toCreasedNormals(base, 0.4), pla(c.base)));
+  e.grupo.add(malla(toCreasedNormals(base, 0.4), pla(c.base, {}, simple)));
   if (f.nombre.trim()) {
     const g = texto(fuente, f.nombre.trim(), 0.38, 0.06, radio * 1.75, 0.012);
     const pos = g.attributes.position as THREE.BufferAttribute;
@@ -182,7 +191,7 @@ export async function ponerFigura(e: Escena, f: Figura, sigue: () => boolean) {
       pos.setXYZ(i, Math.sin(a) * r, pos.getY(i) + 0.11, Math.cos(a) * r);
     }
     g.computeVertexNormals();
-    e.grupo.add(malla(g, pla(c.letras)));
+    e.grupo.add(malla(g, pla(c.letras, {}, simple)));
   }
   e.encuadrar(radio * 2, f.quienes === "perro" ? 5.5 : f.peinado === "rodete" ? 8.4 : 7.6, 0.17);
 }

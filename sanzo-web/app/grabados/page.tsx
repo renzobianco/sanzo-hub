@@ -6,7 +6,6 @@ import { comparaciones } from "@/data/comparaciones";
 import { TarjetaProducto } from "@/components/TarjetaProducto";
 import { chapita, combos, ofertaChapita } from "@/data/products";
 import { grabados } from "@/data/inicio";
-import { ArmarChapita } from "@/components/ArmarChapita";
 import { EstudioGrabados } from "@/components/tresd/EstudioGrabados";
 import { formatearPrecio } from "@/lib/formato";
 import Image from "next/image";
@@ -19,10 +18,25 @@ export default function Grabados() {
   return (
     <>
       <CabezaApartado previa={grabados.previa} titulo={grabados.titulo} bajada={grabados.bajada} />
-      <section aria-labelledby="chapitas-titulo" className="mx-auto max-w-2xl px-4 pb-16 md:px-8 md:pb-24">
-        <h2 id="chapitas-titulo" className="mb-6 text-center text-xl font-light uppercase tracking-[0.14em] md:mb-8 md:text-2xl">
+      <EstudioGrabados />
+      <section aria-labelledby="como-grabados" className="border-t border-tinta/10 bg-lino px-4 py-16 md:px-8 md:py-24">
+        <h2 id="como-grabados" className="titulo-seccion text-center">
+          {grabados.como.titulo}
+        </h2>
+        <ol className="mx-auto mt-10 grid max-w-5xl gap-8 md:mt-14 md:grid-cols-3 md:gap-12">
+          {grabados.como.pasos.map((p) => (
+            <li key={p.titulo} className="border-t border-tinta/30 pt-4">
+              <h3 className="text-xl">{p.titulo}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-tinta/75">{p.texto}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section aria-labelledby="chapitas-titulo" className="mx-auto max-w-2xl px-4 py-16 md:px-8 md:py-24">
+        <h2 id="chapitas-titulo" className="titulo-seccion text-center">
           {grabados.chapitas}
         </h2>
+        <p className="mb-8 mt-3 text-center text-[15px] text-tinta/75 md:mb-10 md:text-base">{grabados.chapitasBajada}</p>
         <ul className="grid grid-cols-2 gap-x-3 md:gap-x-6">
           <li className="group flex h-full flex-col">
             <TarjetaProducto producto={chapita} />
@@ -49,8 +63,6 @@ export default function Grabados() {
           )}
         </ul>
       </section>
-      <ArmarChapita />
-      <EstudioGrabados />
       <Comparacion datos={comparaciones.chapita} />
       <section className="mx-auto max-w-5xl px-4 py-16 md:px-8 md:py-24">
         <ResenasProducto id={chapita.id} titulo={grabados.resenas} grilla />

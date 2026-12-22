@@ -67,6 +67,3 @@ export function Campo({ titulo, extra, children }: { titulo: string; extra?: str
     </div>
   );
 }
-
-/** true recién cuando la sección está por verse: ahí se baja el 3D. */
-export { useCerca } from "./useCerca";

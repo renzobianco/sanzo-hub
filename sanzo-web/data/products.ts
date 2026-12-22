@@ -1155,8 +1155,8 @@ export const ofertaChapita = {
       zonaRecorte: { x: 0.505, y: 0.681, ancho: 0.62, alto: 0.255 },
     },
     {
-      // Sin corazones hasta nuevo aviso (Renzo, 2026-12-18): se ve apagado y no se puede elegir. Para volver, sacar `agotado`.
-      id: "Corazón", texto: "Corazón", agotado: true, imagen: "/productos/chapitas/corazon.jpg", zona: { x: 278, y: 350, ancho: 185, alto: 120 },
+      // Renzo lo había apagado el 2026-12-18 y Santi pidió todas las formas el 2026-12-22. Para apagar una forma: `agotado: true`.
+      id: "Corazón", texto: "Corazón", imagen: "/productos/chapitas/corazon.jpg", zona: { x: 278, y: 350, ancho: 185, alto: 120 },
       linea: "/productos/chapitas/linea/corazon.jpg",
       recorte: { src: "/productos/chapitas/recortes/corazon-frente.webp", ancho: 595, alto: 1008 }, recorteAtras: "/productos/chapitas/recortes/corazon-atras.webp",
       zonaRecorte: { x: 0.5, y: 0.655, ancho: 0.62, alto: 0.251 },

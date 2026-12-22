@@ -113,14 +113,15 @@ async function mascaraSujeto(bmp: ImageBitmap, w: number, h: number): Promise<Fl
  * Un dibujo a mano (`foto: false`): lo oscuro se quema tal cual. Además recorta los bordes vacíos y arma
  * el contorno para la forma "Su silueta".
  */
-export async function aGrabadoLaser(archivo: File, { lado = 480, foto = true }: { lado?: number; foto?: boolean } = {}): Promise<Grabado> {
+export async function aGrabadoLaser(archivo: File, { lado = 480, foto = true, sacarFondo = true }: { lado?: number; foto?: boolean; sacarFondo?: boolean } = {}): Promise<Grabado> {
   const bmp = await createImageBitmap(archivo);
   const k = Math.min(1, lado / Math.max(bmp.width, bmp.height));
   const w = Math.max(1, Math.round(bmp.width * k));
   const h = Math.max(1, Math.round(bmp.height * k));
   const { ctx } = lienzo(w, h);
   ctx.drawImage(bmp, 0, 0, w, h);
-  const mascara = foto ? await mascaraSujeto(bmp, w, h) : null;
+  // Sacar el fondo baja 46 MB y usa mucha memoria: en celulares flojos se saltea (sacarFondo: false).
+  const mascara = foto && sacarFondo ? await mascaraSujeto(bmp, w, h) : null;
   bmp.close();
 
   const d = ctx.getImageData(0, 0, w, h).data;

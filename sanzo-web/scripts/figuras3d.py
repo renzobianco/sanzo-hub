@@ -3,7 +3,7 @@ Arma las piezas de las figuras de Sanzo 3D (public/3d/figura/*.bin.gz): cada par
 y se baja solo lo que se usa. Son formas suaves (distancias con unión redondeada) con mechones, rulos y pliegues modelados encima,
 pasadas a malla. Solo para la vista previa: no es el archivo que se imprime.
 
-  pip install numpy scipy scikit-image && python3 scripts/figuras3d.py [parte ...]
+  pip install numpy scipy scikit-image fast-simplification && python3 scripts/figuras3d.py [parte ...]
 
 Formato de cada .bin.gz, ya descomprimido: 6 float32/uint32 (vértices, índices, mínimo x y z, escala), posiciones uint16 x4 (la cuarta = sombra de los
 rincones), normales int8 x4 (la cuarta = mezcla con el segundo color) e índices uint16 (o uint32 si pasan de 65535 vértices).
@@ -13,8 +13,10 @@ import struct
 import sys
 from pathlib import Path
 
+import fast_simplification
 import numpy as np
 from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
 
 SALIDA = Path(__file__).resolve().parent.parent / "public" / "3d" / "figura"
@@ -500,20 +502,32 @@ def hacer(nombre, escenas):
     color2 = segundo(v)
     if cual == "perro":
         v, n = deformar(achicar_cuerpo, v, n)
+    # Dos juegos: el de la compu y uno liviano para celulares.
+    kb = [escribir(SALIDA / f"{nombre}.bin.gz", v, caras, n, luz, color2, 0.5), escribir(SALIDA / "liviana" / f"{nombre}.bin.gz", v, caras, n, luz, color2, 0.12)]
+    return f"{nombre:16} " + "   ".join(kb)
+
+
+def escribir(archivo, v, caras, n, luz, color2, parte):
+    """Achica la malla a esa parte de los triángulos (los detalles quedan en las normales) y la guarda."""
+    de = v
+    minimo = 1200 / len(caras)
+    v, caras = fast_simplification.simplify(v.astype(np.float32), np.ascontiguousarray(caras).astype(np.int32), 1 - min(1, max(parte, minimo)))
+    _, cual = cKDTree(de).query(v)
+    n, luz, color2 = n[cual], luz[cual], color2[cual]
     mn, escala = v.min(0), float((v.max(0) - v.min(0)).max()) / 65535
     pos = np.concatenate([np.round((v - mn) / escala), np.round(luz * 65535)[:, None]], -1).astype("<u2").tobytes()
     nor = np.concatenate([np.round(n * 127), np.round(color2 * 127)[:, None]], -1).astype("i1").tobytes()
     ind = caras.astype("<u2" if len(v) < 65536 else "<u4").tobytes()
     datos = struct.pack("<2I4f", len(v), caras.size, *mn, escala) + pos + nor + ind
     datos = gzip.compress(datos, 9, mtime=0)
-    (SALIDA / f"{nombre}.bin.gz").write_bytes(datos)
-    return f"{nombre:16} {len(v):6} vértices {len(datos) / 1024:6.0f} KB"
+    archivo.write_bytes(datos)
+    return f"{len(caras):6} triángulos {len(datos) / 1024:5.0f} KB"
 
 
 def main():
     from multiprocessing import get_context
 
-    SALIDA.mkdir(parents=True, exist_ok=True)
+    (SALIDA / "liviana").mkdir(parents=True, exist_ok=True)
     escenas = {c: escena(c) for c in ("perro", "persona")}
     global tarea
     tarea = lambda nombre: hacer(nombre, escenas)

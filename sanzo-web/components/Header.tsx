@@ -8,6 +8,7 @@ import { useCarrito } from "./carrito/CarritoProvider";
 
 import { usePathname } from "next/navigation";
 import { menu as MENU, registro } from "@/data/inicio";
+import { BarraMarcas } from "./BarraMarcas";
 
 export function Header({ hayLogo }: { hayLogo: boolean }) {
   const { totales, abrir, listo } = useCarrito();
@@ -58,6 +59,7 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
         oculto && !menu ? "-translate-y-full" : "translate-y-0"
       } ${movido ? "shadow-[0_8px_30px_-12px_rgb(var(--tinta)/0.18)]" : ""}`}
     >
+      <BarraMarcas />
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 md:px-8">
         <button
           type="button"

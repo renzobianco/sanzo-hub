@@ -2,12 +2,9 @@ import * as THREE from "three";
 import { vaciar, type Escena } from "./escena3d";
 import type { ColorPieza, PiezaGrabable } from "@/data/grabados";
 
-/** Lo que se graba de un lado. */
-export interface Cara {
-  texto: string;
-  /** Imagen ya pasada a grabado (blanco con transparencia, de lib/laser.ts). */
-  imagen?: HTMLImageElement;
-}
+/** Lo que se graba de un lado: textos e imágenes, de arriba para abajo (o de izquierda a derecha en las piezas finitas). */
+export type Elemento = { tipo: "texto"; texto: string } | { tipo: "imagen"; imagen: HTMLImageElement };
+export type Cara = Elemento[];
 
 type Quemado = "acero" | "pintado" | "madera";
 
@@ -17,6 +14,10 @@ interface Zona {
   proporcion: number;
   /** El texto va a lo largo (bombilla). */
   vertical?: boolean;
+  /** Pieza finita: los elementos van uno al lado del otro. */
+  fila?: boolean;
+  /** Qué parte del ancho se puede usar a esa altura (0 = arriba, 1 = abajo). Sin esto, todo el ancho. */
+  ancho?: (y: number) => number;
 }
 
 export interface PiezaArmada {
@@ -26,36 +27,80 @@ export interface PiezaArmada {
 
 const LADO = 1024;
 
-/** El grabado en un canvas transparente: imagen arriba y texto abajo, lo más grande que entre. */
-function dibujarCara(ctx: CanvasRenderingContext2D, w: number, h: number, cara: Cara, fuente: { familia: string; peso: number }, tamano: number) {
-  const lineas = cara.texto.split("\n").map((l) => l.trim()).filter(Boolean);
-  const img = cara.imagen;
-  const altoImg = img ? (lineas.length ? h * 0.62 : h * 0.92) * Math.min(1, 0.72 + tamano * 0.28) : 0;
-  let y = 0;
-  let total = 0;
-  let px = 0;
-  if (lineas.length) {
-    const libre = h - (img ? altoImg + h * 0.05 : 0);
-    px = Math.min((libre / lineas.length) * 0.78, h * (w > h * 3 ? 0.8 : 0.4)) * tamano;
+interface Fuente {
+  familia: string;
+  peso: number;
+}
+
+const renglones = (t: string) => t.split("\n").map((l) => l.trim()).filter(Boolean);
+
+/** El grabado en un canvas transparente: cada elemento lo más grande que entre, centrado. */
+function dibujarCara(ctx: CanvasRenderingContext2D, w: number, h: number, cara: Cara, fuente: Fuente, tamano: number, zona: Zona) {
+  const cosas = cara.map((e) => {
+    if (e.tipo === "imagen") return { imagen: e.imagen, lineas: [] as string[], aspecto: e.imagen.width / e.imagen.height };
+    const lineas = renglones(e.texto);
     ctx.font = `${fuente.peso} 100px ${fuente.familia}`;
-    const ancho = Math.max(...lineas.map((l) => ctx.measureText(l).width));
-    px = Math.min(px, ((w * 0.94) / ancho) * 100, (libre / lineas.length) * 0.84);
-    total = px * 1.16 * lineas.length;
-  }
-  y = (h - total - (img ? altoImg + (lineas.length ? h * 0.05 : 0) : 0)) / 2;
-  if (img) {
-    const k = Math.min(altoImg / img.height, (w * 0.94) / img.width);
-    ctx.drawImage(img, (w - img.width * k) / 2, y + (altoImg - img.height * k) / 2, img.width * k, img.height * k);
-    y += altoImg + h * 0.05;
-  }
-  ctx.font = `${fuente.peso} ${px}px ${fuente.familia}`;
+    // Ancho del texto cuando la letra mide 1.
+    return { imagen: null, lineas, aspecto: Math.max(...lineas.map((l) => ctx.measureText(l).width)) / 100 };
+  });
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#fff";
-  for (const l of lineas) {
-    ctx.fillText(l, w / 2, y + px * 0.6);
-    y += px * 1.16;
+
+  if (zona.fila) {
+    const aire = h * 0.35;
+    const alto = (c: (typeof cosas)[number]) => (c.imagen ? h * 0.94 : h * 0.74 * Math.min(tamano, 1.15));
+    const anchos = cosas.map((c) => c.aspecto * alto(c));
+    const total = anchos.reduce((a, b) => a + b, 0) + aire * (cosas.length - 1);
+    const k = Math.min(1, (w * 0.96) / total);
+    let x = (w - total * k) / 2;
+    cosas.forEach((c, i) => {
+      const an = anchos[i] * k;
+      const al = alto(c) * k;
+      if (c.imagen) ctx.drawImage(c.imagen, x, (h - al) / 2, an, al);
+      else {
+        ctx.font = `${fuente.peso} ${al}px ${fuente.familia}`;
+        ctx.fillText(c.lineas.join(" "), x + an / 2, h / 2 + al * 0.04);
+      }
+      x += an + aire * k;
+    });
+    return;
   }
+
+  const aire = cosas.length > 1 ? h * 0.045 : 0;
+  const libre = h * 0.96 - aire * (cosas.length - 1);
+  // Una imagen pide más lugar que un renglón.
+  const pide = cosas.map((c) => (c.imagen ? 2.6 * (0.72 + tamano * 0.28) : c.lineas.length * 1.05));
+  const suma = pide.reduce((a, b) => a + b, 0);
+  const medidas = cosas.map((c, i) => {
+    const caja = (libre * pide[i]) / suma;
+    if (c.imagen) return Math.min(caja, (w * 0.94) / c.aspecto);
+    return Math.min((caja / c.lineas.length) * 0.86, h * (w > h * 1.6 ? 0.56 : 0.4) * tamano, (w * 0.94) / c.aspecto);
+  });
+  const altos = () => cosas.map((c, i) => (c.imagen ? medidas[i] : medidas[i] * 1.14 * c.lineas.length));
+  const ubicar = () => {
+    const a = altos();
+    let y = (h - a.reduce((x, b) => x + b, 0) - aire * (cosas.length - 1)) / 2;
+    return a.map((alto) => {
+      const de = y;
+      y += alto + aire;
+      return { de, alto };
+    });
+  };
+  // En las formas redondas, cerca de los bordes entra menos: se achica lo que no entra y se vuelve a acomodar.
+  if (zona.ancho)
+    for (let vuelta = 0; vuelta < 6; vuelta++)
+      ubicar().forEach(({ de, alto }, i) => {
+        const entra = w * 0.96 * Math.min(zona.ancho!(Math.max(0, de / h)), zona.ancho!(Math.min(1, (de + alto) / h)));
+        const mide = cosas[i].aspecto * medidas[i];
+        if (mide > entra) medidas[i] *= Math.max(0.6, entra / mide);
+      });
+  ubicar().forEach(({ de, alto }, i) => {
+    const c = cosas[i];
+    if (c.imagen) return void ctx.drawImage(c.imagen, (w - c.aspecto * alto) / 2, de, c.aspecto * alto, alto);
+    ctx.font = `${fuente.peso} ${medidas[i]}px ${fuente.familia}`;
+    c.lineas.forEach((l, n) => ctx.fillText(l, w / 2, de + medidas[i] * (0.6 + 1.14 * n)));
+  });
 }
 
 const TINTAS: Record<Quemado, { color: string; borde: string; rugoso: number; metal: number }> = {
@@ -66,7 +111,7 @@ const TINTAS: Record<Quemado, { color: string; borde: string; rugoso: number; me
   madera: { color: "#3a2010", borde: "rgba(255,226,186,.4)", rugoso: 0.95, metal: 0 },
 };
 
-function texturaCara(zona: Zona, cara: Cara, tipo: Quemado, fuente: { familia: string; peso: number }, tamano: number) {
+function texturaCara(zona: Zona, cara: Cara, tipo: Quemado, fuente: Fuente, tamano: number) {
   const p = zona.vertical ? 1 / zona.proporcion : zona.proporcion;
   const w = p >= 1 ? LADO : Math.round(LADO * p);
   const h = p >= 1 ? Math.round(LADO / p) : LADO;
@@ -77,7 +122,7 @@ function texturaCara(zona: Zona, cara: Cara, tipo: Quemado, fuente: { familia: s
     return { c, x: c.getContext("2d")! };
   };
   const base = lienzo(w, h);
-  dibujarCara(base.x, w, h, cara, fuente, tamano);
+  dibujarCara(base.x, w, h, cara, fuente, tamano, zona);
   const pintar = (color: string) => {
     const t = lienzo(w, h);
     t.x.drawImage(base.c, 0, 0);
@@ -240,9 +285,107 @@ function argolla(r: number, tubo: number) {
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(puntos), 240, tubo, 12);
 }
 
+// --- Chapitas ---------------------------------------------------------------
+
+/** Las formas de las chapitas reales, con el pasador y la argolla doble. Todas en la misma escala, para que se note cuál es más grande. */
+function chapita(g: THREE.Group, forma: string): PiezaArmada {
+  const metal = new THREE.MeshPhysicalMaterial({ color: "#e6e3de", metalness: 1, roughness: 0.27, envMapIntensity: 1.35 });
+  const cuerpo = new THREE.Group();
+  const s = new THREE.Shape();
+  const redonda = (y: number) => Math.sqrt(Math.max(0, 1 - (2 * y - 1) ** 2));
+  // `arriba` = dónde está el agujero; la chapa queda centrada en y = 0.
+  let arriba = 0;
+  let abajo = 0;
+  let zona: { w: number; h: number; y: number; ancho?: Zona["ancho"] };
+  if (forma === "Corazón") {
+    s.moveTo(0, -1.62);
+    s.bezierCurveTo(0.35, -1.32, 1.5, -0.42, 1.5, 0.48);
+    s.bezierCurveTo(1.5, 1.32, 0.55, 1.62, 0, 1.12);
+    s.bezierCurveTo(-0.55, 1.62, -1.5, 1.32, -1.5, 0.48);
+    s.bezierCurveTo(-1.5, -0.42, -0.35, -1.32, 0, -1.62);
+    arriba = 1.26;
+    abajo = 1.62;
+    zona = { w: 2.5, h: 1.9, y: 0.02, ancho: (y) => (y < 0.45 ? 1 : 1 - (y - 0.45) * 1.35) };
+  } else if (forma === "Placa") {
+    // Arriba y abajo, apenas curva.
+    s.moveTo(-1.02, -1.45);
+    s.quadraticCurveTo(-0.96, -1.6, -0.8, -1.66);
+    s.quadraticCurveTo(0, -1.92, 0.8, -1.66);
+    s.quadraticCurveTo(0.96, -1.6, 1.02, -1.45);
+    s.lineTo(1.02, 1.45);
+    s.quadraticCurveTo(0.96, 1.6, 0.8, 1.66);
+    s.quadraticCurveTo(0, 1.92, -0.8, 1.66);
+    s.quadraticCurveTo(-0.96, 1.6, -1.02, 1.45);
+    arriba = 1.5;
+    abajo = 1.8;
+    zona = { w: 1.76, h: 2.7, y: -0.22 };
+  } else if (forma === "Huesito") {
+    // Cuatro redondeles unidos por el medio.
+    const [cx, cy, r, medio] = [1.16, 0.5, 0.63, 0.72];
+    const lado = Math.acos(cy / r) - Math.PI / 2; // donde se juntan los dos redondeles de un lado
+    const borde = Math.asin((medio - cy) / r); // donde el redondel llega al borde recto
+    s.absarc(cx, cy, r, lado, Math.PI - borde, false);
+    s.absarc(-cx, cy, r, borde, Math.PI - lado, false);
+    s.absarc(-cx, -cy, r, Math.PI + lado, Math.PI * 2 - borde, false);
+    s.absarc(cx, -cy, r, Math.PI + borde, Math.PI * 2 - lado, false);
+    arriba = medio + 0.16;
+    abajo = cy + r;
+    zona = { w: 2.5, h: 1.22, y: 0 };
+  } else {
+    const r = forma === "Circular XXL" ? 1.75 : 1.32;
+    s.absarc(0, 0, r, 0, Math.PI * 2, false);
+    arriba = r + 0.14;
+    abajo = r;
+    zona = { w: r * 1.84, h: r * 1.84, y: 0, ancho: redonda };
+  }
+  if (forma === "Placa") agujero(s, arriba, 0.13);
+  cuerpo.add(malla(chapa(s, 0.15, 0.04), metal));
+  if (forma !== "Placa") {
+    // Orejita con el agujero.
+    const o = new THREE.Shape();
+    o.moveTo(-0.27, arriba - 0.42);
+    o.lineTo(0.27, arriba - 0.42);
+    o.lineTo(0.25, arriba);
+    o.absarc(0, arriba, 0.25, 0, Math.PI, false);
+    cuerpo.add(malla(chapa(agujero(o, arriba + 0.02, 0.12), 0.1, 0.03), metal));
+  }
+
+  // Pasador: una tirita doblada, más ancha arriba, que cruza el agujero.
+  const tira = new THREE.Shape();
+  const [y0, y1] = [arriba - 0.02, arriba + 0.86];
+  tira.moveTo(0.1, y0);
+  tira.lineTo(0.2, y1 - 0.12);
+  tira.absarc(0, y1 - 0.12, 0.2, 0, Math.PI, false);
+  tira.lineTo(-0.1, y0);
+  tira.absarc(0, y0, 0.1, Math.PI, Math.PI * 2, false);
+  const hueco = new THREE.Path();
+  hueco.moveTo(0.07, y0 + 0.02);
+  hueco.absarc(0, y0 + 0.02, 0.07, 0, -Math.PI, true);
+  hueco.lineTo(-0.155, y1 - 0.12);
+  hueco.absarc(0, y1 - 0.12, 0.155, Math.PI, 0, true);
+  tira.holes.push(hueco);
+  const pasador = new THREE.ExtrudeGeometry(tira, { depth: 1, bevelEnabled: false, curveSegments: 16 });
+  pasador.translate(0, 0, -0.5);
+  const pos = pasador.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) * (0.2 + 0.24 * THREE.MathUtils.clamp((pos.getY(i) - y0) / (y1 - y0), 0, 1)));
+  pasador.rotateY(Math.PI / 2);
+  pasador.computeVertexNormals();
+  cuerpo.add(malla(pasador, metal));
+  const aro = malla(argolla(0.52, 0.045), pulido());
+  aro.position.set(0, y1 + 0.33, 0);
+  aro.rotation.y = 0.25;
+  cuerpo.add(aro);
+
+  cuerpo.position.y = abajo + 0.06;
+  g.add(cuerpo);
+  const cara = (atras: boolean): Zona => ({ ...zonaPlana(zona.w, zona.h, zona.y + abajo + 0.06, 0.079, atras), ancho: zona.ancho });
+  return { medida: [4.3, 5.3, 0.1], zonas: { adelante: cara(false), atras: cara(true) } };
+}
+
 // --- Piezas ----------------------------------------------------------------
 
-const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza) => PiezaArmada> = {
+const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, forma?: string) => PiezaArmada> = {
+  chapita: (g, _, forma) => chapita(g, forma ?? "Huesito"),
   llavero(g, color) {
     const placa = new THREE.Group();
     placa.add(malla(chapa(agujero(rectangulo(2.1, 3.5, 0.42, 1.75), 3.08, 0.19), 0.17, 0.045), acero(color.hex, true)));
@@ -324,7 +467,7 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza) =>
       idx.setX(i + 2, t);
     }
     geo.computeVertexNormals();
-    return { medida: [4.7, 1.7, 0.3], zonas: { adelante, atras: { geometria: geo, proporcion: (arco * 0.9 * R) / 0.48 } } };
+    return { medida: [4.7, 1.7, 0.3], zonas: { adelante: { ...adelante, fila: true }, atras: { geometria: geo, proporcion: (arco * 0.9 * R) / 0.48, fila: true } } };
   },
   tabla(g, color) {
     const madera = new THREE.MeshStandardMaterial({ map: vetas(color.hex), roughness: 0.72 });
@@ -378,14 +521,14 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza) =>
         h.rotation.y = a;
         g.add(h);
       }
-    return { medida: [2, 6.3, 0.08], zonas: { adelante: { ...zonaPlana(0.66, 2.9, 3.18, 0.215, false), vertical: true }, atras: { ...zonaPlana(0.66, 2.9, 3.18, 0.215, true), vertical: true } } };
+    return { medida: [2, 6.3, 0.08], zonas: { adelante: { ...zonaPlana(0.66, 2.9, 3.18, 0.215, false), vertical: true, fila: true }, atras: { ...zonaPlana(0.66, 2.9, 3.18, 0.215, true), vertical: true, fila: true } } };
   },
 };
 
 /** Pone una pieza en la escena. Devuelve cómo actualizarle el grabado. */
-export function ponerPieza(e: Escena, pieza: PiezaGrabable, color: ColorPieza) {
+export function ponerPieza(e: Escena, pieza: PiezaGrabable, color: ColorPieza, forma?: string) {
   vaciar(e.grupo);
-  const armada = PIEZAS[pieza.id](e.grupo, color);
+  const armada = PIEZAS[pieza.id](e.grupo, color, forma);
   const tipo: Quemado = pieza.id === "tabla" ? "madera" : color.metal && color.id !== "negro" ? "acero" : "pintado";
   const tinta = TINTAS[tipo];
   const clara = tipo === "pintado" && new THREE.Color(color.hex).getHSL({ h: 0, s: 0, l: 0 }).l > 0.4;
@@ -400,13 +543,13 @@ export function ponerPieza(e: Escena, pieza: PiezaGrabable, color: ColorPieza) {
     return m;
   });
   e.encuadrar(...armada.medida);
-  return (caras: { adelante: Cara; atras: Cara }, fuente: { familia: string; peso: number }, tamano: number) => {
+  return (caras: { adelante: Cara; atras: Cara }, fuente: Fuente, tamano: number) => {
     (["adelante", "atras"] as const).forEach((lado, i) => {
       const mat = calcos[i].material;
       mat.map?.dispose();
       mat.map = null;
-      const cara = caras[lado];
-      calcos[i].visible = !!(cara.texto.trim() || cara.imagen);
+      const cara = caras[lado].filter((x) => x.tipo === "imagen" || x.texto.trim());
+      calcos[i].visible = cara.length > 0;
       if (calcos[i].visible) mat.map = texturaCara(armada.zonas[lado], cara, tipo, fuente, tamano);
       mat.needsUpdate = true;
     });

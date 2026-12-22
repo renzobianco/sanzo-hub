@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Nivel } from "./equipo";
 
 /**
  * Escena 3D de los personalizadores (grabados y Sanzo 3D): luz de estudio, sombra en el piso y la pieza que se gira con el dedo.
@@ -8,6 +9,7 @@ export interface Escena {
   /** Lo que gira. */
   grupo: THREE.Group;
   renderer: THREE.WebGLRenderer;
+  nivel: Nivel;
   /** Pide un cuadro (después de cambiar un color, un texto…). */
   pedir: () => void;
   /** Gira hasta ese ángulo (radianes) por el camino más corto. */
@@ -43,12 +45,13 @@ function estudio() {
 
 const quieto = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function crearEscena(caja: HTMLElement, { luz = 1, casa = false, alTocar }: { luz?: number; casa?: boolean; alTocar?: () => void } = {}): Escena {
+export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa = false, alTocar, alPerder }: { nivel?: Nivel; luz?: number; casa?: boolean; alTocar?: () => void; alPerder?: () => void } = {}): Escena {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  let definicion = Math.min(window.devicePixelRatio, { alto: 2, medio: 1.75, bajo: 1.25 }[nivel]);
+  renderer.setPixelRatio(definicion);
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = luz;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = nivel !== "bajo";
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const lienzo = renderer.domElement;
   // pan-y: el dedo para arriba y abajo sigue moviendo la página.
@@ -64,7 +67,7 @@ export function crearEscena(caja: HTMLElement, { luz = 1, casa = false, alTocar 
 
   const sol = new THREE.DirectionalLight(0xfff1de, 1.7);
   sol.castShadow = true;
-  sol.shadow.mapSize.set(2048, 2048);
+  sol.shadow.mapSize.setScalar(nivel === "alto" ? 2048 : 1024);
   sol.shadow.radius = 7;
   sol.shadow.bias = -0.0006;
   sol.shadow.normalBias = 0.09;
@@ -109,8 +112,35 @@ export function crearEscena(caja: HTMLElement, { luz = 1, casa = false, alTocar 
   let arrastra = false;
   let medida: [number, number, number] = [4, 4, 0.16];
 
-  const dibujar = () => {
+  // Si los cuadros tardan mucho, baja la calidad de a un escalón: primero la definición, después las sombras y al final otra vez la definición.
+  let anterior = 0;
+  let lentos = 0;
+  let escalon = 0;
+  const vigilar = (t: number) => {
+    const dt = t - anterior;
+    anterior = t;
+    // Más de 400 ms no es lentitud: es que no había nada para dibujar.
+    if (dt > 400 || escalon > 2) return;
+    lentos = dt > 42 ? lentos + 1 : Math.max(0, lentos - 1);
+    if (lentos < 8) return;
+    lentos = 0;
+    escalon++;
+    if (escalon === 2) {
+      if (!renderer.shadowMap.enabled) return;
+      renderer.shadowMap.enabled = false;
+      sol.castShadow = false;
+      escena.traverse((o) => {
+        if (o instanceof THREE.Mesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true;
+      });
+    } else {
+      definicion = Math.min(definicion, escalon === 1 ? 1.25 : 0.85);
+      renderer.setPixelRatio(definicion);
+    }
+  };
+
+  const dibujar = (t: number) => {
     cuadro = 0;
+    vigilar(t);
     let sigue = false;
     if (!arrastra) {
       if (meta !== null) {
@@ -193,9 +223,16 @@ export function crearEscena(caja: HTMLElement, { luz = 1, casa = false, alTocar 
   lienzo.addEventListener("pointerup", suelta);
   lienzo.addEventListener("pointercancel", suelta);
 
+  const seFue = (e: Event) => {
+    e.preventDefault();
+    alPerder?.();
+  };
+  lienzo.addEventListener("webglcontextlost", seFue);
+
   return {
     grupo,
     renderer,
+    nivel,
     pedir,
     encuadrar,
     girarA(angulo) {
@@ -210,6 +247,7 @@ export function crearEscena(caja: HTMLElement, { luz = 1, casa = false, alTocar 
     },
     destruir() {
       cancelAnimationFrame(cuadro);
+      lienzo.removeEventListener("webglcontextlost", seFue);
       ro.disconnect();
       vaciar(grupo);
       entorno.dispose();
