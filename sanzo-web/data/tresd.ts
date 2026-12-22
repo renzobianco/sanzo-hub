@@ -94,6 +94,7 @@ export const tresd = {
     titulo: "Mirá cómo te quedaría",
     bajada: "Elegí los colores, girala y comparala con tu foto.",
     girar: "Girala con el dedo",
+    ilustrativo: "A modo ilustrativo",
     productos: [
       { id: "figura", texto: "Figura" },
       { id: "nombre", texto: "Nombre en 3D" },
@@ -106,7 +107,7 @@ export const tresd = {
     foto: "Subí tu foto y copiá los colores",
     fotoAyuda: "Elegí una parte y tocala en la foto: buscamos el filamento más parecido. La foto no sale de tu celular.",
     fotoSacar: "Sacar la foto",
-    aviso: "Es una muestra de estilo y colores. La figura final la modelamos con tus fotos y te la mostramos antes de imprimir.",
+    aviso: "La imagen es a modo ilustrativo: muestra el estilo y los colores. La figura final la modelamos con tus fotos y te la mostramos antes de imprimir.",
     boton: "Avisame cuando arranque",
     faltaNombre: "Escribí un nombre para verlo en 3D.",
   },

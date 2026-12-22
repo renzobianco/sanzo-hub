@@ -131,9 +131,6 @@ function redondeada(w: number, h: number, r: number) {
 
 const ALTO_BASE = 0.6;
 
-/** Dónde se sienta el perro al lado de la persona (PERRO_EN en scripts/figuras3d.py). */
-const PERRO_EN = [2.3, 0, 0.95] as const;
-
 export async function ponerFigura(e: Escena, f: Figura, sigue: () => boolean) {
   const c = f.colores;
   const estilo = perros.find((x) => x.id === f.perro) ?? perros[0];
@@ -147,7 +144,7 @@ export async function ponerFigura(e: Escena, f: Figura, sigue: () => boolean) {
   if (f.accesorio === "collar") dePerro.push(["chapita", figura("#c4c3be")]);
   const dePersona: [string, () => THREE.Material][] = [];
   if (f.quienes === "los-dos") {
-    dePersona.push(["piel", figura(c.piel)], ["remera", figura(c.remera)], ["pantalon", figura(c.pantalon)], ["zapatillas", figura(c.zapatillas)], ["ojos", () => oscuro(0.45)], ["boca", () => new THREE.MeshStandardMaterial({ color: new THREE.Color(c.piel).multiply(new THREE.Color("#7a3f30")), roughness: 0.8 })]);
+    dePersona.push(["piel", figura(c.piel)], ["remera", figura(c.remera)], ["pantalon", figura(c.pantalon)], ["zapatillas", figura(c.zapatillas)], ["ojos", () => oscuro(0.45)]);
     dePersona.push(["cejas", figura(f.peinado === "nada" && !f.barba ? "#5b3a27" : c.cabello)]);
     if (f.peinado !== "nada") dePersona.push([`pelo-${f.peinado}`, figura(c.cabello)]);
     if (f.barba) dePersona.push(["barba", figura(c.cabello)]);
@@ -162,13 +159,14 @@ export async function ponerFigura(e: Escena, f: Figura, sigue: () => boolean) {
     return g;
   };
   const perro = armar(dePerro, geoPerro);
-  const radio = f.quienes === "perro" ? 2.3 : 3.45;
+  const radio = f.quienes === "perro" ? 2.2 : 3.2;
   if (f.quienes === "perro") {
-    perro.position.set(0, ALTO_BASE, 0.25);
+    perro.position.set(0, ALTO_BASE, 0.1);
   } else {
-    const [dx, dz] = [-0.95, -0.55];
-    armar(dePersona, geoPersona).position.set(dx, ALTO_BASE, dz);
-    perro.position.set(PERRO_EN[0] + dx, ALTO_BASE, PERRO_EN[2] + dz);
+    armar(dePersona, geoPersona).position.set(-1.05, ALTO_BASE, -0.25);
+    perro.scale.setScalar(0.8);
+    perro.position.set(1.72, ALTO_BASE, 0.75);
+    perro.rotation.y = -0.12;
   }
 
   // Base redonda, con el nombre en relieve siguiendo el borde.
@@ -186,7 +184,7 @@ export async function ponerFigura(e: Escena, f: Figura, sigue: () => boolean) {
     g.computeVertexNormals();
     e.grupo.add(malla(g, pla(c.letras)));
   }
-  e.encuadrar(radio * 2, f.quienes === "perro" ? 6.4 : f.peinado === "rodete" ? 8.3 : 7.6, 0.17);
+  e.encuadrar(radio * 2, f.quienes === "perro" ? 5.5 : f.peinado === "rodete" ? 8.4 : 7.6, 0.17);
 }
 
 export interface Cartel {

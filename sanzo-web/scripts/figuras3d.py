@@ -19,8 +19,6 @@ from skimage.measure import marching_cubes
 
 SALIDA = Path(__file__).resolve().parent.parent / "public" / "3d" / "figura"
 V = lambda *a: np.array(a, dtype=np.float32)
-# Dónde se sienta el perro, visto desde la persona.
-PERRO_EN = V(2.3, 0, 0.95)
 
 
 # --- Formas ---------------------------------------------------------------
@@ -49,6 +47,15 @@ def cap(a, b, ra, rb=None):
         return np.linalg.norm(pa - h[..., None] * ba, axis=-1) - (ra + (rb - ra) * h)
 
     return f
+
+
+def caja(c, r, n=2.7):
+    """Entre elipsoide y caja: la cabeza cuadradita de los muñecos cabezones."""
+    c, r = V(*c), V(*r)
+    return lambda p: ((np.abs((p - c) / r) ** n).sum(-1) ** (1 / n) - 1) * r.min()
+
+
+ancho = lambda f, k: lambda p: f(p * V(1 / k, 1, 1))
 
 
 def uni(k, *fs):
@@ -154,7 +161,7 @@ def armar_perro(hocico="corto", cola="pelo", hondo=0.0):
     )
     for d in dedos:
         patas = resta(patas, d, 0.06)
-    craneo = uni(0.4, elip((0, 4.08, 0.36), (0.98, 0.9, 0.92)), cap((0, 2.6, 0.12), (0, 3.45, 0.3), 0.7, 0.68), espejo(elip((0.5, 3.72, 0.75), (0.42, 0.4, 0.45))))
+    craneo = uni(0.4, caja((0, 4.1, 0.3), (1.22, 1.0, 1.0)), cap((0, 2.6, 0.12), (0, 3.45, 0.3), 0.7, 0.68), espejo(elip((0.5, 3.72, 0.75), (0.42, 0.4, 0.45))))
     if hocico == "corto":
         trompa = uni(0.25, elip((0, 3.78, 1.18), (0.5, 0.4, 0.55)), elip((0, 3.52, 1.05), (0.36, 0.22, 0.46)))
         boca = [cap((0, 3.72, 1.72), (0, 3.6, 1.68), 0.028), espejo(cap((0, 3.6, 1.7), (0.3, 3.5, 1.52), 0.03)), espejo(cap((0.3, 3.5, 1.52), (0.46, 3.58, 1.22), 0.026))]
@@ -171,7 +178,7 @@ def armar_perro(hocico="corto", cola="pelo", hondo=0.0):
         "pompon": uni(0.1, cap((0, 0.6, -1.35), (0.65, 1.15, -1.75), 0.17), elip((0.75, 1.4, -1.8), (0.36, 0.36, 0.36))),
     }
     base = uni(0.3, tronco, patas, craneo, colas[cola])
-    cuenca = espejo(elip((0.4, 4.2, 1.2), (0.17, 0.17, 0.13)))
+    cuenca = espejo(elip((0.6, 4.2, 1.2), (0.25, 0.26, 0.14)))
     con_trompa = resta(uni(0.28, base, trompa), cuenca, 0.12)
     for b in boca:
         con_trompa = resta(con_trompa, b, 0.07)
@@ -186,7 +193,7 @@ def flujo_perro(p):
     return norm(cara * t + cuerpo * (1 - t))
 
 
-lejos_cara = lambda p: ~((np.abs(np.abs(p[:, 0]) - 0.4) < 0.24) & (np.abs(p[:, 1] - 4.2) < 0.22) & (p[:, 2] > 0.9)) & ~((np.abs(p[:, 0]) < 0.3) & (p[:, 2] > 1.42)) & ~((p[:, 1] < 0.42) & (p[:, 2] > 0.1))
+lejos_cara = lambda p: ~((np.abs(np.abs(p[:, 0]) - 0.6) < 0.32) & (np.abs(p[:, 1] - 4.2) < 0.32) & (p[:, 2] > 0.9)) & ~((np.abs(p[:, 0]) < 0.3) & (p[:, 2] > 1.42)) & ~((p[:, 1] < 0.42) & (p[:, 2] > 0.1))
 CAJA_PERRO = ((-1.75, -0.02, -2.3), (1.75, 5.3, 2.45))
 
 
@@ -197,9 +204,9 @@ def pelaje(f, semilla, largo=0.46, radio=0.07, dist=0.135):
 
 mancha = lambda f, blando=0.05: lambda p: np.clip(0.5 - f(p) / (2 * blando), 0, 1)
 pecho = elip((0, 1.95, 1.0), (0.42, 0.95, 0.75))
-ojitos = espejo(elip((0.4, 4.2, 1.2), (0.145, 0.15, 0.11)))
+ojitos = espejo(elip((0.6, 4.2, 1.17), (0.225, 0.235, 0.13)))
 patitas = lambda alto: lambda p: p[..., 1] - alto + 0.05 * np.sin(9 * p[..., 0])
-pepitas = espejo(elip((0.36, 4.58, 1.05), (0.15, 0.1, 0.25)))
+pepitas = espejo(elip((0.52, 4.62, 1.1), (0.17, 0.1, 0.3)))
 bajo_trompa = lambda z: lambda p: np.maximum(p[..., 1] - 3.92 - 0.12 * np.sin(4 * p[..., 0]) ** 2, z - p[..., 2])
 
 mestizo = armar_perro("corto", "pelo")
@@ -210,8 +217,8 @@ caniche = armar_perro("corto", "pompon")
 rulitos_en = lambda p: lejos_cara(p) & ~((p[:, 2] > 1.0) & (p[:, 1] < 4.0) & (p[:, 1] > 3.35)) & ~((p[:, 1] < 0.75) & (p[:, 2] > 0.05))
 
 # --- Orejas, collar, bandana, moño ----------------------------------------
-caida = espejo(uni(0.22, cap((0.6, 4.72, 0.3), (0.98, 4.92, 0.35), 0.24, 0.2), elip((1.16, 4.5, 0.5), (0.17, 0.52, 0.36), 0.14), cap((1.1, 4.4, 0.55), (1.16, 3.98, 0.68), 0.17, 0.08)))
-larga = espejo(uni(0.22, cap((0.62, 4.55, 0.25), (0.98, 4.6, 0.3), 0.22, 0.2), elip((1.12, 3.9, 0.38), (0.14, 0.86, 0.44), 0.08)))
+caida = ancho(espejo(uni(0.22, cap((0.6, 4.72, 0.3), (0.98, 4.92, 0.35), 0.24, 0.2), elip((1.16, 4.5, 0.5), (0.17, 0.52, 0.36), 0.14), cap((1.1, 4.4, 0.55), (1.16, 3.98, 0.68), 0.17, 0.08))), 1.2)
+larga = ancho(espejo(uni(0.22, cap((0.62, 4.55, 0.25), (0.98, 4.6, 0.3), 0.22, 0.2), elip((1.12, 3.9, 0.38), (0.14, 0.86, 0.44), 0.08))), 1.2)
 
 
 def parada_f(p):
@@ -220,7 +227,7 @@ def parada_f(p):
     return f(q)
 
 
-oreja_rulos = espejo(elip((1.12, 4.05, 0.3), (0.26, 0.72, 0.42), 0.06))
+oreja_rulos = espejo(elip((1.36, 4.05, 0.3), (0.26, 0.72, 0.42), 0.06))
 CUELLO = V(0, 3.02, 0.24)
 
 
@@ -265,51 +272,46 @@ bandana = uni(0.08, aro(0.8, 0.07, 0.13), pano, nudo)
 mono = uni(0.06, aro(), resta(espejo(uni(0.1, elip((0.42, 2.92, 1.14), (0.36, 0.3, 0.14), 0.12), elip((0.2, 2.92, 1.14), (0.2, 0.15, 0.13)))), espejo(cap((0.3, 2.94, 1.3), (0.62, 3.0, 1.3), 0.05)), 0.08), elip((0, 2.92, 1.18), (0.14, 0.18, 0.16)))
 medalla = uni(0.02, elip((0, 2.5, 1.12), (0.23, 0.23, 0.05)), resta(elip((0, 2.76, 1.1), (0.09, 0.09, 0.03)), elip((0, 2.76, 1.1), (0.05, 0.05, 0.08)), 0.01))
 
-# --- Persona (sentada con las piernas cruzadas, abrazando al perro) --------
-craneo = uni(0.4, elip((0, 5.0, 0.0), (1.6, 1.55, 1.5)), elip((0, 4.32, 0.18), (1.26, 0.98, 1.2)))
-oreja = resta(elip((1.62, 4.62, -0.02), (0.22, 0.4, 0.3), -0.1), elip((1.8, 4.64, 0.12), (0.12, 0.24, 0.17), -0.1), 0.08)
-cabeza = uni(0.1, craneo, espejo(oreja), elip((0, 4.42, 1.5), (0.19, 0.16, 0.2)), cap((0, 2.7, -0.02), (0, 3.5, 0), 0.44))
-mano_a = uni(0.07, elip((1.28, 1.82, 1.72), (0.3, 0.27, 0.2)), *[cap((1.4, 1.99 - i * 0.135, 1.84), (1.78 - 0.03 * i, 2.0 - i * 0.14, 1.9), 0.09, 0.075) for i in range(4)], cap((1.18, 2.0, 1.76), (1.4, 2.2, 1.86), 0.09, 0.075))
-mano_b = uni(0.07, elip((3.12, 2.2, 0.72), (0.2, 0.28, 0.3)), *[cap((3.16, 2.4 - i * 0.14, 0.9), (3.04, 2.38 - i * 0.145, 1.25), 0.095, 0.08) for i in range(4)])
-brazos = uni(
-    0.12,
-    cap((-1.12, 2.15, 0.25), (-1.2, 1.62, 0.85), 0.31, 0.3),
-    cap((-1.2, 1.62, 0.85), (1.1, 1.8, 1.68), 0.3, 0.2),
-    mano_a,
-    cap((1.3, 2.35, -0.1), (2.5, 2.05, -0.3), 0.3, 0.27),
-    cap((2.5, 2.05, -0.3), (3.12, 2.16, 0.55), 0.26, 0.2),
-    mano_b,
+# --- Persona (parada, cabezona) --------------------------------------------
+craneo = caja((0, 4.95, 0), (1.85, 1.58, 1.5))
+oreja = resta(elip((1.86, 4.6, -0.02), (0.2, 0.36, 0.28), -0.05), elip((2.02, 4.62, 0.12), (0.11, 0.21, 0.15), -0.05), 0.08)
+mano = lambda: uni(0.07, elip((1.27, 1.42, 0.27), (0.17, 0.25, 0.23)), cap((1.13, 1.5, 0.4), (1.06, 1.3, 0.46), 0.075, 0.06), *[cap((1.27, 1.3, 0.12 + i * 0.12), (1.2, 1.1, 0.16 + i * 0.11), 0.075, 0.06) for i in range(4)])
+piel_f = uni(
+    0.1,
+    craneo,
+    espejo(oreja),
+    elip((0, 4.3, 1.48), (0.17, 0.13, 0.15)),
+    cap((0, 2.6, -0.02), (0, 3.6, 0), 0.42),
+    espejo(cap((0.98, 2.35, 0.02), (1.25, 1.9, 0.1), 0.23, 0.21)),
+    espejo(cap((1.25, 1.9, 0.1), (1.27, 1.5, 0.25), 0.21, 0.16)),
+    espejo(mano()),
 )
 
 
-def costura(f, plano, hondo=0.02, ancho=0.03):
+def costura(f, plano, hondo=0.02, ancho_=0.03):
     """Una rayita marcada donde el plano corta la tela."""
-    return lambda p: f(p) + hondo * np.exp(-((plano(p) / ancho) ** 2))
+    return lambda p: f(p) + hondo * np.exp(-((plano(p) / ancho_) ** 2))
 
 
-torso = lambda p: uni(0.35, cap((0, 0.75, 0), (0, 2.45, 0), 0.98, 0.8), elip((0, 2.5, -0.02), (1.02, 0.5, 0.62)))(p * V(1, 1, 1.14))
-manga_a = cap((-0.86, 2.55, 0), (-1.16, 1.98, 0.42), 0.45, 0.43)
-manga_b = cap((0.86, 2.55, 0), (1.62, 2.28, -0.14), 0.45, 0.42)
-corte_a = lambda p: (p - V(-1.14, 2.02, 0.4)) @ norm(V(-0.3, -0.57, 0.42))
-corte_b = lambda p: (p - V(1.58, 2.3, -0.13)) @ norm(V(0.76, -0.27, -0.14))
-remera_f = uni(0.22, torso, costura(inter(manga_a, corte_a, 0.05), lambda p: corte_a(p) + 0.13), costura(inter(manga_b, corte_b, 0.05), lambda p: corte_b(p) + 0.13))
-cuello_f = lambda p: np.hypot(np.hypot(p[..., 0], p[..., 2] * 1.05) - 0.52, (p[..., 1] - 2.96 + 0.16 * p[..., 2]) * 0.8) - 0.075
-remera_f = resta(remera_f, elip((0, 3.12, 0.05), (0.5, 0.3, 0.5)), 0.05)
-remera = uni(0.04, remera_f, cuello_f)
+ruedo = lambda p: 1.52 - p[..., 1] + 0.03 * np.sin(4 * p[..., 0] + 1)
+torso = lambda p: inter(uni(0.3, cap((0, 1.5, 0), (0, 2.5, 0), 0.92, 0.72), elip((0, 2.72, -0.02), (0.92, 0.36, 0.54))), ruedo, 0.06)(p * V(1, 1, 1.16))
+manga = cap((0.74, 2.74, 0), (1.14, 2.1, 0.05), 0.36, 0.36)
+corte = lambda p: (np.abs(p[..., 0]) - 1.08) * 0.53 + (2.2 - p[..., 1]) * 0.85
+remera_f = uni(0.16, costura(torso, lambda p: ruedo(p) + 0.12), costura(inter(espejo(manga), corte, 0.05), lambda p: corte(p) + 0.12))
+cuello_f = lambda p: np.hypot(np.hypot(p[..., 0], p[..., 2] * 1.05) - 0.49, (p[..., 1] - 2.99 + 0.14 * p[..., 2]) * 0.8) - 0.07
+remera = uni(0.04, resta(remera_f, elip((0, 3.16, 0.05), (0.47, 0.3, 0.47)), 0.05), cuello_f)
 pliegues_remera = [
-    tramo((-0.75, 2.05, 0.55), (-0.2, 1.75, 0.72), 0.1, 0.05), tramo((-0.85, 1.75, 0.5), (-0.1, 1.42, 0.8), 0.1, 0.04), tramo((-0.9, 1.4, 0.45), (0.05, 1.15, 0.86), 0.11, 0.05),
-    tramo((0.75, 2.1, 0.5), (0.25, 1.65, 0.74), 0.1, 0.05), tramo((0.85, 1.6, 0.5), (0.2, 1.25, 0.82), 0.1, 0.05), tramo((-0.95, 1.12, 0.3), (0.3, 0.98, 0.86), 0.12, 0.08),
-    tramo((-1.05, 2.5, 0.36), (-1.38, 2.18, 0.42), 0.08, 0.04), tramo((0.6, 2.35, -0.72), (-0.3, 1.8, -0.8), 0.1, 0.05), tramo((-0.6, 2.2, -0.72), (0.3, 1.4, -0.84), 0.1, 0.05), tramo((-0.8, 1.2, -0.62), (0.8, 1.05, -0.62), 0.12, 0.1),
+    tramo((-0.72, 2.35, 0.42), (-0.2, 2.0, 0.66), 0.08, 0.04), tramo((0.72, 2.3, 0.42), (0.25, 1.92, 0.68), 0.08, 0.04), tramo((-0.8, 1.95, 0.4), (-0.15, 1.7, 0.74), 0.08, 0.05),
+    tramo((0.82, 1.8, 0.4), (0.2, 1.64, 0.74), 0.08, 0.04), tramo((0.6, 2.4, -0.5), (-0.3, 1.9, -0.7), 0.08, 0.04), tramo((-0.6, 2.2, -0.55), (0.4, 1.7, -0.74), 0.08, 0.04),
 ]
-pierna_a = uni(0.25, cap((-0.45, 0.66, 0), (-1.52, 0.62, 0.68), 0.62, 0.5), cap((-1.52, 0.6, 0.68), (0.28, 0.42, 1.5), 0.46, 0.33))
-pierna_b = uni(0.25, cap((0.45, 0.66, 0), (1.52, 0.6, 0.6), 0.62, 0.5), cap((1.52, 0.58, 0.6), (-0.3, 0.4, 1.12), 0.46, 0.32))
-fin_a = lambda p: (p - V(0.28, 0.42, 1.5)) @ norm(V(1.8, -0.18, 0.82))
-fin_b = lambda p: (p - V(-0.4, 0.4, 1.12)) @ norm(V(-1.8, -0.2, 0.52))
-pantalon = uni(0.12, elip((0, 0.72, -0.12), (1.12, 0.74, 0.98)), costura(inter(pierna_a, fin_a, 0.05), lambda p: fin_a(p) + 0.17), costura(inter(pierna_b, fin_b, 0.05), lambda p: fin_b(p) + 0.17))
+pierna = cap((0.43, 1.45, 0), (0.47, 0.42, 0.02), 0.47, 0.43)
+botamanga = lambda p: 0.36 - p[..., 1]
+pantalon = uni(0.1, elip((0, 1.5, 0), (0.88, 0.42, 0.7)), costura(inter(espejo(pierna), botamanga, 0.05), lambda p: botamanga(p) + 0.16))
 pliegues_pantalon = [
-    tramo((-1.3, 1.02, 0.95), (-1.75, 0.6, 1.1), 0.09, 0.05), tramo((-1.05, 0.9, 1.12), (-1.5, 0.42, 1.2), 0.09, 0.04), tramo((-0.75, 0.85, 1.28), (-1.05, 0.35, 1.32), 0.08, 0.04), tramo((-0.1, 0.74, 1.4), (-0.28, 0.3, 1.66), 0.07, 0.04),
-    tramo((-0.55, 1.22, 0.35), (-1.2, 1.12, 0.3), 0.1, 0.05), tramo((0.5, 1.22, 0.35), (1.1, 1.12, 0.35), 0.1, 0.05), tramo((-0.35, 1.05, 0.75), (-0.85, 1.1, 0.75), 0.09, 0.04), tramo((0.3, 1.05, 0.78), (0.95, 1.05, 0.8), 0.09, 0.04),
-    tramo((1.35, 1.0, 0.9), (1.8, 0.55, 0.9), 0.09, 0.04), tramo((0.02, 0.72, 1.5), (-0.1, 0.24, 1.78), 0.06, 0.03),
+    t for s in (-1, 1) for t in (
+        tramo((s * 0.12, 1.28, 0.42), (s * 0.55, 1.12, 0.46), 0.07, 0.03), tramo((s * 0.2, 0.92, 0.36), (s * 0.72, 0.8, 0.38), 0.07, 0.04), tramo((s * 0.22, 0.66, 0.36), (s * 0.74, 0.62, 0.34), 0.07, 0.04),
+        tramo((s * 0.2, 0.95, -0.36), (s * 0.75, 0.78, -0.34), 0.07, 0.04),
+    )
 ]
 
 
@@ -331,17 +333,15 @@ def zapatilla(c, dirx, dirz):
     return f, cordones
 
 
-zap_a, cord_a = zapatilla((0.72, 0.3, 1.68), 1, 0.38)
-zap_b, cord_b = zapatilla((-0.86, 0.3, 1.36), -1, 0.42)
+zap_a, cord_a = zapatilla((0.5, 0.3, 0.2), 0.16, 1)
+zap_b, cord_b = zapatilla((-0.5, 0.3, 0.2), -0.16, 1)
 
-ojos = espejo(elip((0.6, 4.74, 1.39), (0.27, 0.29, 0.1)))
-ceja = [tramo((s * 0.36, 5.42, 1.42), (s * 0.66, 5.46, 1.33), 0.075, 0.095) for s in (-1, 1)] + [tramo((s * 0.66, 5.46, 1.33), (s * 0.98, 5.33, 1.17), 0.095, 0.045) for s in (-1, 1)]
-
-sonrisa = lambda: sobre(craneo, [tramo((x0, 3.84 + 0.42 * x0 * x0, 0), (x1, 3.84 + 0.42 * x1 * x1, 0), 0.034) for x0, x1 in zip(np.linspace(-0.36, 0.36, 11)[:-1], np.linspace(-0.36, 0.36, 11)[1:])], 0.0)
+ojos = espejo(elip((0.82, 4.58, 1.4), (0.37, 0.38, 0.12)))
+ceja = lambda: sobre(craneo, [t for s in (-1, 1) for t in (tramo((s * 0.48, 5.27, 0), (s * 0.82, 5.36, 0), 0.075, 0.1), tramo((s * 0.82, 5.36, 0), (s * 1.18, 5.24, 0), 0.1, 0.05))], 0.02)
 nada = elip((0, 0, 0), (0.01, 0.01, 0.01))
 
 # Pelo: un casco finito y los mechones encima.
-linea = lambda p: p[..., 2] - (0.72 - 0.5 * np.clip(np.abs(p[..., 0]) - 0.9, 0, 1)) - 1.5 * np.clip(p[..., 1] - 5.6, 0, 2) + 1.1 * np.clip(5.2 - p[..., 1], 0, 2)
+linea = lambda p: p[..., 2] - (0.72 - 0.5 * np.clip(np.abs(p[..., 0]) - 1.15, 0, 1)) - 1.7 * np.clip(p[..., 1] - 5.55, 0, 2) + 1.1 * np.clip(5.2 - p[..., 1], 0, 2)
 nuca = lambda p: np.maximum(4.0 - p[..., 1], np.where(p[..., 2] > -0.45, 4.95 - p[..., 1], -9))
 en_casco = lambda p: np.maximum(linea(p), nuca(p))
 casco = inter(infla(craneo, 0.13), en_casco, 0.1)
@@ -354,8 +354,8 @@ def caen(p):
     return norm(np.stack([np.sign(p[:, 0]) * (0.1 + 1.6 * arriba), -1 + 0.2 * arriba, -0.25 * arriba * (p[:, 2] > 0)], -1))
 
 
-raices_pelo = lambda dist, sem, margen=0.0: siembra(cuero, (-2, 3.6, -2), (2, 7, 2), dist, lambda p: en_casco(p) < margen, sem)
-melena = uni(0.35, cuero, elip((0, 3.9, -0.75), (1.5, 1.9, 0.85)), espejo(elip((1.5, 3.7, -0.12), (0.36, 1.55, 0.55))))
+raices_pelo = lambda dist, sem, margen=0.0: siembra(cuero, (-2.3, 3.6, -2.1), (2.3, 7, 2.1), dist, lambda p: en_casco(p) < margen, sem)
+melena = uni(0.35, cuero, elip((0, 3.9, -0.7), (1.7, 1.8, 0.85)), espejo(elip((1.72, 3.75, -0.12), (0.36, 1.45, 0.6))))
 en_melena = lambda p: np.where(p[..., 1] > 4.9, en_casco(p), np.maximum(p[..., 2] - 0.55, 2.0 - p[..., 1] + 0.12 * np.sin(5 * p[..., 0])))
 rodete = elip((0, 7.0, -0.45), (0.68, 0.6, 0.66))
 jaula = lambda p: norm(np.cross(p - V(0, 7.0, -0.45), V(0.25, 1, 0.1)) + V(0, 0.15, 0))
@@ -363,11 +363,10 @@ atado = lambda p: norm(V(0, 6.6, -0.6) - p)
 
 
 def en_barba(p):
-    x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
+    x, y, z = np.abs(p[..., 0]) / 1.15, p[..., 1], p[..., 2]
     t = np.clip((x - 0.72) / 0.75, 0, 1)
-    contorno = y - (4.2 - 0.62 * np.exp(-(((x - 0.92) / 0.2) ** 2)) + 0.72 * t * t * (3 - 2 * t))
-    boca_ = (1 - np.hypot(x / 0.46, (y - 3.88) / 0.17)) * 0.17
-    return np.where(z > 0, np.maximum(contorno, boca_), 9)
+    contorno = y - (4.08 - 0.4 * np.exp(-(((x - 0.92) / 0.22) ** 2)) + 0.8 * t * t * (3 - 2 * t))
+    return np.where(z > 0, contorno, 9)
 
 
 piel_barba = infla(craneo, 0.05)
@@ -375,17 +374,16 @@ barba = inter(infla(craneo, 0.075), en_barba, 0.05)
 
 
 def pelos_barba():
-    r = siembra(piel_barba, (-1.7, 2.9, 0), (1.7, 5, 1.7), 0.1, lambda p: (en_barba(p) < -0.03) & ~((np.abs(p[:, 0]) < 0.62) & (p[:, 1] > 3.92)), 9)
+    r = siembra(piel_barba, (-2, 2.9, 0), (2, 5, 1.7), 0.1, lambda p: (en_barba(p) < -0.03) & ~((np.abs(p[:, 0]) < 0.62) & (p[:, 1] > 3.9)), 9)
     # El bigote sale del medio para los costados.
     b = siembra(piel_barba, (-0.7, 3.7, 0.8), (0.7, 4.4, 1.7), 0.085, lambda p: en_barba(p) < -0.02, 10)
-    b = b[b[:, 1] > 3.95]
+    b = b[b[:, 1] > 3.85]
     lados = mechones(piel_barba, b, lambda p: norm(np.stack([np.sign(p[:, 0]) * 1.0, -0.25 - 1.6 * np.clip(np.abs(p[:, 0]) - 0.35, 0, 1), 0 * p[:, 0]], -1)), 0.13, 0.042, 3, 0.3, (0.0, 0.04), 0.4, 10, 0.12)
     return lados + mechones(piel_barba, r, lambda p: norm(V(0, -1, 0.1) + p * V(0.35, 0, 0)), 0.2, 0.046, 3, 0.8, (0.0, 0.05), 0.3, 9)
 
 
-piel_f = uni(0.02, cabeza, brazos)
 SIN = lambda p: np.zeros(p.shape[:-1], np.float32)
-PERSONA = [piel_f, remera, pantalon, zap_a, zap_b, lambda p: uni(0.2, mestizo)(p - PERRO_EN)]
+PERSONA = [piel_f, remera, pantalon, zap_a, zap_b]
 
 # nombre: (forma, mechones, unión, desde, hasta, paso, segundo color, contra qué se hace sombra)
 PARTES = {
@@ -395,29 +393,28 @@ PARTES = {
     "perro-salchicha": (salchicha, None, 0.05, *CAJA_PERRO, 0.065, mancha(uni(0.05, espejo(elip((0.3, 2.25, 0.95), (0.26, 0.3, 0.5))), patitas(0.62), pepitas, bajo_trompa(1.05)), 0.03), "perro"),
     "perro-frances": (frances, None, 0.05, *CAJA_PERRO, 0.065, mancha(uni(0.1, pecho, elip((0, 3.66, 1.25), (0.62, 0.42, 0.42)), elip((0, 4.5, 1.15), (0.14, 0.6, 0.4))), 0.03), "perro"),
     "perro-caniche": (caniche, lambda: mechones(caniche, siembra(caniche, (-1.7, 0.1, -2.3), (1.7, 5.2, 2), 0.2, rulitos_en, 14), flujo_perro, 0.55, 0.1, 7, 7.0, (0.0, 0.08), 0.55, 14, 0.8), 0.02, *CAJA_PERRO, 0.043, SIN, "perro"),
-    "oreja-caida": (caida, lambda: mechones(caida, siembra(caida, (-1.6, 3.7, -0.2), (1.6, 5.3, 1.2), 0.13, lambda p: p[:, 1] > 3.7, 21), lambda p: norm(V(0, -1, 0.15) + p * V(0.2, 0, 0)), 0.36, 0.055, 4, 0.5, (0, 0.05), 0.18, 21), 0.014, (-1.6, 3.6, -0.2), (1.6, 5.4, 1.3), 0.04, SIN, "perro"),
-    "oreja-larga": (larga, None, 0.05, (-1.6, 2.8, -0.4), (1.6, 5.1, 1.1), 0.055, SIN, "perro"),
+    "oreja-caida": (caida, lambda: mechones(caida, siembra(caida, (-1.9, 3.7, -0.2), (1.9, 5.3, 1.2), 0.13, lambda p: p[:, 1] > 3.7, 21), lambda p: norm(V(0, -1, 0.15) + p * V(0.2, 0, 0)), 0.36, 0.055, 4, 0.5, (0, 0.05), 0.18, 21), 0.014, (-1.95, 3.6, -0.2), (1.95, 5.4, 1.3), 0.04, SIN, "perro"),
+    "oreja-larga": (larga, None, 0.05, (-1.9, 2.8, -0.4), (1.9, 5.1, 1.1), 0.055, SIN, "perro"),
     "oreja-parada": (parada_f, None, 0.05, (-1.4, 4, -0.2), (1.4, 6, 0.8), 0.05, SIN, "perro"),
-    "oreja-rulos": (oreja_rulos, lambda: mechones(oreja_rulos, siembra(oreja_rulos, (-1.7, 3.1, -0.4), (1.7, 5, 1), 0.16, lambda p: p[:, 1] > 0, 22), lambda p: V(0, -1, 0) + 0 * p, 0.55, 0.1, 7, 7.0, (0.0, 0.08), 0.55, 22, 0.8), 0.02, (-1.75, 3, -0.5), (1.75, 5.1, 1.1), 0.043, SIN, "perro"),
-    "nariz-corto": (uni(0.01, resta(elip((0, 3.95, 1.68), (0.2, 0.155, 0.14)), espejo(elip((0.09, 3.93, 1.82), (0.04, 0.035, 0.06))), 0.03), ojitos), None, 0, (-0.6, 3.7, 1), (0.6, 4.4, 1.9), 0.028, SIN, "perro"),
-    "nariz-chato": (uni(0.01, resta(elip((0, 3.98, 1.34), (0.2, 0.14, 0.12)), espejo(elip((0.09, 3.96, 1.46), (0.04, 0.035, 0.06))), 0.03), ojitos), None, 0, (-0.6, 3.7, 1), (0.6, 4.4, 1.7), 0.028, SIN, "perro"),
-    "nariz-largo": (uni(0.01, resta(elip((0, 3.92, 2.18), (0.19, 0.15, 0.14)), espejo(elip((0.085, 3.9, 2.32), (0.04, 0.035, 0.06))), 0.03), ojitos), None, 0, (-0.6, 3.7, 1), (0.6, 4.4, 2.4), 0.028, SIN, "perro"),
+    "oreja-rulos": (oreja_rulos, lambda: mechones(oreja_rulos, siembra(oreja_rulos, (-1.9, 3.1, -0.4), (1.9, 5, 1), 0.16, lambda p: p[:, 1] > 0, 22), lambda p: V(0, -1, 0) + 0 * p, 0.55, 0.1, 7, 7.0, (0.0, 0.08), 0.55, 22, 0.8), 0.02, (-2, 3, -0.5), (2, 5.1, 1.1), 0.043, SIN, "perro"),
+    "nariz-corto": (uni(0.01, resta(elip((0, 3.95, 1.68), (0.2, 0.155, 0.14)), espejo(elip((0.09, 3.93, 1.82), (0.04, 0.035, 0.06))), 0.03), ojitos), None, 0, (-0.9, 3.7, 0.95), (0.9, 4.55, 1.9), 0.028, SIN, "perro"),
+    "nariz-chato": (uni(0.01, resta(elip((0, 3.98, 1.34), (0.2, 0.14, 0.12)), espejo(elip((0.09, 3.96, 1.46), (0.04, 0.035, 0.06))), 0.03), ojitos), None, 0, (-0.9, 3.7, 0.95), (0.9, 4.55, 1.7), 0.028, SIN, "perro"),
+    "nariz-largo": (uni(0.01, resta(elip((0, 3.92, 2.18), (0.19, 0.15, 0.14)), espejo(elip((0.085, 3.9, 2.32), (0.04, 0.035, 0.06))), 0.03), ojitos), None, 0, (-0.9, 3.7, 0.95), (0.9, 4.55, 2.4), 0.028, SIN, "perro"),
     "collar": (aro(), None, 0, (-1.1, 2.4, -0.9), (1.1, 3.6, 1.4), 0.045, SIN, "perro"),
     "bandana": (bandana, lambda: pliegues_pano, 0.16, (-1.2, 1.5, -1.1), (1.2, 3.6, 1.7), 0.045, SIN, "perro"),
     "mono": (mono, None, 0, (-1.1, 2.4, -0.9), (1.1, 3.6, 1.5), 0.045, SIN, "perro"),
     "chapita": (medalla, None, 0, (-0.4, 2.2, 0.9), (0.4, 3, 1.3), 0.025, SIN, "perro"),
-    "piel": (piel_f, None, 0, (-1.95, 1.2, -1.7), (3.6, 6.8, 2.2), 0.07, SIN, "persona"),
-    "remera": (remera, lambda: pliegues_remera, 0.22, (-1.8, -0.1, -1.2), (2.2, 3.3, 1.3), 0.06, SIN, "persona"),
-    "pantalon": (pantalon, lambda: pliegues_pantalon, 0.2, (-2.2, -0.05, -1.3), (2.2, 1.7, 2.1), 0.06, SIN, "persona"),
-    "zapatillas": (uni(0.01, zap_a, zap_b), lambda: cord_a + cord_b, 0.02, (-1.8, -0.05, 0.8), (1.7, 0.95, 2.4), 0.045, SIN, "persona"),
-    "ojos": (ojos, None, 0, (-1, 4.3, 1.1), (1, 5.2, 1.6), 0.03, SIN, "persona"),
-    "boca": (nada, sonrisa, 0.02, (-0.6, 3.6, 0.8), (0.6, 4.1, 1.6), 0.02, SIN, "persona"),
-    "cejas": (nada, lambda: ceja, 0.03, (-1.2, 5, 0.9), (1.2, 5.6, 1.7), 0.04, SIN, "persona"),
-    "pelo-corto": (casco, lambda: mechones(cuero, raices_pelo(0.17, 31), flujo_corto, 0.85, 0.095, 6, 0.9, (0.0, 0.2), 0.15, 31, 0.2), 0.015, (-2.1, 3.7, -2.1), (2.1, 7.2, 2.1), 0.047, SIN, "persona"),
-    "pelo-rulos": (casco, lambda: mechones(cuero, raices_pelo(0.25, 32, 0.04), flujo_corto, 1.05, 0.12, 11, 6.2, (0.03, 0.34), 0.35, 32, 0.7) + mechones(cuero, raices_pelo(0.4, 36, -0.1), flujo_corto, 1.0, 0.11, 11, 7.0, (0.2, 0.44), 0.3, 36, 0.9), 0.014, (-2.35, 3.6, -2.35), (2.35, 7.4, 2.3), 0.05, SIN, "persona"),
-    "pelo-largo": (inter(infla(melena, 0.03), en_melena, 0.1), lambda: mechones(melena, siembra(melena, (-2.1, 2.3, -1.9), (2.1, 7, 1.6), 0.19, lambda p: en_melena(p) < 0.0, 33), caen, 1.3, 0.095, 8, 0.8, (0.0, 0.11), 0.2, 33, 0.12), 0.015, (-2.2, 1.4, -2.1), (2.2, 7.2, 1.9), 0.053, SIN, "persona"),
-    "pelo-rodete": (uni(0.1, casco, rodete), lambda: mechones(cuero, raices_pelo(0.17, 34), atado, 1.0, 0.075, 6, 0.2, (0.0, 0.05), 0.4, 34, 0.08) + mechones(rodete, siembra(rodete, (-1, 6.3, -1.4), (1, 7.9, 0.5), 0.2, lambda p: p[:, 1] > 6.5, 35), jaula, 0.9, 0.09, 7, 0.5, (0.0, 0.08), 0.4, 35, 0.15), 0.015, (-2.1, 3.7, -2.1), (2.1, 8, 2), 0.05, SIN, "persona"),
-    "barba": (barba, pelos_barba, 0.015, (-1.75, 2.9, -0.2), (1.75, 5.1, 1.85), 0.036, SIN, "persona"),
+    "piel": (piel_f, None, 0, (-2.2, 0.9, -1.7), (2.2, 6.8, 1.8), 0.065, SIN, "persona"),
+    "remera": (remera, lambda: pliegues_remera, 0.22, (-1.7, 1.3, -1.1), (1.7, 3.3, 1.1), 0.045, SIN, "persona"),
+    "pantalon": (pantalon, lambda: pliegues_pantalon, 0.2, (-1.1, 0.2, -0.9), (1.1, 2.1, 0.9), 0.045, SIN, "persona"),
+    "zapatillas": (uni(0.01, zap_a, zap_b), lambda: cord_a + cord_b, 0.02, (-1.1, -0.05, -0.6), (1.1, 0.95, 1.2), 0.036, SIN, "persona"),
+    "ojos": (ojos, None, 0, (-1.3, 4.1, 1.1), (1.3, 5.1, 1.7), 0.03, SIN, "persona"),
+    "cejas": (nada, ceja, 0.03, (-1.4, 5, 0.9), (1.4, 5.6, 1.8), 0.04, SIN, "persona"),
+    "pelo-corto": (casco, lambda: mechones(cuero, raices_pelo(0.17, 31), flujo_corto, 0.85, 0.095, 6, 0.9, (0.0, 0.2), 0.15, 31, 0.2), 0.015, (-2.5, 3.5, -2.2), (2.5, 7.2, 2.1), 0.047, SIN, "persona"),
+    "pelo-rulos": (casco, lambda: mechones(cuero, raices_pelo(0.25, 32, 0.04), flujo_corto, 1.05, 0.12, 11, 6.2, (0.03, 0.34), 0.35, 32, 0.7) + mechones(cuero, raices_pelo(0.4, 36, -0.1), flujo_corto, 1.0, 0.11, 11, 7.0, (0.2, 0.44), 0.3, 36, 0.9), 0.014, (-2.7, 3.5, -2.4), (2.7, 7.4, 2.3), 0.05, SIN, "persona"),
+    "pelo-largo": (inter(infla(melena, 0.03), en_melena, 0.1), lambda: mechones(melena, siembra(melena, (-2.4, 2.3, -1.9), (2.4, 7, 1.6), 0.19, lambda p: en_melena(p) < 0.0, 33), caen, 1.3, 0.095, 8, 0.8, (0.0, 0.11), 0.2, 33, 0.12), 0.015, (-2.5, 1.4, -2.1), (2.5, 7.2, 1.9), 0.053, SIN, "persona"),
+    "pelo-rodete": (uni(0.1, casco, rodete), lambda: mechones(cuero, raices_pelo(0.17, 34), atado, 1.0, 0.075, 6, 0.2, (0.0, 0.05), 0.4, 34, 0.08) + mechones(rodete, siembra(rodete, (-1, 6.3, -1.4), (1, 7.9, 0.5), 0.2, lambda p: p[:, 1] > 6.5, 35), jaula, 0.9, 0.09, 7, 0.5, (0.0, 0.08), 0.4, 35, 0.15), 0.015, (-2.5, 3.5, -2.2), (2.5, 8, 2), 0.05, SIN, "persona"),
+    "barba": (barba, pelos_barba, 0.015, (-2.1, 3.0, -0.2), (2.1, 5.1, 1.85), 0.036, SIN, "persona"),
 }
 
 
@@ -454,10 +451,26 @@ def escena(cual):
         a, f = V(-2.4, -0.2, -2.9), uni(0.01, mestizo)
         b = V(2.4, 6.4, 3)
     else:
-        a, b = V(-3, -0.2, -3), V(4.8, 8, 3.6)
+        a, b = V(-3.2, -0.2, -3), V(3.2, 8, 3)
         f = lambda p: np.minimum.reduce([g(p) for g in PERSONA])
     _, g = grilla(f, a, b, paso)
     return g, a, paso
+
+
+def achicar_cuerpo(p):
+    """El perro también es cabezón: del cuello para abajo se achica."""
+    t = np.clip((p[:, 1:2] - 2.75) / 0.6, 0, 1)
+    t = t * t * (3 - 2 * t)
+    chico = p * V(0.92, 0.7, 0.86)
+    arriba = p - V(0, 3.05 * 0.3, 0)
+    return chico * (1 - t) + arriba * t
+
+
+def deformar(f, p, n, e=0.01):
+    """Mueve los puntos con f y acomoda las normales (cofactores de la matriz de derivadas)."""
+    j = np.stack([(f(p + V(*d)) - f(p - V(*d))) / (2 * e) for d in ((e, 0, 0), (0, e, 0), (0, 0, e))], -1)
+    cof = np.stack([np.cross(j[:, 1], j[:, 2]), np.cross(j[:, 2], j[:, 0]), np.cross(j[:, 0], j[:, 1])], 1)
+    return f(p), norm(np.einsum("nij,nj->ni", cof, n))
 
 
 def hacer(nombre, escenas):
@@ -484,9 +497,12 @@ def hacer(nombre, escenas):
         libre = np.minimum(np.minimum(leer(ge, oe, pe, q), q[:, 1]), leer(g, a, paso, q) if d < 0.5 else 9)
         luz -= peso * np.clip((d - libre) / d, 0, 1) * 0.55
     luz = np.clip(luz, 0.12, 1)
+    color2 = segundo(v)
+    if cual == "perro":
+        v, n = deformar(achicar_cuerpo, v, n)
     mn, escala = v.min(0), float((v.max(0) - v.min(0)).max()) / 65535
     pos = np.concatenate([np.round((v - mn) / escala), np.round(luz * 65535)[:, None]], -1).astype("<u2").tobytes()
-    nor = np.concatenate([np.round(n * 127), np.round(segundo(v) * 127)[:, None]], -1).astype("i1").tobytes()
+    nor = np.concatenate([np.round(n * 127), np.round(color2 * 127)[:, None]], -1).astype("i1").tobytes()
     ind = caras.astype("<u2" if len(v) < 65536 else "<u4").tobytes()
     datos = struct.pack("<2I4f", len(v), caras.size, *mn, escala) + pos + nor + ind
     datos = gzip.compress(datos, 9, mtime=0)

@@ -205,6 +205,7 @@ export function Estudio3D() {
                 {!tocada && !sin3d && (
                   <span className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-crema/85 px-3.5 py-1.5 text-[13px] text-tinta/75">{t.girar}</span>
                 )}
+                {!sin3d && <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-tinta/80 px-3.5 py-1.5 text-[13px] text-crema">{t.ilustrativo}</span>}
               </div>
             </div>
           </div>
