@@ -114,7 +114,7 @@ export function CarritoDrawer() {
         {lineas.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-6 px-8 text-center">
             <p className="text-lg font-light">Todavía no agregaste nada.</p>
-            <a href="/#kit" onClick={cerrar} className="btn-borde">
+            <a href="/mascotas#kit" onClick={cerrar} className="btn-borde">
               Ver el kit
             </a>
           </div>

@@ -12,5 +12,5 @@ export function GET(req: Request) {
   const p = u.searchParams;
   if (!p.has("combo") && UTM_CHAPITAS.test(p.get("utm_content") ?? "")) p.set("combo", "combo-manada");
   const q = p.toString();
-  return NextResponse.redirect(new URL(`/${q ? `?${q}` : ""}#combos`, u.origin), 307);
+  return NextResponse.redirect(new URL(`/mascotas${q ? `?${q}` : ""}#combos`, u.origin), 307);
 }

@@ -10,10 +10,12 @@ import { AgregarAlCarrito } from "./AgregarAlCarrito";
 import { TallesPorRaza } from "./TallesPorRaza";
 import { useCarrito } from "./carrito/CarritoProvider";
 import { SelectorZona } from "./carrito/SelectorZona";
+import { CuandoLlega } from "./CuandoLlega";
 import { ConZoom } from "./ConZoom";
 import { Detalles } from "./Detalles";
 import { FlechasGaleria } from "./FlechasGaleria";
 import { IconoCerrar } from "./Iconos";
+import { ResenasProducto, ValoracionProducto } from "./Valoraciones";
 import { MiniPiezas } from "./MiniPiezas";
 import { trabarScroll } from "@/lib/scroll";
 import { verContenido } from "@/lib/meta/cliente";
@@ -196,6 +198,7 @@ export function FichaProducto({
                 <h2 className="text-2xl font-light uppercase tracking-marca">{producto.nombre}</h2>
                 {producto.incluyeExtra && <Rollito texto={producto.incluyeExtra} foto={producto.incluyeExtraFoto} />}
               </div>
+              <ValoracionProducto id={producto.id} className="mt-2" />
               {producto.precio !== null && <p className="mt-1.5 text-xl font-light tracking-wide">{formatearPrecio(producto.precio)}</p>}
               {producto.descripcion && <p className="mt-3 text-[15px] text-tinta/75">{producto.descripcion}</p>}
               {producto.id === chapita.id && <GarantiaChapita className="mt-4" />}
@@ -267,7 +270,11 @@ export function FichaProducto({
 
               <div className="mt-6">
                 <AgregarAlCarrito producto={producto} grande onSeleccion={setElegido} />
+                {/* En kits y combos ya la muestra el cálculo de envío de abajo. */}
+                {producto.tipo === "individual" && <CuandoLlega className="mt-4" />}
               </div>
+
+              <ResenasProducto id={producto.id} className="mt-8" />
 
               {/* En los individuales no va el cálculo de envío (Santino, 2026-10-30): se ve en el carrito. */}
               {producto.tipo !== "individual" && (

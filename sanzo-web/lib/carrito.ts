@@ -1,5 +1,5 @@
 import { chapita, getProducto, kit, ofertaChapita, promoKits, transferencia, type Producto } from "@/data/products";
-import { esChapita, llevaChapita, regaloKitVigente, normalizarOpcionChapita, normalizarOpcionComboChapita } from "./chapita";
+import { elementosDe, esChapita, extraPorElementos, llevaChapita, regaloKitVigente, normalizarOpcionChapita, normalizarOpcionComboChapita } from "./chapita";
 import { envioInfo, puntoRetiro, retiro, zonaPorCP, zonaPorProvincia, type Entrega, type PuntoRetiro, type TipoEntrega, type ZonaEnvio } from "@/data/envios";
 import { clavePersonalizacion, normalizarPersonalizacion, precioPersonalizacion, type Personalizacion } from "./personalizacion";
 import { armables, calcularPromos, type DescuentoAplicado, type Sugerencia } from "./promos";
@@ -81,15 +81,19 @@ export function resolverLineas(lineas: LineaCarrito[]): LineaResuelta[] {
     if (!producto || producto.precio === null || !producto.disponible) continue;
     // La chapita lleva el grabado en la opción ("Huesito · KALA"): se revisa aparte.
     let opcion = l.opcion;
+    let extra = 0;
     if (esChapita(producto.id)) {
       const limpia = normalizarOpcionChapita(l.opcion);
       if (!limpia) continue;
       opcion = limpia;
+      extra = extraPorElementos(elementosDe(limpia));
     } else if (llevaChapita(producto)) {
       // Combo con chapita: talle + grabado ("M · Corazón · Coco").
       const limpia = normalizarOpcionComboChapita(producto, l.opcion);
       if (!limpia) continue;
       opcion = limpia;
+      // La primera parte es el talle: el grabado arranca en la segunda.
+      extra = extraPorElementos(elementosDe(limpia.slice(limpia.indexOf(" · ") + 3)));
     } else {
       const validas = opcionesValidas(producto);
       if (validas && (!l.opcion || !validas.includes(l.opcion))) continue;
@@ -98,7 +102,7 @@ export function resolverLineas(lineas: LineaCarrito[]): LineaResuelta[] {
     const personalizacion = l.personalizacion ? normalizarPersonalizacion(producto, l.personalizacion) : undefined;
     if (personalizacion === null) continue;
     const cantidad = Math.min(MAX_CANTIDAD, Math.max(1, Math.floor(l.cantidad) || 1));
-    const unitario = producto.precio + (personalizacion ? precioPersonalizacion(producto, personalizacion) : 0);
+    const unitario = producto.precio + (personalizacion ? precioPersonalizacion(producto, personalizacion) : 0) + extra;
     out.push({ ...l, opcion, personalizacion, cantidad, producto, unitario, subtotal: unitario * cantidad });
   }
   return out;
@@ -189,6 +193,7 @@ function descuentoKits(lineas: LineaResuelta[]): DescuentoAplicado | null {
  * - 3x2 (Combo Manada): cada 3 chapitas del carrito (cualquier forma y grabado), una va de regalo → 3 chapitas = $16.000.
  * - Las que no completan un trío, sumadas a otra compra, salen `ofertaChapita.precio` (hoy igual al de lista, $8.000).
  * - La 7ma chapita (2 tríos + UNA sola suelta que paga) sale a mitad de precio (`ofertaChapita.extraManada`).
+ * Los descuentos son sobre la chapita sola: los elementos de más del grabado se pagan siempre.
  * No se pisan: una chapita del trío no baja además a $6.000 (Santino, 2026-10-30: "tendría que aparecer 16").
  * Las chapitas van a precio de lista en la línea; el ahorro se resta aparte (y la línea lo muestra tachado).
  */
@@ -199,7 +204,7 @@ export function ahorroChapitas(lineas: LineaResuelta[]) {
   // Orden estable: con el mismo precio, las primeras del carrito arman el combo.
   const unidades = lineas
     .filter((l) => esChapita(l.productoId))
-    .flatMap((l) => Array.from({ length: l.cantidad }, () => ({ key: l.key, precio: l.unitario })))
+    .flatMap((l) => Array.from({ length: l.cantidad }, () => ({ key: l.key, precio: l.producto.precio ?? 0, conExtra: l.unitario })))
     .sort((a, b) => b.precio - a.precio);
   // Black Friday: una chapita de regalo por cada kit (van primero y no entran en el 3x2).
   const kits = regaloKitVigente() ? lineas.filter((l) => l.producto.tipo === "kit").reduce((s, l) => s + l.cantidad, 0) : 0;
@@ -225,7 +230,7 @@ export function ahorroChapitas(lineas: LineaResuelta[]) {
       r.ahorroSueltas += monto;
     } else if (i < enTrios) {
       r.enManada++;
-      listaManada += u.precio;
+      listaManada += u.conExtra;
       if ((i - deRegalo) % 3 === 2) tresPorDos += monto = u.precio;
     } else if (conExtra) {
       r.sueltas++;

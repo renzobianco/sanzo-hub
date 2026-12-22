@@ -99,6 +99,22 @@ export const cotizacion = {
   plazo: "2 a 5 días hábiles",
 };
 
+/**
+ * "Te llega entre el … y el …" (Santi, 2026-12-22): la fecha a la vista desde el principio. La calcula lib/llegada.ts,
+ * en días hábiles: preparación + lo que tarda el Correo (los mismos 2 a 5 días de `cotizacion.plazo`).
+ */
+export const llegada = {
+  activa: true,
+  /** Días hábiles hasta que lo despachamos. A CONFIRMAR con Renzo y Santi. */
+  preparacion: 1,
+  correo: { min: 2, max: 5 },
+  /** Están de viaje: hasta este día no se despacha y la fecha se cuenta desde acá. "" → se cuenta desde hoy. */
+  despachamosDesde: "2027-01-15",
+  /** Feriados nacionales: no cuentan como hábiles. Sumar los de cada año. */
+  feriados: ["2026-12-25", "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-24", "2027-03-26", "2027-04-02", "2027-05-25", "2027-07-09"],
+  texto: "Comprando hoy, te llega",
+};
+
 export interface ZonaEnvio {
   /** Las cuatro zonas de Correo Argentino en Fácil Uno. */
   id: 1 | 2 | 3 | 4;

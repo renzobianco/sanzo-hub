@@ -1,33 +1,21 @@
-import { Hero } from "@/components/Hero";
-import { Cinta } from "@/components/Cinta";
-import { SeccionKit } from "@/components/SeccionKit";
-import { SeccionCombos } from "@/components/SeccionCombos";
-import { SeccionProductos } from "@/components/SeccionProductos";
-import { SeccionClientes } from "@/components/SeccionClientes";
-import { SeccionResenas } from "@/components/SeccionResenas";
-import { SeccionPreguntas } from "@/components/SeccionPreguntas";
-import { SeccionResenasGoogle } from "@/components/SeccionResenasGoogle";
-import { traerResenasGoogle } from "@/lib/resenasGoogle";
+import type { Metadata } from "next";
+import { EnlacesViejos } from "@/components/EnlacesViejos";
+import { NoTeLoPierdas } from "@/components/NoTeLoPierdas";
+import { Puertas } from "@/components/Puertas";
 
-// Las reseñas de Google se vuelven a pedir cada 6 h (lib/resenasGoogle.ts → CADA).
-export const revalidate = 21600;
+export const metadata: Metadata = {
+  title: "sanzo",
+  description: "Sanzo Pets, Sanzo Grabados y Sanzo 3D. Entrá al que buscás.",
+};
 
-export default async function Inicio() {
-  const google = await traerResenasGoogle();
+// Inicio de Sanzo general: solo la entrada a cada marca, sin productos sueltos (Santi, 2026-12-22).
+// Los productos, las fotos de clientes y las reseñas viven adentro de cada una.
+export default function Inicio() {
   return (
     <>
-      <Hero google={google && { promedio: google.promedio, cantidad: google.cantidad }} />
-      <Cinta />
-      {/* La tienda primero: kit, combos e individuales. */}
-      <div>
-        <SeccionKit />
-        <SeccionCombos />
-        <SeccionResenasGoogle />
-        <SeccionProductos />
-      </div>
-      <SeccionClientes />
-      <SeccionResenas />
-      <SeccionPreguntas />
+      <EnlacesViejos />
+      <Puertas />
+      <NoTeLoPierdas />
     </>
   );
 }

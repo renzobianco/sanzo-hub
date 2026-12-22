@@ -131,7 +131,7 @@ export function leerChapita(partes) {
       else if (v === 'Con su foto' || v === 'Con tu imagen') {
         r.atrasFoto = true
         r.etiquetas.unshift(v === 'Con su foto' ? '📷 Atrás: nos manda la foto de su perro' : '🖼️ Atrás: nos manda su imagen')
-      } else r.atrasTexto = v
+      } else r.atrasTexto = r.atrasTexto ? `${r.atrasTexto} / ${v}` : v
     }
     else if (x.startsWith('Tel. ')) r.tel = x.slice(5)
     else if (x.startsWith('Letra ')) {

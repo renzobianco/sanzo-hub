@@ -1,5 +1,6 @@
 "use client";
 
+import { CuandoLlega } from "../CuandoLlega";
 import { useState, type ReactNode } from "react";
 import {
   cotizacion,
@@ -172,6 +173,8 @@ export function SelectorZona({ elegir = true }: { elegir?: boolean }) {
         !esGBA(ubicacion.cp) && (
           <p className="text-xs text-marron">{envioInfo.avisoBuenosAires}</p>
         )}
+
+      <CuandoLlega />
 
       <div
         className="divide-y divide-tinta/10 overflow-hidden rounded-xl border border-tinta/20 bg-crema/60"

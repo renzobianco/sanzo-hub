@@ -1,6 +1,8 @@
 import { Rollito } from "./Rollito";
 import { PiezaCirculo } from "./PiezaCirculo";
+import { CuandoLlega } from "./CuandoLlega";
 import { Palabras } from "./Palabras";
+import { ValoracionProducto } from "./Valoraciones";
 import { contadorKits, getProducto, kit, sitio } from "@/data/products";
 import { formatearPrecio } from "@/lib/formato";
 import { AgregarAlCarrito } from "./AgregarAlCarrito";
@@ -38,6 +40,7 @@ export function SeccionKit() {
           <h2 id="kit-titulo" className="mt-2 text-[2.1rem] font-medium uppercase leading-[1.05] tracking-[0.1em] md:text-5xl">
             <Palabras texto={kit.nombre} />
           </h2>
+          <ValoracionProducto id={kit.id} className="mt-4" />
 
           {kit.precio !== null && (
             <div className="mt-6">
@@ -97,6 +100,7 @@ export function SeccionKit() {
               acento="fuerte"
               extraOpcion={kit.opcion?.nombre === "Talle" ? <GuiaTalles /> : null}
             />
+            <CuandoLlega className="mt-4" />
           </div>
         </Reveal>
       </div>

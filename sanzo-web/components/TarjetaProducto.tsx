@@ -7,6 +7,7 @@ import { formatearPrecio } from "@/lib/formato";
 import { AgregarAlCarrito } from "./AgregarAlCarrito";
 import { FichaProducto } from "./FichaProducto";
 import { ImagenProducto } from "./ImagenProducto";
+import { ValoracionProducto } from "./Valoraciones";
 
 /**
  * Tarjeta de producto suelto. Si la opción es de color, al elegirlo se muestra la foto de ese color.
@@ -51,6 +52,7 @@ export function TarjetaProducto({ producto }: { producto: Producto }) {
       <div className="mt-4 flex flex-1 flex-col">
         <button type="button" onClick={() => setFicha(true)} className="text-left">
           <h3 className="text-[15px] uppercase tracking-[0.16em]">{producto.nombre}</h3>
+          <ValoracionProducto id={producto.id} className="mt-1.5" />
           {producto.precio !== null && <p className="mt-1 text-sm text-tinta/75">{formatearPrecio(producto.precio)}</p>}
         </button>
         <div className="mt-auto pt-4">

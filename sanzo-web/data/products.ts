@@ -404,14 +404,32 @@ export const guiaTalles = {
   nota: "Medí a tu perro con una cinta métrica blanda: el cuello en la base, donde iría el collar, y el pecho en la parte más ancha, justo detrás de las patas delanteras. Si queda en la zona donde entran los dos talles, elegí el M así tiene margen para ajustar.",
   // Medidas del arnés (el talle del kit y de los combos con arnés es el del arnés).
   filas: [
-    { talle: "S", pecho: "41 a 54 cm", cuello: "35 a 44 cm" },
-    { talle: "M", pecho: "46 a 61 cm", cuello: "39 a 51 cm" },
+    { talle: "S", pecho: "41 a 54 cm", cuello: "35 a 44 cm", rango: { pecho: [41, 54], cuello: [35, 44] } },
+    { talle: "M", pecho: "46 a 61 cm", cuello: "39 a 51 cm", rango: { pecho: [46, 61], cuello: [39, 51] } },
   ],
   /**
    * "¿Qué talle le va?" (nota "Upgrade WEB" de Santino, 2026-11-28): razas comunes y el talle de arnés que
    * suele entrarles, para no tener que medir a cada uno. Sale del contorno de pecho típico de cada raza
    * comparado con los rangos de arriba (S 41–54, M 46–61). Orientativo: cada perro es distinto.
    */
+  /** Apartado "Encontrá su talle" de /mascotas (Santi, 2026-12-22): con las medidas dice el talle. */
+  buscador: {
+    previa: "Talles",
+    titulo: "Encontrá su talle",
+    bajada: "Poné las medidas de tu perro o buscá una raza parecida. El talle vale para el arnés, el kit y los combos con arnés.",
+    pecho: "Contorno de pecho",
+    pechoAyuda: "La parte más ancha, justo detrás de las patas de adelante.",
+    cuello: "Contorno de cuello",
+    cuelloAyuda: "En la base, donde iría el collar.",
+    entreDos: "Entra en los dos: con el M tiene margen para ajustar.",
+    justo: "Le queda bien con esas medidas.",
+    distinto: "El pecho y el cuello le dan talles distintos. Escribinos y lo vemos juntos.",
+    fuera: "Con esas medidas todavía no tenemos talle.",
+    collar: "Collar: talle M, regula de 33 a 51 cm.",
+    gorra: "Gorra: S 16 cm, M 18 cm de ancho.",
+    piluso: "Piluso: S 21 cm, M 23 cm de ancho.",
+    boton: "Ver el kit",
+  },
   porRaza: {
     titulo: "¿Qué talle le va?",
     bajada: "Buscá su raza o la más parecida en tamaño.",
@@ -768,29 +786,30 @@ export const resenasGoogle = {
    * Copia de las reseñas de Google (13 dic 2026), de la más nueva a la más vieja. Se usa mientras no haya
    * GOOGLE_PLACES_API_KEY. Para actualizar: copiar las nuevas de la ficha y sumarlas arriba con su fecha
    * (AAAA-MM-DD, aproximada si Google dice "hace una semana"). El "hace X" se calcula solo.
+   * `producto`: SOLO si la reseña lo nombra (id del producto). Es lo que se ve como valoración en su tarjeta y su ficha.
    */
   respaldo: {
     promedio: 5,
     cantidad: 20,
     resenas: [
-      { autor: "Tobi Liberto", foto: "https://lh3.googleusercontent.com/a-/ALV-UjUEFB_vIGQA5Z6GxwgKs3dfYKaqdSqoWGf2TBZD0J_BmXtFKvAp=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Compre el kit y la verdad lo recomiendo mucho para sus hijitos perrunos, es de muy buena calidad y muy original!!" },
+      { autor: "Tobi Liberto", producto: "kit-completo", foto: "https://lh3.googleusercontent.com/a-/ALV-UjUEFB_vIGQA5Z6GxwgKs3dfYKaqdSqoWGf2TBZD0J_BmXtFKvAp=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Compre el kit y la verdad lo recomiendo mucho para sus hijitos perrunos, es de muy buena calidad y muy original!!" },
       { autor: "Matias Romero", foto: "https://lh3.googleusercontent.com/a-/ALV-UjXC2BXV1GPLpA7x8NVz44xYroWlvxb-olVbOyf8pavNO_ms20hfnw=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muchas gracias por la buena atención, y muy buena la calidad de los productos" },
       { autor: "Zoel zz", foto: "https://lh3.googleusercontent.com/a-/ALV-UjWZK3V427I1jeeLdlp7rL-tJO3IjYfiCPwfgIWLoFF0Qu4UBGqIMA=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muy buena calidad y atención, los precios adecuados." },
       { autor: "franco Paiva", foto: "https://lh3.googleusercontent.com/a/ACg8ocLWsgFtAvLWVeYj8uYoUqecbkzuTZ5RXcUn7LwbV5DzYaAZ_5E2=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Gracias Renzo y Santino, buena atención y servicio. Recomendable" },
       { autor: "Ronsar Bianco", foto: "https://lh3.googleusercontent.com/a-/ALV-UjWgCU6bdyhFbu77DApoaQR5_KKCYEBEV931FJ6SdEuvezg2IdYA=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Gracias x las medallistas con los nombres de mis caniches, hermosas" },
-      { autor: "Malena Maura", foto: "https://lh3.googleusercontent.com/a-/ALV-UjWz1N5IEakm1uIMPANdD341v5rgwJBXAimCEX8-58iti_et_x6QxQ=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muy buenas las chapitas ! Todo llegó rapidísimo muchas gracias ! Súper recomendable" },
-      { autor: "Andrea Zabala", foto: "https://lh3.googleusercontent.com/a-/ALV-UjXGVK1gv-IJsIej6CDwsWMGddzyCJkjsvjEaGdqV8XQJLzNF9JdFw=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Rápida entrega. Hermosas chapitas!!!" },
-      { autor: "Martin", foto: "https://lh3.googleusercontent.com/a/ACg8ocKGxlKv8IkKraVxk-YX4x7o_BruYvahShWqFLqHKkU4tau8=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "La verdad, muy satisfecho con el producto, y los chicos unos genios, me equivoqué con una chapitas y la cambiaron al instante. Saben exactamente cómo tratar a los clientes, 10/10" },
-      { autor: "Rita Bonas", foto: "https://lh3.googleusercontent.com/a/ACg8ocJ_ME9J99ZyKk8cLPNxq-bmn5wPe_VtgMSftsEWOAnD6XL5Ng=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muy buenas las chapitas! Llegaron rápido! Buena atención!!" },
-      { autor: "GARCÍA SCALLY Camilo", foto: "https://lh3.googleusercontent.com/a/ACg8ocJoBMOJcD9nTmAE-SxX011s7bJhMugKxYQtn6Qd3OzhB1YmPw=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muy buenas las chapitas y super rapido las hicieron, gracias chicos" },
+      { autor: "Malena Maura", producto: "chapita", foto: "https://lh3.googleusercontent.com/a-/ALV-UjWz1N5IEakm1uIMPANdD341v5rgwJBXAimCEX8-58iti_et_x6QxQ=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muy buenas las chapitas ! Todo llegó rapidísimo muchas gracias ! Súper recomendable" },
+      { autor: "Andrea Zabala", producto: "chapita", foto: "https://lh3.googleusercontent.com/a-/ALV-UjXGVK1gv-IJsIej6CDwsWMGddzyCJkjsvjEaGdqV8XQJLzNF9JdFw=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Rápida entrega. Hermosas chapitas!!!" },
+      { autor: "Martin", producto: "chapita", foto: "https://lh3.googleusercontent.com/a/ACg8ocKGxlKv8IkKraVxk-YX4x7o_BruYvahShWqFLqHKkU4tau8=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "La verdad, muy satisfecho con el producto, y los chicos unos genios, me equivoqué con una chapitas y la cambiaron al instante. Saben exactamente cómo tratar a los clientes, 10/10" },
+      { autor: "Rita Bonas", producto: "chapita", foto: "https://lh3.googleusercontent.com/a/ACg8ocJ_ME9J99ZyKk8cLPNxq-bmn5wPe_VtgMSftsEWOAnD6XL5Ng=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muy buenas las chapitas! Llegaron rápido! Buena atención!!" },
+      { autor: "GARCÍA SCALLY Camilo", producto: "chapita", foto: "https://lh3.googleusercontent.com/a/ACg8ocJoBMOJcD9nTmAE-SxX011s7bJhMugKxYQtn6Qd3OzhB1YmPw=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muy buenas las chapitas y super rapido las hicieron, gracias chicos" },
       { autor: "Paola Noroña", foto: "https://lh3.googleusercontent.com/a/ACg8ocLWDOwqMoruG5bUWi8sw3_ihL8O2j-NZsyQe2_gTz_Irak8=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Super rapido hecho el pedido y la entrega enseguida, y buen precio, gracias" },
       { autor: "Augusto Bianco", foto: "https://lh3.googleusercontent.com/a/ACg8ocK32GjJ8XtPO7xsUuORKTNJfVsshyzpJBwsMz5cr-kcqJ3wxA=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-08", texto: "Excelente calidad de los productos, buen precio y una atención muy personalizada!" },
-      { autor: "Donaruma Matias", foto: "https://lh3.googleusercontent.com/a/ACg8ocIMk1I0utIv1bgG_PdY797Y_7u06olS02mw9ZLP4QINH2PF7A=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-06", texto: "Compre un kit completo y me vino con una chapita personalizada hermosa. Muy buena calidad y muy atentos los chicos" },
+      { autor: "Donaruma Matias", producto: "kit-completo", foto: "https://lh3.googleusercontent.com/a/ACg8ocIMk1I0utIv1bgG_PdY797Y_7u06olS02mw9ZLP4QINH2PF7A=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-06", texto: "Compre un kit completo y me vino con una chapita personalizada hermosa. Muy buena calidad y muy atentos los chicos" },
       { autor: "SantyMiani", foto: "https://lh3.googleusercontent.com/a-/ALV-UjVoeV27lM5hBZTE4O70p2_d3spCCqlB8uTYII7UfAeYfVBNnMUr=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-06", texto: "Sorprendido totalmente con la calidad y precio del producto. No se encuentra en ninguna otra tienda de Argentina. Mi perrito lo amó ❤️" },
       { autor: "Nacho nacho", foto: "https://lh3.googleusercontent.com/a-/ALV-UjXsC3cXsnmIPN2kyWLzACl3JavoghSHgwaB6R2AzevrxiY1VHmo=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-06", texto: "Excelente producto, y muy buena onda! Súper recomendable" },
-      { autor: "pedro tiscornia", foto: "https://lh3.googleusercontent.com/a/ACg8ocK7BmbLeUq-zYJjHudI5INIRnU_C1YPUkiolXBpfVLu1GcO_g=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-06", texto: "Excelente producto!! Me encantó el collar le quedó de 10" },
+      { autor: "pedro tiscornia", producto: "collar", foto: "https://lh3.googleusercontent.com/a/ACg8ocK7BmbLeUq-zYJjHudI5INIRnU_C1YPUkiolXBpfVLu1GcO_g=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-06", texto: "Excelente producto!! Me encantó el collar le quedó de 10" },
       { autor: "Bautista Morales", foto: "https://lh3.googleusercontent.com/a-/ALV-UjUJuAlOh4l9uYKALQ56yW0SEa22ADMTnPDYF75NP1s2X8na51vq=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-06", texto: "Increíble producto, muy buena calidad y precio. Mis pequeños quedaron encantados, muchas gracias!!" },
-      { autor: "nicolas flores budinek", foto: "https://lh3.googleusercontent.com/a/ACg8ocKIs1J5qEbDziJsNw9QhGQA-WpHqZ5GHJLpwXj2kthEwvQ4JYyV=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-06", texto: "mi perrito quedo muy feliz con las gorrita de sanzo🐶" },
+      { autor: "nicolas flores budinek", producto: "gorra", foto: "https://lh3.googleusercontent.com/a/ACg8ocKIs1J5qEbDziJsNw9QhGQA-WpHqZ5GHJLpwXj2kthEwvQ4JYyV=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-06", texto: "mi perrito quedo muy feliz con las gorrita de sanzo🐶" },
     ],
   },
 };
@@ -1136,8 +1155,8 @@ export const ofertaChapita = {
       zonaRecorte: { x: 0.505, y: 0.681, ancho: 0.62, alto: 0.255 },
     },
     {
-      // Sin corazones hasta nuevo aviso (Renzo, 2026-12-18): se ve apagado y no se puede elegir. Para volver, sacar `agotado`.
-      id: "Corazón", texto: "Corazón", agotado: true, imagen: "/productos/chapitas/corazon.jpg", zona: { x: 278, y: 350, ancho: 185, alto: 120 },
+      // Renzo lo había apagado el 2026-12-18 y Santi pidió todas las formas el 2026-12-22. Para apagar una forma: `agotado: true`.
+      id: "Corazón", texto: "Corazón", imagen: "/productos/chapitas/corazon.jpg", zona: { x: 278, y: 350, ancho: 185, alto: 120 },
       linea: "/productos/chapitas/linea/corazon.jpg",
       recorte: { src: "/productos/chapitas/recortes/corazon-frente.webp", ancho: 595, alto: 1008 }, recorteAtras: "/productos/chapitas/recortes/corazon-atras.webp",
       zonaRecorte: { x: 0.5, y: 0.655, ancho: 0.62, alto: 0.251 },

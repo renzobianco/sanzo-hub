@@ -26,7 +26,7 @@ export function GET() {
       p.disponible && !tiendaEnPausa ? "in stock" : "out of stock",
       "new",
       `${p.precio} ARS`,
-      `${urlSitio()}/#${SECCION[p.tipo]}`,
+      `${urlSitio()}/mascotas#${SECCION[p.tipo]}`,
       absoluta(p.imagenes[0]),
       p.imagenes.slice(1, 11).map(absoluta).join(","),
       "sanzo",
