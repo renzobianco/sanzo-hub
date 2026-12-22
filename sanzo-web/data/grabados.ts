@@ -59,11 +59,11 @@ export const piezasGrabables: PiezaGrabable[] = [
       { id: "Placa", nombre: "Placa", foto: "/productos/chapitas/recortes/placa-frente.webp", escala: 0.9 },
     ],
   },
-  { id: "termo", foto: "/grabados/termo-lino.jpg", nombre: "Termo", detalle: "Acero, 1 litro", colores: [verde, negro, arena, azul, acero], precio: null, ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },
-  { id: "vaso", foto: "/grabados/vaso-lino.jpg", nombre: "Vaso térmico", detalle: "Acero con tapa", colores: [arena, negro, verde, azul, acero], precio: null, ejemplo: { adelante: "Juli", atras: "Primero café" } },
-  { id: "tabla", foto: "/grabados/tabla-lino.jpg", nombre: "Tabla", detalle: "Madera", colores: [{ id: "clara", nombre: "Clara", hex: "#d2a673" }, { id: "oscura", nombre: "Oscura", hex: "#8a5a35" }], precio: null, ejemplo: { adelante: "Los asados\nde papá", atras: "Feliz día" } },
-  { id: "bombilla", foto: "/grabados/bombilla-lino.jpg", nombre: "Bombilla", detalle: "Acero inoxidable", colores: [acero], precio: null, ejemplo: { adelante: "Santiago", atras: "Mi viejo" }, finita: true },
-  { id: "pulsera", foto: "/grabados/pulsera-lino.jpg", nombre: "Pulsera", detalle: "Placa de acero", colores: [acero, { ...negro, metal: true, hex: "#34322f" }], precio: null, ejemplo: { adelante: "Mora", atras: "12.04.2021" }, finita: true },
+  { id: "termo", foto: "/grabados/termo-repisa.jpg", nombre: "Termo", detalle: "Acero, 1 litro", colores: [verde, negro, arena, azul, acero], precio: null, ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },
+  { id: "vaso", foto: "/grabados/vaso-repisa.jpg", nombre: "Vaso térmico", detalle: "Acero con tapa", colores: [arena, negro, verde, azul, acero], precio: null, ejemplo: { adelante: "Juli", atras: "Primero café" } },
+  { id: "tabla", foto: "/grabados/tabla-repisa.jpg", nombre: "Tabla", detalle: "Madera", colores: [{ id: "clara", nombre: "Clara", hex: "#d2a673" }, { id: "oscura", nombre: "Oscura", hex: "#8a5a35" }], precio: null, ejemplo: { adelante: "Los asados\nde papá", atras: "Feliz día" } },
+  { id: "bombilla", foto: "/grabados/bombilla-repisa.jpg", nombre: "Bombilla", detalle: "Acero inoxidable", colores: [acero], precio: null, ejemplo: { adelante: "Santiago", atras: "Mi viejo" }, finita: true },
+  { id: "pulsera", foto: "/grabados/pulsera-repisa.jpg", nombre: "Pulsera", detalle: "Placa de acero", colores: [acero, { ...negro, metal: true, hex: "#34322f" }], precio: null, ejemplo: { adelante: "Mora", atras: "12.04.2021" }, finita: true },
 ];
 
 export const estudioGrabados = {
@@ -75,7 +75,9 @@ export const estudioGrabados = {
     tres: "Llevar 3 y pagar 2",
     resto: "También grabamos",
   },
-  cuantas: { una: "Una chapita", tres: "Tres chapitas", tresDetalle: "La tercera va de regalo" },
+  cuantas: { una: "Una chapita", tres: "Tres chapitas", tresDetalle: "La tercera va de regalo",
+    /** Con qué forma y qué nombre de ejemplo arranca cada una del combo. */
+    formas: ["Huesito", "Corazón", "Circular"], ejemplos: ["Kala", "Lila", "Toto"] },
   siguiente: "Seguir con la chapita",
   agregar: "Agregar al carrito",
   agregarTres: "Agregar las tres",

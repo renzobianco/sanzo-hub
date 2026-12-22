@@ -16,6 +16,10 @@ export interface Escena {
   girarA: (angulo: number) => void;
   /** Acomoda la cámara para que entre algo de ese ancho y alto, apoyado en el piso (y = 0). `alto` se puede ver un poco desde arriba. */
   encuadrar: (ancho: number, alto: number, picado?: number, apoyo?: number) => void;
+  /** Se llama antes de cada cuadro (el combo de tres: cada chapita gira sobre sí misma). */
+  antes?: () => void;
+  /** Tocaron la pieza sin arrastrar: dónde, de -1 a 1. */
+  alElegir?: (x: number, y: number, camara: THREE.Camera) => void;
   destruir: () => void;
 }
 
@@ -73,6 +77,11 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
   sol.shadow.normalBias = 0.09;
   escena.add(sol, sol.target);
 
+  if (!casa && !tela) {
+    // Repisa de piedra: el sol entra de arriba a la izquierda.
+    sol.color.set(0xfff0d8);
+    sol.intensity = 2.1;
+  }
   if (casa) {
     escena.environmentIntensity = 0.5;
     sol.color.set(0xfff6ec);
@@ -82,7 +91,7 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
     escena.add(lampara);
   }
 
-  const piso = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: casa ? 0.3 : 0.2, color: 0x3a2616 }));
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: casa || !tela ? 0.3 : 0.2, color: 0x3a2616 }));
   if (!tela) piso.rotation.x = -Math.PI / 2;
   piso.receiveShadow = true;
   escena.add(piso);
@@ -158,6 +167,7 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
         sigue = true;
       }
     }
+    esta.antes?.();
     renderer.render(escena, camara);
     if (sigue) pedir();
   };
@@ -206,25 +216,32 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
   medir();
 
   let ultimo = 0;
+  let recorrido = 0;
   const baja = (e: PointerEvent) => {
     arrastra = true;
     meta = null;
     inercia = 0;
     ultimo = e.clientX;
+    recorrido = 0;
     lienzo.setPointerCapture(e.pointerId);
     lienzo.style.cursor = "grabbing";
     alTocar?.();
   };
   const mueve = (e: PointerEvent) => {
     if (!arrastra) return;
+    recorrido += Math.abs(e.clientX - ultimo);
     inercia = (e.clientX - ultimo) * 0.0085;
     ultimo = e.clientX;
     grupo.rotation.y += inercia;
     pedir();
   };
-  const suelta = () => {
+  const suelta = (e: PointerEvent) => {
     arrastra = false;
     lienzo.style.cursor = "grab";
+    if (e.type === "pointerup" && recorrido < 5) {
+      const r = lienzo.getBoundingClientRect();
+      esta.alElegir?.(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, camara);
+    }
     pedir();
   };
   lienzo.addEventListener("pointerdown", baja);
@@ -238,7 +255,7 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
   };
   lienzo.addEventListener("webglcontextlost", seFue);
 
-  return {
+  const esta: Escena = {
     grupo,
     renderer,
     nivel,
@@ -265,6 +282,7 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
       lienzo.remove();
     },
   };
+  return esta;
 }
 
 /** Saca y libera todo lo que tiene un grupo. */

@@ -522,34 +522,79 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
   },
 };
 
-/** Pone una pieza en la escena. Devuelve cómo actualizarle el grabado. */
-export function ponerPieza(e: Escena, pieza: PiezaGrabable, color: ColorPieza, forma?: string) {
+/** Dónde va cada chapita del combo: dos arriba y una abajo, sobre la sábana. */
+const LUGARES_COMBO: [number, number][] = [
+  [-2.25, 3.75],
+  [2.25, 3.75],
+  [0, 0],
+];
+const MEDIDA_COMBO: PiezaArmada["medida"] = [8.6, 9, 0.02, 0.4];
+
+/**
+ * Pone la pieza en la escena (o las tres chapitas del combo, una por forma, cada una girando sobre sí misma).
+ * `grabar` le cambia el grabado a una; `elegir` agranda apenas la que se está armando; `alElegir` = tocaron una.
+ */
+export function ponerPieza(e: Escena, pieza: PiezaGrabable, color: ColorPieza, formas: (string | undefined)[], alElegir?: (cual: number) => void) {
   vaciar(e.grupo);
-  const armada = PIEZAS[pieza.id](e.grupo, color, forma);
+  const combo = formas.length > 1;
   const tipo: Quemado = pieza.id === "tabla" ? "madera" : color.metal && color.id !== "negro" ? "acero" : "pintado";
   const tinta = TINTAS[tipo];
   const clara = tipo === "pintado" && new THREE.Color(color.hex).getHSL({ h: 0, s: 0, l: 0 }).l > 0.4;
-  const calcos = (["adelante", "atras"] as const).map((lado) => {
-    const m = new THREE.Mesh(
-      armada.zonas[lado].geometria,
-      new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: tinta.rugoso, metalness: tinta.metal, color: clara ? "#8d877f" : "#ffffff" }),
-    );
-    m.receiveShadow = true;
-    m.visible = false;
-    e.grupo.add(m);
-    return m;
-  });
-  e.encuadrar(...armada.medida);
-  return (caras: { adelante: Cara; atras: Cara }, fuente: Fuente, tamano: number) => {
-    (["adelante", "atras"] as const).forEach((lado, i) => {
-      const mat = calcos[i].material;
-      mat.map?.dispose();
-      mat.map = null;
-      const cara = caras[lado].filter((x) => x.tipo === "imagen" || x.texto.trim());
-      calcos[i].visible = cara.length > 0;
-      if (calcos[i].visible) mat.map = texturaCara(armada.zonas[lado], cara, tipo, fuente, tamano);
-      mat.needsUpdate = true;
+  // El grupo gira entero: con el combo, este lo compensa y gira cada una en su lugar.
+  const quieto = new THREE.Group();
+  e.grupo.add(quieto);
+  const unidades = formas.map((forma, n) => {
+    const g = new THREE.Group();
+    if (combo) g.position.set(...LUGARES_COMBO[n], 0);
+    quieto.add(g);
+    const armada = PIEZAS[pieza.id](g, color, forma);
+    const calcos = (["adelante", "atras"] as const).map((lado) => {
+      const m = new THREE.Mesh(
+        armada.zonas[lado].geometria,
+        new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: tinta.rugoso, metalness: tinta.metal, color: clara ? "#8d877f" : "#ffffff" }),
+      );
+      m.receiveShadow = true;
+      m.visible = false;
+      g.add(m);
+      return m;
     });
-    e.pedir();
+    return { g, armada, calcos };
+  });
+  e.antes = combo
+    ? () => {
+        quieto.rotation.y = -e.grupo.rotation.y;
+        for (const u of unidades) u.g.rotation.y = e.grupo.rotation.y;
+      }
+    : undefined;
+  e.alElegir =
+    combo && alElegir
+      ? (x, y, camara) => {
+          // La que quedó más cerca del dedo.
+          const p = new THREE.Vector3();
+          const lejos = unidades.map((u) => p.set(u.g.position.x, u.g.position.y + 2, 0).project(camara) && Math.hypot(p.x - x, p.y - y));
+          alElegir(lejos.indexOf(Math.min(...lejos)));
+        }
+      : undefined;
+  // Sobre la sábana se mira de frente; sobre la repisa, apenas desde arriba.
+  const [ancho, alto, picado, apoyo] = combo ? MEDIDA_COMBO : unidades[0].armada.medida;
+  e.encuadrar(ancho, alto, pieza.carrito ? picado : Math.max(picado, 0.13), apoyo);
+  return {
+    grabar(cual: number, caras: { adelante: Cara; atras: Cara }, fuente: Fuente, tamano: number) {
+      const { calcos, armada } = unidades[cual];
+      (["adelante", "atras"] as const).forEach((lado, i) => {
+        const mat = calcos[i].material;
+        mat.map?.dispose();
+        mat.map = null;
+        const cara = caras[lado].filter((x) => x.tipo === "imagen" || x.texto.trim());
+        calcos[i].visible = cara.length > 0;
+        if (calcos[i].visible) mat.map = texturaCara(armada.zonas[lado], cara, tipo, fuente, tamano);
+        mat.needsUpdate = true;
+      });
+      e.pedir();
+    },
+    elegir(cual: number) {
+      if (combo) unidades.forEach((u, i) => u.g.scale.setScalar(i === cual ? 1.1 : 0.94));
+      e.pedir();
+    },
   };
 }

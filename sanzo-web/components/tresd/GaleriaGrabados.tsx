@@ -17,7 +17,7 @@ const deUrl = () => {
   const q = new URLSearchParams(location.search);
   return { pieza: piezasGrabables.find((p) => p.id === q.get("pieza")) ?? null, cuantas: (q.get("cuantas") === "3" ? 3 : 1) as 1 | 3 };
 };
-const tresVacios = (p: PiezaGrabable) => [0, 1, 2].map(() => disenoVacio(p));
+const tresVacios = (p: PiezaGrabable) => [0, 1, 2].map((n) => disenoVacio(p, n));
 
 /**
  * Grabados: primero la chapita (la que más se vende, con el combo de tres), después las demás piezas y, al tocar una, su personalizador (Santi, 2026-12-22).

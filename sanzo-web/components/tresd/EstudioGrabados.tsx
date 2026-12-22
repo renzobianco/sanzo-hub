@@ -28,7 +28,8 @@ export interface Diseno {
   tamano: number;
   caras: Caras;
 }
-export const disenoVacio = (p: PiezaGrabable): Diseno => ({ forma: p.formas?.[0].id ?? "", color: p.colores[0].id, letra: letrasChapita[0].id, tamano: 1, caras: { adelante: [], atras: [] } });
+/** `n`: en el combo, cada chapita arranca con una forma distinta. */
+export const disenoVacio = (p: PiezaGrabable, n = 0): Diseno => ({ forma: p.formas?.find((f) => f.id === t.cuantas.formas[n])?.id ?? p.formas?.[0].id ?? "", color: p.colores[0].id, letra: letrasChapita[0].id, tamano: 1, caras: { adelante: [], atras: [] } });
 let proximoId = 1;
 const LADOS = ["adelante", "atras"] as const;
 const lleno = (e: Item) => e.tipo === "imagen" || !!e.texto.trim();
@@ -99,8 +100,8 @@ export function EstudioGrabados({
   onVolver: () => void;
 }) {
   const seccion = useRef<HTMLElement>(null);
-  const { caja, escena, estado, tocada, fallo, prender } = useEscena(seccion, { giro: pieza.formas ? -0.35 : -0.18, tela: true });
-  const grabar = useRef<ReturnType<typeof ponerPieza> | null>(null);
+  const { caja, escena, estado, tocada, fallo, prender } = useEscena(seccion, { giro: pieza.formas ? -0.14 : -0.18, tela: !!pieza.carrito });
+  const puesta = useRef<ReturnType<typeof ponerPieza> | null>(null);
   const [version, setVersion] = useState(0);
   const { agregar, abrir } = useCarrito();
 
@@ -119,38 +120,56 @@ export function EstudioGrabados({
   const [foto, setFoto] = useState<"" | "cargando" | "error">("");
   const campos = useRef<HTMLUListElement>(null);
 
+  // Con el combo se ven las tres juntas, cada una con su forma y su grabado (Santi, 2026-12-22).
+  const formas = disenos.map((d) => d.forma).join("|");
   useEffect(() => {
     if (estado !== "3d") return;
     let vivo = true;
     import("@/lib/piezas3d")
       .then(({ ponerPieza }) => {
         if (!vivo || !escena.current) return;
-        grabar.current = ponerPieza(escena.current, pieza, color, forma?.id);
+        puesta.current = ponerPieza(escena.current, pieza, color, formas.split("|"), (n) => {
+          setCual(n);
+          setAviso("");
+        });
         setVersion((v) => v + 1);
       })
       .catch(() => vivo && fallo());
     return () => {
       vivo = false;
-      grabar.current = null;
+      puesta.current = null;
     };
-  }, [estado, escena, fallo, pieza, color, forma]);
+  }, [estado, escena, fallo, pieza, color, formas]);
 
-  // El grabado: lo que escriben o, de entrada, el ejemplo.
+  useEffect(() => puesta.current?.elegir(actual), [version, actual]);
+
   const cantidad = cuantos(diseno);
   const vacio = cantidad === 0;
+  // El grabado de cada una: lo que escriben o, de entrada, el ejemplo. Solo se rehace la que cambió.
+  const pintadas = useRef<{ version: number; de: Diseno[] }>({ version: 0, de: [] });
   useEffect(() => {
     if (!version) return;
     let vivo = true;
-    const f = familia(letra);
-    // El canvas necesita el nombre de verdad de la fuente (Jost viene en una variable de CSS).
-    const familiaReal = f.familia.replace(/var\((--[\w-]+)\)/, (_, v) => getComputedStyle(document.body).getPropertyValue(v) || getComputedStyle(document.documentElement).getPropertyValue(v) || "sans-serif");
-    const ver = (l: Lado): Elemento[] => (vacio ? [{ tipo: "texto", texto: pieza.ejemplo[l] }] : caras[l]);
-    const pintar = () => vivo && grabar.current?.({ adelante: ver("adelante"), atras: ver("atras") }, { familia: familiaReal, peso: f.peso }, tamano);
-    document.fonts.load(`${f.peso} 60px ${familiaReal}`, "Aá").then(pintar, pintar);
+    disenos.forEach((d, n) => {
+      if (pintadas.current.version === version && pintadas.current.de[n] === d) return;
+      const f = familia(d.letra);
+      // El canvas necesita el nombre de verdad de la fuente (Jost viene en una variable de CSS).
+      const familiaReal = f.familia.replace(/var\((--[\w-]+)\)/, (_, v) => getComputedStyle(document.body).getPropertyValue(v) || getComputedStyle(document.documentElement).getPropertyValue(v) || "sans-serif");
+      const ejemplo = { ...pieza.ejemplo, ...(n ? { adelante: t.cuantas.ejemplos[n] } : {}) };
+      const ver = (l: Lado): Elemento[] => (cuantos(d) === 0 ? [{ tipo: "texto", texto: ejemplo[l] }] : d.caras[l]);
+      const pintar = () => {
+        if (!vivo || !puesta.current) return;
+        puesta.current.grabar(n, { adelante: ver("adelante"), atras: ver("atras") }, { familia: familiaReal, peso: f.peso }, d.tamano);
+        const p = pintadas.current;
+        if (p.version !== version) pintadas.current = { version, de: [] };
+        pintadas.current.de[n] = d;
+      };
+      document.fonts.load(`${f.peso} 60px ${familiaReal}`, "Aá").then(pintar, pintar);
+    });
     return () => {
       vivo = false;
     };
-  }, [version, caras, letra, tamano, vacio, pieza]);
+  }, [version, disenos, pieza]);
 
   /** `sinTocar`: al cambiar de chapita no se le agrega nada. */
   const irA = (p: Paso, sinTocar?: number) => {
@@ -348,7 +367,7 @@ export function EstudioGrabados({
         </div>
         <div className="grid md:grid-cols-[1.25fr_1fr] md:gap-12">
           {/* En el celu la pieza queda a la vista mientras se escribe. */}
-          <div className="sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-[url(/inicio/sabana.jpg)] bg-cover bg-center md:top-20 md:h-[620px] md:rounded-[1.4rem]">
+          <div className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.carrito ? "bg-[url(/inicio/sabana.jpg)] bg-center" : "bg-[url(/inicio/repisa.jpg)] bg-bottom"} md:top-20 md:h-[620px] md:rounded-[1.4rem]`}>
             <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`h-full w-full transition-opacity duration-700 ${version && estado === "3d" ? "opacity-100" : "opacity-0"}`} />
             {estado === "sin3d" && <p className="absolute inset-0 flex items-center justify-center px-8 text-center text-[15px] text-tinta/70">Tu navegador no puede mostrar la pieza en 3D, pero podés armar el pedido igual.</p>}
             {estado === "boton" && (
