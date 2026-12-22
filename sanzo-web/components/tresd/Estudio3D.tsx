@@ -56,9 +56,9 @@ export function Estudio3D() {
     piel: "piel-clara",
     cabello: "chocolate",
     remera: "verde",
-    pantalon: "azul",
+    pantalon: "jean",
     zapatillas: "chocolate",
-    base: "terracota",
+    base: "canela",
     letras: "marfil",
   });
   const [parte, setParte] = useState<ParteColor>("pelo");
@@ -71,8 +71,8 @@ export function Estudio3D() {
     import("@/lib/escena3d")
       .then(({ crearEscena }) => {
         if (!vivo || !caja.current) return;
-        escena.current = crearEscena(caja.current, { luz: 1.02, alTocar: () => setTocada(true) });
-        escena.current.grupo.rotation.y = -0.3;
+        escena.current = crearEscena(caja.current, { luz: 1, casa: true, alTocar: () => setTocada(true) });
+        escena.current.grupo.rotation.y = -0.12;
         setLista(true);
       })
       .catch(() => vivo && setSin3d(true));
@@ -199,7 +199,7 @@ export function Estudio3D() {
                   </span>
                 </div>
               )}
-              <div className="relative min-w-0 flex-1">
+              <div className="relative min-w-0 flex-1 bg-[url(/inicio/mesa.jpg)] bg-cover bg-bottom">
                 <div ref={caja} role="img" aria-label="Vista en 3D de la figura" className={`absolute inset-0 transition-opacity duration-700 ${puesta ? "opacity-100" : "opacity-0"}`} />
                 {sin3d && <p className="absolute inset-0 flex items-center justify-center px-8 text-center text-[15px] text-tinta/70">Tu navegador no puede mostrar la figura en 3D.</p>}
                 {!tocada && !sin3d && (

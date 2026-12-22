@@ -594,3 +594,4 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - 3D con `three` (se baja recién al llegar a la sección). Las formas salen de `scripts/figuras3d.py` y las letras de `scripts/letras3d.py`.
 - Portada: manda el nombre de cada marca (Pets, Grabados, 3D) y el logo va chico arriba, porque de lejos no se distinguían (Santi).
 - Vista previa de Vercel prendida para la rama `claude/project-thread-m5mpln` (para que la vea Renzo): **sacarla de `vercel.json` antes de pasar a main**. En las vistas previas nunca se toman pedidos ni pagos.
+- **Figura 3D más parecida a la de verdad** (Santi): la persona abraza al perro, con rulos, mechones, barba, pliegues en la ropa y pelaje modelados; seis perros con sus manchas; rincones oscurecidos y capas de impresión; de fondo, una mesa de living. Las piezas (`public/3d/figura/`, generadas por `scripts/figuras3d.py`) se bajan solo a medida que se eligen.

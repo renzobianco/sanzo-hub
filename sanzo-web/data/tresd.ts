@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // Sanzo 3D (Santi, 2026-12-22): PROTOTIPO. Se va ajustando a medida que usemos la impresora (llega el 15 de enero).
 // A CONFIRMAR: colores de filamento que se compran, tamaños, precios y plazos. Mientras no haya precio, se pide por WhatsApp.
-// Las formas están en public/3d/figuras.bin (scripts/figuras3d.py).
+// Las formas están en public/3d/figura/ (scripts/figuras3d.py).
 // -----------------------------------------------------------------------------
 
 export interface Filamento {
@@ -19,6 +19,8 @@ export const filamentos: Filamento[] = [
   { id: "negro", nombre: "Negro", hex: "#232222" },
   { id: "gris", nombre: "Gris", hex: "#8b8c8c" },
   { id: "gris-claro", nombre: "Gris claro", hex: "#c4c3be" },
+  { id: "canela", nombre: "Canela", hex: "#9c6f55" },
+  { id: "jean", nombre: "Azul jean", hex: "#4a6582" },
   { id: "azul", nombre: "Azul noche", hex: "#2f435e" },
   { id: "celeste", nombre: "Celeste", hex: "#8fb1c6" },
   { id: "verde", nombre: "Verde oliva", hex: "#5f6b46" },
@@ -43,21 +45,19 @@ export interface EstiloPerro {
   id: string;
   nombre: string;
   oreja: Oreja;
-  cuerpo: "perro" | "perro-rulos";
-  hocico: "corto" | "largo";
-  cejas?: boolean;
+  hocico: "corto" | "chato" | "largo";
   pelo: string;
   detalle: string;
 }
 
-/** Puntos de partida: después se cambian los colores. */
+/** Puntos de partida: después se cambian los colores. El cuerpo de cada uno es public/3d/figura/perro-<id>.bin.gz, con dónde va el segundo color (`detalle`). */
 export const perros: EstiloPerro[] = [
-  { id: "mestizo", nombre: "Mestizo", oreja: "caida", cuerpo: "perro", hocico: "corto", pelo: "caramelo", detalle: "marfil" },
-  { id: "salchicha", nombre: "Salchicha", oreja: "larga", cuerpo: "perro", hocico: "largo", cejas: true, pelo: "negro", detalle: "caramelo" },
-  { id: "caniche", nombre: "Caniche", oreja: "rulos", cuerpo: "perro-rulos", hocico: "corto", pelo: "arena", detalle: "arena" },
-  { id: "golden", nombre: "Golden", oreja: "caida", cuerpo: "perro", hocico: "largo", pelo: "arena", detalle: "marfil" },
-  { id: "frances", nombre: "Bulldog francés", oreja: "parada", cuerpo: "perro", hocico: "corto", pelo: "gris", detalle: "gris-claro" },
-  { id: "ovejero", nombre: "Ovejero", oreja: "parada", cuerpo: "perro", hocico: "largo", cejas: true, pelo: "chocolate", detalle: "caramelo" },
+  { id: "mestizo", nombre: "Mestizo", oreja: "caida", hocico: "corto", pelo: "caramelo", detalle: "marfil" },
+  { id: "salchicha", nombre: "Salchicha", oreja: "larga", hocico: "largo", pelo: "negro", detalle: "caramelo" },
+  { id: "caniche", nombre: "Caniche", oreja: "rulos", hocico: "corto", pelo: "arena", detalle: "arena" },
+  { id: "golden", nombre: "Golden", oreja: "caida", hocico: "largo", pelo: "arena", detalle: "marfil" },
+  { id: "frances", nombre: "Bulldog francés", oreja: "parada", hocico: "chato", pelo: "gris", detalle: "gris-claro" },
+  { id: "ovejero", nombre: "Ovejero", oreja: "parada", hocico: "largo", pelo: "chocolate", detalle: "caramelo" },
 ];
 
 export const orejas: { id: Oreja; nombre: string }[] = [

@@ -17,6 +17,8 @@ export interface Escena {
   destruir: () => void;
 }
 
+/** `casa` = luz de living (ventana de un lado, lámpara del otro), para verla sobre una mesa. Si no, luz de estudio. */
+
 /** Lo que se refleja en el acero: un estudio claro, con paneles de luz y algo oscuro para que haya contraste. */
 function estudio() {
   const s = new THREE.Scene();
@@ -41,7 +43,7 @@ function estudio() {
 
 const quieto = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function crearEscena(caja: HTMLElement, { luz = 1, alTocar }: { luz?: number; alTocar?: () => void } = {}): Escena {
+export function crearEscena(caja: HTMLElement, { luz = 1, casa = false, alTocar }: { luz?: number; casa?: boolean; alTocar?: () => void } = {}): Escena {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -68,7 +70,16 @@ export function crearEscena(caja: HTMLElement, { luz = 1, alTocar }: { luz?: num
   sol.shadow.normalBias = 0.09;
   escena.add(sol, sol.target);
 
-  const piso = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: 0.2, color: 0x3a2616 }));
+  if (casa) {
+    escena.environmentIntensity = 0.5;
+    sol.color.set(0xfff6ec);
+    sol.intensity = 2.1;
+    const lampara = new THREE.DirectionalLight(0xffc690, 0.9);
+    lampara.position.set(9, 7, -9);
+    escena.add(lampara);
+  }
+
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: casa ? 0.3 : 0.2, color: 0x3a2616 }));
   piso.rotation.x = -Math.PI / 2;
   piso.receiveShadow = true;
   escena.add(piso);
