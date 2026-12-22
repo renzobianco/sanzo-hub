@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Hero } from "@/components/Hero";
 import { Cinta } from "@/components/Cinta";
+import { Comparacion } from "@/components/Comparacion";
+import { comparaciones } from "@/data/comparaciones";
 import { SeccionKit } from "@/components/SeccionKit";
 import { SeccionCombos } from "@/components/SeccionCombos";
 import { SeccionProductos } from "@/components/SeccionProductos";
@@ -28,6 +30,7 @@ export default async function Mascotas() {
         <SeccionResenasGoogle />
         <SeccionProductos />
       </div>
+      <Comparacion datos={comparaciones.arnes} />
       <SeccionClientes />
       <SeccionResenas />
       <SeccionPreguntas />

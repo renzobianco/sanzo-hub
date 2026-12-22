@@ -22,15 +22,13 @@ export function NuestrosProductos() {
             <li key={t.titulo}>
               <Reveal delay={i * 80} className="h-full">
                 <a href={t.link} className="group flex h-full flex-col items-center text-center">
-                  <span className="relative block aspect-[2/1] w-full overflow-hidden rounded-2xl bg-lino">
-                    {/* La foto entera (vertical) al medio y, de fondo, la misma foto estirada y desenfocada: así queda apaisada sin cortar nada. */}
-                    <Image src={t.foto} alt="" fill aria-hidden sizes="(min-width: 768px) 20vw, 50vw" className="scale-110 object-cover opacity-80 blur-xl" />
+                  <span className="relative block aspect-[5/4] w-full overflow-hidden rounded-2xl bg-lino">
                     <Image
                       src={t.foto}
                       alt=""
                       fill
-                      sizes="(min-width: 768px) 16vw, 45vw"
-                      className="object-contain transition-transform duration-700 ease-suave md:group-hover:scale-[1.03]"
+                      sizes="(min-width: 768px) 33vw, 100vw"
+                      className="object-cover transition-transform duration-700 ease-suave md:group-hover:scale-[1.03]"
                     />
                   </span>
                   <span className="mt-5 block text-2xl font-medium tracking-[0.04em] md:text-[1.7rem]">{t.titulo}</span>

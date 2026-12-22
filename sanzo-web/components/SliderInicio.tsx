@@ -69,27 +69,19 @@ export function SliderInicio() {
             className="block w-full shrink-0 snap-start snap-always"
           >
             {/*
-              Foto grande horizontal, como miradaselementales.com (Renzo, 2026-12-22): la foto entera al medio y de fondo
-              la misma estirada y desenfocada (las nuestras son verticales). En la compu el texto va sobre el costado izquierdo;
-              en el celu, debajo, para no tapar la foto.
+              La foto llena su lugar, sin costados desenfocados (Santi, 2026-12-22). Las nuestras son verticales o cuadradas: en la
+              compu van a la derecha, ocupando la mitad, y el texto a la izquierda; en el celu, la foto arriba y el texto debajo.
             */}
-            <span className="relative block aspect-[4/3] w-full overflow-hidden bg-lino md:aspect-[21/8]">
-              <Image src={f.foto} alt="" fill aria-hidden priority={i === 0} sizes="50vw" className="scale-110 object-cover opacity-80 blur-2xl" />
-              <Image src={f.foto} alt="" fill priority={i === 0} sizes="(min-width: 768px) 40vw, 70vw" className="object-contain" />
-              <span className="absolute inset-y-0 left-[6%] hidden w-[28%] flex-col justify-center md:flex">
-                <span className="rounded-2xl bg-crema/85 p-7 backdrop-blur-sm lg:p-9">
-                  <span className="block text-[11px] uppercase tracking-amplio text-marron">{f.previa}</span>
-                  <span className="mt-3 block text-3xl font-light uppercase leading-[1.05] tracking-[0.1em] lg:text-4xl">{f.titulo}</span>
-                  <span className="mt-3 block text-[15px] text-tinta/75">{f.texto}</span>
-                  <span className="btn-primario mt-6 inline-flex px-6 py-3 text-[11px]">{f.boton}</span>
-                </span>
+            <span className="flex h-full flex-col md:aspect-[21/9] md:max-h-[640px] md:w-full md:flex-row-reverse">
+              <span className="relative block aspect-square w-full overflow-hidden bg-lino md:aspect-auto md:h-full md:w-1/2">
+                <Image src={f.foto} alt="" fill priority={i === 0} sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" style={{ objectPosition: f.encuadre }} />
               </span>
-            </span>
-            <span className="block bg-crema px-5 pb-2 pt-6 text-center md:hidden">
-              <span className="block text-[11px] uppercase tracking-amplio text-marron">{f.previa}</span>
-              <span className="mt-2 block text-[1.7rem] font-light uppercase leading-[1.05] tracking-[0.1em]">{f.titulo}</span>
-              <span className="mt-2 block text-[15px] text-tinta/75">{f.texto}</span>
-              <span className="btn-primario mt-5 inline-flex px-6 py-3 text-[11px]">{f.boton}</span>
+              <span className="flex flex-1 flex-col items-center justify-center bg-crema px-5 pb-2 pt-6 text-center md:items-start md:bg-lino md:py-8 md:pl-24 md:pr-10 md:text-left lg:pl-32">
+                <span className="block text-[11px] uppercase tracking-amplio text-marron">{f.previa}</span>
+                <span className="mt-2 block text-[1.7rem] font-light uppercase leading-[1.05] tracking-[0.1em] md:mt-4 md:text-4xl lg:text-5xl">{f.titulo}</span>
+                <span className="mt-2 block max-w-md text-[15px] text-tinta/75 md:mt-4 md:text-base">{f.texto}</span>
+                <span className="btn-primario mt-5 inline-flex px-6 py-3 text-[11px] md:mt-8 md:px-8 md:py-4">{f.boton}</span>
+              </span>
             </span>
           </a>
         ))}
@@ -105,7 +97,7 @@ export function SliderInicio() {
             type="button"
             aria-label={label}
             onClick={() => paso(d)}
-            className={`absolute top-[37.5vw] flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-crema/90 text-tinta shadow-md transition-[background-color,transform] duration-300 hover:bg-crema active:scale-95 md:top-[19vw] md:h-12 md:w-12 ${lado}`}
+            className={`absolute top-[50vw] flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-crema/90 text-tinta shadow-md transition-[background-color,transform] duration-300 hover:bg-crema active:scale-95 md:top-1/2 md:h-12 md:w-12 ${lado}`}
           >
             <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d={trazo} />

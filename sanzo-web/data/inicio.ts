@@ -16,14 +16,15 @@ export const menu = [
 
 /**
  * Fotos corredizas del principio del inicio. Pasan solas cada `cada` ms y se pueden deslizar con el dedo.
- * Se ven en un recuadro horizontal grande: la foto entera al medio y de fondo la misma desenfocada.
- * Sirven las verticales 4:5 de Instagram; una foto horizontal llenaría todo el recuadro.
+ * La foto llena su lugar (cuadrado en el celu, media pantalla en la compu): sirven las cuadradas y las verticales 4:5.
+ * `encuadre` = qué parte de la foto se cuida al recortar ("50% 40%": al medio, un poco arriba).
  */
 export const slider = {
   cada: 5000,
   fotos: [
     {
       foto: "/productos/piezas/chapita-grabadas.jpg",
+      encuadre: "50% 50%",
       previa: "Sanzo Grabados",
       titulo: "Grabalo con su nombre",
       texto: "Chapitas grabadas con láser, en la forma que elijas.",
@@ -31,7 +32,8 @@ export const slider = {
       link: "/grabados",
     },
     {
-      foto: "/productos/combo-sol/pana-cuatro.jpg",
+      foto: "/productos/hero/gorra.jpg",
+      encuadre: "50% 25%",
       previa: "Gorras y pilusos",
       titulo: "Para los días de sol",
       texto: "Gorra y piluso, en cuatro colores.",
@@ -39,7 +41,8 @@ export const slider = {
       link: "/mascotas#productos",
     },
     {
-      foto: "/productos/kit/1-v2.jpg",
+      foto: "/productos/hero/salchicha.jpg",
+      encuadre: "50% 40%",
       previa: "Mascotas",
       titulo: "Sacalo como se merece",
       texto: "Arnés, correa y todo lo que necesita para salir. Combinado.",
@@ -64,12 +67,13 @@ export const nuestrosProductos = {
   ],
 };
 
-/** Apartado Grabados. Por ahora solo las chapitas; `pronto` = lo que viene (vacío = no se muestra). */
+/** Apartado Grabados: arriba las chapitas (se compran con el carrito) y abajo "Armá tu grabado" (data/grabados.ts). */
 export const grabados = {
   previa: "Sanzo Grabados",
   titulo: "Grabados",
-  bajada: "Grabamos con láser lo que quieras: su nombre, tu teléfono o su carita.",
-  pronto: "Muy pronto, más cosas para grabar.",
+  bajada: "Grabamos con láser lo que quieras: un nombre, una frase, una fecha o una foto.",
+  chapitas: "Chapitas",
+  resenas: "Lo que dicen de las chapitas",
 };
 
 /** Apartado Promos: arriba la lista de promos vigentes (salen de products.ts) y abajo los combos. */
@@ -90,12 +94,14 @@ export const nosotros = {
   ],
 };
 
-/** "No te lo pierdas", abajo de todo del inicio (como miradaselementales.com). Todavía no guarda mails: muestra `aviso`. */
+/** "No te lo pierdas", abajo de todo del inicio (como miradaselementales.com). Los mails los guarda /api/suscribir. */
 export const noTeLoPierdas = {
   titulo: "¡No te lo pierdas!",
   texto: "Dejanos tu mail y enterate primero de las novedades y promos.",
   boton: "Suscribirme",
-  aviso: "Muy pronto vas a poder suscribirte. Mientras, seguinos en Instagram.",
+  enviando: "Un segundo…",
+  listo: "¡Listo! Te avisamos por mail. Mientras, seguinos en Instagram.",
+  error: "No pudimos anotarte. Probá de nuevo en un rato.",
 };
 
 /** Botón "Registrate" de arriba a la derecha. Todavía no hay cuentas: lleva a una página que lo avisa. */

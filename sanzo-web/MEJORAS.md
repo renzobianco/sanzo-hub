@@ -574,3 +574,11 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - **Para volver a abrir:** `activa: false` en `data/pausa.ts` y publicar.
 - En local (`npm run dev`) la tienda se ve completa, para seguir trabajando. La pantalla de pausa se mira en `/pausa`.
 - 2026-12-21, más tarde: **reabierta** (Renzo, había alguien por comprar). Para volver a pausar: `activa: true`. Lo avisa él.
+
+## 2026-12-22 — Inicio general: arreglos sobre la rama de Renzo (Santi)
+
+- Logo: en toda la web va "sanzo" solo (`logo-sanzo-general.png`, el de la marca madre que aprobó Santi); el de Pets queda en /mascotas.
+- Fotos del inicio y de "Nuestros productos" sin costados desenfocados: llenan el recuadro. En la compu la foto ocupa media pantalla y el texto la otra mitad. Las corredizas de Gorras y Mascotas ahora muestran a los perros con lo puesto.
+- /grabados: arriba las chapitas (carrito, como siempre) y abajo "Armá tu grabado" (traído de la rama `marca-sanzo`): pieza, texto, letra e ícono con vista previa, y se pide por WhatsApp. Las piezas (`data/grabados.ts`) están **a confirmar con Santi**.
+- "¡No te lo pierdas!" guarda los mails (`/api/suscribir`). Antes de publicar: correr `sanzo-hub/supabase/migrations/009_suscriptores.sql` en Supabase. Si falta la tabla, cada mail nos llega al correo de los pedidos.
+- Confianza (Santi): cuadro "lo nuestro y lo de siempre" (`data/comparaciones.ts`): arnés o solo collar en /mascotas, chapitas en /grabados. Valoraciones por producto (tarjeta y ficha) con las reseñas reales de Google que lo nombran: chapita 5, kit 2, collar 1, gorra 1. Los demás no muestran nada hasta tener una.
