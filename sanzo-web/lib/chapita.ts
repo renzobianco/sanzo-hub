@@ -1,4 +1,5 @@
 import { chapita, ofertaChapita, personalizacion, type Producto } from "@/data/products";
+import { extraGrabado } from "@/data/grabados";
 import { tamLetraValido } from "./personalizacion";
 
 /** Lo que el cliente pidió grabar en la chapita: la cara de su perro u otra imagen, el nombre, el teléfono (al menos uno). */
@@ -20,6 +21,12 @@ export interface Grabado {
   /** Imagen atrás (Santino, 2026-12-12: "atrás la imagen o al revés"): la cara de su perro u otra imagen. */
   atrasFoto?: boolean;
   atrasImagen?: boolean;
+  /** Personalizador 3D (Santi, 2026-12-22): dónde va la imagen entre los textos (0 = primero) y un segundo texto atrás. */
+  imagenEn?: number;
+  atrasImagenEn?: number;
+  atrasTexto2?: string;
+  /** true = imagen y dos textos en la misma cara (el personalizador 3D los acomoda solo). */
+  libre?: boolean;
 }
 
 export type ErroresGrabado = Partial<Record<"tipo" | "nombre" | "telefono" | "atrasTexto" | "atrasTelefono", string>>;
@@ -95,10 +102,11 @@ export function validarGrabado(g: Grabado): ErroresGrabado {
     return e;
   }
   // Con imagen no entra bien un segundo texto (ya no hay atrás donde ponerlo).
-  if ((g.foto || g.imagen) && tel) e.telefono = "Con imagen no entra un segundo texto.";
-  if (atrasConImagen && atrasTel) e.atrasTelefono = "Con imagen, el teléfono va adelante.";
-  if (atrasTexto.length > MAX_ATRAS) e.atrasTexto = `Hasta ${MAX_ATRAS} caracteres.`;
-  else if (atrasTexto && !TEXTO_ATRAS.test(atrasTexto)) e.atrasTexto = "Hay un símbolo que no se puede grabar.";
+  if (!g.libre && (g.foto || g.imagen) && tel) e.telefono = "Con imagen no entra un segundo texto.";
+  if (!g.libre && atrasConImagen && atrasTel) e.atrasTelefono = "Con imagen, el teléfono va adelante.";
+  const atrasTexto2 = limpiarNombre(g.atrasTexto2 ?? "");
+  if (Math.max(atrasTexto.length, atrasTexto2.length) > MAX_ATRAS) e.atrasTexto = `Hasta ${MAX_ATRAS} caracteres.`;
+  else if ([atrasTexto, atrasTexto2].some((x) => x && !TEXTO_ATRAS.test(x))) e.atrasTexto = "Hay un símbolo que no se puede grabar.";
   if (atrasTel && !e.atrasTelefono) {
     const digitos = atrasTel.replace(/\D/g, "").length;
     if (!TELEFONO.test(atrasTel) || digitos < 8 || digitos > 13) e.atrasTelefono = "Revisá el teléfono (ej. 11 2345 6789).";
@@ -120,14 +128,18 @@ export function textoGrabado(g: Grabado) {
   const atrasTexto = limpiarNombre(g.atrasTexto ?? "");
   const atrasTel = limpiarTelefono(g.atrasTelefono ?? "");
   const tam = nombre || tel ? textoTam(tamLetraValido(g.tamLetra)) : "";
+  const marca = g.foto ? FOTO : g.imagen ? IMAGEN : "";
+  const marcaAtras = g.atrasFoto ? FOTO : g.atrasImagen ? IMAGEN : "";
+  /** Los textos en orden, con la imagen en su lugar. */
+  const cara = (textos: string[], imagen: string, en = 0) => {
+    const t = textos.filter(Boolean);
+    if (imagen) t.splice(Math.min(en, t.length), 0, imagen);
+    return t;
+  };
   return [
     g.tipo,
-    g.foto ? FOTO : g.imagen && IMAGEN,
-    nombre,
-    tel,
-    g.atrasFoto ? `${ATRAS}${FOTO}` : g.atrasImagen ? `${ATRAS}${IMAGEN}` : "",
-    atrasTexto && `${ATRAS}${atrasTexto}`,
-    atrasTel && `${ATRAS}${TEL}${atrasTel}`,
+    ...cara([nombre, tel], marca, g.imagenEn),
+    ...cara([atrasTexto, limpiarNombre(g.atrasTexto2 ?? ""), atrasTel && `${TEL}${atrasTel}`], marcaAtras, g.atrasImagenEn).map((x) => `${ATRAS}${x}`),
     letra && `${LETRA}${letra.nombre}`,
     tam,
   ].filter(Boolean).join(SEP);
@@ -160,10 +172,12 @@ export function normalizarOpcionChapita(opcion?: string): string | null {
   const atrasImagen = atras.includes(IMAGEN);
   const atrasTels = atras.filter((p) => p.startsWith(TEL));
   const atrasTextos = atras.filter((p) => !p.startsWith(TEL) && p !== FOTO && p !== IMAGEN);
-  if (atrasTels.length > 1 || atrasTextos.length > 1 || (atrasFoto && atrasImagen)) return null;
-  const foto = partes[0] === FOTO;
-  const imagen = partes[0] === IMAGEN;
-  const resto = foto || imagen ? partes.slice(1) : partes;
+  if (atrasTels.length > 1 || atrasTextos.length > 2 || atras.length - (atrasFoto || atrasImagen ? 1 : 0) > 2 || (atrasFoto && atrasImagen)) return null;
+  const imagenEn = partes.findIndex((p) => p === FOTO || p === IMAGEN);
+  const foto = partes[imagenEn] === FOTO;
+  const imagen = partes[imagenEn] === IMAGEN;
+  const resto = partes.filter((_, i) => i !== imagenEn);
+  if (resto.some((p) => p === FOTO || p === IMAGEN)) return null;
   if (!tipoChapita(tipo) || resto.length > 2 || (!foto && !imagen && resto.length === 0 && atras.length === 0)) return null;
   // Dos textos libres, por posición (nombre y después el segundo texto): ya no se distinguen con "Tel. ".
   // Un pedido viejo, que sí marcaba el teléfono así, se sigue leyendo bien (se toma ese como el segundo texto).
@@ -177,14 +191,24 @@ export function normalizarOpcionChapita(opcion?: string): string | null {
   } else {
     [nombre = "", telefono = ""] = resto;
   }
-  const g: Grabado = { tipo, foto, imagen, nombre, telefono, letra: letra?.id, tamLetra, atrasTexto: atrasTextos[0], atrasTelefono: atrasTels[0]?.slice(TEL.length), atrasFoto, atrasImagen };
+  const g: Grabado = { tipo, foto, imagen, nombre, telefono, letra: letra?.id, tamLetra, atrasTexto: atrasTextos[0], atrasTelefono: atrasTels[0]?.slice(TEL.length), atrasFoto, atrasImagen, atrasTexto2: atrasTextos[1], imagenEn: Math.max(0, imagenEn), atrasImagenEn: Math.max(0, atras.findIndex((p) => p === FOTO || p === IMAGEN)), libre: true };
   // Carritos de antes (imagen y teléfono adelante): el teléfono pasa atrás en vez de perder la chapita.
-  if ((foto || imagen) && g.telefono && !g.atrasTelefono) {
+  if ((foto || imagen) && marcados.length && g.telefono && !g.atrasTelefono) {
     g.atrasTelefono = g.telefono;
     g.telefono = "";
   }
   if (Object.keys(validarGrabado(g)).length > 0) return null;
   return textoGrabado(g);
+}
+
+/** Cuántos textos e imágenes lleva la opción de una chapita ("Huesito · Kala · Atrás: Tel. 11…" = 2). */
+export function elementosDe(opcion: string) {
+  return opcion.split(SEP).slice(1).filter((p) => !p.startsWith(LETRA) && !p.startsWith(TAM)).length;
+}
+
+/** Lo que suman los elementos de más (a partir del tercero, data/grabados.ts → extraGrabado). */
+export function extraPorElementos(cantidad: number) {
+  return Math.max(0, cantidad - extraGrabado.incluidos) * extraGrabado.precio;
 }
 
 /** La chapita suelta o un combo que la trae (Combo Identidad). */

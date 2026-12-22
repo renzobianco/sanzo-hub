@@ -5,18 +5,19 @@
 // Pendiente (Renzo): entrar / registrate y el buscador ("¿qué estás buscando?"), todavía no.
 // -----------------------------------------------------------------------------
 
-/** Las marcas de Sanzo: la barra finita de arriba (en todas las páginas menos el inicio). `rutas` = páginas que son de esa marca y llevan su logo. */
-export const marcas = [
+/** Las marcas de Sanzo: la barra finita de arriba (en todas las páginas menos el inicio). `rutas` = páginas que son de esa marca y llevan su logo.
+ * `cerrada` = todavía no se puede entrar: en el inicio dice "Muy pronto" y su página manda al inicio (Santi, 2026-12-22: el 3D queda guardado para más adelante). Para abrirla, sacar `cerrada`. */
+export const marcas: { href: string; nombre: string; logo: { src: string; ancho: number; alto: number }; rutas: string[]; cerrada?: boolean }[] = [
   { href: "/mascotas", nombre: "Pets", logo: { src: "/logo-sanzo.png", ancho: 929, alto: 230 }, rutas: ["/mascotas", "/promos", "/combos", "/kit"] },
   { href: "/grabados", nombre: "Grabados", logo: { src: "/logo-sanzo-grabados.png", ancho: 1160, alto: 288 }, rutas: ["/grabados"] },
-  { href: "/3d", nombre: "3D", logo: { src: "/logo-sanzo-3d.png", ancho: 1160, alto: 288 }, rutas: ["/3d"] },
+  { href: "/3d", nombre: "3D", logo: { src: "/logo-sanzo-3d.png", ancho: 1160, alto: 288 }, rutas: ["/3d"], cerrada: true },
 ];
 export const marcaDe = (ruta: string) => marcas.find((m) => m.rutas.some((r) => ruta === r || ruta.startsWith(`${r}/`)));
 
 const DE_PETS = ["/mascotas", "/promos"];
 /** Menú de arriba, en este orden. `soloEn` = aparece únicamente en esas páginas (Promos es de Pets; las marcas, en el inicio, porque después están en la barra). */
 export const menu: { href: string; label: string; soloEn?: string[] }[] = [
-  ...marcas.map((m) => ({ href: m.href, label: `Sanzo ${m.nombre}`, soloEn: ["/"] })),
+  ...marcas.filter((m) => !m.cerrada).map((m) => ({ href: m.href, label: `Sanzo ${m.nombre}`, soloEn: ["/"] })),
   { href: "/mascotas", label: "Productos", soloEn: DE_PETS },
   { href: "/promos", label: "Promos", soloEn: DE_PETS },
   { href: "/nosotros", label: "Nosotros" },
@@ -44,14 +45,13 @@ export const grabados = {
   como: {
     titulo: "Cómo sigue",
     pasos: [
-      { titulo: "Lo armás", texto: "Elegís la pieza, ves cómo queda y nos lo mandás por WhatsApp con un toque." },
+      { titulo: "Lo armás", texto: "Elegís la pieza, ves cómo queda y lo pedís en el momento." },
       { titulo: "Te lo mostramos", texto: "Pasamos tu diseño a grabado y te mandamos cómo queda. Si algo no te gusta, lo cambiamos." },
       { titulo: "Lo grabamos", texto: "Con láser: no es una tinta ni un sticker, queda marcado en la pieza." },
     ],
   },
-  chapitas: "Chapitas para tu mascota",
-  chapitasBajada: "Si ya sabés lo que querés, compralas directo.",
   resenas: "Lo que dicen de las chapitas",
+  resenasTienda: "Lo que dicen de sanzo",
 };
 
 /** Apartado Promos: arriba la lista de promos vigentes (salen de products.ts) y abajo los combos. */

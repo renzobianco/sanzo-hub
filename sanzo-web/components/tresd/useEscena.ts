@@ -6,7 +6,7 @@ import { useCerca } from "./useCerca";
  * Prende la escena 3D al llegar a la sección. `pesada`: en un equipo flojo no arranca sola, queda la foto con un botón.
  * estado: espera → boton (hay que tocar "Ver en 3D") o 3d. sin3d = el navegador no puede.
  */
-export function useEscena(seccion: RefObject<HTMLElement | null>, { casa = false, pesada = false, giro = 0 }: { casa?: boolean; pesada?: boolean; giro?: number }) {
+export function useEscena(seccion: RefObject<HTMLElement | null>, { casa = false, tela = false, pesada = false, giro = 0 }: { casa?: boolean; tela?: boolean; pesada?: boolean; giro?: number }) {
   const caja = useRef<HTMLDivElement>(null);
   const escena = useRef<Escena | null>(null);
   const cerca = useCerca(seccion);
@@ -28,6 +28,7 @@ export function useEscena(seccion: RefObject<HTMLElement | null>, { casa = false
       escena.current = crearEscena(caja.current, {
         nivel,
         casa,
+        tela,
         alTocar: () => setTocada(true),
         // El celu se quedó sin memoria de video: vuelve a la foto, con el botón para reintentar.
         alPerder: () => {
@@ -48,7 +49,7 @@ export function useEscena(seccion: RefObject<HTMLElement | null>, { casa = false
       escena.current = null;
       setEstado("espera");
     };
-  }, [cerca, pedida, pesada, casa, giro]);
+  }, [cerca, pedida, pesada, casa, tela, giro]);
 
   const fallo = useCallback(() => setEstado("sin3d"), []);
   return { caja, escena, estado, tocada, fallo, prender: () => setPedida(true) };

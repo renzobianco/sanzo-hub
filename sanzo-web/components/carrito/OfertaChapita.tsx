@@ -4,7 +4,8 @@ import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import { trabarScroll } from "@/lib/scroll";
 import { chapita, ofertaChapita as oferta } from "@/data/products";
-import { MAX_ATRAS, letrasChapita, tipoChapita, textoGrabado, validarGrabado, type ErroresGrabado } from "@/lib/chapita";
+import { MAX_ATRAS, elementosDe, extraPorElementos, letrasChapita, tipoChapita, textoGrabado, validarGrabado, type ErroresGrabado } from "@/lib/chapita";
+import { extraGrabado } from "@/data/grabados";
 import { familia } from "@/lib/fuentes";
 import { imagenParaSubir } from "@/lib/laser";
 import { formatearPrecio } from "@/lib/formato";
@@ -308,7 +309,8 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
 
   const elegido = tipoChapita(tipo) ?? oferta.tipos[0];
   const ultimo = pasoGrabado === PASOS.length - 1;
-  const textoBoton = modo === "combo" ? oferta.botonCombo : bf ? bf.boton : `${oferta.boton} · ${formatearPrecio(oferta.precio)}`;
+  const extra = extraPorElementos(elementosDe(textoGrabado(grabado())));
+  const textoBoton = modo === "combo" ? oferta.botonCombo : bf ? bf.boton : `${oferta.boton} · ${formatearPrecio(oferta.precio + extra)}`;
 
   return (
     <dialog
@@ -537,6 +539,11 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
               <p className="mb-2.5 flex items-baseline justify-center gap-2 text-[12px] uppercase tracking-[0.14em] text-marron">
                 {bf ? bf.cartelPrevia : oferta.soloAhora}
                 <s className="normal-case tracking-normal text-tinta/50">{formatearPrecio(chapita.precio)}</s>
+              </p>
+            )}
+            {extra > 0 && (
+              <p className="mb-2.5 text-center text-[13px] text-tinta/75">
+                Lleva más de {extraGrabado.incluidos} elementos: suma {formatearPrecio(extra)}.
               </p>
             )}
             <div className="flex gap-2">

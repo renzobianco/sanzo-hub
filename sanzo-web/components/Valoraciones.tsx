@@ -19,9 +19,9 @@ export function ValoracionProducto({ id, className = "" }: { id: string; classNa
   );
 }
 
-/** Lo que escribieron, con link a la ficha de Google. `grilla`: en columnas en la compu. */
-export function ResenasProducto({ id, titulo = "Lo que dicen", grilla = false, className = "" }: { id: string; titulo?: string; grilla?: boolean; className?: string }) {
-  const lista = resenasDe(id);
+/** Lo que escribieron, con link a la ficha de Google. `grilla`: en columnas en la compu. Sin `id`, las más nuevas de la tienda. */
+export function ResenasProducto({ id, titulo = "Lo que dicen", grilla = false, className = "" }: { id?: string; titulo?: string; grilla?: boolean; className?: string }) {
+  const lista = id ? resenasDe(id) : resenasGoogle.respaldo.resenas.filter((r) => r.texto && !resenasGoogle.ocultarAutores.includes(r.autor)).slice(0, 6);
   if (lista.length === 0) return null;
   return (
     <div className={className}>

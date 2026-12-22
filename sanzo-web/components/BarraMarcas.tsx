@@ -20,7 +20,7 @@ export function BarraMarcas() {
           <Image src="/logo-sanzo-general.png" alt="sanzo" width={1549} height={361} className="h-[15px] w-auto" />
         </Link>
         <ul className="-mr-2.5 flex">
-          {marcas.map((m) => (
+          {marcas.filter((m) => !m.cerrada).map((m) => (
             <li key={m.href}>
               <Link href={m.href} aria-current={m === actual ? "true" : undefined} className="flex h-11 items-center px-2.5 text-[14px] text-tinta/70 transition-colors hover:text-tinta aria-[current]:text-tinta aria-[current]:underline aria-[current]:decoration-marron aria-[current]:underline-offset-[6px] md:px-4">
                 {m.nombre}

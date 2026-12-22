@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { CabezaApartado } from "@/components/CabezaApartado";
 import { Estudio3D } from "@/components/tresd/Estudio3D";
+import { marcas } from "@/data/inicio";
 import { tresd } from "@/data/tresd";
 
 export const metadata: Metadata = { title: "3D — sanzo", description: tresd.bajada };
 
-/** Sanzo 3D: prototipo (Santi, 2026-12-22). Todavía no se vende: el botón pide que le avisemos. */
+/** Sanzo 3D: prototipo guardado para más adelante (Santi, 2026-12-22). Mientras `marcas` lo tenga como `cerrada`, solo se ve en localhost. */
 export default function TresD() {
+  if (process.env.NODE_ENV === "production" && marcas.find((m) => m.href === "/3d")?.cerrada) redirect("/");
   return (
     <>
       <CabezaApartado previa={tresd.previa} titulo={tresd.titulo} bajada={tresd.bajada} />

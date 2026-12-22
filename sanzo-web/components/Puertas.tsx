@@ -1,5 +1,5 @@
 import { getImageProps } from "next/image";
-import { puertas } from "@/data/inicio";
+import { marcas as MARCAS, puertas } from "@/data/inicio";
 
 const LOGO = "url(/logo-sanzo-general.png)";
 
@@ -12,9 +12,13 @@ export function Puertas() {
         {titulo}
       </h1>
       <ul className="grid gap-px md:grid-cols-3">
-        {marcas.map((m, i) => (
+        {marcas.map((m, i) => {
+          const cerrada = !!MARCAS.find((x) => x.href === m.link)?.cerrada;
+          // Cerrada: se ve igual, pero no lleva a ningún lado.
+          const Puerta = cerrada ? "div" : "a";
+          return (
           <li key={m.link}>
-            <a href={m.link} aria-label={`Sanzo ${m.apellido}. ${m.texto}`} className="group relative block h-[calc((100svh-6.5rem)/3)] min-h-[205px] overflow-hidden text-crema md:h-[calc(100svh-6.5rem)] md:min-h-[540px]">
+            <Puerta {...(cerrada ? {} : { href: m.link })} aria-label={`Sanzo ${m.apellido}. ${m.texto}`} className="group relative block h-[calc((100svh-6.5rem)/3)] min-h-[205px] overflow-hidden text-crema md:h-[calc(100svh-6.5rem)] md:min-h-[540px]">
               <Foto {...m} />
               <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-tr from-tinta/95 via-tinta/40 to-transparent md:bg-gradient-to-t md:from-tinta/90 md:via-tinta/25" />
               {m.cartel && <span className="absolute left-5 top-4 rounded-full bg-crema px-3 py-1 text-[13px] text-tinta md:left-auto md:right-6 md:top-6">{m.cartel}</span>}
@@ -27,13 +31,14 @@ export function Puertas() {
                   </span>
                   <span className="mt-2 block max-w-[15.5rem] text-[15px] leading-snug md:mt-4 md:max-w-none md:text-[18px]">{m.texto}</span>
                 </span>
-                <span className="mb-0.5 inline-flex min-h-[42px] flex-none items-center rounded-full bg-crema px-5 text-[14px] text-tinta transition-colors duration-300 group-hover:bg-marron group-hover:text-crema md:mt-7 md:min-h-[50px] md:px-9 md:text-[16px]">
+                {!cerrada && <span className="mb-0.5 inline-flex min-h-[42px] flex-none items-center rounded-full bg-crema px-5 text-[14px] text-tinta transition-colors duration-300 group-hover:bg-marron group-hover:text-crema md:mt-7 md:min-h-[50px] md:px-9 md:text-[16px]">
                   {boton}
-                </span>
+                </span>}
               </span>
-            </a>
+            </Puerta>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </section>
   );

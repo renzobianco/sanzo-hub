@@ -15,11 +15,11 @@ export interface Escena {
   /** Gira hasta ese ángulo (radianes) por el camino más corto. */
   girarA: (angulo: number) => void;
   /** Acomoda la cámara para que entre algo de ese ancho y alto, apoyado en el piso (y = 0). `alto` se puede ver un poco desde arriba. */
-  encuadrar: (ancho: number, alto: number, picado?: number) => void;
+  encuadrar: (ancho: number, alto: number, picado?: number, apoyo?: number) => void;
   destruir: () => void;
 }
 
-/** `casa` = luz de living (ventana de un lado, lámpara del otro), para verla sobre una mesa. Si no, luz de estudio. */
+/** `tela` = apoyada sobre la sábana, vista desde arriba: la sombra cae atrás. `casa` = luz de living (ventana de un lado, lámpara del otro), para verla sobre una mesa. Si no, luz de estudio. */
 
 /** Lo que se refleja en el acero: un estudio claro, con paneles de luz y algo oscuro para que haya contraste. */
 function estudio() {
@@ -45,7 +45,7 @@ function estudio() {
 
 const quieto = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa = false, alTocar, alPerder }: { nivel?: Nivel; luz?: number; casa?: boolean; alTocar?: () => void; alPerder?: () => void } = {}): Escena {
+export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa = false, tela = false, alTocar, alPerder }: { nivel?: Nivel; luz?: number; casa?: boolean; tela?: boolean; alTocar?: () => void; alPerder?: () => void } = {}): Escena {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   let definicion = Math.min(window.devicePixelRatio, { alto: 2, medio: 1.75, bajo: 1.25 }[nivel]);
   renderer.setPixelRatio(definicion);
@@ -83,7 +83,7 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
   }
 
   const piso = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: casa ? 0.3 : 0.2, color: 0x3a2616 }));
-  piso.rotation.x = -Math.PI / 2;
+  if (!tela) piso.rotation.x = -Math.PI / 2;
   piso.receiveShadow = true;
   escena.add(piso);
 
@@ -98,7 +98,7 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
   x.fillStyle = g;
   x.fillRect(0, 0, 128, 128);
   const contacto = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-  contacto.rotation.x = -Math.PI / 2;
+  if (!tela) contacto.rotation.x = -Math.PI / 2;
   contacto.position.y = 0.002;
   escena.add(contacto);
 
@@ -110,7 +110,7 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
   let meta: number | null = null;
   let inercia = 0;
   let arrastra = false;
-  let medida: [number, number, number] = [4, 4, 0.16];
+  let medida: [number, number, number, number] = [4, 4, 0.16, 0.5];
 
   // Si los cuadros tardan mucho, baja la calidad de a un escalón: primero la definición, después las sombras y al final otra vez la definición.
   let anterior = 0;
@@ -165,8 +165,8 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
     if (!cuadro) cuadro = requestAnimationFrame(dibujar);
   };
 
-  const encuadrar = (ancho: number, alto: number, picado = 0.16) => {
-    medida = [ancho, alto, picado];
+  const encuadrar = (ancho: number, alto: number, picado = 0.16, apoyo = 0.5) => {
+    medida = [ancho, alto, picado, apoyo];
     const aspecto = camara.aspect;
     const t = Math.tan((camara.fov * Math.PI) / 360);
     const d = Math.max((alto * 1.34) / (2 * t), (ancho * 1.16) / (2 * t * aspecto)) + ancho * 0.3;
@@ -180,7 +180,16 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
     s.right = s.top = r * 1.1;
     s.far = r * 6;
     s.updateProjectionMatrix();
-    contacto.scale.set(ancho * 1.35, ancho * 1.35, 1);
+    if (tela) {
+      camara.position.set(0, alto * 0.5 + Math.sin(picado) * d, Math.cos(picado) * d);
+      camara.lookAt(0, alto * 0.48, 0);
+      // En las fotos de la sábana la luz entra de arriba a la derecha.
+      sol.position.set(r * 0.95, alto * 0.5 + r * 1.35, r * 2.1);
+      sol.target.position.set(0, alto * 0.5, 0);
+      piso.position.z = -apoyo;
+      contacto.position.set(-ancho * 0.05, alto * 0.46, -apoyo - 0.01);
+      contacto.scale.set(ancho * 1.15, alto * 1.3, 1);
+    } else contacto.scale.set(ancho * 1.35, ancho * 1.35, 1);
     pedir();
   };
 

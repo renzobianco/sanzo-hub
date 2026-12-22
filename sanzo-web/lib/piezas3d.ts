@@ -21,7 +21,8 @@ interface Zona {
 }
 
 export interface PiezaArmada {
-  medida: [number, number, number?];
+  /** Ancho, alto, desde qué altura se mira y a qué distancia le queda la tela. */
+  medida: [number, number, number, number];
   zonas: { adelante: Zona; atras: Zona };
 }
 
@@ -386,24 +387,13 @@ function chapita(g: THREE.Group, forma: string): PiezaArmada {
   cuerpo.position.y = abajo + 0.06;
   g.add(cuerpo);
   const cara = (atras: boolean): Zona => ({ ...zonaPlana(zona.w, zona.h, zona.y + abajo + 0.06, 0.079, atras), ancho: zona.ancho });
-  return { medida: [4.3, 5.3, 0.1], zonas: { adelante: cara(false), atras: cara(true) } };
+  return { medida: [4.1, 5.2, 0.02, 0.4], zonas: { adelante: cara(false), atras: cara(true) } };
 }
 
 // --- Piezas ----------------------------------------------------------------
 
 const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, forma?: string) => PiezaArmada> = {
   chapita: (g, _, forma) => chapita(g, forma ?? "Huesito"),
-  llavero(g, color) {
-    const placa = new THREE.Group();
-    placa.add(malla(chapa(agujero(rectangulo(2.1, 3.5, 0.42, 1.75), 3.08, 0.19), 0.17, 0.045), acero(color.hex, true)));
-    const aro = malla(argolla(0.62, 0.055), pulido());
-    aro.rotation.y = Math.PI / 2 - 0.35;
-    aro.position.set(0, 3.62, 0);
-    placa.add(aro);
-    placa.position.y = 0.12;
-    g.add(placa);
-    return { medida: [3.3, 4.5, 0.1], zonas: { adelante: zonaPlana(1.78, 2.35, 1.45, 0.09, false), atras: zonaPlana(1.78, 2.35, 1.45, 0.09, true) } };
-  },
   termo(g, color) {
     const cuerpo = color.metal ? acero(color.hex) : pintura(color.hex);
     g.add(malla(torno([[0, 0.12], [1.12, 0.12], [1.15, 0.2], [1.15, 5.0], [1.06, 5.35], [0.82, 5.62], [0, 5.62]], 0.16), cuerpo));
@@ -416,7 +406,7 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
     const curva = new THREE.CatmullRomCurve3([[1.05, 4.75], [1.62, 4.78], [1.86, 4.45], [1.86, 2.6], [1.66, 2.2], [1.05, 2.15]].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, "catmullrom", 0.35);
     const manija = malla(new THREE.TubeGeometry(curva, 80, 0.16, 16), plastico("#1c1a18"));
     g.add(manija);
-    return { medida: [4.2, 6.8, 0.14], zonas: { adelante: zonaCurva(1.15, 1.15, 1.05, 4.35, 1.5, 0), atras: zonaCurva(1.15, 1.15, 1.05, 4.35, 1.5, Math.PI) } };
+    return { medida: [4.2, 6.8, 0.02, 1.25], zonas: { adelante: zonaCurva(1.15, 1.15, 1.05, 4.35, 1.5, 0), atras: zonaCurva(1.15, 1.15, 1.05, 4.35, 1.5, Math.PI) } };
   },
   vaso(g, color) {
     const cuerpo = color.metal ? acero(color.hex) : pintura(color.hex);
@@ -428,7 +418,7 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
     perilla.rotation.x = -Math.PI / 2;
     perilla.position.set(0, 4.08, 0.62);
     g.add(perilla);
-    return { medida: [3.4, 4.15, 0.2], zonas: { adelante: zonaCurva(1.31, 1.09, 0.75, 3.2, 1.5, 0), atras: zonaCurva(1.31, 1.09, 0.75, 3.2, 1.5, Math.PI) } };
+    return { medida: [3.4, 4.15, 0.04, 1.45], zonas: { adelante: zonaCurva(1.31, 1.09, 0.75, 3.2, 1.5, 0), atras: zonaCurva(1.31, 1.09, 0.75, 3.2, 1.5, Math.PI) } };
   },
   pulsera(g, color) {
     // Placa curva (queda en +z) y cadena alrededor.
@@ -474,7 +464,7 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
       idx.setX(i + 2, t);
     }
     geo.computeVertexNormals();
-    return { medida: [4.7, 1.7, 0.3], zonas: { adelante: { ...adelante, fila: true }, atras: { geometria: geo, proporcion: (arco * 0.9 * R) / 0.48, fila: true } } };
+    return { medida: [4.7, 1.7, 0.42, 2.3], zonas: { adelante: { ...adelante, fila: true }, atras: { geometria: geo, proporcion: (arco * 0.9 * R) / 0.48, fila: true } } };
   },
   tabla(g, color) {
     const madera = new THREE.MeshStandardMaterial({ map: vetas(color.hex), roughness: 0.72 });
@@ -497,7 +487,7 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
     const m = malla(chapa(agujero(s, 5.32, 0.15), 0.3, 0.06), madera);
     m.position.y = 0.06;
     g.add(m);
-    return { medida: [4.2, 5.9, 0.1], zonas: { adelante: zonaPlana(2.8, 3.3, 2.1, 0.155, false), atras: zonaPlana(2.8, 3.3, 2.1, 0.155, true) } };
+    return { medida: [4.2, 5.9, 0.02, 0.5], zonas: { adelante: zonaPlana(2.8, 3.3, 2.1, 0.155, false), atras: zonaPlana(2.8, 3.3, 2.1, 0.155, true) } };
   },
   bombilla(g, color) {
     const metal = acero(color.hex, true);
@@ -528,7 +518,7 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
         h.rotation.y = a;
         g.add(h);
       }
-    return { medida: [2, 6.3, 0.08], zonas: { adelante: { ...zonaPlana(0.66, 2.9, 3.18, 0.215, false), vertical: true, fila: true }, atras: { ...zonaPlana(0.66, 2.9, 3.18, 0.215, true), vertical: true, fila: true } } };
+    return { medida: [2, 6.3, 0.02, 0.5], zonas: { adelante: { ...zonaPlana(0.66, 2.9, 3.18, 0.215, false), vertical: true, fila: true }, atras: { ...zonaPlana(0.66, 2.9, 3.18, 0.215, true), vertical: true, fila: true } } };
   },
 };
 

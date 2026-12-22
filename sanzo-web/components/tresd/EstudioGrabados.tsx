@@ -3,39 +3,119 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { estudioGrabados as t, extraGrabado, type PiezaGrabable } from "@/data/grabados";
-import { sitio } from "@/data/products";
-import { letrasChapita } from "@/lib/chapita";
+import { chapita, ofertaChapita, resenasGoogle, sitio } from "@/data/products";
+import { extraPorElementos, letrasChapita, textoGrabado, validarGrabado, type Grabado } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
 import { familia } from "@/lib/fuentes";
 import type { Elemento, ponerPieza } from "@/lib/piezas3d";
+import { useCarrito } from "../carrito/CarritoProvider";
+import { CuandoLlega } from "../CuandoLlega";
+import { Estrellas } from "../Estrellas";
+import { ValoracionProducto } from "../Valoraciones";
 import { Campo, Opciones, Pestanas } from "./Controles";
 import { useEscena } from "./useEscena";
 
 type Lado = "adelante" | "atras";
 type Paso = "base" | Lado | "letra";
-/** `miniatura` = la imagen ya pasada a grabado. */
-export type Item = Elemento & { id: number; miniatura?: string };
+/** `miniatura` = la imagen ya pasada a grabado. `subida` = la original, que viaja con el pedido (solo lo que va al carrito). */
+export type Item = Elemento & { id: number; miniatura?: string; subida?: Promise<string | undefined> };
 export type Caras = Record<Lado, Item[]>;
+/** Todo lo que se elige de una pieza. */
+export interface Diseno {
+  forma: string;
+  color: string;
+  letra: string;
+  tamano: number;
+  caras: Caras;
+}
+export const disenoVacio = (p: PiezaGrabable): Diseno => ({ forma: p.formas?.[0].id ?? "", color: p.colores[0].id, letra: letrasChapita[0].id, tamano: 1, caras: { adelante: [], atras: [] } });
 let proximoId = 1;
 const LADOS = ["adelante", "atras"] as const;
 const lleno = (e: Item) => e.tipo === "imagen" || !!e.texto.trim();
+const cuantos = (d: Diseno) => LADOS.reduce((n, l) => n + d.caras[l].filter(lleno).length, 0);
+const esTelefono = (x: string) => /^[\d +-]+$/.test(x) && x.replace(/\D/g, "").length >= 8 && x.replace(/\D/g, "").length <= 13;
+
+/** El diseño de una chapita, como lo guarda el carrito (lib/chapita.ts). */
+function aGrabado(d: Diseno): Grabado {
+  const cara = (l: Lado) => {
+    const items = d.caras[l].filter(lleno);
+    return { textos: items.flatMap((e) => (e.tipo === "texto" ? [e.texto.trim()] : [])), en: items.findIndex((e) => e.tipo === "imagen") };
+  };
+  const ad = cara("adelante");
+  const at = cara("atras");
+  // Atrás, el último texto va como teléfono si lo es.
+  const tel = esTelefono(at.textos[at.textos.length - 1] ?? "") ? at.textos.pop() : undefined;
+  return {
+    tipo: d.forma,
+    foto: false,
+    imagen: ad.en >= 0,
+    imagenEn: Math.max(0, ad.en),
+    nombre: ad.textos[0] ?? "",
+    telefono: ad.textos[1] ?? "",
+    atrasImagen: at.en >= 0,
+    atrasImagenEn: Math.max(0, at.en),
+    atrasTexto: at.textos[0],
+    atrasTexto2: at.textos[1],
+    atrasTelefono: tel,
+    letra: d.letra,
+    // La "mediana" es el 120 % de siempre.
+    tamLetra: d.tamano * 1.2,
+    libre: true,
+  };
+}
+
+/** La imagen original, para grabar: se sube mientras siguen armando. */
+async function subirOriginal(archivo: File) {
+  try {
+    const { imagenParaSubir } = await import("@/lib/laser");
+    const datos = new FormData();
+    datos.append("imagen", await imagenParaSubir(archivo));
+    const json = (await (await fetch("/api/imagen", { method: "POST", body: datos })).json()) as { ok: boolean; url?: string };
+    return json.ok ? json.url : undefined;
+  } catch {
+    // Sin imagen, /gracias la pide por WhatsApp.
+    return undefined;
+  }
+}
 
 /** El personalizador de una pieza: se gira con el dedo y lleva textos e imágenes adelante y atrás (Santi, 2026-12-22). */
-export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: PiezaGrabable; caras: Caras; setCaras: (cambio: (antes: Caras) => Caras) => void; onVolver: () => void }) {
+export function EstudioGrabados({
+  pieza,
+  disenos,
+  cuantas,
+  onCuantas,
+  onDiseno,
+  onListo,
+  onVolver,
+}: {
+  pieza: PiezaGrabable;
+  /** Uno, o tres con el combo de chapitas. */
+  disenos: Diseno[];
+  cuantas: 1 | 3;
+  onCuantas: (n: 1 | 3) => void;
+  onDiseno: (cual: number, cambio: (antes: Diseno) => Diseno) => void;
+  /** Ya se sumó al carrito: se arranca de cero. */
+  onListo: () => void;
+  onVolver: () => void;
+}) {
   const seccion = useRef<HTMLElement>(null);
-  const { caja, escena, estado, tocada, fallo, prender } = useEscena(seccion, { giro: -0.35 });
+  const { caja, escena, estado, tocada, fallo, prender } = useEscena(seccion, { giro: pieza.formas ? -0.35 : -0.18, tela: true });
   const grabar = useRef<ReturnType<typeof ponerPieza> | null>(null);
   const [version, setVersion] = useState(0);
+  const { agregar, abrir } = useCarrito();
 
-  const [colorId, setColorId] = useState(pieza.colores[0].id);
-  const color = pieza.colores.find((c) => c.id === colorId) ?? pieza.colores[0];
-  const [formaId, setFormaId] = useState(pieza.formas?.[0].id ?? "");
-  const forma = pieza.formas?.find((f) => f.id === formaId);
+  const [cual, setCual] = useState(0);
+  const actual = Math.min(cual, cuantas - 1);
+  const diseno = disenos[actual];
+  const { caras, letra, tamano } = diseno;
+  const cambiarDiseno = (c: Partial<Diseno>) => onDiseno(actual, (d) => ({ ...d, ...c }));
+  const color = pieza.colores.find((c) => c.id === diseno.color) ?? pieza.colores[0];
+  const forma = pieza.formas?.find((f) => f.id === diseno.forma);
   // El primer paso es la forma o el color; si no hay nada para elegir, directo a escribir.
   const tieneBase = !!pieza.formas || pieza.colores.length > 1;
   const [paso, setPaso] = useState<Paso>(tieneBase ? "base" : "adelante");
-  const [letra, setLetra] = useState(letrasChapita[0].id);
-  const [tamano, setTamano] = useState(1);
+  const [guardando, setGuardando] = useState(false);
+  const [aviso, setAviso] = useState("");
   const [foto, setFoto] = useState<"" | "cargando" | "error">("");
   const campos = useRef<HTMLUListElement>(null);
 
@@ -56,7 +136,7 @@ export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: P
   }, [estado, escena, fallo, pieza, color, forma]);
 
   // El grabado: lo que escriben o, de entrada, el ejemplo.
-  const cantidad = LADOS.reduce((n, l) => n + caras[l].filter(lleno).length, 0);
+  const cantidad = cuantos(diseno);
   const vacio = cantidad === 0;
   useEffect(() => {
     if (!version) return;
@@ -72,16 +152,20 @@ export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: P
     };
   }, [version, caras, letra, tamano, vacio, pieza]);
 
-  const irA = (p: Paso) => {
+  /** `sinTocar`: al cambiar de chapita no se le agrega nada. */
+  const irA = (p: Paso, sinTocar?: number) => {
     setPaso(p);
     setFoto("");
     if (p === "adelante") escena.current?.girarA(0);
     if (p === "atras") escena.current?.girarA(Math.PI);
     // Al entrar a un lado vacío ya hay un renglón para escribir.
-    if (p === "adelante" || p === "atras") setCaras((v) => (v[p].length ? v : { ...v, [p]: [{ id: proximoId++, tipo: "texto", texto: "" }] }));
+    if (sinTocar === undefined && (p === "adelante" || p === "atras")) cambiar(p, (v) => (v.length ? v : [{ id: proximoId++, tipo: "texto", texto: "" }]));
   };
 
-  const cambiar = (l: Lado, f: (v: Item[]) => Item[]) => setCaras((v) => ({ ...v, [l]: f(v[l]) }));
+  function cambiar(l: Lado, f: (v: Item[]) => Item[]) {
+    setAviso("");
+    onDiseno(actual, (d) => ({ ...d, caras: { ...d.caras, [l]: f(d.caras[l]) } }));
+  }
   const sumarTexto = (l: Lado) => {
     cambiar(l, (v) => [...v, { id: proximoId++, tipo: "texto", texto: "" }]);
     window.setTimeout(() => campos.current?.querySelector<HTMLTextAreaElement>("li:last-child textarea")?.focus(), 30);
@@ -102,7 +186,7 @@ export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: P
       const img = document.createElement("img");
       img.src = grabado;
       await img.decode();
-      const nueva: Item = { id: proximoId++, tipo: "imagen", imagen: img, miniatura: grabado };
+      const nueva: Item = { id: proximoId++, tipo: "imagen", imagen: img, miniatura: grabado, subida: pieza.carrito ? subirOriginal(archivo) : undefined };
       // El renglón vacío del comienzo deja su lugar a la imagen.
       cambiar(l, (v) => [...(v.length === 1 && !lleno(v[0]) ? [] : v), nueva]);
       setFoto("");
@@ -112,30 +196,66 @@ export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: P
   };
 
   const deMas = Math.max(0, cantidad - extraGrabado.incluidos);
-  const base = forma?.precio !== undefined ? forma.precio : pieza.precio;
-  const extra = deMas * extraGrabado.precio;
+  const extra = extraPorElementos(cantidad);
+  const precioDe = (d: Diseno) => {
+    const p = pieza.formas?.find((f) => f.id === d.forma)?.precio;
+    return p !== undefined ? p : pieza.precio;
+  };
+  // Con el combo, la tercera chapita va de regalo (los elementos de más se pagan siempre).
+  const base = disenos.some((d) => precioDe(d) === null) || pieza.precio === null ? null : pieza.precio * (cuantas === 3 ? 2 : 1);
+  const extraTotal = disenos.reduce((n, d) => n + extraPorElementos(cuantos(d)), 0);
+  const total = base === null ? null : base + extraTotal;
+  const porCarrito = !!pieza.carrito && base !== null;
+  const faltaGrabar = disenos.findIndex((d) => cuantos(d) === 0);
   const nombrePieza = [pieza.nombre, forma?.nombre].filter(Boolean).join(" ");
-  const detalle = (l: Lado) =>
-    caras[l]
-      .filter(lleno)
-      .map((e) => (e.tipo === "imagen" ? "[imagen, te la mando por acá]" : `"${e.texto.trim().replace(/\s*\n\s*/g, " / ")}"`))
-      .join(pieza.finita ? " + " : ", abajo ") || "sin grabar";
-  const mensaje = [
-    "Hola sanzo! Quiero un grabado:",
-    `Pieza: ${nombrePieza} (${color.nombre})`,
-    `Adelante: ${detalle("adelante")}`,
-    `Atrás: ${detalle("atras")}`,
-    `Letra: ${letrasChapita.find((f) => f.id === letra)?.nombre}, ${t.tamanos.find((x) => x.id === tamano)?.nombre.toLowerCase()}`,
-    ...(base !== null ? [`Precio: ${formatearPrecio(base + extra)}`] : []),
-    ...(deMas ? [`Son ${cantidad} elementos (${extraGrabado.incluidos} incluidos)`] : []),
-  ].join("\n");
+  const describir = (d: Diseno) => {
+    const lado = (l: Lado) =>
+      d.caras[l]
+        .filter(lleno)
+        .map((e) => (e.tipo === "imagen" ? "[imagen, te la mando por acá]" : `"${e.texto.trim().replace(/\s*\n\s*/g, " / ")}"`))
+        .join(pieza.finita ? " + " : ", abajo ") || "sin grabar";
+    return [
+      `Pieza: ${[pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre].filter(Boolean).join(" ")} (${pieza.colores.find((c) => c.id === d.color)?.nombre})`,
+      `Adelante: ${lado("adelante")}`,
+      `Atrás: ${lado("atras")}`,
+      `Letra: ${letrasChapita.find((f) => f.id === d.letra)?.nombre}, ${t.tamanos.find((x) => x.id === d.tamano)?.nombre.toLowerCase()}`,
+    ].join("\n");
+  };
+  const mensaje = [cuantas === 3 ? "Hola sanzo! Quiero el combo de tres chapitas:" : "Hola sanzo! Quiero un grabado:", ...disenos.map(describir)].join("\n\n");
   const wa = `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(mensaje)}`;
-  const tope = pieza.finita ? t.largoMaximoCorto : t.largoMaximo;
+  const unRenglon = pieza.finita || !!pieza.carrito;
+  // Lo que el láser no graba en una chapita no se puede escribir.
+  const limpiar = (x: string, l: Lado) => {
+    const y = unRenglon ? x.replace(/\n/g, " ") : x;
+    return pieza.carrito ? y.replace(l === "adelante" ? /[^\p{L}\p{N} .'-]/gu : /[^\p{L}\p{N} .,:;'¿?¡!+-]/gu, "") : y;
+  };
+
+  /** Suma la chapita (o las tres) al carrito; si falta grabar alguna, va a esa. */
+  async function comprar() {
+    const grabados = disenos.map(aGrabado);
+    const mal = grabados.findIndex((g, i) => cuantos(disenos[i]) === 0 || Object.keys(validarGrabado(g)).length > 0);
+    if (mal >= 0) {
+      setCual(mal);
+      setPaso("adelante");
+      const error = Object.values(validarGrabado(grabados[mal]))[0];
+      return setAviso(cuantas === 3 ? `Chapita ${mal + 1}: ${error}` : (error ?? ""));
+    }
+    setGuardando(true);
+    const subida = (d: Diseno, l: Lado) => d.caras[l].find((e) => e.tipo === "imagen")?.subida;
+    const urls = await Promise.all(disenos.map((d) => Promise.all([subida(d, "adelante"), subida(d, "atras")])));
+    setGuardando(false);
+    grabados.forEach((g, i) => agregar(chapita.id, textoGrabado(g), { abrir: false, imagen: urls[i][0], imagenAtras: urls[i][1] }));
+    abrir();
+    onListo();
+  }
   const muestra = (LADOS.flatMap((l) => caras[l]).find((e) => e.tipo === "texto" && e.texto.trim()) as { texto: string } | undefined)?.texto.trim() ?? pieza.ejemplo.adelante;
 
   const lado = (l: Lado) => {
     const lista = caras[l];
-    const completo = lista.length >= extraGrabado.maximoPorLado;
+    const tope = pieza.tope?.[l] ?? (pieza.finita ? t.largoMaximoCorto : t.largoMaximo);
+    const imagenes = lista.filter((e) => e.tipo === "imagen").length;
+    const entraTexto = lista.length < extraGrabado.maximoPorLado && (!pieza.carrito || lista.length - imagenes < 2);
+    const entraImagen = lista.length < extraGrabado.maximoPorLado && (!pieza.carrito || imagenes < 1);
     // El que se sume ahora, ¿ya se cobra aparte?
     const proximoPaga = cantidad >= extraGrabado.incluidos;
     return (
@@ -147,12 +267,12 @@ export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: P
               {e.tipo === "texto" ? (
                 <textarea
                   aria-label={`Texto ${i + 1}, ${t.pasos[l].toLowerCase()}`}
-                  rows={pieza.finita ? 1 : Math.min(3, e.texto.split("\n").length)}
+                  rows={unRenglon ? 1 : Math.min(3, e.texto.split("\n").length)}
                   maxLength={tope}
                   value={e.texto}
                   placeholder={t.textoPlaceholder[l]}
                   onChange={(ev) => {
-                    const texto = pieza.finita ? ev.target.value.replace(/\n/g, " ") : ev.target.value;
+                    const texto = limpiar(ev.target.value, l);
                     cambiar(l, (v) => v.map((x) => (x.id === e.id ? { ...x, tipo: "texto", texto } : x)));
                   }}
                   className="block min-w-0 flex-1 resize-none rounded-xl border border-tinta/25 bg-transparent px-4 py-3 text-base outline-none placeholder:text-tinta/45 focus:border-tinta"
@@ -181,15 +301,15 @@ export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: P
             </li>
           ))}
         </ul>
-        {!completo && (
+        {(entraTexto || entraImagen) && (
           <div>
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => sumarTexto(l)} className="btn-borde min-h-[48px] px-3 text-[13px]">
+              <button type="button" disabled={!entraTexto} onClick={() => sumarTexto(l)} className="btn-borde min-h-[48px] px-3 text-[13px] disabled:pointer-events-none disabled:opacity-35">
                 {t.sumarTexto}
               </button>
-              <label className={`btn-borde min-h-[48px] cursor-pointer px-3 text-center text-[13px] ${foto === "cargando" ? "pointer-events-none opacity-60" : ""}`}>
+              <label className={`btn-borde min-h-[48px] cursor-pointer px-3 text-center text-[13px] ${foto === "cargando" ? "pointer-events-none opacity-60" : !entraImagen ? "pointer-events-none opacity-35" : ""}`}>
                 {t.sumarImagen}
-                <input type="file" accept="image/*" className="sr-only" onChange={(e) => (elegirFoto(l, e.target.files?.[0]), (e.target.value = ""))} />
+                <input type="file" accept="image/*" disabled={!entraImagen} className="sr-only" onChange={(e) => (elegirFoto(l, e.target.files?.[0]), (e.target.value = ""))} />
               </label>
             </div>
             <p aria-live="polite" className="mt-2.5 text-[14px] leading-snug text-tinta/70">
@@ -212,11 +332,23 @@ export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: P
             </svg>
             {t.volver}
           </button>
-          <h1 className="text-xl md:text-3xl">{pieza.nombre}</h1>
+          <div className="flex flex-col items-end gap-1">
+            <h1 className="text-xl leading-none md:text-3xl">{pieza.nombre}</h1>
+            {pieza.carrito ? (
+              <a href="#opiniones" aria-label="Ver las opiniones">
+                <ValoracionProducto id={chapita.id} />
+              </a>
+            ) : (
+              <a href="#opiniones" className="flex items-center gap-2 text-[12px] text-tinta/65">
+                <Estrellas valor={resenasGoogle.respaldo.promedio} tamano={13} />
+                sanzo en Google
+              </a>
+            )}
+          </div>
         </div>
         <div className="grid md:grid-cols-[1.25fr_1fr] md:gap-12">
           {/* En el celu la pieza queda a la vista mientras se escribe. */}
-          <div className="sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-[url(/inicio/mesa.jpg)] bg-cover bg-bottom md:top-20 md:h-[620px] md:rounded-[1.4rem]">
+          <div className="sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-[url(/inicio/sabana.jpg)] bg-cover bg-center md:top-20 md:h-[620px] md:rounded-[1.4rem]">
             <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`h-full w-full transition-opacity duration-700 ${version && estado === "3d" ? "opacity-100" : "opacity-0"}`} />
             {estado === "sin3d" && <p className="absolute inset-0 flex items-center justify-center px-8 text-center text-[15px] text-tinta/70">Tu navegador no puede mostrar la pieza en 3D, pero podés armar el pedido igual.</p>}
             {estado === "boton" && (
@@ -238,11 +370,45 @@ export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: P
             </div>
           </div>
 
-          <div className="flex flex-col px-4 pt-2 md:px-0 md:pt-0">
+          <div className="flex flex-col px-4 pt-4 md:px-0 md:pt-0">
+            {pieza.carrito && ofertaChapita.tresPorDos.activa && pieza.precio !== null && (
+              <div className="mb-3">
+                <div role="radiogroup" aria-label="Cuántas" className="grid grid-cols-2 gap-2.5">
+                  {([1, 3] as const).map((n) => (
+                    <button key={n} type="button" role="radio" aria-checked={cuantas === n} onClick={() => (onCuantas(n), setCual(0), setAviso(""))} className={`rounded-2xl border px-4 py-3 text-left transition-colors ${cuantas === n ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}>
+                      <span className="block text-[15px] leading-tight">{n === 1 ? t.cuantas.una : t.cuantas.tres}</span>
+                      <span className="mt-1 block text-[18px]">
+                        {formatearPrecio(pieza.precio! * (n === 1 ? 1 : 2))}
+                        {n === 3 && <s className="ml-2 text-[14px] text-tinta/55">{formatearPrecio(pieza.precio! * 3)}</s>}
+                      </span>
+                      {n === 3 && <span className="mt-0.5 block text-[13px] leading-tight text-marron">{t.cuantas.tresDetalle}</span>}
+                    </button>
+                  ))}
+                </div>
+                {cuantas === 3 && (
+                  <div role="tablist" aria-label="Cuál estás armando" className="mt-2.5 grid grid-cols-3 gap-2.5">
+                    {disenos.map((d, n) => {
+                      const f = pieza.formas?.find((x) => x.id === d.forma);
+                      return (
+                        <button key={n} type="button" role="tab" aria-selected={actual === n} onClick={() => (setCual(n), setAviso(""), irA("base", n))} className={`flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border text-[15px] transition-colors ${actual === n ? "border-tinta" : "border-tinta/15 text-tinta/70"}`}>
+                          {f && (
+                            <span className="relative block h-10 w-9">
+                              <Image src={f.foto} alt="" fill sizes="40px" className="object-contain" />
+                            </span>
+                          )}
+                          {n + 1}
+                          {cuantos(d) > 0 && <span aria-label="lista" className="h-1.5 w-1.5 rounded-full bg-marron" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
             <Pestanas
               label="Pasos"
               valor={paso}
-              onCambio={irA}
+              onCambio={(p) => irA(p)}
               opciones={[
                 ...(tieneBase ? [{ id: "base" as const, texto: pieza.formas ? t.pasos.forma : t.pasos.color }] : []),
                 { id: "adelante", texto: t.pasos.adelante, hecho: caras.adelante.some(lleno) },
@@ -258,9 +424,9 @@ export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: P
                       key={f.id}
                       type="button"
                       role="radio"
-                      aria-checked={formaId === f.id}
-                      onClick={() => setFormaId(f.id)}
-                      className={`flex flex-col items-center rounded-2xl border px-1 pb-3 pt-4 transition-colors ${formaId === f.id ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}
+                      aria-checked={diseno.forma === f.id}
+                      onClick={() => cambiarDiseno({ forma: f.id })}
+                      className={`flex flex-col items-center rounded-2xl border px-1 pb-3 pt-4 transition-colors ${diseno.forma === f.id ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}
                     >
                       <span className="relative block h-24 w-full md:h-28">
                         <Image src={f.foto} alt="" fill sizes="140px" className="object-contain object-bottom" style={{ transform: `scale(${f.escala})`, transformOrigin: "50% 100%" }} />
@@ -278,7 +444,7 @@ export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: P
                       type="button"
                       role="radio"
                       aria-checked={color.id === c.id}
-                      onClick={() => setColorId(c.id)}
+                      onClick={() => cambiarDiseno({ color: c.id })}
                       className={`flex flex-col items-center gap-3 rounded-2xl border px-1 pb-3 pt-4 text-[15px] transition-colors ${color.id === c.id ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}
                     >
                       <span aria-hidden="true" className="h-14 w-14 rounded-full border border-tinta/15" style={{ background: c.metal ? `linear-gradient(135deg, ${c.hex}, color-mix(in srgb, ${c.hex} 60%, white) 45%, ${c.hex} 70%)` : c.hex }} />
@@ -299,7 +465,7 @@ export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: P
                         type="button"
                         role="radio"
                         aria-checked={letra === f.id}
-                        onClick={() => setLetra(f.id)}
+                        onClick={() => cambiarDiseno({ letra: f.id })}
                         className={`min-h-[52px] truncate rounded-xl border px-3 text-[19px] transition-colors ${letra === f.id ? "border-tinta" : "border-tinta/20 hover:border-tinta/50"}`}
                         style={{ fontFamily: familia(f.id).familia, fontWeight: familia(f.id).peso }}
                       >
@@ -308,7 +474,7 @@ export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: P
                     ))}
                   </div>
                   <Campo titulo="Tamaño">
-                    <Opciones label="Tamaño de la letra" opciones={t.tamanos} valor={tamano} onCambio={setTamano} />
+                    <Opciones label="Tamaño de la letra" opciones={t.tamanos} valor={tamano} onCambio={(x) => cambiarDiseno({ tamano: x })} />
                   </Campo>
                 </>
               )}
@@ -316,27 +482,36 @@ export function EstudioGrabados({ pieza, caras, setCaras, onVolver }: { pieza: P
 
             <div className="mt-auto border-t border-tinta/15 pt-5">
               <p className="flex justify-between gap-4 text-[16px]">
-                <span>{pieza.colores.length > 1 ? `${nombrePieza} · ${color.nombre}` : nombrePieza}</span>
-                {base !== null && <span className="whitespace-nowrap">{formatearPrecio(base + extra)}</span>}
+                <span>{cuantas === 3 ? t.cuantas.tres : pieza.colores.length > 1 ? `${nombrePieza} · ${color.nombre}` : nombrePieza}</span>
+                {total !== null && <span className="whitespace-nowrap">{formatearPrecio(total)}</span>}
               </p>
+              {aviso && <p role="alert" className="mt-2 text-[14px] text-marron">{aviso}</p>}
               {deMas > 0 && (
                 <p className="mt-1 flex justify-between gap-4 text-[14px] text-tinta/70">
                   <span>
-                    {deMas} {deMas === 1 ? "elemento" : "elementos"} de más
+                    {deMas} {deMas === 1 ? "elemento" : "elementos"} de más{cuantas === 3 && ` en la chapita ${actual + 1}`}
                   </span>
                   <span className="whitespace-nowrap">+ {formatearPrecio(extra)}</span>
                 </p>
               )}
-              {base === null && <p className="mt-1 text-[14px] text-tinta/70">{t.precioPendiente}</p>}
               {vacio ? (
                 <button type="button" onClick={() => irA("adelante")} className="btn-primario mt-4 w-full py-4 text-sm">
-                  Armar mi grabado
+                  {cuantas === 3 ? `Grabar la chapita ${actual + 1}` : "Armar mi grabado"}
+                </button>
+              ) : faltaGrabar >= 0 ? (
+                <button type="button" onClick={() => (setCual(faltaGrabar), irA("base", faltaGrabar))} data-no-tapar className="btn-primario mt-4 w-full py-4 text-sm">
+                  {t.siguiente} {faltaGrabar + 1}
+                </button>
+              ) : porCarrito ? (
+                <button type="button" onClick={comprar} disabled={guardando} data-no-tapar className="btn-primario mt-4 w-full py-4 text-sm">
+                  {guardando ? t.subiendo : cuantas === 3 ? t.agregarTres : t.agregar}
                 </button>
               ) : (
                 <a href={wa} target="_blank" rel="noopener noreferrer" data-no-tapar className="btn-primario mt-4 w-full py-4 text-sm">
                   {t.boton}
                 </a>
               )}
+              {porCarrito ? <CuandoLlega className="mt-3" /> : <p className="mt-3 rounded-[0.8rem] border border-marron/35 px-4 py-3 text-[14px] leading-snug text-tinta/80">{t.plazoPendiente}</p>}
               <p className="mt-3 text-[13px] leading-snug text-tinta/65">{t.aviso}</p>
             </div>
           </div>
