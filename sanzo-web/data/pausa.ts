@@ -17,10 +17,10 @@ export const pausa = {
 /** Siguen abiertas para quien ya compró, para el Hub y por lo legal. opengraph-image es la imagen al compartir el link. */
 const ABIERTAS = ["/gracias", "/arrepentimiento", "/privacidad", "/vista-pedido", "/opengraph-image"];
 
-/** Pedidos y pagos cerrados: en la web publicada y también en las vistas previas. */
-export const pedidosEnPausa = pausa.activa && process.env.NODE_ENV === "production";
+/** Pedidos y pagos cerrados: en la web publicada cuando está en pausa, y siempre en las vistas previas (son para mirar, no para comprar). */
+export const pedidosEnPausa = process.env.NODE_ENV === "production" && (pausa.activa || process.env.VERCEL_ENV === "preview");
 /** Páginas en pausa: las vistas previas de Vercel (ramas) se ven igual, para mirar lo nuevo antes de publicarlo (sin poder comprar). */
-export const tiendaEnPausa = pedidosEnPausa && process.env.VERCEL_ENV !== "preview";
+export const tiendaEnPausa = pausa.activa && pedidosEnPausa && process.env.VERCEL_ENV !== "preview";
 
 export function paginaEnPausa(ruta: string) {
   return tiendaEnPausa && !ABIERTAS.some((a) => ruta === a || ruta.startsWith(`${a}/`));

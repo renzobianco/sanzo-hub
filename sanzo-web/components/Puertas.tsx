@@ -20,12 +20,12 @@ export function Puertas() {
               {m.cartel && <span className="absolute left-5 top-4 rounded-full bg-crema px-3 py-1 text-[13px] text-tinta md:left-auto md:right-6 md:top-6">{m.cartel}</span>}
               <span className="absolute inset-x-0 bottom-0 flex animate-entrada items-end justify-between gap-4 p-5 md:flex-col md:items-center md:gap-0 md:p-10 md:text-center" style={{ animationDelay: `${i * 90}ms` }}>
                 <span className="block md:flex md:flex-col md:items-center">
-                  {/* El logo real, en claro (la imagen usada como recorte). */}
-                  <span aria-hidden="true" className="block aspect-[1549/361] w-[132px] bg-crema md:w-[220px]" style={{ maskImage: LOGO, WebkitMaskImage: LOGO, maskSize: "100% 100%", WebkitMaskSize: "100% 100%" }} />
-                  <span aria-hidden="true" className="mt-1.5 block text-[14px] uppercase leading-none tracking-[0.34em] md:-mr-[0.34em] md:mt-3 md:text-[19px]">
+                  {/* Manda el nombre de cada marca: de lejos se tiene que saber cuál es cuál (Santi). El logo real, en claro (la imagen usada como recorte). */}
+                  <span aria-hidden="true" className="block aspect-[1549/361] w-[72px] bg-crema md:w-[118px]" style={{ maskImage: LOGO, WebkitMaskImage: LOGO, maskSize: "100% 100%", WebkitMaskSize: "100% 100%" }} />
+                  <span aria-hidden="true" className="mt-1.5 block text-[2.5rem] font-medium leading-none md:mt-3 md:text-[clamp(3.2rem,5.6vw,6rem)]">
                     {m.apellido}
                   </span>
-                  <span className="mt-3 block text-[15px] leading-snug md:mt-5 md:text-[17px]">{m.texto}</span>
+                  <span className="mt-2 block max-w-[15.5rem] text-[15px] leading-snug md:mt-4 md:max-w-none md:text-[18px]">{m.texto}</span>
                 </span>
                 <span className="mb-0.5 inline-flex min-h-[42px] flex-none items-center rounded-full bg-crema px-5 text-[14px] text-tinta transition-colors duration-300 group-hover:bg-marron group-hover:text-crema md:mt-7 md:min-h-[50px] md:px-9 md:text-[16px]">
                   {boton}
