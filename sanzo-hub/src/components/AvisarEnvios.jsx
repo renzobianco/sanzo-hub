@@ -148,7 +148,8 @@ function Envios({ compras, lista, estados, onCambio }) {
         .then((pdf) => leerSeguimiento(pdf, g.nombre, { confiar: true }))
         .then(({ codigo, facil, coincide }) => {
           // El código se guarda igual; si el nombre no coincide queda marcado y no se manda hasta confirmarlo.
-          const patch = { ...(coincide ? {} : { rotuloDeOtro: true }), ...(codigo && codigo !== g.seguimiento ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}), ...(facil && facil !== g.seguimientoFacil ? { seguimientoFacil: facil } : {}) }
+          // Si ya se confirmó a mano que el rótulo es suyo, no se vuelve a marcar al releerlo.
+          const patch = { ...(coincide || g.rotuloConfirmado ? {} : { rotuloDeOtro: true }), ...(codigo && codigo !== g.seguimiento ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}), ...(facil && facil !== g.seguimientoFacil ? { seguimientoFacil: facil } : {}) }
           if (Object.keys(patch).length) onCambio(g, patch)
         })
         .catch(() => {})
@@ -163,7 +164,9 @@ function Envios({ compras, lista, estados, onCambio }) {
     setConfirmando(g.key)
     try {
       const { codigo, facil } = g.rotulo ? await leerSeguimiento(await bajarRotulo(g.rotulo), g.nombre, { confiar: true }) : {}
-      onCambio(g, { rotuloDeOtro: false, ...(codigo && codigo !== g.seguimiento ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}), ...(facil ? { seguimientoFacil: facil } : {}) })
+      // La marca puede estar en cualquier línea del pedido (p. ej. 2 chapitas): se saca de todas, no solo de la primera.
+      g.lineas.slice(1).filter((s) => s.rotuloDeOtro).forEach((s) => onCambio({ ...g, lineas: [s] }, { rotuloDeOtro: false }))
+      onCambio(g, { rotuloDeOtro: false, rotuloConfirmado: true, ...(codigo && codigo !== g.seguimiento ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}), ...(facil ? { seguimientoFacil: facil } : {}) })
       if (!codigo && !g.seguimiento) notify(`No pude leer el código del rótulo de ${quien(g)}: cargalo a mano.`, 'error')
     } catch (e) {
       notify('No se pudo leer el rótulo: ' + e.message, 'error')

@@ -64,6 +64,7 @@ export async function cargarRotulo(g, file, onCambio, notify, { confirmado = fal
       rotuloOculto: false,
       rotuloPedido: g.rotuloPedido || todayISO(),
       rotuloDeOtro: deOtro,
+      rotuloConfirmado: confirmado,
       rotuloOtraSucursal: vaA,
       ...(nuevoCodigo ? { seguimiento: codigo, avisadoSeguimiento: '', avisadoMail: '', avisadoWa: '' } : {}),
       ...(facil ? { seguimientoFacil: facil } : {}),

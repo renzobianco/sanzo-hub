@@ -44,6 +44,7 @@ export const SIN_ENVIO = {
   rotuloOtraSucursal: '',
   rotuloOculto: false,
   rotuloDeOtro: false,
+  rotuloConfirmado: false,
   seguimiento: '',
   seguimientoFacil: '',
   seguimientoOculto: false,
