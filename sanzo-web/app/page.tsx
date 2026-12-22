@@ -1,23 +1,18 @@
 import type { Metadata } from "next";
-import { SliderInicio } from "@/components/SliderInicio";
-import { NuestrosProductos } from "@/components/NuestrosProductos";
-import { SeccionClientes } from "@/components/SeccionClientes";
 import { NoTeLoPierdas } from "@/components/NoTeLoPierdas";
+import { Puertas } from "@/components/Puertas";
 
 export const metadata: Metadata = {
   title: "sanzo",
-  description: "Accesorios para mascotas, grabados con láser y gorras. Elegí qué buscás y hacelo tuyo.",
+  description: "Sanzo Pets, Sanzo Grabados y Sanzo 3D. Entrá al que buscás.",
 };
 
-// Inicio de Sanzo general (Renzo, 2026-12-21): fotos corredizas, "Nuestros productos" con su "Ver más" y,
-// abajo, Clientes (en vez del "Seguinos en Instagram" de la página de referencia) y "¡No te lo pierdas!".
-// Lo que era el inicio (kit, combos, individuales, reseñas, preguntas) ahora está en /mascotas.
+// Inicio de Sanzo general: solo la entrada a cada marca, sin productos sueltos (Santi, 2026-12-22).
+// Los productos, las fotos de clientes y las reseñas viven adentro de cada una.
 export default function Inicio() {
   return (
     <>
-      <SliderInicio />
-      <NuestrosProductos />
-      <SeccionClientes />
+      <Puertas />
       <NoTeLoPierdas />
     </>
   );

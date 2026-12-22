@@ -7,6 +7,7 @@ import { TarjetaProducto } from "@/components/TarjetaProducto";
 import { chapita, combos, ofertaChapita } from "@/data/products";
 import { grabados } from "@/data/inicio";
 import { ArmarChapita } from "@/components/ArmarChapita";
+import { EstudioGrabados } from "@/components/tresd/EstudioGrabados";
 import { formatearPrecio } from "@/lib/formato";
 import Image from "next/image";
 
@@ -49,6 +50,7 @@ export default function Grabados() {
         </ul>
       </section>
       <ArmarChapita />
+      <EstudioGrabados />
       <Comparacion datos={comparaciones.chapita} />
       <section className="mx-auto max-w-5xl px-4 py-16 md:px-8 md:py-24">
         <ResenasProducto id={chapita.id} titulo={grabados.resenas} grilla />

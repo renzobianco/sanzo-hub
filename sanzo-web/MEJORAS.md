@@ -585,3 +585,10 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - **Chapita: vuelve el grabado de atrás (Santi)**. Pasos: Forma, Adelante, Atrás, Letra, con la vista "Adelante / Atrás / Las dos". Renzo lo había sacado el 13/12: **hablarlo entre los dos antes de publicar**. Se mantiene el segundo texto libre de adelante; atrás ese campo es el teléfono.
 - Apartado "Encontrá su talle" en /mascotas, debajo del kit: con pecho y cuello, o tocando una raza, dice S o M (`guiaTalles.buscador`).
 - "Comprando hoy, te llega entre el … y el …" en el kit, las fichas, /grabados y el cotizador (`llegada` en `data/envios.ts`, `lib/llegada.ts`). Mientras están de viaje se cuenta desde `despachamosDesde` (15/01/2027). A confirmar: 1 día hábil de preparación.
+
+## 2026-12-22 — Portada por marca y personalizadores en 3D (Santi)
+
+- **Inicio** = la entrada a Sanzo Pets, Sanzo Grabados y Sanzo 3D (`puertas` en `data/inicio.ts`, `components/Puertas.tsx`), sin productos sueltos ("que te aparezca gorra, no"). Se sacaron las fotos corredizas y "Nuestros productos". El menú también va por marca; Promos aparece solo en Pets.
+- **/grabados → "Personalizá tu grabado"**: llavero, termo, vaso, pulsera, tabla y bombilla en 3D, se giran con el dedo, con pasos Pieza, Adelante, Atrás y Letra. Las fotos pasan por el mismo grabado láser de las chapitas. Las chapitas siguen con su personalizador y su carrito. Piezas, colores y precios **a confirmar** en `data/grabados.ts`: mientras `precio` sea null se pide por WhatsApp.
+- **/3d (prototipo)**: figura del perro solo o con su dueño y nombre en 3D, con colores de filamento (`data/tresd.ts`, lista a confirmar). "Cómo te quedaría": sube la foto, toca una parte y se busca el filamento más parecido; la foto no sale del celular. No se vende: el botón pide aviso por WhatsApp. La foto de la portada es una simulación: cambiarla por una figura impresa de verdad.
+- 3D con `three` (se baja recién al llegar a la sección). Las formas salen de `scripts/figuras3d.py` y las letras de `scripts/letras3d.py`.

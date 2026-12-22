@@ -7,12 +7,13 @@ import { IconoBolsa, IconoCerrar, IconoMenu, IconoPersona } from "./Iconos";
 import { useCarrito } from "./carrito/CarritoProvider";
 
 import { usePathname } from "next/navigation";
-import { menu as LINKS, registro } from "@/data/inicio";
+import { menu as MENU, registro } from "@/data/inicio";
 
 export function Header({ hayLogo }: { hayLogo: boolean }) {
   const { totales, abrir, listo } = useCarrito();
   const [menu, setMenu] = useState(false);
   const ruta = usePathname();
+  const LINKS = MENU.filter((l) => !l.soloEn || l.soloEn.includes(ruta));
   // Se esconde al bajar y vuelve al subir (como en las apps); con sombra apenas te movés.
   const [oculto, setOculto] = useState(false);
   const [movido, setMovido] = useState(false);
@@ -74,13 +75,13 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
         </Link>
 
         <nav aria-label="Principal" className="hidden md:block">
-          <ul className="flex items-center gap-9">
+          <ul className="flex items-center gap-6 lg:gap-9">
             {LINKS.map((l) => (
               <li key={l.href}>
                 <Link
                   href={l.href}
                   aria-current={ruta === l.href ? "page" : undefined}
-                  className="group relative text-[12px] uppercase tracking-marca text-tinta/80 transition-colors hover:text-marron aria-[current=page]:text-tinta"
+                  className="group relative whitespace-nowrap text-[12px] uppercase tracking-[0.16em] text-tinta/80 transition-colors hover:text-marron aria-[current=page]:text-tinta"
                 >
                   {l.label}
                   <span aria-hidden="true" className={`absolute -bottom-1.5 left-0 h-px w-full origin-left bg-marron transition-transform duration-500 ease-suave group-hover:scale-x-100 ${ruta === l.href ? "scale-x-100" : "scale-x-0"}`} />
