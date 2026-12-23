@@ -133,7 +133,7 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
   return (
     <div id="f-sucursalNombre" tabIndex={-1} className="grid gap-3">
       <p className="text-[14px] leading-snug text-tinta/75">
-        {desde ? (gps ? textoPunto || "Cerca de donde estás ahora" : exacta ? "Cerca de tu casa" : `Cerca del CP ${codigoPostal.toUpperCase() || localidad}`) : "Buscando sucursales…"}
+        {desde ? (gps ? textoPunto || "Cerca de donde estás ahora" : exacta ? "Cerca de tu casa" : aOjo ? "No encontramos tu dirección exacta. Fijate cuál te queda mejor:" : `Cerca del CP ${codigoPostal.toUpperCase() || localidad}`) : "Buscando sucursales…"}
       </p>
 
       {error && !elegida && (
