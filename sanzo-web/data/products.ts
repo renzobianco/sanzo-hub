@@ -425,7 +425,7 @@ export const guiaTalles = {
     justo: "Le queda bien con esas medidas.",
     distinto: "El pecho y el cuello le dan talles distintos. Escribinos y lo vemos juntos.",
     fuera: "Con esas medidas todavía no tenemos talle.",
-    collar: "Collar: talle M, regula de 33 a 51 cm.",
+    collar: "Collar: el M regula de 33 a 51 cm.",
     gorra: "Gorra: S 16 cm, M 18 cm de ancho.",
     piluso: "Piluso: S 21 cm, M 23 cm de ancho.",
     boton: "Ver el kit",
@@ -541,7 +541,7 @@ export const combos: Producto[] = [
     linkPago: "",
     disponible: true,
     // Mismos talles que el collar.
-    opcion: { nombre: "Talle", valores: ["M"], agotados: ["S", ...TALLES_AGOTADOS] },
+    opcion: { nombre: "Talle", valores: TALLES, agotados: TALLES_AGOTADOS },
   },
   {
     // 3 chapitas sueltas (8.000 c/u) con el 3x2 → 16.000. No entra al carrito como combo: se agregan las 3 chapitas.
@@ -638,8 +638,8 @@ export const individuales: Producto[] = [
     envioGratis: false,
     linkPago: "",
     disponible: true,
-    // Collar S: no quedan más (Santi, 2026-10-23).
-    opcion: { nombre: "Talle", valores: ["M"], agotados: ["S", ...TALLES_AGOTADOS] },
+    // Collar S disponible otra vez (Santi, 2026-12-23). Falta su medida: por ahora se muestra solo la del M.
+    opcion: { nombre: "Talle", valores: TALLES, agotados: TALLES_AGOTADOS },
   },
   {
     id: "mono",
