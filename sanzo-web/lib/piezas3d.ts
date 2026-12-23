@@ -589,7 +589,13 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
     const placa = new THREE.ExtrudeGeometry(s, { depth: alto - 0.06, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 4, curveSegments: 64 });
     placa.translate(0, 0, -(alto - 0.06) / 2);
     placa.rotateX(Math.PI / 2);
-    eje.add(malla(placa, acero(color.hex)));
+    // Vista de arriba, la placa refleja el piso y se ponía marrón: con menos metal se ve plateada y se lee el grabado.
+    const frente = acero(color.hex);
+    if (color.id === "acero") {
+      frente.metalness = 0.45;
+      frente.color.set("#d6d4d0");
+    }
+    eje.add(malla(placa, frente));
     const eslabon = new THREE.TorusGeometry(0.17, 0.052, 12, 28);
     eslabon.scale(1.35, 1, 1);
     const metal = pulido(color.hex);
