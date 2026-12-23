@@ -1095,7 +1095,7 @@ export const ofertaChapita = {
       titulo: "Chapita grabada",
       etiqueta: "Gratis",
       bajada: "",
-      foto: "/productos/piezas-fondo/chapita-circ.jpg",
+      foto: "/productos/piezas/chapita-grabadas.jpg",
     },
     /** Cartel de la chapita cuando se suma el kit. */
     cartelPrevia: "De regalo",
