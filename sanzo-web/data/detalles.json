@@ -10,7 +10,7 @@
   ],
   "collar": [
     { "x": 14, "y": 40, "tx": 20, "ty": 8, "texto": "Traba rápida", "sub": "Se pone en un segundo" },
-    { "x": 50, "y": 17, "tx": 72, "ty": 5, "texto": "Regulable", "sub": "El M, de 33 a 51 cm" },
+    { "x": 50, "y": 17, "tx": 72, "ty": 5, "texto": "Regulable", "sub": "M: 33 a 51 cm" },
     { "x": 18, "y": 58, "tx": 40, "ty": 88, "texto": "Argolla", "sub": "Para la correa o su chapita" }
   ],
   "mono": [
@@ -46,7 +46,7 @@
     { "x": 50, "y": 50, "tx": 62, "ty": 76, "texto": "152 cm", "sub": "Libertad para explorar" }
   ],
   "collar-circulo": [
-    { "x": 64, "y": 38, "tx": 60, "ty": 14, "texto": "Regulable", "sub": "El M, de 33 a 51 cm" },
+    { "x": 64, "y": 38, "tx": 60, "ty": 14, "texto": "Regulable", "sub": "M: 33 a 51 cm" },
     { "x": 43, "y": 55, "tx": 54, "ty": 80, "texto": "Personalizable", "sub": "Su nombre en la cinta" },
     { "x": 18, "y": 70, "tx": 24, "ty": 88, "texto": "Traba rápida", "sub": "Se pone en un segundo" }
   ],
