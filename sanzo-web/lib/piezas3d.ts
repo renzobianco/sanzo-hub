@@ -807,6 +807,8 @@ export function ponerPieza(
   const [ancho, alto, picado, apoyo] = combo ? MEDIDA_COMBO : unidades[0].armada.medida;
   const desdeArriba = pieza.apoyo === "acostada" ? picado : Math.max(picado, 0.13);
   e.encuadrar(ancho, alto, desdeArriba, apoyo);
+  // La chapita sola, un poco más arriba: abajo están los botones Adelante y Atrás.
+  if (pieza.carrito && !combo) quieto.position.y = alto * 0.08;
 
   // Mover un texto o una imagen con el dedo, sobre la pieza.
   const rayo = new THREE.Raycaster();
