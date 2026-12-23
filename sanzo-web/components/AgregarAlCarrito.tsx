@@ -72,7 +72,7 @@ function Botones({
   grande?: boolean;
 }) {
   return (
-    <div className="clear-both flex flex-wrap gap-2">
+    <div className={`clear-both flex flex-wrap ${colores && !grande ? "gap-1.5" : "gap-2"}`}>
       {valoresConAgotados(valores, agotados).map((v) =>
         !valores.includes(v) ? (
           <Agotado key={v} valor={v} clase={grande ? "h-12 min-w-[3.25rem] px-4 text-sm" : "h-9 min-w-[2.5rem] px-2.5 text-[11px]"} />
@@ -80,14 +80,18 @@ function Botones({
         <label key={v} className="cursor-pointer">
           <input type="radio" name={nombre} value={v} checked={elegido === v} onChange={() => onElegir(v)} className="peer sr-only" />
           <span
-            className={`flex items-center justify-center border border-tinta/25 uppercase tracking-[0.12em] transition-colors peer-checked:border-tinta peer-checked:bg-tinta peer-checked:text-crema peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marron peer-disabled:cursor-not-allowed peer-disabled:opacity-40 hover:border-tinta ${
-              grande ? "h-12 min-w-[3.25rem] px-4 text-sm" : "h-9 min-w-[2.5rem] px-2.5 text-[11px]"
+            className={`flex items-center justify-center border border-tinta/25 uppercase transition-colors peer-checked:border-tinta peer-checked:bg-tinta peer-checked:text-crema peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marron peer-disabled:cursor-not-allowed peer-disabled:opacity-40 hover:border-tinta ${
+              grande
+                ? "h-12 min-w-[3.25rem] px-4 text-sm tracking-[0.12em]"
+                : colores
+                  ? "h-9 px-1.5 text-[11px] tracking-[0.04em]" // apretados, para que los dos colores entren en un renglón en el celu
+                  : "h-9 min-w-[2.5rem] px-2.5 text-[11px] tracking-[0.12em]"
             }`}
           >
             {colores?.[v] && (
               <span
                 aria-hidden="true"
-                className="mr-1.5 inline-block h-3 w-3 shrink-0 rounded-full ring-1 ring-tinta/20 ring-offset-1 ring-offset-transparent"
+                className="mr-1 inline-block h-3 w-3 shrink-0 rounded-full ring-1 ring-tinta/20 ring-offset-1 ring-offset-transparent"
                 style={{ backgroundColor: colores[v] }}
               />
             )}

@@ -69,11 +69,11 @@ export function SeccionKit() {
             {piezas.map((p) => (
               <li key={p.id} className="relative aspect-square flex-1">
                 <PiezaCirculo pieza={p} sizes="64px" className="absolute inset-0" />
-                {p?.incluyeExtra && <Rollito texto={p.incluyeExtra} foto={p.incluyeExtraFoto} className="absolute -right-1 -top-1 z-10" />}
+                {p?.incluyeExtra && <Rollito texto={p.incluyeExtra} foto={p.incluyeExtraFoto} className="absolute inset-x-0 -bottom-1.5 z-10 mx-auto w-max" />}
               </li>
             ))}
           </ul>
-          <p className="mt-2.5 select-none text-[13px] text-tinta/65">{listaPiezas}.</p>
+          <p className="mt-4 select-none text-[13px] text-tinta/65">{listaPiezas}.</p>
 
           {restantes !== null && (
             <div className="mt-8">
