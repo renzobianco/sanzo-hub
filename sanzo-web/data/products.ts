@@ -957,6 +957,8 @@ export const chapita: Producto = {
 
 /** Lo que se ve en "Individuales", en orden: las piezas y, al final, la chapita (Santi, 2026-10-29). */
 export const vitrinaIndividuales: Producto[] = [...individuales, chapita];
+/** Al final de la ficha de cada pieza, arriba de las demás. */
+export const sigueViendo = "Seguí viendo";
 
 /**
  * Pago por transferencia bancaria (Santino, 2026-11-29): no cobra comisión, así que tiene descuento.

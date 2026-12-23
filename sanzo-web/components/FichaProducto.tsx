@@ -2,8 +2,8 @@
 
 import { Rollito } from "./Rollito";
 import Image from "next/image";
-import { Fragment, useEffect, useRef, useState } from "react";
-import { chapita, type Producto } from "@/data/products";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { chapita, sigueViendo, vitrinaIndividuales, type Producto } from "@/data/products";
 import { EfectivoChapita, GarantiaChapita } from "./GarantiaChapita";
 import { formatearPrecio } from "@/lib/formato";
 import { AgregarAlCarrito } from "./AgregarAlCarrito";
@@ -20,32 +20,47 @@ import { IconoCerrar } from "./Iconos";
 import { ResenasProducto, ValoracionProducto } from "./Valoraciones";
 import { MiniPiezas } from "./MiniPiezas";
 import { trabarScroll } from "@/lib/scroll";
+import { fondoDe, viajar } from "@/lib/transicion";
 import { verContenido } from "@/lib/meta/cliente";
 
 const DURACION = 450;
 
 /**
- * Ficha de un producto en una hoja que sube desde abajo: fotos grandes que se deslizan
+ * Ficha de un producto: en el celu, una hoja; en la compu, ancha, con la foto fija a la izquierda. Fotos grandes que se deslizan
  * (tocás una y se abre el zoom), descripción, pros y para agregarlo.
+ * Al final están las demás piezas: se tocan y la ficha pasa a esa, sin cerrarse (como en Rimowa; Santi, 2026-12-23).
  * Se cierra con la X, tocando afuera, con Escape o arrastrándola hacia abajo.
  * Con un color elegido (`color` o el que elijan en la ficha) y `opcion.galeria`, muestra solo las fotos de ese color.
  */
 export function FichaProducto({
-  producto,
+  producto: tocado,
   abierta,
+  enViaje = false,
+  tarjeta,
   onCerrar,
-  color,
+  color: colorTocado,
 }: {
   producto: Producto;
   abierta: boolean;
+  /** Se abre con la foto viajando desde la tarjeta (lib/transicion.ts): la hoja aparece ya en su lugar. */
+  enViaje?: boolean;
+  /** La foto de la tarjeta, para que vuelva ahí al cerrar. */
+  tarjeta?: React.RefObject<HTMLElement | null>;
   onCerrar: () => void;
   /** Color elegido en la tarjeta. */
   color?: string;
 }) {
+  // Otra pieza elegida en "Seguí viendo".
+  const [otra, setOtra] = useState<Producto | null>(null);
+  const producto = otra ?? tocado;
+  const color = otra ? undefined : colorTocado;
   const comparacion = comparacionDe(producto);
   const ref = useRef<HTMLDialogElement>(null);
   const { abierto: carritoAbierto } = useCarrito();
-  const [arriba, setArriba] = useState(false); // la hoja ya subió
+  const [subio, setArriba] = useState(false); // la hoja ya subió
+  const [bajando, setBajando] = useState(false);
+  const arriba = subio || (enViaje && abierta && !bajando);
+  const contenido = useRef<HTMLDivElement>(null);
   const [foto, setFoto] = useState(0);
   const [elegido, setElegido] = useState("");
   const pista = useRef<HTMLUListElement>(null);
@@ -54,20 +69,52 @@ export function FichaProducto({
   const liberar = useRef<(() => void) | null>(null);
   useEffect(() => () => liberar.current?.(), []);
 
-  // Abrir: se monta el dialog y en el cuadro siguiente sube (así se ve la transición).
-  useEffect(() => {
+  // Abrir: se monta el dialog y en el cuadro siguiente sube (así se ve la transición). En layout, para que el viaje de la foto ya lo encuentre abierto.
+  useLayoutEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (abierta && !d.open) {
-      verContenido(producto.id);
+      verContenido(tocado.id);
       d.showModal();
       liberar.current?.();
       liberar.current = trabarScroll();
       requestAnimationFrame(() => requestAnimationFrame(() => setArriba(true)));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abierta]);
 
+  const marco = () => ref.current?.querySelector<HTMLElement>("[data-foto-ficha]");
+
+  /** Cerrar tocando: si se está viendo la primera foto, vuelve a su tarjeta. */
+  function volver() {
+    const t = tarjeta?.current;
+    const a = t?.getBoundingClientRect();
+    const seVe = !!a && a.bottom > 0 && a.top < window.innerHeight;
+    if (!otra && foto === 0 && (contenido.current?.scrollTop ?? 0) < 80 && seVe && viajar(marco(), () => ref.current?.close(), () => t)) return;
+    cerrar();
+  }
+
+  /** Pasar a otra pieza sin cerrar la ficha. */
+  function pasarA(p: Producto, desde: HTMLElement) {
+    const fondo = fondoDe(desde);
+    const cambio = () => {
+      setOtra(p);
+      setElegido("");
+      setFoto(0);
+      contenido.current?.scrollTo({ top: 0, behavior: "instant" });
+      pista.current?.scrollTo({ left: 0, behavior: "instant" });
+    };
+    const viaja = viajar(desde.querySelector("[data-foto]"), cambio, () => {
+      const m = marco();
+      if (m) m.style.backgroundImage = fondo;
+      return m;
+    });
+    if (!viaja) cambio();
+    verContenido(p.id);
+  }
+
   function cerrar() {
+    setBajando(true);
     setArriba(false);
     setArrastre(0);
     const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -98,25 +145,29 @@ export function FichaProducto({
       aria-label={producto.nombre}
       onCancel={(e) => {
         e.preventDefault();
-        cerrar();
+        volver();
       }}
       onClose={() => {
         liberar.current?.();
         liberar.current = null;
         setFoto(0);
         setElegido("");
+        setOtra(null);
+        setArriba(false);
+        setBajando(false);
         onCerrar();
       }}
       onClick={(e) => {
         // Toque en el fondo (fuera de la hoja).
-        if (e.target === e.currentTarget) cerrar();
+        if (e.target === e.currentTarget) volver();
       }}
-      className={`m-0 mt-auto h-auto max-h-[92dvh] w-full max-w-none overflow-hidden rounded-t-[1.4rem] bg-crema p-0 text-tinta backdrop:transition-colors backdrop:duration-500 md:mx-auto md:mb-8 md:max-w-lg md:rounded-[1.4rem] ${
+      className={`m-0 mt-auto h-auto max-h-[92dvh] w-full max-w-none overflow-hidden rounded-t-[1.4rem] bg-crema p-0 text-tinta backdrop:transition-colors backdrop:duration-500 md:mx-auto md:mb-8 md:max-w-lg md:rounded-[1.4rem] lg:mb-auto lg:max-w-[min(72rem,calc(100vw-4rem))] ${
         arriba ? "backdrop:bg-tinta/55" : "backdrop:bg-tinta/0"
       }`}
       style={{
+        viewTransitionName: abierta ? "ficha" : undefined,
         transform: arriba ? `translateY(${arrastre}px)` : "translateY(100%)",
-        transition: inicio.current !== null ? "none" : `transform ${DURACION}ms cubic-bezier(0.16, 1, 0.3, 1)`,
+        transition: inicio.current !== null || (enViaje && !bajando && !subio && arrastre === 0) ? "none" : `transform ${DURACION}ms cubic-bezier(0.16, 1, 0.3, 1)`,
       }}
     >
       {abierta && (
@@ -140,16 +191,18 @@ export function FichaProducto({
             }}
           >
             <span aria-hidden="true" className="h-1 w-10 rounded-full bg-tinta/20" />
-            <button type="button" onClick={cerrar} aria-label="Cerrar" className="absolute right-2 top-0.5 p-2.5">
+            <button type="button" onClick={volver} aria-label="Cerrar" className="absolute right-2 top-0.5 p-2.5">
               <IconoCerrar width={20} height={20} />
             </button>
           </div>
 
-          <div className="overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <div ref={contenido} className="overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+            <div className="lg:grid lg:grid-cols-[min(56%,calc(92dvh-6rem))_1fr] lg:items-start lg:pb-4">
             {/* Fotos que se deslizan, con puntitos. */}
             {fotos.length > 0 && (
-              <div className="relative">
+              <div className="relative lg:sticky lg:top-0">
                 <ul
+                  key={producto.id}
                   ref={pista}
                   className="sin-scrollbar flex snap-x snap-mandatory overflow-x-auto"
                   onScroll={(e) => {
@@ -160,12 +213,12 @@ export function FichaProducto({
                   {fotos.map((src, i) => (
                     <li key={src} className="w-full shrink-0 snap-center px-4">
                       <ConZoom fotos={fotos} nombre={producto.nombre} inicial={i}>
-                        <div className="relative aspect-square overflow-hidden rounded-[1rem] bg-lino">
+                        <div data-foto-ficha={i === 0 ? "" : undefined} className="relative aspect-square overflow-hidden rounded-[1rem] bg-lino bg-cover bg-center">
                           <Image
                             src={src}
                             alt={`${producto.nombre}, foto ${i + 1}`}
                             fill
-                            sizes="(min-width: 768px) 32rem, 100vw"
+                            sizes="(min-width: 1024px) 40rem, (min-width: 768px) 32rem, 100vw"
                             className={`object-cover transition-transform duration-[1.2s] ease-suave ${arriba ? "scale-100" : "scale-[1.06]"}`}
                           />
                           {/* Detalles señalados en la primera foto (se dibujan al abrir y al volver a ella). */}
@@ -193,7 +246,7 @@ export function FichaProducto({
             )}
 
             <div
-              className={`px-5 pt-5 transition-[opacity,transform] delay-150 duration-700 ease-suave ${
+              className={`px-5 pt-5 lg:pl-6 lg:pr-10 lg:pt-2 transition-[opacity,transform] delay-150 duration-700 ease-suave ${
                 arriba ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
               }`}
             >
@@ -272,7 +325,7 @@ export function FichaProducto({
               )}
 
               <div className="mt-6">
-                <AgregarAlCarrito producto={producto} grande onSeleccion={setElegido} />
+                <AgregarAlCarrito key={producto.id} producto={producto} grande onSeleccion={setElegido} />
                 {/* En kits y combos ya la muestra el cálculo de envío de abajo. */}
                 {producto.tipo === "individual" && <CuandoLlega className="mt-4" />}
               </div>
@@ -288,9 +341,43 @@ export function FichaProducto({
                 </div>
               )}
             </div>
+            </div>
+            <SigueViendo actual={producto} onElegir={pasarA} />
           </div>
         </div>
       )}
     </dialog>
+  );
+}
+
+/** Las demás piezas, al final de la ficha: se sigue bajando y se ven todas. */
+function SigueViendo({ actual, onElegir }: { actual: Producto; onElegir: (p: Producto, desde: HTMLElement) => void }) {
+  return (
+    <section aria-labelledby={`sigue-${actual.id}`} className="mx-5 mt-10 border-t border-tinta/15 pt-8 lg:mx-4 lg:pt-10">
+      <h2 id={`sigue-${actual.id}`} className="text-xl font-light uppercase tracking-marca">
+        {sigueViendo}
+      </h2>
+      <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-6 lg:grid-cols-4 lg:gap-x-4">
+        {vitrinaIndividuales
+          .filter((p) => p.id !== actual.id)
+          .map((p) => (
+            <li key={p.id}>
+              <button type="button" onClick={(e) => onElegir(p, e.currentTarget)} className="group block w-full text-left">
+                <span data-foto="" className="relative block aspect-square overflow-hidden rounded-[0.9rem] bg-lino">
+                  <Image
+                    src={p.imagenes[0]}
+                    alt=""
+                    fill
+                    sizes="(min-width: 1024px) 17rem, 45vw"
+                    className="object-cover transition-transform duration-[1.2s] ease-suave md:group-hover:scale-[1.04]"
+                  />
+                </span>
+                <span className="mt-2.5 block text-[14px] uppercase tracking-[0.14em]">{p.nombre}</span>
+                {p.precio !== null && <span className="mt-0.5 block text-[14px] text-tinta/70">{formatearPrecio(p.precio)}</span>}
+              </button>
+            </li>
+          ))}
+      </ul>
+    </section>
   );
 }

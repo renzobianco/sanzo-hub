@@ -83,6 +83,7 @@ export const estudioGrabados = {
     una: "Armar mi chapita",
     tres: "Llevar 3 y pagar 2",
     resto: "También grabamos",
+    otras: "Seguí viendo",
   },
   cuantas: { una: "Una chapita", tres: "Tres chapitas", tresDetalle: "La tercera va de regalo",
     /** Con qué forma y qué nombre de ejemplo arranca cada una del combo. */

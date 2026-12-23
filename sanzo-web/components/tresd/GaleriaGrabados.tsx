@@ -12,6 +12,7 @@ import { Comparacion } from "../Comparacion";
 import { CuandoLlega } from "../CuandoLlega";
 import { ResenasProducto, ValoracionProducto } from "../Valoraciones";
 import { EstudioGrabados, disenoVacio, type Diseno } from "./EstudioGrabados";
+import { GrabadoEnVivo } from "./GrabadoEnVivo";
 
 const vistaDe = (pieza?: string | null, cuantas?: string | null) => ({ pieza: piezasGrabables.find((p) => p.id === pieza) ?? null, cuantas: (cuantas === "3" ? 3 : 1) as 1 | 3 });
 const deUrl = () => {
@@ -54,7 +55,7 @@ export function GaleriaGrabados({ inicial }: { inicial?: { pieza?: string; cuant
   };
 
   const primera = piezasGrabables.find((p) => p.carrito);
-  const resto = piezasGrabables.filter((p) => p !== primera);
+  const resto = piezasGrabables.filter((p) => p !== (pieza ?? primera));
 
   return (
     <div ref={arriba} id="personalizar" className="scroll-mt-28">
@@ -119,41 +120,30 @@ export function GaleriaGrabados({ inicial }: { inicial?: { pieza?: string; cuant
               </div>
             </section>
           )}
-          <section aria-labelledby="resto-titulo" className="mx-auto max-w-7xl px-4 pb-16 pt-14 md:px-8 md:pb-24 md:pt-20">
-            <h2 id="resto-titulo" className="titulo-seccion mb-8 text-center md:mb-12">
-              {t.galeria.resto}
-            </h2>
-            <ul className="grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 lg:grid-cols-6">
-              {resto.map((p, i) => (
-                <li key={p.id} className={i === resto.length - 1 && resto.length % 2 ? "col-span-2 md:col-span-1" : ""}>
-                  <button type="button" onClick={() => ir(p)} aria-label={`${t.galeria.boton}: ${p.nombre}`} className="group block w-full text-left">
-                    <span className={`relative block w-full overflow-hidden rounded-[1.1rem] bg-lino ${i === resto.length - 1 && resto.length % 2 ? "aspect-[7/4] md:aspect-[4/5]" : "aspect-[4/5]"}`}>
-                      <Image src={p.foto} alt="" fill sizes="(min-width: 768px) 250px, 50vw" className="object-cover transition-transform duration-[1200ms] ease-suave md:group-hover:scale-[1.04]" />
-                    </span>
-                    <span className="mt-3 block text-[19px] leading-tight md:text-[21px]">{p.nombre}</span>
-                    <span className="mt-0.5 block text-[14px] text-tinta/65">{p.detalle}</span>
-                    <span className="mt-2 inline-block text-[14px] text-marron underline underline-offset-4">{t.galeria.boton}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
         </>
       )}
 
-      <section aria-labelledby="como-grabados" className="border-t border-tinta/10 bg-lino px-4 py-16 md:px-8 md:py-24">
-        <h2 id="como-grabados" className="titulo-seccion text-center">
-          {grabados.como.titulo}
+      {/* Las demás piezas: también debajo del personalizador, para seguir bajando y verlas (como Rimowa; Santi, 2026-12-23). */}
+      <section aria-labelledby="resto-titulo" className="mx-auto max-w-7xl px-4 pb-16 pt-14 md:px-8 md:pb-24 md:pt-20">
+        <h2 id="resto-titulo" className="titulo-seccion mb-8 text-center md:mb-12">
+          {pieza ? t.galeria.otras : t.galeria.resto}
         </h2>
-        <ol className="mx-auto mt-10 grid max-w-5xl gap-8 md:mt-14 md:grid-cols-3 md:gap-12">
-          {grabados.como.pasos.map((p) => (
-            <li key={p.titulo} className="border-t border-tinta/30 pt-4">
-              <h3 className="text-xl">{p.titulo}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-tinta/75">{p.texto}</p>
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 lg:grid-cols-6">
+          {resto.map((p, i) => (
+            <li key={p.id} className={i === resto.length - 1 && resto.length % 2 ? "col-span-2 md:col-span-1" : ""}>
+              <button type="button" onClick={() => ir(p)} aria-label={`${t.galeria.boton}: ${p.nombre}`} className="group block w-full text-left">
+                <span className={`relative block w-full overflow-hidden rounded-[1.1rem] bg-lino ${i === resto.length - 1 && resto.length % 2 ? "aspect-[7/4] md:aspect-[4/5]" : "aspect-[4/5]"}`}>
+                  <Image src={p.foto} alt="" fill sizes="(min-width: 768px) 250px, 50vw" className="object-cover transition-transform duration-[1200ms] ease-suave md:group-hover:scale-[1.04]" />
+                </span>
+                <span className="mt-3 block text-[19px] leading-tight md:text-[21px]">{p.nombre}</span>
+                <span className="mt-0.5 block text-[14px] text-tinta/65">{p.detalle}</span>
+                <span className="mt-2 inline-block text-[14px] text-marron underline underline-offset-4">{t.galeria.boton}</span>
+              </button>
             </li>
           ))}
-        </ol>
+        </ul>
       </section>
+      <GrabadoEnVivo />
       {/* Las opiniones: de la chapita en la galería y en la chapita; en las piezas que todavía no tienen, las de la tienda. */}
       <section id="opiniones" className="mx-auto max-w-5xl scroll-mt-28 px-4 py-16 md:px-8 md:py-24">
         {!pieza || pieza.carrito ? <ResenasProducto key="chapita" id={chapita.id} titulo={grabados.resenas} grilla /> : <ResenasProducto key="tienda" titulo={grabados.resenasTienda} grilla />}

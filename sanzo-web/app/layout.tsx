@@ -7,6 +7,7 @@ import { CarritoProvider } from "@/components/carrito/CarritoProvider";
 import { CarritoDrawer } from "@/components/carrito/CarritoDrawer";
 import { BarraSuperior } from "@/components/BarraSuperior";
 import { CartelBlackFriday } from "@/components/CartelBlackFriday";
+import { Carga, decidirCarga } from "@/components/Carga";
 import { ReAnclar } from "@/components/ReAnclar";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -56,9 +57,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es-AR" className={jost.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js');" + (tiendaEnPausa ? "" : decidirCarga) }} />
       </head>
       <body className="font-sans">
+        {!tiendaEnPausa && <Carga />}
         <CarritoProvider>
           <a
             href="#contenido"

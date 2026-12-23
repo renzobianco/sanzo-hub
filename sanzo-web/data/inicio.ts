@@ -44,6 +44,8 @@ export const grabados = {
   bajada: "Elegí una pieza y armala con tus textos e imágenes.",
   como: {
     titulo: "Cómo sigue",
+    /** El nombre que se graba en la animación. */
+    ejemplo: "Kala",
     pasos: [
       { titulo: "Lo armás", texto: "Elegís la pieza, ves cómo queda y lo pedís en el momento." },
       { titulo: "Te lo mostramos", texto: "Pasamos tu diseño a grabado y te mandamos cómo queda. Si algo no te gusta, lo cambiamos." },
