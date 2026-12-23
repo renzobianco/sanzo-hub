@@ -548,7 +548,7 @@ export const combos: Producto[] = [
     id: "combo-manada",
     nombre: "Combo Manada",
     tipo: "combo",
-    descripcion: "Tres chapitas grabadas y pagás dos. Cada una con la forma y el grabado que quieras: pueden ser las tres iguales o todas distintas.",
+    descripcion: "Tres chapitas grabadas y pagás dos. Iguales o todas distintas.",
     incluye: ["chapita", "chapita", "chapita"],
     precio: 16000,
     chapitas: 3,

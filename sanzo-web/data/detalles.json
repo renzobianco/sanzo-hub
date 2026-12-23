@@ -1,7 +1,7 @@
 {
   "arnes": [
     { "x": 50, "y": 35, "tx": 56, "ty": 6, "texto": "Personalizable", "sub": "Su nombre en la tela" },
-    { "x": 15, "y": 77, "tx": 22, "ty": 95, "texto": "Traba rápida", "sub": "Regula pecho y cuello" }
+    { "x": 15, "y": 77, "tx": 22, "ty": 89, "texto": "Traba rápida", "sub": "Regula pecho y cuello" }
   ],
   "correa": [
     { "x": 13, "y": 22, "tx": 32, "ty": 8, "texto": "Manija de mano", "sub": "Cómoda en todo el paseo" },
@@ -11,7 +11,7 @@
   "collar": [
     { "x": 14, "y": 40, "tx": 20, "ty": 8, "texto": "Traba rápida", "sub": "Se pone en un segundo" },
     { "x": 50, "y": 17, "tx": 72, "ty": 5, "texto": "Regulable", "sub": "De 33 a 51 cm" },
-    { "x": 18, "y": 58, "tx": 40, "ty": 93, "texto": "Argolla", "sub": "Para la correa o su chapita" }
+    { "x": 18, "y": 58, "tx": 40, "ty": 88, "texto": "Argolla", "sub": "Para la correa o su chapita" }
   ],
   "mono": [
     { "x": 50, "y": 37, "tx": 62, "ty": 15, "texto": "Pasador", "sub": "Se engancha al collar" },
@@ -38,7 +38,7 @@
 
   "arnes-circulo": [
     { "x": 50, "y": 37, "tx": 56, "ty": 6, "texto": "Personalizable", "sub": "Su nombre en la tela" },
-    { "x": 18, "y": 72, "tx": 24, "ty": 93, "texto": "Traba rápida", "sub": "Regula pecho y cuello" }
+    { "x": 18, "y": 72, "tx": 24, "ty": 88, "texto": "Traba rápida", "sub": "Regula pecho y cuello" }
   ],
   "correa-circulo": [
     { "x": 22, "y": 66, "tx": 28, "ty": 90, "texto": "Manija de mano", "sub": "Cómoda en todo el paseo" },
@@ -48,7 +48,7 @@
   "collar-circulo": [
     { "x": 64, "y": 38, "tx": 60, "ty": 14, "texto": "Regulable", "sub": "De 33 a 51 cm" },
     { "x": 43, "y": 55, "tx": 54, "ty": 80, "texto": "Personalizable", "sub": "Su nombre en la cinta" },
-    { "x": 18, "y": 70, "tx": 24, "ty": 92, "texto": "Traba rápida", "sub": "Se pone en un segundo" }
+    { "x": 18, "y": 70, "tx": 24, "ty": 88, "texto": "Traba rápida", "sub": "Se pone en un segundo" }
   ],
   "mono-circulo": [
     { "x": 50, "y": 37, "tx": 60, "ty": 12, "texto": "Pasador", "sub": "Se engancha al collar" },

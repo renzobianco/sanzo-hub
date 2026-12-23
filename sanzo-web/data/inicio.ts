@@ -63,8 +63,10 @@ export const noEncontrada = {
 
 /** Apartado Promos: arriba la lista de promos vigentes (salen de products.ts) y abajo los combos. */
 export const promos = {
-  previa: "Promos",
+  previa: "Sanzo Pets",
   titulo: "Promos",
+  chapitas: { titulo: "Llevá 3 chapitas, pagá\u00a02", texto: "Las tres iguales o todas distintas.", boton: "Armar las tres" },
+  kits: { titulo: "3 Kits Completos", texto: "Pagando por transferencia. El descuento se hace solo en el carrito.", boton: "Ver el kit" },
   bajada: "Los combos salen menos que las piezas por separado y el descuento se arma solo en el carrito.",
 };
 

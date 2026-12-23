@@ -322,8 +322,15 @@ export function EstudioGrabados({
     e.preventDefault();
     // La ventana se abre con el toque: después de esperar la subida, el navegador la bloquearía.
     const ventana = window.open("", "_blank");
+    if (ventana?.document?.body) {
+      ventana.document.title = "sanzo";
+      ventana.document.body.style.cssText = "margin:0;min-height:100vh;display:grid;place-items:center;background:#f4ede3;color:#251d16;font:18px sans-serif";
+      ventana.document.body.textContent = t.armandoPedido;
+    }
     setGuardando(true);
-    const guias = (await Promise.all(disenos.map((_, n) => subirGuia(n)))).filter(Boolean);
+    // Si la imagen no sube en unos segundos (mala señal), el pedido sale igual, sin ella.
+    const tope = new Promise<undefined>((listo) => setTimeout(() => listo(undefined), 8000));
+    const guias = (await Promise.all(disenos.map((_, n) => Promise.race([subirGuia(n).catch(() => undefined), tope])))).filter(Boolean);
     setGuardando(false);
     const link = `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent([mensaje, ...guias.map((g) => `Así queda: ${g}`)].join("\n\n"))}`;
     if (ventana) ventana.location.href = link;
@@ -498,7 +505,7 @@ export function EstudioGrabados({
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12">
           {/* En el celu la pieza queda a la vista mientras se escribe. */}
-          <div className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.apoyo ? "bg-[url(/inicio/piedra.jpg)] bg-center" : "bg-[url(/inicio/pared.jpg)] bg-bottom"} md:top-20 md:h-[620px] md:rounded-[1.4rem]`}>
+          <div className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.apoyo ? "bg-[url(/inicio/piedra.jpg)] bg-center" : "bg-[url(/inicio/pared.jpg)] bg-bottom"} md:top-20 md:h-[min(620px,calc(100svh-6rem))] md:min-h-[280px] md:rounded-[1.4rem]`}>
             {/* Mientras carga, o si el celu no puede con el 3D, se ve la foto. Detrás queda el mismo fondo, vacío. */}
             <Image src={pieza.foto} alt="" fill priority sizes="(min-width: 768px) 640px, 100vw" className={`pointer-events-none object-cover transition-opacity duration-300 ${version && estado === "3d" ? "opacity-0" : "opacity-100"}`} />
             <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`relative h-full w-full transition-opacity duration-500 ${version && estado === "3d" ? "opacity-100 delay-200" : "opacity-0"}`} />

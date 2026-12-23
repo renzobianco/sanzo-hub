@@ -53,6 +53,7 @@ export function SeccionCombos() {
   const [pc, setPc] = useState(false);
   const [enteras, setEnteras] = useState(1); // cuántas entran enteras (en el celu, una)
   const pista = useRef<HTMLUListElement>(null);
+  const solapas = useRef<HTMLDivElement>(null);
   const fin = useRef<number | undefined>(undefined);
   const activo = pos % N;
   // En la compu solo está la vuelta del medio: la tarjeta N es la primera de la pista.
@@ -75,6 +76,13 @@ export function SeccionCombos() {
       ancha.removeEventListener("change", cambiar);
     };
   }, []);
+
+  // En el celu no entran todas las solapas: la elegida queda siempre a la vista.
+  useEffect(() => {
+    const el = solapas.current;
+    const solapa = el?.querySelectorAll<HTMLElement>("[role=tab]")[activo];
+    if (el && solapa) el.scrollTo({ left: solapa.offsetLeft - (el.clientWidth - solapa.offsetWidth) / 2, behavior: suave() });
+  }, [activo]);
 
   /** Si esa posición se ve entera (en el celu, solo la del medio). */
   const seVe = (p: number) => p >= pos && p < pos + enteras;
@@ -151,8 +159,20 @@ export function SeccionCombos() {
         window.setTimeout(() => {
           const base = (N - (window.matchMedia("(min-width: 768px)").matches ? N : 0)) * paso();
           if (Math.abs(el.scrollLeft - base) > 4) return; // ya lo movió
+          // El imán del carrusel frenaba el amague: se suelta mientras dura. Si justo lo tocan, manda el dedo.
+          let tocado = false;
+          const soltar = () => {
+            tocado = true;
+            el.style.scrollSnapType = "";
+          };
+          el.addEventListener("pointerdown", soltar, { once: true });
+          el.style.scrollSnapType = "none";
           el.scrollTo({ left: base + 56, behavior: "smooth" });
-          window.setTimeout(() => el.scrollTo({ left: base, behavior: "smooth" }), 450);
+          window.setTimeout(() => !tocado && el.scrollTo({ left: base, behavior: "smooth" }), 450);
+          window.setTimeout(() => {
+            el.removeEventListener("pointerdown", soltar);
+            el.style.scrollSnapType = "";
+          }, 1100);
         }, 700);
       },
       { threshold: 0.6 },
@@ -174,7 +194,7 @@ export function SeccionCombos() {
         <Reveal>
           {/* Solapas: los 4 combos a la vista; mueven el carrusel y siguen al que está en el medio. */}
           {/* Solapas finas: los nombres como texto y una rayita que crece debajo del elegido. */}
-          <div role="tablist" aria-label="Combos" className="sin-scrollbar mb-4 flex justify-center gap-5 overflow-x-auto">
+          <div ref={solapas} role="tablist" aria-label="Combos" className="sin-scrollbar relative -mx-4 mb-4 flex gap-5 overflow-x-auto px-4 before:m-auto after:m-auto">
             {combos.map((c, i) => (
               <button
                 key={c.id}
