@@ -60,11 +60,11 @@ export const piezasGrabables: PiezaGrabable[] = [
     // `escala`: entre sí miden como las de verdad (la placa es tan alta como ancho el huesito; Santi, 2026-12-23).
     // Los nombres tienen que ser iguales a los del Hub (sanzo-hub/src/lib/chapitas.js). Falta el precio de la XXL.
     formas: [
-      { id: "Huesito", nombre: "Huesito", foto: "/productos/chapitas/recortes/huesito-frente.webp", escala: 0.64 },
+      { id: "Huesito", nombre: "Huesito", foto: "/productos/chapitas/recortes/huesito-frente-2.webp", escala: 0.64 },
       { id: "Circular", nombre: "Circular", foto: "/productos/chapitas/recortes/circular-frente.webp", escala: 0.85 },
       { id: "Circular XXL", nombre: "Circular XXL", precio: null, foto: "/productos/chapitas/recortes/circular-frente.webp", escala: 1.12 },
-      { id: "Corazón", nombre: "Corazón", foto: "/productos/chapitas/recortes/corazon-frente.webp", escala: 0.85 },
-      { id: "Placa", nombre: "Placa", foto: "/productos/chapitas/recortes/placa-frente.webp", escala: 0.88 },
+      { id: "Corazón", nombre: "Corazón", foto: "/productos/chapitas/recortes/corazon-frente-2.webp", escala: 0.85 },
+      { id: "Placa", nombre: "Placa", foto: "/productos/chapitas/recortes/placa-frente-2.webp", escala: 0.88 },
     ],
   },
   { id: "termo", letra: "greatvibes", foto: "/grabados/termo-foto.jpg", nombre: "Termo", detalle: "Acero, 1 litro", colores: [verde, negro, arena, azul, acero], precio: null, ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },

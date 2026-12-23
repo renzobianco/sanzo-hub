@@ -785,8 +785,6 @@ export const resenasGoogle = {
   dejarResena: "Dejá tu reseña",
   /** Reseñas que no se muestran en la web (por nombre de autor, tal cual figura en Google). Ej: las de los dueños. */
   ocultarAutores: ["SantyMiani"],
-  /** Frases que van intercaladas entre los individuales, en orden (autor tal cual). Tienen que estar en `respaldo`. */
-  entreProductos: ["pedro tiscornia", "Bautista Morales", "Malena Maura"],
   /**
    * Copia de las reseñas de Google (13 dic 2026), de la más nueva a la más vieja. Se usa mientras no haya
    * GOOGLE_PLACES_API_KEY. Para actualizar: copiar las nuevas de la ficha y sumarlas arriba con su fecha
@@ -1158,14 +1156,14 @@ export const ofertaChapita = {
     {
       id: "Huesito", texto: "Huesito", imagen: "/productos/chapitas/huesito.jpg", zona: { x: 300, y: 380, ancho: 250, alto: 120 },
       linea: "/productos/chapitas/linea/huesito.jpg",
-      recorte: { src: "/productos/chapitas/recortes/huesito-frente.webp", ancho: 800, alto: 805 }, recorteAtras: "/productos/chapitas/recortes/huesito-atras.webp",
+      recorte: { src: "/productos/chapitas/recortes/huesito-frente-2.webp", ancho: 800, alto: 805 }, recorteAtras: "/productos/chapitas/recortes/huesito-atras.webp",
       zonaRecorte: { x: 0.505, y: 0.681, ancho: 0.62, alto: 0.255 },
     },
     {
       // Renzo lo había apagado el 2026-12-18 y Santi pidió todas las formas el 2026-12-22. Para apagar una forma: `agotado: true`.
       id: "Corazón", texto: "Corazón", imagen: "/productos/chapitas/corazon.jpg", zona: { x: 278, y: 350, ancho: 185, alto: 120 },
       linea: "/productos/chapitas/linea/corazon.jpg",
-      recorte: { src: "/productos/chapitas/recortes/corazon-frente.webp", ancho: 595, alto: 1008 }, recorteAtras: "/productos/chapitas/recortes/corazon-atras.webp",
+      recorte: { src: "/productos/chapitas/recortes/corazon-frente-2.webp", ancho: 595, alto: 1008 }, recorteAtras: "/productos/chapitas/recortes/corazon-atras.webp",
       zonaRecorte: { x: 0.5, y: 0.655, ancho: 0.62, alto: 0.251 },
     },
     {
@@ -1177,7 +1175,7 @@ export const ofertaChapita = {
     {
       id: "Placa", texto: "Placa", imagen: "/productos/chapitas/rectangular.jpg", zona: { x: 266, y: 365, ancho: 180, alto: 200 },
       linea: "/productos/chapitas/linea/placa.jpg",
-      recorte: { src: "/productos/chapitas/recortes/placa-frente.webp", ancho: 422, alto: 1012 }, recorteAtras: "/productos/chapitas/recortes/placa-atras.webp",
+      recorte: { src: "/productos/chapitas/recortes/placa-frente-2.webp", ancho: 422, alto: 1012 }, recorteAtras: "/productos/chapitas/recortes/placa-atras.webp",
       zonaRecorte: { x: 0.5, y: 0.648, ancho: 0.74, alto: 0.52 },
     },
   ] as {

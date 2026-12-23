@@ -27,23 +27,6 @@ export function ValoracionProducto({ id, completa = false, className = "" }: { i
   );
 }
 
-/** Una frase de un cliente real, del tamaño de una tarjeta: va intercalada entre los productos. */
-export function FraseCliente({ autor, id }: { autor: string; id?: string }) {
-  const r = resenasGoogle.respaldo.resenas.find((x) => x.autor === autor);
-  if (!r) return null;
-  return (
-    <figure className="flex h-full flex-col justify-center rounded-[0.9rem] bg-lino p-4 md:p-7">
-      {id && clientes.pedidos[id] && <p className="mb-3 text-[26px] font-light leading-none text-marron md:text-4xl">{clientes.pedidos[id]}</p>}
-      <Estrellas valor={r.estrellas} tamano={14} />
-      <blockquote className="mt-3 text-[15px] leading-relaxed md:text-[18px]">“{r.texto}”</blockquote>
-      <figcaption className="mt-4 flex items-center gap-2 text-[13px] text-tinta/65">
-        <LogoGoogle className="h-4 w-4 shrink-0" />
-        {r.autor}
-      </figcaption>
-    </figure>
-  );
-}
-
 /** Lo que escribieron, con link a la ficha de Google. `grilla`: en columnas en la compu. Sin `id`, las más nuevas de la tienda. `minimo`: si las del producto son menos, se completa con las de la tienda. */
 export function ResenasProducto({ id, titulo = "Lo que dicen de sanzo", grilla = false, minimo = 0, className = "" }: { id?: string; titulo?: string; minimo?: number; grilla?: boolean; className?: string }) {
   const tienda = resenasGoogle.respaldo.resenas.filter((r) => r.texto && !resenasGoogle.ocultarAutores.includes(r.autor));
