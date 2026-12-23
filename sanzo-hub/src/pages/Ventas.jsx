@@ -10,7 +10,7 @@ import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../
 import { saleTotal, inRange, countPurchases, packagingPerLine } from '../utils/calc.js'
 import { desgloseCompra } from '../lib/rentabilidad.js'
 import { usePublicidadPorCompra } from '../lib/publicidadVenta.js'
-import { BUSCAR_VENTAS_KEY, sinTildes } from '../components/Buscador.jsx'
+import { BUSCAR_VENTAS_KEY, coincide } from '../components/Buscador.jsx'
 import ItemPedido, { piezaDeItem, formaDeItem, FORMAS } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
 import Rotulos, { queLleva, envioDe as envioRotulo, cargarRotulo, abrirRotulos, rotuloEnLista } from '../components/Rotulos.jsx'
@@ -204,11 +204,11 @@ export default function Ventas() {
   // Los filtros de arriba (producto, canal, pago, búsqueda) para una línea de venta, sin mirar la fecha.
   const textoPedido = useMemo(() => new Map((webOrders || []).map((o) => [o.id, `${o.numero || ''} ${o.cliente?.nombre || ''} ${o.cliente?.celular || ''} ${o.cliente?.email || ''} ${o.cliente?.dni || ''} ${(o.items || []).map((it) => `${it.nombre || ''} ${it.opcion || ''}`).join(' ')}`])), [webOrders])
   const pasaFiltros = (s) => {
-    const q = sinTildes(filters.q.trim())
+    const q = filters.q.trim()
     if (filters.payment && s.payment !== filters.payment) return false
     if (q) {
-      const hay = sinTildes(`${s.clientName || ''} ${s.clientHandle || ''} ${s.clientPhone || ''} ${s.notes || ''} ${s.nota || ''} ${s.destino || ''} ${productName(s.productId)} ${s.payment || ''} ${textoPedido.get(s.webOrderId) || ''}`)
-      if (!hay.includes(q)) return false
+      const hay = `${s.clientName || ''} ${s.clientHandle || ''} ${s.clientPhone || ''} ${s.notes || ''} ${s.nota || ''} ${s.destino || ''} ${productName(s.productId)} ${s.payment || ''} ${textoPedido.get(s.webOrderId) || ''}`
+      if (!coincide(hay, q)) return false
     }
     return true
   }
