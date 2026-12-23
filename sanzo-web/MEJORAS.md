@@ -22,6 +22,7 @@ Hoja de ruta de la web de clientes. La lee `/web` antes de tocar nada. Anotar ac
   - Una imagen sin nada para grabar (en blanco) avisa en vez de sumar un elemento vacío. Con un combo ya en 10 unidades, las piezas que se suman quedan sueltas.
   - Checkout, pueblo sin sucursal del Correo: si tampoco aparecía la dirección en el mapa, no se veía ninguna sucursal y no se podía comprar. Ahora muestra las del código postal más parecido, sin decir la distancia (`centroPorCpCercano`).
   - Checkout con mala señal: si no cargan las sucursales, lo dice y deja probar de nuevo (antes quedaba en "Buscando sucursales…"), y los errores de conexión salen en español (`lib/errores.ts`).
+  - Fotos nuevas del Combo Identidad (el collar real y una sola placa, sin Juan) y de las tres chapitas en la sábana, con acero cepillado, sombra corta y la placa del mismo largo que el huesito.
   - Portada: foto de Grabados pensada para cada formato (`public/inicio/grabados-puerta*.jpg`), sin texto encima de las chapitas.
   - El cliente ya no ve "Tamaño 120 %" (`opcionParaVer`); en el pedido del Hub sigue estando.
   - Textos secundarios un poco más oscuros, para que se lean al sol.
