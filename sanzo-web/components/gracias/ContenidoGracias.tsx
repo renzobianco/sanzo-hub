@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ofertaChapita, sitio, transferencia } from "@/data/products";
+import { textoDeError } from "@/lib/errores";
 import { formatearPrecio } from "@/lib/formato";
 import { retiro } from "@/data/envios";
 import { consultarEstadoPago, type EstadoPago } from "@/lib/estadoPago";
@@ -384,7 +385,7 @@ function SubirComprobante({ numero, clave, subidoAntes, linkWhatsapp, onAprobado
         // sin almacenamiento
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No pudimos guardarlo.");
+      setError(textoDeError(e, "No pudimos guardarlo. Probá de nuevo o mandalo por WhatsApp.", "No pudimos subirlo. Fijate si tenés internet y probá de nuevo."));
       setEstado("nada");
     }
   }

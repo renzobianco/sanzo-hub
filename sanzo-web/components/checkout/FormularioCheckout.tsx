@@ -7,6 +7,7 @@ import { PROVINCIAS, idRetiroVigente, provinciaPorCP, puntoRetiro, retiro } from
 import { LineaManada } from "@/components/carrito/LineaManada";
 import { MiniaturaLinea } from "@/components/carrito/MiniaturaLinea";
 import { PrecioLinea } from "@/components/carrito/PrecioLinea";
+import { textoDeError } from "@/lib/errores";
 import { detalleEnvio, formatearPrecio, textoEnvio } from "@/lib/formato";
 import { consultarEstadoPago } from "@/lib/estadoPago";
 import { CLAVE_DATOS_CHECKOUT, CLAVE_ULTIMO_PEDIDO, DIAS_PEDIDO_PENDIENTE, type PedidoEntrada, type PedidoRespuesta } from "@/lib/pedido";
@@ -345,11 +346,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         router.push(`/gracias?pedido=${encodeURIComponent(data.numero)}&estado=recibido`);
       }
     } catch (err) {
-      setErrorEnvio(
-        err instanceof Error && err.message !== "Error"
-          ? err.message
-          : "No pudimos registrar el pedido. Probá de nuevo en un rato.",
-      );
+      setErrorEnvio(textoDeError(err, "No pudimos registrar el pedido. Probá de nuevo en un rato.", "No pudimos enviar el pedido. Fijate si tenés internet y probá de nuevo."));
       setEnviando(false);
     }
   }

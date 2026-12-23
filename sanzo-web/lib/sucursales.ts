@@ -44,7 +44,10 @@ export function cargarSucursales(provincia: string): Promise<Sucursal[]> {
   const slug = slugProvincia(provincia);
   if (!cache.has(slug)) {
     const p = fetch(`/sucursales/${slug}.json`)
-      .then((r) => (r.ok ? r.json() : []))
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      })
       .then((filas: Fila[]) =>
         filas.map(([nombre, direccion, localidad, cp, horario, lat, lng, of]) => ({ nombre, direccion, localidad, cp, horario, lat, lng, oficial: of === 1 })),
       )
@@ -98,6 +101,17 @@ export function centroAproximado(lista: Sucursal[], cp: string, localidad: strin
     (loc && prom(lista.filter((s) => sinTildes(s.localidad) === loc))) ||
     null
   );
+}
+
+/**
+ * Pueblo sin sucursal propia: el código postal más parecido de su provincia (los cercanos tienen números cercanos).
+ * Sin esto, si tampoco aparecía la dirección, no veían ninguna sucursal y no podían terminar la compra.
+ */
+export function centroPorCpCercano(lista: Sucursal[], cp: string): Punto | null {
+  const num = Number((cp.match(/\d{4}/) || [""])[0]);
+  const lejos = (s: Sucursal) => Math.abs(Number((s.cp.match(/\d{4}/) || ["0"])[0]) - num);
+  const cerca = [...lista].sort((a, b) => lejos(a) - lejos(b))[0];
+  return cerca ? { lat: cerca.lat, lng: cerca.lng } : null;
 }
 
 /** Texto que llega al pedido y al hub: "RECOLETA SOBRERUEDAS · Billinghurst 2277, CABA". */

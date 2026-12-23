@@ -20,6 +20,8 @@ Hoja de ruta de la web de clientes. La lee `/web` antes de tocar nada. Anotar ac
   - Huesito con imagen y texto: la imagen a la izquierda y el texto a la derecha (`alLado` en lib/piezas3d.ts).
   - Personalizador de Pets: debajo de la vista dice en cuántas piezas va de las que tildó (antes decía 4 siempre) y el grabado en cuerina negra tiene el filo más marcado para que se lea.
   - Una imagen sin nada para grabar (en blanco) avisa en vez de sumar un elemento vacío. Con un combo ya en 10 unidades, las piezas que se suman quedan sueltas.
+  - Checkout, pueblo sin sucursal del Correo: si tampoco aparecía la dirección en el mapa, no se veía ninguna sucursal y no se podía comprar. Ahora muestra las del código postal más parecido, sin decir la distancia (`centroPorCpCercano`).
+  - Checkout con mala señal: si no cargan las sucursales, lo dice y deja probar de nuevo (antes quedaba en "Buscando sucursales…"), y los errores de conexión salen en español (`lib/errores.ts`).
   - Portada: foto de Grabados pensada para cada formato (`public/inicio/grabados-puerta*.jpg`), sin texto encima de las chapitas.
   - El cliente ya no ve "Tamaño 120 %" (`opcionParaVer`); en el pedido del Hub sigue estando.
   - Textos secundarios un poco más oscuros, para que se lean al sol.
