@@ -613,7 +613,7 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
 - Publicado el 2026-12-22 (Santi). Los links viejos a la portada (`/#kit`, `/?combo=`) van solos a `/mascotas` (`EnlacesViejos.tsx`).
 - **Repaso general** (2026-12-23, a la noche, en la rama): Promos con foto, precio y botón en cada promo (antes, texto solo); en el celu las solapas de combos ya no cortan "Estilo" y anda el amague que muestra que se deslizan; sin migas en el celu (repetían la barra de arriba); el personalizador entra entero en pantallas bajas; el pedido de un grabado por WhatsApp espera como mucho 8 segundos la imagen, con un cartel mientras tanto; `/gracias` sin pedido ya no dice "Recibimos tu pago" ni vacía el carrito.
   - Carrito: cada chapita tiene "Cambiar" (forma y textos; la imagen queda) también en el checkout, y al quitar algo aparece "Deshacer" 8 segundos.
-  - **Sin reseñas entre los individuales** (Santi, 2026-12-23: "horrible, no sé qué hace ahí"): tres productos por fila en la compu. Las reseñas siguen en su sección.
+  - **Sin reseñas entre los individuales** (Santi, 2026-12-23: "horrible, no sé qué hace ahí"): tres productos por fila en la compu. Las reseñas siguen en la ficha de cada producto y en Grabados.
   - **Huesito, Corazón y Placa espejados** como el Circular (Santi, 2026-12-23): `recortes/*-frente-2.webp`, mismo acero con el reflejo oscuro a la izquierda.
   - **Aviso de chapita gratis del kit**: vuelve el huesito grabado.
   - **Collar S disponible otra vez** (Santi, 2026-12-23): collar suelto y Combo Identidad en S y M; Estilo, Paseo y el kit ya lo tenían. La medida del S (28 a 44 cm) es aproximada, a pedido de Santi: corregirla cuando lo midan.
