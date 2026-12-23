@@ -95,7 +95,7 @@ export function KitGaleria({
       <p className="pointer-events-none absolute right-3 top-3 rounded-full bg-crema/85 px-2.5 py-1 text-[10px] tracking-[0.2em] backdrop-blur-sm">
         {activa + 1} / {total}
       </p>
-      <div className="mt-4 flex justify-center gap-2">
+      <div className="mt-1 flex justify-center">
         {Array.from({ length: total }, (_, i) => (
           <button
             key={i}
@@ -103,8 +103,11 @@ export function KitGaleria({
             onClick={() => ir(i)}
             aria-label={video && i === imagenes.length ? "Ver el video" : `Ver foto ${i + 1} de ${total}`}
             aria-current={i === activa}
-            className={`h-[3px] rounded-full transition-all duration-500 ${i === activa ? "w-7 bg-tinta" : "w-3 bg-tinta/25"}`}
-          />
+            // La rayita es fina, pero se toca toda la zona de alrededor.
+            className="flex h-9 min-w-[28px] items-center justify-center px-1"
+          >
+            <span aria-hidden="true" className={`h-[3px] rounded-full transition-all duration-500 ${i === activa ? "w-7 bg-tinta" : "w-3 bg-tinta/25"}`} />
+          </button>
         ))}
       </div>
     </div>

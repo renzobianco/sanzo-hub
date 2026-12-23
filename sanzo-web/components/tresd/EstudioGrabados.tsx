@@ -33,6 +33,8 @@ let proximoId = 1;
 const LADOS = ["adelante", "atras"] as const;
 /** ¿Hay dos cosas una arriba de la otra? */
 const encimados = (cajas: Caja[]) => cajas.some((a, i) => cajas.slice(i + 1).some((b) => Math.abs(a.x - b.x) < (a.ancho + b.ancho) * 0.46 && Math.abs(a.y - b.y) < (a.alto + b.alto) * 0.36));
+/** Los dibujitos del teclado: el láser no los graba. */
+const EMOJIS = /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200d\ufe0f\u20e3]/gu;
 /** Entre qué tamaños se puede elegir (1 = lo que mide un renglón solo). */
 const ESCALA = { min: 0.25, max: 1.9 };
 const lleno = (e: Item) => e.tipo === "imagen" || !!e.texto.trim();
@@ -304,7 +306,7 @@ export function EstudioGrabados({
   // Lo que el láser no graba en una chapita no se puede escribir.
   const limpiar = (x: string, l: Lado) => {
     const y = unRenglon ? x.replace(/\n/g, " ") : x;
-    return pieza.carrito ? y.replace(l === "adelante" ? /[^\p{L}\p{N} .'-]/gu : /[^\p{L}\p{N} .,:;'¿?¡!+-]/gu, "") : y;
+    return pieza.carrito ? y.replace(l === "adelante" ? /[^\p{L}\p{N} .'-]/gu : /[^\p{L}\p{N} .,:;'¿?¡!+-]/gu, "") : y.replace(EMOJIS, "");
   };
 
   /** La imagen "Así queda" de cada una, con el tamaño y el lugar que eligieron: es lo que se copia al grabar. */
