@@ -3,7 +3,25 @@ import { vaciar, type Escena } from "./escena3d";
 import type { ColorPieza, PiezaGrabable } from "@/data/grabados";
 
 /** Lo que se graba de un lado: textos e imágenes, de arriba para abajo (o de izquierda a derecha en las piezas finitas). */
-export type Elemento = { tipo: "texto"; texto: string } | { tipo: "imagen"; imagen: HTMLImageElement };
+export type Elemento = ({ tipo: "texto"; texto: string } | { tipo: "imagen"; imagen: HTMLImageElement }) & {
+  id?: number;
+  /** El tamaño elegido (1 = lo que mide un solo renglón o imagen). Sin esto, lo más grande que entre. */
+  escala?: number;
+  /** El centro, de 0 a 1 dentro de la zona que se graba. Sin esto, se acomoda solo. */
+  x?: number;
+  y?: number;
+};
+/** Dónde quedó cada elemento (de 0 a 1). `tope` = ya no puede ser más grande. */
+export interface Caja {
+  id?: number;
+  x: number;
+  y: number;
+  ancho: number;
+  alto: number;
+  /** El tamaño que tiene ahora, en la medida de `Elemento.escala`. */
+  escala: number;
+  tope: boolean;
+}
 export type Cara = Elemento[];
 
 type Quemado = "acero" | "pintado" | "madera";
@@ -18,6 +36,8 @@ interface Zona {
   fila?: boolean;
   /** Qué parte del ancho se puede usar a esa altura (0 = arriba, 1 = abajo). Sin esto, todo el ancho. */
   ancho?: (y: number) => number;
+  /** El borde de la pieza, de 0 a 1 en la zona (puede pasarse): se dibuja en la guía para grabar. */
+  contorno?: [number, number][];
 }
 
 export interface PiezaArmada {
@@ -35,73 +55,150 @@ interface Fuente {
 
 const renglones = (t: string) => t.split("\n").map((l) => l.trim()).filter(Boolean);
 
-/** El grabado en un canvas transparente: cada elemento lo más grande que entre, centrado. */
-function dibujarCara(ctx: CanvasRenderingContext2D, w: number, h: number, cara: Cara, fuente: Fuente, tamano: number, zona: Zona) {
+/**
+ * Dónde y de qué tamaño va cada elemento (en píxeles de la zona). Lo que no movieron se acomoda solo, centrado y lo más grande que entre;
+ * lo que movieron queda donde lo dejaron. Nada se sale de la zona: primero se corre y, si no hay lugar, se achica.
+ */
+function acomodar(ctx: CanvasRenderingContext2D, w: number, h: number, cara: Cara, fuente: Fuente, zona: Zona) {
   const cosas = cara.map((e) => {
-    if (e.tipo === "imagen") return { imagen: e.imagen, lineas: [] as string[], aspecto: e.imagen.width / e.imagen.height };
+    const k = e.escala;
+    if (e.tipo === "imagen") return { e, k, lineas: [] as string[], aspecto: e.imagen.width / e.imagen.height, m: 0, cx: w / 2, cy: h / 2, tope: false };
     const lineas = renglones(e.texto);
     ctx.font = `${fuente.peso} 100px ${fuente.familia}`;
     // Ancho del texto cuando la letra mide 1.
-    return { imagen: null, lineas, aspecto: Math.max(...lineas.map((l) => ctx.measureText(l).width)) / 100 };
+    return { e, k, lineas, aspecto: Math.max(...lineas.map((l) => ctx.measureText(l).width)) / 100, m: 0, cx: w / 2, cy: h / 2, tope: false };
   });
+  type Cosa = (typeof cosas)[number];
+  const alto = (c: Cosa) => (c.e.tipo === "imagen" ? c.m : c.m * 1.14 * c.lineas.length);
+  const ancho = (c: Cosa) => c.aspecto * c.m;
+  const mitadLibre = (de: number, a: number) => (zona.ancho ? (w / 2) * Math.min(zona.ancho(Math.max(0, de / h)), zona.ancho(Math.min(1, a / h))) : w / 2) * 0.98;
+
+  // Lo que movieron: se corre hacia adentro hasta que entre.
+  const quietos = cosas.filter((c) => c.e.x !== undefined && c.e.y !== undefined);
+  const sueltos = cosas.filter((c) => !quietos.includes(c));
+  const base = (c: Cosa, libre: number) =>
+    zona.fila
+      ? c.e.tipo === "imagen" ? h * 0.94 : h * 0.74
+      : c.e.tipo === "imagen" ? Math.min(libre, (w * 0.94) / c.aspecto) : Math.min((libre / c.lineas.length) * 0.86, h * (w > h * 1.6 ? 0.56 : 0.4), (w * 0.94) / c.aspecto);
+
+  // Lo suelto, en el lugar que dejó lo que movieron: el hueco más grande.
+  const largo = zona.fila ? w : h;
+  const aire = zona.fila ? h * 0.35 : sueltos.length > 1 ? h * 0.045 : 0;
+  const flujo = (de: number, a: number) => {
+    const libre = (a - de) * 0.96 - aire * (sueltos.length - 1);
+    // Primero lo que tiene un tamaño elegido; el resto se reparte lo que queda.
+    const mide = (c: Cosa) => (zona.fila ? ancho(c) : alto(c));
+    const achicar = (cs: Cosa[], entra: number) => {
+      const total = cs.reduce((x, c) => x + mide(c), 0);
+      if (total > entra) for (const c of cs) (c.m *= entra / total), (c.tope ||= !!c.k);
+    };
+    const elegidos = sueltos.filter((c) => c.k);
+    const solos = sueltos.filter((c) => !c.k);
+    for (const c of elegidos) {
+      c.m = base(c, h * 0.96) * c.k!;
+      const max = Math.min((w * 0.96) / c.aspecto, (h * 0.96) / (alto(c) / c.m));
+      if (c.m > max) (c.m = max), (c.tope = true);
+    }
+    achicar(elegidos, libre * (solos.length ? 0.75 : 1));
+    const queda = libre - elegidos.reduce((x, c) => x + mide(c), 0);
+    // Una imagen pide más lugar que un renglón.
+    const pide = (c: Cosa) => (c.e.tipo === "imagen" ? 2.6 : c.lineas.length * 1.05);
+    const suma = solos.reduce((x, c) => x + pide(c), 0);
+    for (const c of solos) c.m = base(c, zona.fila ? h : (queda * pide(c)) / suma);
+    achicar(solos, queda);
+    const ubicar = () => {
+      let p = de + (a - de - sueltos.reduce((x, c) => x + mide(c), 0) - aire * (sueltos.length - 1)) / 2;
+      for (const c of sueltos) {
+        if (zona.fila) c.cx = p + mide(c) / 2;
+        else c.cy = p + mide(c) / 2;
+        p += mide(c) + aire;
+      }
+    };
+    ubicar();
+    // En las formas redondas, cerca de los bordes entra menos: se achica lo que no entra y se vuelve a acomodar.
+    if (zona.ancho)
+      for (let vuelta = 0; vuelta < 6; vuelta++) {
+        for (const c of sueltos) {
+          const entra = 2 * mitadLibre(c.cy - alto(c) / 2, c.cy + alto(c) / 2);
+          if (ancho(c) > entra) (c.m *= Math.max(0.6, entra / ancho(c))), (c.tope ||= !!c.k);
+        }
+        ubicar();
+      }
+  };
+
+  for (const c of quietos) {
+    c.m = base(c, h * 0.96) * (c.k ?? 1);
+    for (let i = 0; i < 80; i++) {
+      const [an, al] = [ancho(c), alto(c)];
+      if (an <= w * 0.98 && al <= h * 0.98) {
+        c.cx = c.e.x! * w;
+        c.cy = Math.min(h * 0.99 - al / 2, Math.max(h * 0.01 + al / 2, c.e.y! * h));
+        let entra = mitadLibre(c.cy - al / 2, c.cy + al / 2);
+        for (let p = 0; p < 60 && entra < Math.abs(c.cx - w / 2) + an / 2; p++) {
+          const antes = entra;
+          const cy = c.cy + (h * 0.46 - c.cy) * 0.06;
+          entra = mitadLibre(cy - al / 2, cy + al / 2);
+          if (entra <= antes) break;
+          c.cy = cy;
+        }
+        if (entra >= an / 2) {
+          c.cx = w / 2 + Math.max(-(entra - an / 2), Math.min(entra - an / 2, c.cx - w / 2));
+          break;
+        }
+      }
+      c.m *= 0.96;
+      c.tope = true;
+    }
+  }
+  if (sueltos.length) {
+    const orden = [...quietos].sort((a, b) => (zona.fila ? a.cx - b.cx : a.cy - b.cy));
+    const borde = (c: Cosa, signo: number) => (zona.fila ? c.cx + (signo * ancho(c)) / 2 : c.cy + (signo * alto(c)) / 2);
+    const huecos: [number, number][] = [];
+    let p = 0;
+    for (const c of orden) {
+      huecos.push([p, borde(c, -1)]);
+      p = Math.max(p, borde(c, 1));
+    }
+    huecos.push([p, largo]);
+    const [de, a] = huecos.reduce((x, y) => (y[1] - y[0] > x[1] - x[0] ? y : x));
+    // Sin lugar libre, va encima: después lo mueven.
+    if (a - de > largo * 0.12) flujo(de, a);
+    else flujo(0, largo);
+  }
+  return cosas.map((c) => ({ ...c, ancho: ancho(c), alto: alto(c), escala: c.m / base(c, h * 0.96) }));
+}
+
+type Acomodado = ReturnType<typeof acomodar>;
+
+/** El grabado, en blanco sobre un canvas transparente. */
+function dibujarCara(ctx: CanvasRenderingContext2D, puestas: Acomodado, fuente: Fuente) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#fff";
-
-  if (zona.fila) {
-    const aire = h * 0.35;
-    const alto = (c: (typeof cosas)[number]) => (c.imagen ? h * 0.94 : h * 0.74 * Math.min(tamano, 1.15));
-    const anchos = cosas.map((c) => c.aspecto * alto(c));
-    const total = anchos.reduce((a, b) => a + b, 0) + aire * (cosas.length - 1);
-    const k = Math.min(1, (w * 0.96) / total);
-    let x = (w - total * k) / 2;
-    cosas.forEach((c, i) => {
-      const an = anchos[i] * k;
-      const al = alto(c) * k;
-      if (c.imagen) ctx.drawImage(c.imagen, x, (h - al) / 2, an, al);
-      else {
-        ctx.font = `${fuente.peso} ${al}px ${fuente.familia}`;
-        ctx.fillText(c.lineas.join(" "), x + an / 2, h / 2 + al * 0.04);
-      }
-      x += an + aire * k;
-    });
-    return;
+  for (const c of puestas) {
+    if (c.e.tipo === "imagen") {
+      ctx.drawImage(c.e.imagen, c.cx - c.ancho / 2, c.cy - c.alto / 2, c.ancho, c.alto);
+      continue;
+    }
+    ctx.font = `${fuente.peso} ${c.m}px ${fuente.familia}`;
+    c.lineas.forEach((l, n) => ctx.fillText(l, c.cx, c.cy - c.alto / 2 + c.m * (0.6 + 1.14 * n)));
   }
+}
 
-  const aire = cosas.length > 1 ? h * 0.045 : 0;
-  const libre = h * 0.96 - aire * (cosas.length - 1);
-  // Una imagen pide más lugar que un renglón.
-  const pide = cosas.map((c) => (c.imagen ? 2.6 * (0.72 + tamano * 0.28) : c.lineas.length * 1.05));
-  const suma = pide.reduce((a, b) => a + b, 0);
-  const medidas = cosas.map((c, i) => {
-    const caja = (libre * pide[i]) / suma;
-    if (c.imagen) return Math.min(caja, (w * 0.94) / c.aspecto);
-    return Math.min((caja / c.lineas.length) * 0.86, h * (w > h * 1.6 ? 0.56 : 0.4) * tamano, (w * 0.94) / c.aspecto);
-  });
-  const altos = () => cosas.map((c, i) => (c.imagen ? medidas[i] : medidas[i] * 1.14 * c.lineas.length));
-  const ubicar = () => {
-    const a = altos();
-    let y = (h - a.reduce((x, b) => x + b, 0) - aire * (cosas.length - 1)) / 2;
-    return a.map((alto) => {
-      const de = y;
-      y += alto + aire;
-      return { de, alto };
-    });
-  };
-  // En las formas redondas, cerca de los bordes entra menos: se achica lo que no entra y se vuelve a acomodar.
-  if (zona.ancho)
-    for (let vuelta = 0; vuelta < 6; vuelta++)
-      ubicar().forEach(({ de, alto }, i) => {
-        const entra = w * 0.96 * Math.min(zona.ancho!(Math.max(0, de / h)), zona.ancho!(Math.min(1, (de + alto) / h)));
-        const mide = cosas[i].aspecto * medidas[i];
-        if (mide > entra) medidas[i] *= Math.max(0.6, entra / mide);
-      });
-  ubicar().forEach(({ de, alto }, i) => {
-    const c = cosas[i];
-    if (c.imagen) return void ctx.drawImage(c.imagen, (w - c.aspecto * alto) / 2, de, c.aspecto * alto, alto);
-    ctx.font = `${fuente.peso} ${medidas[i]}px ${fuente.familia}`;
-    c.lineas.forEach((l, n) => ctx.fillText(l, w / 2, de + medidas[i] * (0.6 + 1.14 * n)));
-  });
+const lienzoDe = (a: number, b: number) => {
+  const c = document.createElement("canvas");
+  c.width = a;
+  c.height = b;
+  return { c, x: c.getContext("2d")! };
+};
+/** El mismo dibujo, de otro color. */
+function tenir(de: HTMLCanvasElement, color: string) {
+  const t = lienzoDe(de.width, de.height);
+  t.x.drawImage(de, 0, 0);
+  t.x.globalCompositeOperation = "source-in";
+  t.x.fillStyle = color;
+  t.x.fillRect(0, 0, de.width, de.height);
+  return t.c;
 }
 
 const TINTAS: Record<Quemado, { color: string; borde: string; rugoso: number; metal: number }> = {
@@ -112,40 +209,88 @@ const TINTAS: Record<Quemado, { color: string; borde: string; rugoso: number; me
   madera: { color: "#3a2010", borde: "rgba(255,226,186,.4)", rugoso: 0.95, metal: 0 },
 };
 
-function texturaCara(zona: Zona, cara: Cara, tipo: Quemado, fuente: Fuente, tamano: number) {
+/** El elemento que están acomodando: lleva un recuadro, y las líneas del medio cuando queda centrado. */
+export interface Marcado {
+  id: number;
+  arrastra: boolean;
+}
+
+function texturaCara(zona: Zona, cara: Cara, tipo: Quemado, fuente: Fuente, marcado?: Marcado) {
   const p = zona.vertical ? 1 / zona.proporcion : zona.proporcion;
   const w = p >= 1 ? LADO : Math.round(LADO * p);
   const h = p >= 1 ? Math.round(LADO / p) : LADO;
-  const lienzo = (a: number, b: number) => {
-    const c = document.createElement("canvas");
-    c.width = a;
-    c.height = b;
-    return { c, x: c.getContext("2d")! };
-  };
-  const base = lienzo(w, h);
-  dibujarCara(base.x, w, h, cara, fuente, tamano, zona);
-  const pintar = (color: string) => {
-    const t = lienzo(w, h);
-    t.x.drawImage(base.c, 0, 0);
-    t.x.globalCompositeOperation = "source-in";
-    t.x.fillStyle = color;
-    t.x.fillRect(0, 0, w, h);
-    return t.c;
-  };
+  const base = lienzoDe(w, h);
+  const puestas = acomodar(base.x, w, h, cara, fuente, zona);
+  dibujarCara(base.x, puestas, fuente);
   const tinta = TINTAS[tipo];
   // Bajo relieve: el filo de abajo agarra la luz.
-  const final = zona.vertical ? lienzo(h, w) : lienzo(w, h);
+  const final = zona.vertical ? lienzoDe(h, w) : lienzoDe(w, h);
   if (zona.vertical) {
     final.x.translate(0, w);
     final.x.rotate(-Math.PI / 2);
   }
   const filo = Math.max(1.5, Math.min(w, h) * 0.004);
-  final.x.drawImage(pintar(tinta.borde), filo * 0.6, filo);
-  final.x.drawImage(pintar(tinta.color), 0, 0);
+  final.x.drawImage(tenir(base.c, tinta.borde), filo * 0.6, filo);
+  final.x.drawImage(tenir(base.c, tinta.color), 0, 0);
+  const m = marcado && puestas.find((c) => c.e.id === marcado.id);
+  if (m) {
+    const g = Math.min(w, h) * 0.009;
+    const aire = Math.min(w, h) * 0.025;
+    final.x.strokeStyle = tipo === "pintado" ? "rgba(255,255,255,.95)" : "#9a5f34";
+    final.x.lineWidth = g;
+    final.x.setLineDash([g * 4, g * 3]);
+    final.x.strokeRect(Math.max(g, m.cx - m.ancho / 2 - aire), Math.max(g, m.cy - m.alto / 2 - aire), Math.min(w - g * 2, m.ancho + aire * 2), Math.min(h - g * 2, m.alto + aire * 2));
+    if (marcado.arrastra) {
+      final.x.setLineDash([]);
+      final.x.lineWidth = g * 0.6;
+      final.x.beginPath();
+      if (Math.abs(m.cx / w - 0.5) < 0.002) final.x.moveTo(w / 2, 0), final.x.lineTo(w / 2, h);
+      if (Math.abs(m.cy / h - 0.5) < 0.002) final.x.moveTo(0, h / 2), final.x.lineTo(w, h / 2);
+      final.x.stroke();
+    }
+  }
   const t = new THREE.CanvasTexture(final.c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  return t;
+  const cajas: Caja[] = puestas.map((c) => ({ id: c.e.id, x: c.cx / w, y: c.cy / h, ancho: c.ancho / w, alto: c.alto / h, escala: c.escala, tope: c.tope }));
+  return { t, cajas };
+}
+
+/** Los dos lados en negro sobre blanco, con el borde de la pieza: lo que ve quien graba, con el tamaño y el lugar que eligió el cliente. */
+function hacerGuia(zonas: PiezaArmada["zonas"], caras: { adelante: Cara; atras: Cara }, fuente: Fuente, titulo: string) {
+  const lados = (["adelante", "atras"] as const).filter((l) => caras[l].length);
+  const [PANEL, AIRE, ARRIBA] = [900, 60, 150];
+  const g = lienzoDe(PANEL * Math.max(1, lados.length), PANEL + ARRIBA);
+  g.x.fillStyle = "#fff";
+  g.x.fillRect(0, 0, g.c.width, g.c.height);
+  g.x.textAlign = "center";
+  g.x.fillStyle = "#111";
+  g.x.font = "600 34px sans-serif";
+  g.x.fillText(titulo, g.c.width / 2, 52);
+  lados.forEach((l, i) => {
+    const zona = zonas[l];
+    const borde = zona.contorno ?? ([[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][]);
+    const p = zona.vertical ? 1 / zona.proporcion : zona.proporcion;
+    const xs = borde.map((b) => b[0] * p);
+    const ys = borde.map((b) => b[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const k = Math.min((PANEL - AIRE * 2) / (x1 - x0), (PANEL - AIRE * 2) / (y1 - y0));
+    const ox = PANEL * i + PANEL / 2 - ((x0 + x1) / 2) * k;
+    const oy = ARRIBA + PANEL / 2 - ((y0 + y1) / 2) * k;
+    g.x.font = "30px sans-serif";
+    g.x.fillStyle = "#555";
+    g.x.fillText(l === "adelante" ? "Adelante" : "Atrás", PANEL * (i + 0.5), 112);
+    g.x.strokeStyle = "#999";
+    g.x.lineWidth = 3;
+    g.x.beginPath();
+    borde.forEach(([x, y]) => g.x.lineTo(ox + x * p * k, oy + y * k));
+    g.x.closePath();
+    g.x.stroke();
+    const cara = lienzoDe(Math.round(p * k), Math.round(k));
+    dibujarCara(cara.x, acomodar(cara.x, cara.c.width, cara.c.height, caras[l], fuente, zona), fuente);
+    g.x.drawImage(tenir(cara.c, "#111"), ox, oy);
+  });
+  return g.c;
 }
 
 // --- Materiales ------------------------------------------------------------
@@ -331,7 +476,7 @@ function chapita(g: THREE.Group, forma: string): PiezaArmada {
     s.absarc(cx, -cy, r, Math.PI + borde, Math.PI * 2 - lado, false);
     arriba = medio + 0.16;
     abajo = cy + r;
-    zona = { w: 2.5, h: 1.22, y: 0 };
+    zona = { w: 2.86, h: 1.3, y: 0 };
   } else {
     const r = forma === "Circular XXL" ? 1.75 : 1.32;
     s.absarc(0, 0, r, 0, Math.PI * 2, false);
@@ -386,7 +531,7 @@ function chapita(g: THREE.Group, forma: string): PiezaArmada {
 
   cuerpo.position.y = abajo + 0.06;
   g.add(cuerpo);
-  const cara = (atras: boolean): Zona => ({ ...zonaPlana(zona.w, zona.h, zona.y + abajo + 0.06, 0.079, atras), ancho: zona.ancho });
+  const cara = (atras: boolean): Zona => ({ ...zonaPlana(zona.w, zona.h, zona.y + abajo + 0.06, 0.079, atras), ancho: zona.ancho, contorno: s.getPoints(24).map((q) => [q.x / zona.w + 0.5, 0.5 - (q.y - zona.y) / zona.h] as [number, number]) });
   return { medida: [4.1, 5.2, 0.02, 0.4], zonas: { adelante: cara(false), atras: cara(true) } };
 }
 
@@ -532,9 +677,17 @@ const MEDIDA_COMBO: PiezaArmada["medida"] = [8.6, 9, 0.02, 0.4];
 
 /**
  * Pone la pieza en la escena (o las tres chapitas del combo, una por forma, cada una girando sobre sí misma).
- * `grabar` le cambia el grabado a una; `elegir` agranda apenas la que se está armando; `alElegir` = tocaron una.
+ * `grabar` le cambia el grabado a una (y devuelve dónde quedó cada cosa); `guia` = la imagen para quien graba; `elegir` agranda apenas la que se está armando; `alElegir` = tocaron una.
  */
-export function ponerPieza(e: Escena, pieza: PiezaGrabable, color: ColorPieza, formas: (string | undefined)[], alElegir?: (cual: number) => void) {
+export function ponerPieza(
+  e: Escena,
+  pieza: PiezaGrabable,
+  color: ColorPieza,
+  formas: (string | undefined)[],
+  alElegir?: (cual: number) => void,
+  /** Agarraron (`empieza`), llevan o soltaron (`termina`) un elemento: la posición nueva, de 0 a 1. */
+  alMover?: (cual: number, lado: "adelante" | "atras", id: number, x: number, y: number, fase: "empieza" | "sigue" | "termina") => void,
+) {
   vaciar(e.grupo);
   const combo = formas.length > 1;
   const tipo: Quemado = pieza.id === "tabla" ? "madera" : color.metal && color.id !== "negro" ? "acero" : "pintado";
@@ -558,7 +711,9 @@ export function ponerPieza(e: Escena, pieza: PiezaGrabable, color: ColorPieza, f
       g.add(m);
       return m;
     });
-    return { g, armada, calcos };
+    const cajas: Record<"adelante" | "atras", Caja[]> = { adelante: [], atras: [] };
+    const hecho: Partial<Record<"adelante" | "atras", string>> = {};
+    return { g, armada, calcos, cajas, hecho };
   });
   e.antes = combo
     ? () => {
@@ -578,20 +733,80 @@ export function ponerPieza(e: Escena, pieza: PiezaGrabable, color: ColorPieza, f
   // Sobre la sábana se mira de frente; sobre la repisa, apenas desde arriba.
   const [ancho, alto, picado, apoyo] = combo ? MEDIDA_COMBO : unidades[0].armada.medida;
   e.encuadrar(ancho, alto, pieza.carrito ? picado : Math.max(picado, 0.13), apoyo);
+
+  // Mover un texto o una imagen con el dedo, sobre la pieza.
+  const rayo = new THREE.Raycaster();
+  type Agarre = { n: number; i: 0 | 1; id: number; dx: number; dy: number; x: number; y: number };
+  let agarre: Agarre | null = null;
+  /** A qué parte de la zona apunta el dedo. */
+  const apunta = (x: number, y: number, camara: THREE.Camera, solo?: Agarre) => {
+    rayo.setFromCamera(new THREE.Vector2(x, y), camara);
+    const golpes = unidades.flatMap(({ calcos, armada }, n) =>
+      calcos.flatMap((c, i) => (c.visible && (!solo || (solo.n === n && solo.i === i)) ? rayo.intersectObject(c, false).map((g) => ({ n, i: i as 0 | 1, uv: g.uv!, lejos: g.distance, zona: armada.zonas[i ? "atras" : "adelante"] })) : [])),
+    );
+    const g = golpes.sort((a, b) => a.lejos - b.lejos)[0];
+    return g && { n: g.n, i: g.i, ...(g.zona.vertical ? { x: g.uv.y, y: g.uv.x } : { x: g.uv.x, y: 1 - g.uv.y }) };
+  };
+  const ladoDe = (i: 0 | 1) => (i ? "atras" : "adelante");
+  e.alAgarrar = (x, y, camara) => {
+    agarre = null;
+    const p = alMover && apunta(x, y, camara);
+    if (!p) return false;
+    // Un poco de margen, para el dedo.
+    const cerca = unidades[p.n].cajas[ladoDe(p.i)]
+      .filter((c) => c.id !== undefined && Math.abs(c.x - p.x) < c.ancho / 2 + 0.05 && Math.abs(c.y - p.y) < c.alto / 2 + 0.05)
+      .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    if (!cerca) return false;
+    agarre = { n: p.n, i: p.i, id: cerca.id!, dx: cerca.x - p.x, dy: cerca.y - p.y, x: cerca.x, y: cerca.y };
+    alMover(p.n, ladoDe(p.i), cerca.id!, cerca.x, cerca.y, "empieza");
+    return true;
+  };
+  e.alArrastrar = (x, y, camara) => {
+    const p = agarre && apunta(x, y, camara, agarre);
+    if (!agarre || !p) return;
+    // Cerca del medio, se acomoda justo al medio.
+    const iman = (v: number) => (Math.abs(v - 0.5) < 0.03 ? 0.5 : Math.min(1, Math.max(0, v)));
+    agarre.x = iman(p.x + agarre.dx);
+    agarre.y = iman(p.y + agarre.dy);
+    alMover?.(agarre.n, ladoDe(agarre.i), agarre.id, agarre.x, agarre.y, "sigue");
+  };
+  e.alSoltar = () => {
+    if (agarre) alMover?.(agarre.n, ladoDe(agarre.i), agarre.id, agarre.x, agarre.y, "termina");
+    agarre = null;
+  };
+
+  const llenos = (c: Cara) => c.filter((x) => x.tipo === "imagen" || x.texto.trim());
+  // Los elementos sin cambios no se vuelven a dibujar (al arrastrar, son muchos cuadros por segundo).
+  const imagenes = new WeakMap<HTMLImageElement, number>();
+  let numero = 0;
+  const firma = (c: Cara, f: Fuente, m?: Marcado) =>
+    JSON.stringify([f, m, c.map((x) => (x.tipo === "imagen" ? { ...x, imagen: imagenes.get(x.imagen) ?? (imagenes.set(x.imagen, ++numero), numero) } : x))]);
   return {
-    grabar(cual: number, caras: { adelante: Cara; atras: Cara }, fuente: Fuente, tamano: number) {
-      const { calcos, armada } = unidades[cual];
+    grabar(cual: number, caras: { adelante: Cara; atras: Cara }, fuente: Fuente, marcado?: Marcado) {
+      const u = unidades[cual];
       (["adelante", "atras"] as const).forEach((lado, i) => {
-        const mat = calcos[i].material;
+        const cara = llenos(caras[lado]);
+        const f = firma(cara, fuente, marcado && cara.some((x) => x.id === marcado.id) ? marcado : undefined);
+        if (u.hecho[lado] === f) return;
+        u.hecho[lado] = f;
+        const mat = u.calcos[i].material;
+        const tenia = !!mat.map;
         mat.map?.dispose();
         mat.map = null;
-        const cara = caras[lado].filter((x) => x.tipo === "imagen" || x.texto.trim());
-        calcos[i].visible = cara.length > 0;
-        if (calcos[i].visible) mat.map = texturaCara(armada.zonas[lado], cara, tipo, fuente, tamano);
-        mat.needsUpdate = true;
+        u.cajas[lado] = [];
+        u.calcos[i].visible = cara.length > 0;
+        if (cara.length) {
+          const { t, cajas } = texturaCara(u.armada.zonas[lado], cara, tipo, fuente, marcado);
+          mat.map = t;
+          u.cajas[lado] = cajas;
+        }
+        if (tenia !== !!mat.map) mat.needsUpdate = true;
       });
       e.pedir();
+      return u.cajas;
     },
+    guia: (cual: number, caras: { adelante: Cara; atras: Cara }, fuente: Fuente, titulo: string) =>
+      hacerGuia(unidades[cual].armada.zonas, { adelante: llenos(caras.adelante), atras: llenos(caras.atras) }, fuente, titulo),
     elegir(cual: number) {
       if (combo) unidades.forEach((u, i) => u.g.scale.setScalar(i === cual ? 1.1 : 0.94));
       e.pedir();

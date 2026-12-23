@@ -38,6 +38,7 @@ interface CarritoContexto {
       personalizacion?: Personalizacion;
       imagen?: string;
       imagenAtras?: string;
+      guia?: string;
       /** Precio que se le avisa a Meta si no es el de lista (la chapita del cartel sale `ofertaChapita.precio`). */
       precioMeta?: number;
     },
@@ -131,13 +132,14 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
     const personalizacion = opts?.personalizacion;
     const imagen = opts?.imagen;
     const imagenAtras = opts?.imagenAtras;
-    const key = claveLinea(productoId, opcion, personalizacion, imagen, imagenAtras);
+    const guia = opts?.guia;
+    const key = claveLinea(productoId, opcion, personalizacion, imagen, imagenAtras, guia);
     setLineas((prev) => {
       const existe = prev.find((l) => l.key === key);
       if (existe) {
         return prev.map((l) => (l.key === key ? { ...l, cantidad: Math.min(MAX_CANTIDAD, l.cantidad + 1) } : l));
       }
-      return [...prev, { key, productoId, opcion, personalizacion, imagen, imagenAtras, cantidad: 1 }];
+      return [...prev, { key, productoId, opcion, personalizacion, imagen, imagenAtras, guia, cantidad: 1 }];
     });
     // AddToCart para Meta, con el precio real de la unidad (personalización incluida).
     const [linea] = resolverLineas([{ key, productoId, opcion, personalizacion, imagen, cantidad: 1 }]);

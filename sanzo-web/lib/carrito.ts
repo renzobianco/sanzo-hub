@@ -16,6 +16,8 @@ export interface LineaCarrito {
   imagen?: string;
   /** Chapita grabada atrás con imagen: la de atrás (la de adelante va en `imagen`). */
   imagenAtras?: string;
+  /** Chapita: la imagen "Así queda", con el tamaño y el lugar de cada cosa (personalizador de Grabados). */
+  guia?: string;
   cantidad: number;
 }
 
@@ -66,10 +68,11 @@ export interface Totales {
 
 export const MAX_CANTIDAD = 10;
 
-export function claveLinea(productoId: string, opcion?: string, personalizacion?: Personalizacion, imagen?: string, imagenAtras?: string) {
+export function claveLinea(productoId: string, opcion?: string, personalizacion?: Personalizacion, imagen?: string, imagenAtras?: string, guia?: string) {
   let base = opcion ? `${productoId}__${opcion}` : productoId;
   if (imagen) base += `__${imagen.slice(-24)}`;
   if (imagenAtras) base += `__a${imagenAtras.slice(-24)}`;
+  if (guia) base += `__g${guia.slice(-24)}`;
   return personalizacion ? `${base}__${clavePersonalizacion(personalizacion)}` : base;
 }
 

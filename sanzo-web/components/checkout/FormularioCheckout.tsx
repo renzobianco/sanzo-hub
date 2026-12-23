@@ -287,6 +287,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         personalizacion: sinImagen(l.personalizacion),
         imagen: l.imagen,
         imagenAtras: l.imagenAtras,
+        guia: l.guia,
         cantidad: l.cantidad,
       })),
       medioPago: conTransferencia ? "transferencia" : conEfectivo ? "efectivo" : "mp",

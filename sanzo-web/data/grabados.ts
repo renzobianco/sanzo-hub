@@ -96,9 +96,13 @@ export const estudioGrabados = {
   girar: "Girala con el dedo",
   aviso: "La vista es ilustrativa: antes de grabar te mandamos cómo queda.",
   boton: "Pedir por WhatsApp",
-  tamanos: [
-    { id: 0.75, nombre: "Chica" },
-    { id: 1, nombre: "Mediana" },
-    { id: 1.25, nombre: "Grande" },
-  ],
+  armandoPedido: "Armando tu pedido…",
+  acomodo: {
+    tamano: "Tamaño",
+    lugar: "Lugar",
+    ayuda: "También podés arrastrarlo con el dedo sobre la pieza.",
+    solo: "Volver a centrar",
+    encimados: "Ojo: hay dos cosas encimadas. Movelas un poco para que se lean.",
+    tope: "Es lo más grande que entra ahí.",
+  },
 };

@@ -7,12 +7,12 @@ import { chapita, ofertaChapita, resenasGoogle, sitio } from "@/data/products";
 import { extraPorElementos, letrasChapita, textoGrabado, validarGrabado, type Grabado } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
 import { familia } from "@/lib/fuentes";
-import type { Elemento, ponerPieza } from "@/lib/piezas3d";
+import type { Caja, Elemento, ponerPieza } from "@/lib/piezas3d";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { CuandoLlega } from "../CuandoLlega";
 import { Estrellas } from "../Estrellas";
 import { ValoracionProducto } from "../Valoraciones";
-import { Campo, Opciones, Pestanas } from "./Controles";
+import { Pestanas } from "./Controles";
 import { useEscena } from "./useEscena";
 
 type Lado = "adelante" | "atras";
@@ -25,13 +25,16 @@ export interface Diseno {
   forma: string;
   color: string;
   letra: string;
-  tamano: number;
   caras: Caras;
 }
 /** `n`: en el combo, cada chapita arranca con una forma distinta. */
-export const disenoVacio = (p: PiezaGrabable, n = 0): Diseno => ({ forma: p.formas?.find((f) => f.id === t.cuantas.formas[n])?.id ?? p.formas?.[0].id ?? "", color: p.colores[0].id, letra: letrasChapita[0].id, tamano: 1, caras: { adelante: [], atras: [] } });
+export const disenoVacio = (p: PiezaGrabable, n = 0): Diseno => ({ forma: p.formas?.find((f) => f.id === t.cuantas.formas[n])?.id ?? p.formas?.[0].id ?? "", color: p.colores[0].id, letra: letrasChapita[0].id, caras: { adelante: [], atras: [] } });
 let proximoId = 1;
 const LADOS = ["adelante", "atras"] as const;
+/** ¿Hay dos cosas una arriba de la otra? */
+const encimados = (cajas: Caja[]) => cajas.some((a, i) => cajas.slice(i + 1).some((b) => Math.abs(a.x - b.x) < (a.ancho + b.ancho) * 0.46 && Math.abs(a.y - b.y) < (a.alto + b.alto) * 0.36));
+/** Entre qué tamaños se puede elegir (1 = lo que mide un renglón solo). */
+const ESCALA = { min: 0.25, max: 1.9 };
 const lleno = (e: Item) => e.tipo === "imagen" || !!e.texto.trim();
 const cuantos = (d: Diseno) => LADOS.reduce((n, l) => n + d.caras[l].filter(lleno).length, 0);
 const esTelefono = (x: string) => /^[\d +-]+$/.test(x) && x.replace(/\D/g, "").length >= 8 && x.replace(/\D/g, "").length <= 13;
@@ -59,24 +62,37 @@ function aGrabado(d: Diseno): Grabado {
     atrasTexto2: at.textos[1],
     atrasTelefono: tel,
     letra: d.letra,
-    // La "mediana" es el 120 % de siempre.
-    tamLetra: d.tamano * 1.2,
+    // El tamaño y el lugar de cada cosa van en la guía (la imagen "Así queda"); esto es el 120 % de siempre, para la vista del Hub.
+    tamLetra: 1.2,
     libre: true,
   };
 }
 
-/** La imagen original, para grabar: se sube mientras siguen armando. */
-async function subirOriginal(archivo: File) {
+async function subir(archivo: Blob) {
   try {
-    const { imagenParaSubir } = await import("@/lib/laser");
     const datos = new FormData();
-    datos.append("imagen", await imagenParaSubir(archivo));
-    const json = (await (await fetch("/api/imagen", { method: "POST", body: datos })).json()) as { ok: boolean; url?: string };
+    datos.append("imagen", archivo);
+    const json = (await (await fetch("/api/imagen", { method: "POST", body: datos, signal: AbortSignal.timeout(20000) })).json()) as { ok: boolean; url?: string };
     return json.ok ? json.url : undefined;
   } catch {
     // Sin imagen, /gracias la pide por WhatsApp.
     return undefined;
   }
+}
+
+/** La imagen original, para grabar: se sube mientras siguen armando. */
+const subirOriginal = (archivo: File) =>
+  import("@/lib/laser")
+    .then(({ imagenParaSubir }) => imagenParaSubir(archivo))
+    .then(subir)
+    .catch(() => undefined);
+
+/** Lo que necesita el canvas para escribir con la letra elegida. */
+function fuenteDe(letra: string) {
+  const f = familia(letra);
+  // El canvas necesita el nombre de verdad de la fuente (Jost viene en una variable de CSS).
+  const nombre = f.familia.replace(/var\((--[\w-]+)\)/, (_, v) => getComputedStyle(document.body).getPropertyValue(v) || getComputedStyle(document.documentElement).getPropertyValue(v) || "sans-serif");
+  return { familia: nombre, peso: f.peso };
 }
 
 /** El personalizador de una pieza: se gira con el dedo y lleva textos e imágenes adelante y atrás (Santi, 2026-12-22). */
@@ -108,7 +124,7 @@ export function EstudioGrabados({
   const [cual, setCual] = useState(0);
   const actual = Math.min(cual, cuantas - 1);
   const diseno = disenos[actual];
-  const { caras, letra, tamano } = diseno;
+  const { caras, letra } = diseno;
   const cambiarDiseno = (c: Partial<Diseno>) => onDiseno(actual, (d) => ({ ...d, ...c }));
   const color = pieza.colores.find((c) => c.id === diseno.color) ?? pieza.colores[0];
   const forma = pieza.formas?.find((f) => f.id === diseno.forma);
@@ -119,6 +135,12 @@ export function EstudioGrabados({
   const [aviso, setAviso] = useState("");
   const [foto, setFoto] = useState<"" | "cargando" | "error">("");
   const campos = useRef<HTMLUListElement>(null);
+  /** El texto o la imagen que están acomodando. */
+  const [elegido, setElegido] = useState<number | null>(null);
+  const [arrastra, setArrastra] = useState(false);
+  /** Dónde y de qué tamaño quedó cada elemento de la que se está armando. */
+  const [cajas, setCajas] = useState<Record<Lado, Caja[]>>({ adelante: [], atras: [] });
+  const cajasDe = useRef<Record<Lado, Caja[]>[]>([]);
 
   // Con el combo se ven las tres juntas, cada una con su forma y su grabado (Santi, 2026-12-22).
   const formas = disenos.map((d) => d.forma).join("|");
@@ -131,7 +153,7 @@ export function EstudioGrabados({
         puesta.current = ponerPieza(escena.current, pieza, color, formas.split("|"), (n) => {
           setCual(n);
           setAviso("");
-        });
+        }, (...a) => moverEn.current?.(...a));
         setVersion((v) => v + 1);
       })
       .catch(() => vivo && fallo());
@@ -145,31 +167,35 @@ export function EstudioGrabados({
 
   const cantidad = cuantos(diseno);
   const vacio = cantidad === 0;
-  // El grabado de cada una: lo que escriben o, de entrada, el ejemplo. Solo se rehace la que cambió.
-  const pintadas = useRef<{ version: number; de: Diseno[] }>({ version: 0, de: [] });
+  // El grabado de cada una: lo que escriben o, de entrada, el ejemplo. 
+  const mostrada = useRef(-1);
   useEffect(() => {
     if (!version) return;
     let vivo = true;
+    const marcado = elegido !== null && (paso === "adelante" || paso === "atras") ? { id: elegido, arrastra } : undefined;
     disenos.forEach((d, n) => {
-      if (pintadas.current.version === version && pintadas.current.de[n] === d) return;
-      const f = familia(d.letra);
-      // El canvas necesita el nombre de verdad de la fuente (Jost viene en una variable de CSS).
-      const familiaReal = f.familia.replace(/var\((--[\w-]+)\)/, (_, v) => getComputedStyle(document.body).getPropertyValue(v) || getComputedStyle(document.documentElement).getPropertyValue(v) || "sans-serif");
+      const fuente = fuenteDe(d.letra);
       const ejemplo = { ...pieza.ejemplo, ...(n ? { adelante: t.cuantas.ejemplos[n] } : {}) };
       const ver = (l: Lado): Elemento[] => (cuantos(d) === 0 ? [{ tipo: "texto", texto: ejemplo[l] }] : d.caras[l]);
       const pintar = () => {
         if (!vivo || !puesta.current) return;
-        puesta.current.grabar(n, { adelante: ver("adelante"), atras: ver("atras") }, { familia: familiaReal, peso: f.peso }, d.tamano);
-        const p = pintadas.current;
-        if (p.version !== version) pintadas.current = { version, de: [] };
-        pintadas.current.de[n] = d;
+        const nuevas = { ...puesta.current.grabar(n, { adelante: ver("adelante"), atras: ver("atras") }, fuente, n === actual ? marcado : undefined) };
+        const antes = cajasDe.current[n];
+        cajasDe.current[n] = nuevas;
+        if (n === actual && (!antes || antes.adelante !== nuevas.adelante || antes.atras !== nuevas.atras || n !== mostrada.current)) {
+          mostrada.current = n;
+          setCajas(nuevas);
+        }
       };
-      document.fonts.load(`${f.peso} 60px ${familiaReal}`, "Aá").then(pintar, pintar);
+      // Con la letra ya cargada se dibuja en el momento: al arrastrar no se puede esperar.
+      const css = `${fuente.peso} 60px ${fuente.familia}`;
+      if (document.fonts.check(css, "Aá")) pintar();
+      else document.fonts.load(css, "Aá").then(pintar, pintar);
     });
     return () => {
       vivo = false;
     };
-  }, [version, disenos, pieza]);
+  }, [version, disenos, pieza, actual, elegido, arrastra, paso]);
 
   /** `sinTocar`: al cambiar de chapita no se le agrega nada. */
   const irA = (p: Paso, sinTocar?: number) => {
@@ -189,12 +215,31 @@ export function EstudioGrabados({
     cambiar(l, (v) => [...v, { id: proximoId++, tipo: "texto", texto: "" }]);
     window.setTimeout(() => campos.current?.querySelector<HTMLTextAreaElement>("li:last-child textarea")?.focus(), 30);
   };
-  const mover = (l: Lado, i: number, d: number) =>
-    cambiar(l, (v) => {
-      const n = [...v];
-      [n[i], n[i + d]] = [n[i + d], n[i]];
-      return n;
+  /** Antes de mover una cosa, las demás de ese lado quedan fijas donde están. */
+  const fijar = (v: Item[], donde: Caja[]) =>
+    v.map((e) => {
+      const c = donde.find((x) => x.id === e.id);
+      return c && e.x === undefined ? { ...e, x: c.x, y: c.y, escala: c.escala } : e;
     });
+  const moverEn = useRef<((n: number, l: Lado, id: number, x: number, y: number, fase: "empieza" | "sigue" | "termina") => void) | null>(null);
+  moverEn.current = (n, l, id, x, y, fase) => {
+    if (fase === "empieza") {
+      setCual(n);
+      setPaso(l);
+      setElegido(id);
+      setAviso("");
+    }
+    setArrastra(fase === "sigue");
+    if (fase === "sigue") onDiseno(n, (d) => ({ ...d, caras: { ...d.caras, [l]: fijar(d.caras[l], cajasDe.current[n]?.[l] ?? []).map((e) => (e.id === id ? { ...e, x, y } : e)) } }));
+  };
+  /** Las flechas: de a poquito, para dejarlo justo. */
+  const correr = (l: Lado, id: number, dx: number, dy: number) =>
+    cambiar(l, (v) => {
+      const c = cajas[l].find((x) => x.id === id);
+      return !c ? v : fijar(v, cajas[l]).map((e) => (e.id === id ? { ...e, x: Math.min(1, Math.max(0, c.x + dx)), y: Math.min(1, Math.max(0, c.y + dy)) } : e));
+    });
+  const agrandar = (l: Lado, id: number, escala: number) => (setElegido(id), cambiar(l, (v) => v.map((e) => (e.id === id ? { ...e, escala } : e))));
+  const acomodarSolo = (l: Lado) => cambiar(l, (v) => v.map((e) => ({ ...e, x: undefined, y: undefined, escala: undefined })));
 
   const elegirFoto = async (l: Lado, archivo?: File) => {
     if (!archivo) return;
@@ -237,7 +282,7 @@ export function EstudioGrabados({
       `Pieza: ${[pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre].filter(Boolean).join(" ")} (${pieza.colores.find((c) => c.id === d.color)?.nombre})`,
       `Adelante: ${lado("adelante")}`,
       `Atrás: ${lado("atras")}`,
-      `Letra: ${letrasChapita.find((f) => f.id === d.letra)?.nombre}, ${t.tamanos.find((x) => x.id === d.tamano)?.nombre.toLowerCase()}`,
+      `Letra: ${letrasChapita.find((f) => f.id === d.letra)?.nombre}`,
     ].join("\n");
   };
   const mensaje = [cuantas === 3 ? "Hola sanzo! Quiero el combo de tres chapitas:" : "Hola sanzo! Quiero un grabado:", ...disenos.map(describir)].join("\n\n");
@@ -248,6 +293,27 @@ export function EstudioGrabados({
     const y = unRenglon ? x.replace(/\n/g, " ") : x;
     return pieza.carrito ? y.replace(l === "adelante" ? /[^\p{L}\p{N} .'-]/gu : /[^\p{L}\p{N} .,:;'¿?¡!+-]/gu, "") : y;
   };
+
+  /** La imagen "Así queda" de cada una, con el tamaño y el lugar que eligieron: es lo que se copia al grabar. */
+  async function subirGuia(n: number) {
+    const d = disenos[n];
+    const lienzo = puesta.current?.guia(n, d.caras, fuenteDe(d.letra), [pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre, `Letra ${letrasChapita.find((f) => f.id === d.letra)?.nombre}`].filter(Boolean).join(" · "));
+    const png = lienzo && (await new Promise<Blob | null>((listo) => lienzo.toBlob(listo, "image/png")));
+    return png ? subir(png) : undefined;
+  }
+
+  /** Por WhatsApp, la guía va como link al final del mensaje. */
+  async function pedirPorWhatsapp(e: React.MouseEvent) {
+    e.preventDefault();
+    // La ventana se abre con el toque: después de esperar la subida, el navegador la bloquearía.
+    const ventana = window.open("", "_blank");
+    setGuardando(true);
+    const guias = (await Promise.all(disenos.map((_, n) => subirGuia(n)))).filter(Boolean);
+    setGuardando(false);
+    const link = `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent([mensaje, ...guias.map((g) => `Así queda: ${g}`)].join("\n\n"))}`;
+    if (ventana) ventana.location.href = link;
+    else window.location.href = link;
+  }
 
   /** Suma la chapita (o las tres) al carrito; si falta grabar alguna, va a esa. */
   async function comprar() {
@@ -260,14 +326,55 @@ export function EstudioGrabados({
       return setAviso(cuantas === 3 ? `Chapita ${mal + 1}: ${error}` : (error ?? ""));
     }
     setGuardando(true);
+    const guias = Promise.all(disenos.map((_, n) => subirGuia(n)));
     const subida = (d: Diseno, l: Lado) => d.caras[l].find((e) => e.tipo === "imagen")?.subida;
     const urls = await Promise.all(disenos.map((d) => Promise.all([subida(d, "adelante"), subida(d, "atras")])));
+    const asiQueda = await guias;
     setGuardando(false);
-    grabados.forEach((g, i) => agregar(chapita.id, textoGrabado(g), { abrir: false, imagen: urls[i][0], imagenAtras: urls[i][1] }));
+    grabados.forEach((g, i) => agregar(chapita.id, textoGrabado(g), { abrir: false, imagen: urls[i][0], imagenAtras: urls[i][1], guia: asiQueda[i] }));
     abrir();
     onListo();
   }
   const muestra = (LADOS.flatMap((l) => caras[l]).find((e) => e.tipo === "texto" && e.texto.trim()) as { texto: string } | undefined)?.texto.trim() ?? pieza.ejemplo.adelante;
+
+  /** Tamaño y lugar de un texto o una imagen. */
+  const acomodo = (l: Lado, e: Item) => {
+    const c = cajas[l].find((x) => x.id === e.id);
+    if (!c) return null;
+    const valor = Math.min(ESCALA.max, Math.max(ESCALA.min, e.escala === undefined || c.tope ? Math.min(e.escala ?? Infinity, c.escala) : e.escala));
+    const boton = "flex h-11 w-11 flex-none items-center justify-center rounded-full border border-tinta/25 text-tinta hover:border-tinta/60 disabled:opacity-30";
+    const flechas = [
+      { nombre: "Izquierda", giro: "-rotate-90", d: [-0.03, 0] },
+      { nombre: "Arriba", giro: "", d: [0, -0.04] },
+      { nombre: "Abajo", giro: "rotate-180", d: [0, 0.04] },
+      { nombre: "Derecha", giro: "rotate-90", d: [0.03, 0] },
+    ];
+    return (
+      <div data-no-tapar className="mt-2.5 space-y-2.5 px-1">
+        <div className="flex items-center gap-3">
+          <span className="w-[56px] flex-none text-[14px] text-tinta/75">{t.acomodo.tamano}</span>
+          <button type="button" aria-label="Más chico" disabled={valor <= ESCALA.min} onClick={() => agrandar(l, e.id, Math.max(ESCALA.min, valor / 1.1))} className={boton}>
+            <span aria-hidden="true" className="text-[14px] leading-none">A</span>
+          </button>
+          <input type="range" aria-label={t.acomodo.tamano} min={ESCALA.min} max={ESCALA.max} step={0.01} value={valor} onChange={(ev) => agrandar(l, e.id, Number(ev.target.value))} className="h-11 min-w-0 flex-1 accent-tinta" />
+          <button type="button" aria-label="Más grande" disabled={c.tope || valor >= ESCALA.max} onClick={() => agrandar(l, e.id, Math.min(ESCALA.max, valor * 1.1))} className={boton}>
+            <span aria-hidden="true" className="text-[22px] leading-none">A</span>
+          </button>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="w-[56px] flex-none text-[14px] text-tinta/75">{t.acomodo.lugar}</span>
+          {flechas.map((f) => (
+            <button key={f.nombre} type="button" aria-label={f.nombre} onClick={() => (setElegido(e.id), correr(l, e.id, f.d[0], f.d[1]))} className={boton}>
+              <svg aria-hidden="true" viewBox="0 0 14 14" className={`h-4 w-4 fill-none stroke-current stroke-[1.4] ${f.giro}`}>
+                <path d="M7 13V1.500M2 6.500l5-5 5 5" />
+              </svg>
+            </button>
+          ))}
+        </div>
+        {c.tope && <p className="text-[13px] text-tinta/65">{t.acomodo.tope}</p>}
+      </div>
+    );
+  };
 
   const lado = (l: Lado) => {
     const lista = caras[l];
@@ -282,7 +389,8 @@ export function EstudioGrabados({
         <p className="text-[15px] leading-snug text-tinta/75">{t.vacioLado[l]}</p>
         <ul ref={campos} className="space-y-3">
           {lista.map((e, i) => (
-            <li key={e.id} className="flex items-center gap-1">
+            <li key={e.id} onFocus={() => setElegido(e.id)} className={lista.length > 1 ? "rounded-2xl border border-tinta/15 p-2.5" : ""}>
+              <div className="flex items-center gap-1">
               {e.tipo === "texto" ? (
                 <textarea
                   aria-label={`Texto ${i + 1}, ${t.pasos[l].toLowerCase()}`}
@@ -305,28 +413,34 @@ export function EstudioGrabados({
                   Tu imagen
                 </span>
               )}
-              {lista.length > 1 && (
-                <button type="button" aria-label={i ? "Subir" : "Bajar"} onClick={() => (i ? mover(l, i, -1) : mover(l, 0, 1))} className="flex h-11 w-9 flex-none items-center justify-center text-tinta/70 hover:text-tinta">
-                  <svg aria-hidden="true" viewBox="0 0 14 14" className={`h-4 w-4 fill-none stroke-current stroke-[1.4] ${i ? "" : "rotate-180"}`}>
-                    <path d="M7 13V1.500M2 6.500l5-5 5 5" />
-                  </svg>
-                </button>
-              )}
               <button type="button" aria-label="Sacar" onClick={() => cambiar(l, (v) => v.filter((x) => x.id !== e.id))} className="flex h-11 w-9 flex-none items-center justify-center text-tinta/70 hover:text-tinta">
                 <svg aria-hidden="true" viewBox="0 0 14 14" className="h-3.5 w-3.5 stroke-current stroke-[1.4]">
                   <path d="m1.500 1.500 11 11m0-11-11 11" />
                 </svg>
               </button>
+              </div>
+              {lleno(e) && acomodo(l, e)}
             </li>
           ))}
         </ul>
+        {lista.some(lleno) && (
+          <p className="text-[14px] leading-snug text-tinta/70">
+            {t.acomodo.ayuda}
+            {lista.some((e) => e.x !== undefined || e.escala !== undefined) && (
+              <button type="button" onClick={() => acomodarSolo(l)} className="block min-h-[36px] text-marron underline underline-offset-4">
+                {t.acomodo.solo}
+              </button>
+            )}
+          </p>
+        )}
+        {encimados(cajas[l]) && <p className="text-[14px] leading-snug text-marron">{t.acomodo.encimados}</p>}
         {(entraTexto || entraImagen) && (
           <div>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" disabled={!entraTexto} onClick={() => sumarTexto(l)} className="btn-borde min-h-[48px] px-3 text-[13px] disabled:pointer-events-none disabled:opacity-35">
                 {t.sumarTexto}
               </button>
-              <label className={`btn-borde min-h-[48px] cursor-pointer px-3 text-center text-[13px] ${foto === "cargando" ? "pointer-events-none opacity-60" : !entraImagen ? "pointer-events-none opacity-35" : ""}`}>
+              <label className={`btn-borde min-h-[48px] min-w-0 cursor-pointer px-3 text-center text-[13px] ${foto === "cargando" ? "pointer-events-none opacity-60" : !entraImagen ? "pointer-events-none opacity-35" : ""}`}>
                 {t.sumarImagen}
                 <input type="file" accept="image/*" disabled={!entraImagen} className="sr-only" onChange={(e) => (elegirFoto(l, e.target.files?.[0]), (e.target.value = ""))} />
               </label>
@@ -365,11 +479,13 @@ export function EstudioGrabados({
             )}
           </div>
         </div>
-        <div className="grid md:grid-cols-[1.25fr_1fr] md:gap-12">
+        <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12">
           {/* En el celu la pieza queda a la vista mientras se escribe. */}
           <div className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.carrito ? "bg-[url(/inicio/sabana.jpg)] bg-center" : "bg-[url(/inicio/repisa.jpg)] bg-bottom"} md:top-20 md:h-[620px] md:rounded-[1.4rem]`}>
-            <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`h-full w-full transition-opacity duration-700 ${version && estado === "3d" ? "opacity-100" : "opacity-0"}`} />
-            {estado === "sin3d" && <p className="absolute inset-0 flex items-center justify-center px-8 text-center text-[15px] text-tinta/70">Tu navegador no puede mostrar la pieza en 3D, pero podés armar el pedido igual.</p>}
+            {/* Mientras carga, o si el celu no puede con el 3D, se ve la foto. */}
+            <Image src={pieza.foto} alt="" fill priority sizes="(min-width: 768px) 640px, 100vw" className={`pointer-events-none object-cover transition-opacity duration-700 ${version && estado === "3d" ? "opacity-0" : "opacity-100"}`} />
+            <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`relative h-full w-full transition-opacity duration-700 ${version && estado === "3d" ? "opacity-100" : "opacity-0"}`} />
+            {estado === "sin3d" && <p className="absolute inset-x-3 top-3 rounded-2xl bg-crema/90 px-4 py-2.5 text-center text-[14px] leading-snug text-tinta/80">Tu navegador no puede mostrar la pieza en 3D, pero podés armar el pedido igual.</p>}
             {estado === "boton" && (
               <div className="absolute inset-0 flex items-center justify-center pb-12">
                 <button type="button" onClick={prender} className="btn-primario px-7 py-3.5 text-[13px]">
@@ -398,7 +514,7 @@ export function EstudioGrabados({
                       <span className="block text-[15px] leading-tight">{n === 1 ? t.cuantas.una : t.cuantas.tres}</span>
                       <span className="mt-1 block text-[18px]">
                         {formatearPrecio(pieza.precio! * (n === 1 ? 1 : 2))}
-                        {n === 3 && <s className="ml-2 text-[14px] text-tinta/55">{formatearPrecio(pieza.precio! * 3)}</s>}
+                        {n === 3 && <s className="ml-2 inline-block text-[14px] text-tinta/55 max-[359px]:ml-0">{formatearPrecio(pieza.precio! * 3)}</s>}
                       </span>
                       {n === 3 && <span className="mt-0.5 block text-[13px] leading-tight text-marron">{t.cuantas.tresDetalle}</span>}
                     </button>
@@ -492,9 +608,6 @@ export function EstudioGrabados({
                       </button>
                     ))}
                   </div>
-                  <Campo titulo="Tamaño">
-                    <Opciones label="Tamaño de la letra" opciones={t.tamanos} valor={tamano} onCambio={(x) => cambiarDiseno({ tamano: x })} />
-                  </Campo>
                 </>
               )}
             </div>
@@ -526,8 +639,8 @@ export function EstudioGrabados({
                   {guardando ? t.subiendo : cuantas === 3 ? t.agregarTres : t.agregar}
                 </button>
               ) : (
-                <a href={wa} target="_blank" rel="noopener noreferrer" data-no-tapar className="btn-primario mt-4 w-full py-4 text-sm">
-                  {t.boton}
+                <a href={wa} onClick={pedirPorWhatsapp} aria-disabled={guardando} target="_blank" rel="noopener noreferrer" data-no-tapar className={`btn-primario mt-4 w-full py-4 text-sm ${guardando ? "pointer-events-none opacity-60" : ""}`}>
+                  {guardando ? t.armandoPedido : t.boton}
                 </a>
               )}
               {porCarrito ? <CuandoLlega className="mt-3" /> : <p className="mt-3 rounded-[0.8rem] border border-marron/35 px-4 py-3 text-[14px] leading-snug text-tinta/80">{t.plazoPendiente}</p>}

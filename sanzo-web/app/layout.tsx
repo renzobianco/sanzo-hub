@@ -94,7 +94,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Header hayLogo={hayLogo} />
             </>
           )}
-          <main id="contenido">{children}</main>
+          <main id="contenido" className="overflow-x-clip">{children}</main>
           <Footer hayLogo={hayLogo} />
           {!tiendaEnPausa && (
             <>

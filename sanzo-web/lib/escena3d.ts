@@ -20,6 +20,10 @@ export interface Escena {
   antes?: () => void;
   /** Tocaron la pieza sin arrastrar: dónde, de -1 a 1. */
   alElegir?: (x: number, y: number, camara: THREE.Camera) => void;
+  /** ¿Hay algo para mover en ese punto (-1 a 1)? Si sí, el dedo lo arrastra en vez de girar la pieza o mover la página. */
+  alAgarrar?: (x: number, y: number, camara: THREE.Camera) => boolean;
+  alArrastrar?: (x: number, y: number, camara: THREE.Camera) => void;
+  alSoltar?: () => void;
   destruir: () => void;
 }
 
@@ -125,12 +129,13 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
   let anterior = 0;
   let lentos = 0;
   let escalon = 0;
+  let seguido = false;
   const vigilar = (t: number) => {
     const dt = t - anterior;
     anterior = t;
-    // Más de 400 ms no es lentitud: es que no había nada para dibujar.
-    if (dt > 400 || escalon > 2) return;
-    lentos = dt > 42 ? lentos + 1 : Math.max(0, lentos - 1);
+    // Si el cuadro anterior no pidió otro, la espera no es lentitud: es que no había nada para dibujar.
+    if (!seguido || dt > 4000 || escalon > 2) return;
+    lentos = dt > 42 ? lentos + (dt > 200 ? 3 : 1) : Math.max(0, lentos - 1);
     if (lentos < 8) return;
     lentos = 0;
     escalon++;
@@ -169,6 +174,7 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
     }
     esta.antes?.();
     renderer.render(escena, camara);
+    seguido = sigue || arrastra;
     if (sigue) pedir();
   };
   const pedir = () => {
@@ -217,7 +223,20 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
 
   let ultimo = 0;
   let recorrido = 0;
+  let lleva = false;
+  const punto = (e: { clientX: number; clientY: number }): [number, number, THREE.Camera] => {
+    const r = lienzo.getBoundingClientRect();
+    return [((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, camara];
+  };
   const baja = (e: PointerEvent) => {
+    if (esta.alAgarrar?.(...punto(e))) {
+      lleva = true;
+      meta = null;
+      inercia = 0;
+      lienzo.setPointerCapture(e.pointerId);
+      alTocar?.();
+      return;
+    }
     arrastra = true;
     meta = null;
     inercia = 0;
@@ -228,6 +247,7 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
     alTocar?.();
   };
   const mueve = (e: PointerEvent) => {
+    if (lleva) return esta.alArrastrar?.(...punto(e));
     if (!arrastra) return;
     recorrido += Math.abs(e.clientX - ultimo);
     inercia = (e.clientX - ultimo) * 0.0085;
@@ -236,14 +256,22 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
     pedir();
   };
   const suelta = (e: PointerEvent) => {
+    if (lleva) {
+      lleva = false;
+      return esta.alSoltar?.();
+    }
     arrastra = false;
     lienzo.style.cursor = "grab";
     if (e.type === "pointerup" && recorrido < 5) {
-      const r = lienzo.getBoundingClientRect();
-      esta.alElegir?.(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, camara);
+      esta.alElegir?.(...punto(e));
     }
     pedir();
   };
+  // Si el dedo cae sobre un texto, la página no se tiene que mover con él.
+  const tantea = (e: TouchEvent) => {
+    if (e.cancelable && e.touches.length === 1 && esta.alAgarrar?.(...punto(e.touches[0]))) e.preventDefault();
+  };
+  lienzo.addEventListener("touchstart", tantea, { passive: false });
   lienzo.addEventListener("pointerdown", baja);
   lienzo.addEventListener("pointermove", mueve);
   lienzo.addEventListener("pointerup", suelta);
