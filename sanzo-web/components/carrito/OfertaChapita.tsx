@@ -713,7 +713,7 @@ export function VistaChapita({
             // Grabado láser sobre acero: gris casi negro, mate y nítido (como las chapitas reales).
             color: "rgba(30, 28, 27, 0.88)",
             textShadow: "0 0 0.4px rgba(30,28,27,0.6)",
-            opacity: vacio ? (atras ? 0.3 : 0.45) : 1,
+            opacity: vacio ? (atras ? 0.3 : 0.7) : 1,
           }}
         >
           {foto && (
