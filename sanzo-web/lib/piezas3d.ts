@@ -322,28 +322,35 @@ function ruidoLineal(vertical: boolean) {
 }
 
 function vetas(hex: string) {
+  const [w, h] = [256, 512];
   const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 1024;
+  c.width = w;
+  c.height = h;
   const x = c.getContext("2d")!;
-  x.fillStyle = hex;
-  x.fillRect(0, 0, 512, 1024);
+  const d = x.createImageData(w, h);
+  const base = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   let s = 11;
   const azar = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 120; i++) {
-    const oscuro = azar() > 0.35;
-    x.strokeStyle = oscuro ? `rgba(70,36,12,${0.05 + azar() * 0.14})` : `rgba(255,232,196,${0.06 + azar() * 0.12})`;
-    x.lineWidth = 0.6 + azar() * 4;
-    const x0 = azar() * 512;
-    const am = 6 + azar() * 16;
-    const fa = azar() * 6;
-    x.beginPath();
-    for (let y = 0; y <= 1024; y += 16) x.lineTo(x0 + Math.sin(y / 210 + fa) * am + Math.sin(y / 70 + fa) * 2, y);
-    x.stroke();
-  }
+  // Fibra fina, a lo largo.
+  const fibra = Array.from({ length: w }, () => azar() - 0.5);
+  for (let y = 0; y < h; y++)
+    for (let i = 0; i < w; i++) {
+      // Anillos muy estirados con el centro en el medio de la tabla: en el centro hacen punta y a los costados corren derechos.
+      const a = i / w - 0.44 + 0.012 * Math.sin(y / 47) + 0.007 * Math.sin(y / 19 + 2);
+      const b = (y / h - 0.42) * (y / h < 0.42 ? 0.5 : 0.62);
+      const anillo = (Math.sqrt(a * a * 1.15 + b * b + 0.004) * 27 + 0.25 * Math.sin(y / 90 + i / 60)) % 1;
+      const linea = (0.55 + 0.45 * Math.sin(i / 23 + y / 140)) * Math.pow(anillo, 9) * (anillo > 0.94 ? (1 - anillo) / 0.06 : 1);
+      const tono = 1.04 - 0.17 * linea + 0.035 * fibra[i] + 0.03 * fibra[(i * 7 + (y >> 5)) % w];
+      const k = (y * w + i) * 4;
+      for (let n = 0; n < 3; n++) d.data[k + n] = Math.min(255, base[n] * (tono - n * 0.05 * linea));
+      d.data[k + 3] = 255;
+    }
+  x.putImageData(d, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
+  t.offset.x = 0.47;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -613,11 +620,11 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
       idx.setX(i + 2, t);
     }
     geo.computeVertexNormals();
-    return { medida: [4.7, 1.7, 0.42, 2.3], zonas: { adelante: { ...adelante, fila: true }, atras: { geometria: geo, proporcion: (arco * 0.9 * R) / 0.48, fila: true } } };
+    return { medida: [4.7, 1.7, 0.5, 2.3], zonas: { adelante: { ...adelante, fila: true }, atras: { geometria: geo, proporcion: (arco * 0.9 * R) / 0.48, fila: true } } };
   },
   tabla(g, color) {
     const madera = new THREE.MeshStandardMaterial({ map: vetas(color.hex), roughness: 0.72 });
-    madera.map!.repeat.set(0.28, 0.17);
+    madera.map!.repeat.set(0.26, 0.17);
     const s = new THREE.Shape();
     // Tabla con mango.
     s.moveTo(-1.35, 0);
@@ -639,12 +646,8 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
     return { medida: [4.2, 5.9, 0.02, 0.5], zonas: { adelante: zonaPlana(2.8, 3.3, 2.1, 0.155, false), atras: zonaPlana(2.8, 3.3, 2.1, 0.155, true) } };
   },
   cuchillo(g, color) {
-    // Apoyado de filo sobre un taco de madera, con el mango a la izquierda. El color es el del mango.
-    const base = 0.42;
+    // Acostado sobre la piedra, apenas en diagonal, con el mango a la izquierda. El color es el del mango.
     const alto = 1.02;
-    const taco = malla(chapa(rectangulo(5.4, base, 0.08, base / 2), 1.3, 0.05), new THREE.MeshStandardMaterial({ map: vetas("#74543a"), roughness: 0.8 }));
-    (taco.material as THREE.MeshStandardMaterial).map!.repeat.set(0.18, 0.3);
-    g.add(taco);
     const eje = new THREE.Group();
     // Hoja: lomo recto y filo que sube hacia la punta.
     const h = new THREE.Shape();
@@ -677,33 +680,36 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
       remache.position.set(x, alto - 0.42, 0);
       eje.add(remache);
     }
-    eje.position.y = base;
     g.add(eje);
+    g.rotation.z = 0.42;
+    g.position.y = 1.75;
     const zona = (atras: boolean): Zona => {
-      const z = zonaPlana(3.1, 0.7, base + 0.58, 0.049, atras);
+      const z = zonaPlana(3.1, 0.7, 0.58, 0.049, atras);
       z.geometria.translate(1, 0, 0);
       return { ...z, fila: true };
     };
-    return { medida: [7.6, 6.9, 0.13, 0.5], zonas: { adelante: zona(false), atras: zona(true) } };
+    return { medida: [7.3, 4.4, 0.02, 0.26], zonas: { adelante: zona(false), atras: zona(true) } };
   },
   bombilla(g, color) {
     const metal = acero(color.hex, true);
-    // Pico chato, cuerpo y coco. Se muestra parada y de cerca.
+    // Pico chato, caño y coco. Va acostada sobre la piedra, vista de arriba.
     g.add(malla(torno([[0, 0], [0.26, 0.02], [0.44, 0.25], [0.46, 0.6], [0.36, 0.98], [0.2, 1.2], [0.17, 1.3], [0, 1.3]], 0.12), pulido()));
-    g.add(malla(torno([[0, 1.2], [0.2, 1.2], [0.2, 1.75], [0, 1.75]], 0.03), metal));
-    g.add(malla(torno([[0, 4.62], [0.2, 4.62], [0.2, 5.1], [0, 5.1]], 0.03), metal));
+    g.add(malla(torno([[0, 1.2], [0.17, 1.2], [0.17, 3.3], [0, 3.3]], 0.03), metal));
+    g.add(malla(torno([[0, 6.1], [0.18, 6.1], [0.18, 6.6], [0, 6.6]], 0.03), metal));
     // Tramo plano del medio: ahí se graba.
-    g.add(malla(chapa(rectangulo(0.74, 3.3, 0.36, 3.18), 0.42, 0.12), metal));
-    for (const y of [1.36, 5.0]) g.add(malla(torno([[0.15, y - 0.09], [0.25, y - 0.05], [0.25, y + 0.05], [0.15, y + 0.09]], 0.04), pulido("#c79a55")));
-    const pico = torno([[0, 5.05], [0.19, 5.05], [0.15, 5.6], [0.17, 6.25], [0.1, 6.3], [0, 6.3]], 0.05);
+    g.add(malla(chapa(rectangulo(0.74, 3.3, 0.2, 4.7), 0.42, 0.12), metal));
+    for (const y of [3.0, 6.42]) g.add(malla(torno([[0.15, y - 0.09], [0.25, y - 0.05], [0.25, y + 0.05], [0.15, y + 0.09]], 0.04), pulido("#c79a55")));
+    const pico = torno([[0, 6.55], [0.17, 6.55], [0.14, 7.2], [0.16, 8], [0.1, 8.05], [0, 8.05]], 0.05);
     const pos = pico.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
-      const t = Math.max(0, (pos.getY(i) - 5.3) / 1);
+      const t = Math.max(0, (pos.getY(i) - 6.9) / 1);
       pos.setZ(i, pos.getZ(i) * (1 - 0.55 * t));
       pos.setX(i, pos.getX(i) * (1 + 0.55 * t));
     }
     pico.computeVertexNormals();
     g.add(malla(pico, pulido()));
+    // Un poco más arriba, para que los botones no la tapen.
+    g.position.y = 0.75;
     // Agujeritos del coco.
     const negro = new THREE.MeshStandardMaterial({ color: "#1b1816", roughness: 1 });
     for (let f = 0; f < 3; f++)
@@ -715,7 +721,7 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
         h.rotation.y = a;
         g.add(h);
       }
-    return { medida: [2, 6.3, 0.02, 0.5], zonas: { adelante: { ...zonaPlana(0.66, 2.9, 3.18, 0.215, false), vertical: true, fila: true }, atras: { ...zonaPlana(0.66, 2.9, 3.18, 0.215, true), vertical: true, fila: true } } };
+    return { medida: [2, 9, 0.02, 0.47], zonas: { adelante: { ...zonaPlana(0.66, 2.9, 4.7, 0.215, false), vertical: true, fila: true }, atras: { ...zonaPlana(0.66, 2.9, 4.7, 0.215, true), vertical: true, fila: true } } };
   },
 };
 
@@ -753,7 +759,7 @@ export function ponerPieza(
     if (combo) g.position.set(...LUGARES_COMBO[n], 0);
     quieto.add(g);
     const armada = PIEZAS[pieza.id](g, color, forma);
-    if (!pieza.carrito) for (const z of Object.values(armada.zonas)) z.arranque = 0.74;
+    if (!pieza.carrito) for (const z of Object.values(armada.zonas)) z.arranque = 0.88;
     const calcos = (["adelante", "atras"] as const).map((lado) => {
       const m = new THREE.Mesh(
         armada.zonas[lado].geometria,
@@ -783,9 +789,9 @@ export function ponerPieza(
           alElegir(lejos.indexOf(Math.min(...lejos)));
         }
       : undefined;
-  // Sobre la sábana se mira de frente; sobre la repisa, apenas desde arriba.
+  // Lo que está acostado se mira de frente; lo que está parado, apenas desde arriba.
   const [ancho, alto, picado, apoyo] = combo ? MEDIDA_COMBO : unidades[0].armada.medida;
-  e.encuadrar(ancho, alto, pieza.carrito ? picado : Math.max(picado, 0.13), apoyo);
+  e.encuadrar(ancho, alto, pieza.apoyo === "acostada" ? picado : Math.max(picado, 0.13), apoyo);
 
   // Mover un texto o una imagen con el dedo, sobre la pieza.
   const rayo = new THREE.Raycaster();

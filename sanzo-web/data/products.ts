@@ -554,7 +554,7 @@ export const combos: Producto[] = [
     chapitas: 3,
     // Fotos hechas con el ChatGPT de Sanzo a partir de las chapitas reales, sobre el fondo sábana.
     // collares-lila.jpg sacada mientras tanto (Renzo, 2026-12-18): van a entrar la del ad de Meta (la que más vendió) y la de antes.
-    imagenes: ["/productos/chapitas/tres-linea-sabana-2.jpg"],
+    imagenes: ["/productos/chapitas/tres-linea-sabana-3.jpg"],
     envioGratis: false,
     linkPago: "",
     disponible: true,
@@ -948,7 +948,7 @@ export const chapita: Producto = {
   precio: 8000,
   miniatura: "/productos/piezas/chapita.jpg",
   circulo: "/productos/piezas-fondo/chapita-circ.jpg",
-  imagenes: ["/productos/chapitas/tres-linea-sabana-2.jpg"],
+  imagenes: ["/productos/chapitas/tres-linea-sabana-3.jpg"],
   envioGratis: false,
   linkPago: "",
   disponible: true,
@@ -1035,7 +1035,7 @@ export const ofertaChapita = {
   cartelPieza: "/productos/chapitas/cartel-pieza.jpg",
   cartelPiezaTam: { ancho: 1672, alto: 941 },
   /** Cartel armado en la web (antes de la pieza): foto de las 3 chapitas grabadas y textos de la marca. */
-  cartelFoto: "/productos/chapitas/tres-linea-sabana-2.jpg",
+  cartelFoto: "/productos/chapitas/tres-linea-sabana-3.jpg",
   cartelPrevia: "Sumala a tu compra",
   cartelTitulo: "¿Le sumás su chapita grabada?",
   cartelTexto: "Su nombre, tu teléfono o su carita, grabados con láser en la forma que elijas.",

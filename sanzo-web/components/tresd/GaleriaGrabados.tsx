@@ -91,7 +91,7 @@ export function GaleriaGrabados() {
                   <ul aria-label="Formas" className="mt-4 flex gap-3 md:gap-4">
                     {primera.formas?.map((f) => (
                       <li key={f.id} className="flex flex-1 flex-col items-center gap-2 text-center text-[12px] leading-tight text-tinta/75 md:text-[13px]">
-                        <span className="relative block h-14 w-full md:h-[72px]">
+                        <span className="relative block h-16 w-full md:h-20">
                           <Image src={f.foto} alt="" fill sizes="80px" className="object-contain object-bottom" style={{ transform: `scale(${f.escala})`, transformOrigin: "50% 100%" }} />
                         </span>
                         {f.nombre}

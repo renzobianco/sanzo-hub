@@ -28,7 +28,7 @@ export interface Diseno {
   caras: Caras;
 }
 /** `n`: en el combo, cada chapita arranca con una forma distinta. */
-export const disenoVacio = (p: PiezaGrabable, n = 0): Diseno => ({ forma: p.formas?.find((f) => f.id === t.cuantas.formas[n])?.id ?? p.formas?.[0].id ?? "", color: p.colores[0].id, letra: letrasChapita[0].id, caras: { adelante: [], atras: [] } });
+export const disenoVacio = (p: PiezaGrabable, n = 0): Diseno => ({ forma: p.formas?.find((f) => f.id === t.cuantas.formas[n])?.id ?? p.formas?.[0].id ?? "", color: p.colores[0].id, letra: p.letra ?? letrasChapita[0].id, caras: { adelante: [], atras: [] } });
 let proximoId = 1;
 const LADOS = ["adelante", "atras"] as const;
 /** ¿Hay dos cosas una arriba de la otra? */
@@ -116,7 +116,7 @@ export function EstudioGrabados({
   onVolver: () => void;
 }) {
   const seccion = useRef<HTMLElement>(null);
-  const { caja, escena, estado, tocada, fallo, prender } = useEscena(seccion, { giro: pieza.formas ? -0.14 : -0.18, tela: !!pieza.carrito });
+  const { caja, escena, estado, tocada, fallo, prender } = useEscena(seccion, { giro: pieza.formas ? -0.14 : -0.18, tela: pieza.apoyo === "acostada" });
   const puesta = useRef<ReturnType<typeof ponerPieza> | null>(null);
   const [version, setVersion] = useState(0);
   const { agregar, abrir } = useCarrito();
@@ -188,7 +188,8 @@ export function EstudioGrabados({
         }
       };
       // Con la letra ya cargada se dibuja en el momento: al arrastrar no se puede esperar.
-      const css = `${fuente.peso} 60px ${fuente.familia}`;
+      // Solo la primera familia: la de reemplazo ("... Fallback") falla en los celulares que no traen Times o Arial, y se dibujaba con otra letra.
+      const css = `${fuente.peso} 60px ${fuente.familia.split(",")[0]}`;
       if (document.fonts.check(css, "Aá")) pintar();
       else document.fonts.load(css, "Aá").then(pintar, pintar);
     });
@@ -490,10 +491,10 @@ export function EstudioGrabados({
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12">
           {/* En el celu la pieza queda a la vista mientras se escribe. */}
-          <div className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.carrito ? "bg-[url(/inicio/piedra.jpg)] bg-center" : "bg-[url(/inicio/repisa.jpg)] bg-bottom"} md:top-20 md:h-[620px] md:rounded-[1.4rem]`}>
-            {/* Mientras carga, o si el celu no puede con el 3D, se ve la foto. */}
-            <Image src={pieza.foto} alt="" fill priority sizes="(min-width: 768px) 640px, 100vw" className={`pointer-events-none object-cover transition-opacity duration-700 ${version && estado === "3d" ? "opacity-0" : "opacity-100"}`} />
-            <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`relative h-full w-full transition-opacity duration-700 ${version && estado === "3d" ? "opacity-100" : "opacity-0"}`} />
+          <div className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.apoyo ? "bg-[url(/inicio/piedra.jpg)] bg-center" : "bg-[url(/inicio/pared.jpg)] bg-bottom"} md:top-20 md:h-[620px] md:rounded-[1.4rem]`}>
+            {/* Mientras carga, o si el celu no puede con el 3D, se ve la foto. Detrás queda el mismo fondo, vacío. */}
+            <Image src={pieza.foto} alt="" fill priority sizes="(min-width: 768px) 640px, 100vw" className={`pointer-events-none object-cover transition-opacity duration-300 ${version && estado === "3d" ? "opacity-0" : "opacity-100"}`} />
+            <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`relative h-full w-full transition-opacity duration-500 ${version && estado === "3d" ? "opacity-100 delay-200" : "opacity-0"}`} />
             {estado === "sin3d" && <p className="absolute inset-x-3 top-3 rounded-2xl bg-crema/90 px-4 py-2.5 text-center text-[14px] leading-snug text-tinta/80">Tu navegador no puede mostrar la pieza en 3D, pero podés armar el pedido igual.</p>}
             {estado === "boton" && (
               <div className="absolute inset-0 flex items-center justify-center pb-12">
