@@ -54,6 +54,13 @@ export const grabados = {
   resenasTienda: "Lo que dicen de sanzo",
 };
 
+/** Lo que se ve si el link no existe. */
+export const noEncontrada = {
+  previa: "Error 404",
+  titulo: "Esta página no está",
+  texto: "Puede que el link haya cambiado o esté mal escrito. Seguí por acá:",
+};
+
 /** Apartado Promos: arriba la lista de promos vigentes (salen de products.ts) y abajo los combos. */
 export const promos = {
   previa: "Promos",

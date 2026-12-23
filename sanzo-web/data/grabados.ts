@@ -22,7 +22,7 @@ export interface PiezaGrabable {
   /** null = se confirma por WhatsApp. */
   precio: number | null;
   /** Lo que se ve de ejemplo hasta que escriben algo. */
-  ejemplo: { adelante: string; atras: string };
+  ejemplo: { adelante: string; atras: string; /** Un segundo renglón más chico, abajo del de adelante. */ abajo?: string };
   /** Largo máximo de cada texto. Sin esto, `largoMaximo`. */
   tope?: { adelante: number; atras: number };
   /** Se compra con el carrito (lib/chapita.ts) y tiene el combo 3x2. Entran hasta una imagen y dos textos por lado. */
@@ -68,7 +68,7 @@ export const piezasGrabables: PiezaGrabable[] = [
     ],
   },
   { id: "termo", letra: "greatvibes", foto: "/grabados/termo-foto.jpg", nombre: "Termo", detalle: "Acero, 1 litro", colores: [verde, negro, arena, azul, acero], precio: null, ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },
-  { id: "vaso", letra: "greatvibes", foto: "/grabados/vaso-foto.jpg", nombre: "Vaso térmico", detalle: "Acero con tapa", colores: [arena, negro, verde, azul, acero], precio: null, ejemplo: { adelante: "Juli", atras: "Primero café" } },
+  { id: "vaso", letra: "greatvibes", foto: "/grabados/vaso-foto.jpg", nombre: "Vaso térmico", detalle: "Acero con tapa", colores: [arena, negro, verde, azul, acero], precio: null, ejemplo: { adelante: "Juli", abajo: "primero café", atras: "Desde siempre" } },
   { id: "tabla", letra: "greatvibes", foto: "/grabados/tabla-foto.jpg", nombre: "Tabla", detalle: "Madera", colores: [{ id: "clara", nombre: "Clara", hex: "#d9b485" }, { id: "oscura", nombre: "Oscura", hex: "#8a5a35" }], precio: null, ejemplo: { adelante: "Los asados\nde papá", atras: "Feliz día" } },
   { id: "cuchillo", apoyo: "acostada", letra: "greatvibes", foto: "/grabados/cuchillo-foto.jpg", nombre: "Cuchillo", detalle: "Hoja de acero", colores: [{ id: "clara", nombre: "Mango claro", hex: "#a5764c" }, { id: "oscura", nombre: "Mango oscuro", hex: "#59351f" }, { id: "negro", nombre: "Mango negro", hex: "#2a2623" }], precio: null, ejemplo: { adelante: "El asador", atras: "Martín" }, finita: true },
   { id: "bombilla", apoyo: "acostada", letra: "greatvibes", foto: "/grabados/bombilla-foto.jpg", nombre: "Bombilla", detalle: "Acero inoxidable", colores: [acero], precio: null, ejemplo: { adelante: "Santiago", atras: "Mi viejo" }, finita: true },

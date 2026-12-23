@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
+import { metadatos } from "@/lib/metadatos";
 
-export const metadata: Metadata = {
-  title: "Política de privacidad — sanzo",
-  description: "Qué datos guardamos cuando comprás o nos escribís, para qué los usamos y cómo pedir que los borremos.",
-};
+
+export const metadata = metadatos("Política de privacidad | Sanzo", "Qué datos guardamos cuando comprás o nos escribís, para qué los usamos y cómo pedir que los borremos.", "/privacidad");
 
 const secciones: { titulo: string; texto: string[] }[] = [
   {

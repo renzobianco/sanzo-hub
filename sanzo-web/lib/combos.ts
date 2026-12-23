@@ -51,6 +51,9 @@ export function textoOpcion(producto: Producto, opcion?: string) {
   return producto.opcion ? `${producto.opcion.nombre} ${opcion}` : opcion;
 }
 
+/** La opción como la ve el cliente. El tamaño de letra de entrada (120 %) no lo eligió nadie: confunde. En el pedido sigue estando, para grabar. */
+export const opcionParaVer = (texto: string) => texto.replace(/ · Tamaño 120 %/g, "");
+
 /** Todas las opciones válidas del producto (para revisar el carrito). Sin opciones → null. */
 export function opcionesValidas(producto: Producto): string[] | null {
   const conColor = piezasConColor(producto);

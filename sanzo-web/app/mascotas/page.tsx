@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { Hero } from "@/components/Hero";
 import { Cinta } from "@/components/Cinta";
 import { SeccionTalles } from "@/components/SeccionTalles";
@@ -10,11 +9,12 @@ import { SeccionResenas } from "@/components/SeccionResenas";
 import { SeccionPreguntas } from "@/components/SeccionPreguntas";
 import { SeccionResenasGoogle } from "@/components/SeccionResenasGoogle";
 import { traerResenasGoogle } from "@/lib/resenasGoogle";
+import { metadatos } from "@/lib/metadatos";
 
 // Las reseñas de Google se vuelven a pedir cada 6 h (lib/resenasGoogle.ts → CADA).
 export const revalidate = 21600;
 
-export const metadata: Metadata = { title: "Mascotas — sanzo" };
+export const metadata = metadatos("Sanzo Pets | Arnés, correa, collar y más para tu mascota", "Arnés, correa, collar, moño, bandana y porta bolsitas que combinan. Elegí el kit, un combo o cada pieza, con el nombre de tu mascota.", "/mascotas", "pets");
 
 export default async function Mascotas() {
   const google = await traerResenasGoogle();

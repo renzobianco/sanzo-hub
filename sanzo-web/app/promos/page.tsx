@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
 import { CabezaApartado } from "@/components/CabezaApartado";
 import { SeccionCombos } from "@/components/SeccionCombos";
 import { ofertaChapita, promoKits, transferencia } from "@/data/products";
 import { promos } from "@/data/inicio";
 import { formatearPrecio } from "@/lib/formato";
+import { metadatos } from "@/lib/metadatos";
 
-export const metadata: Metadata = { title: "Promos — sanzo" };
+export const metadata = metadatos("Promos de Sanzo Pets", promos.bajada, "/promos", "pets");
 
 export default function Promos() {
   // Las promos que están activas en products.ts, con sus textos de siempre.

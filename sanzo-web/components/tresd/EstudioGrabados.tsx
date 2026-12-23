@@ -176,7 +176,11 @@ export function EstudioGrabados({
     disenos.forEach((d, n) => {
       const fuente = fuenteDe(d.letra);
       const ejemplo = { ...pieza.ejemplo, ...(n ? { adelante: t.cuantas.ejemplos[n] } : {}) };
-      const ver = (l: Lado): Elemento[] => (cuantos(d) === 0 ? [{ tipo: "texto", texto: ejemplo[l] }] : d.caras[l]);
+      const ver = (l: Lado): Elemento[] => {
+        if (cuantos(d) > 0) return d.caras[l];
+        const abajo = l === "adelante" && ejemplo.abajo;
+        return [{ tipo: "texto", texto: ejemplo[l] }, ...(abajo ? [{ tipo: "texto" as const, texto: abajo, escala: 0.5 }] : [])];
+      };
       const pintar = () => {
         if (!vivo || !puesta.current) return;
         const nuevas = { ...puesta.current.grabar(n, { adelante: ver("adelante"), atras: ver("atras") }, fuente, n === actual ? marcado : undefined) };
@@ -202,6 +206,7 @@ export function EstudioGrabados({
   const irA = (p: Paso, sinTocar?: number) => {
     setPaso(p);
     setFoto("");
+    if (p !== "letra") puesta.current?.mirar(p === "base" ? undefined : p);
     if (p === "adelante") escena.current?.girarA(0);
     if (p === "atras") escena.current?.girarA(Math.PI);
     // Al entrar a un lado vacío ya hay un renglón para escribir.

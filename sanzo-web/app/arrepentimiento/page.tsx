@@ -1,11 +1,8 @@
-import type { Metadata } from "next";
 import { legal } from "@/data/products";
 import { FormularioArrepentimiento } from "@/components/FormularioArrepentimiento";
+import { metadatos } from "@/lib/metadatos";
 
-export const metadata: Metadata = {
-  title: "Botón de arrepentimiento — sanzo",
-  description: legal.arrepentimiento.texto,
-};
+export const metadata = metadatos("Botón de arrepentimiento | Sanzo", legal.arrepentimiento.texto, "/arrepentimiento");
 
 export default function Arrepentimiento() {
   const { titulo, texto } = legal.arrepentimiento;

@@ -175,7 +175,7 @@ function acomodar(ctx: CanvasRenderingContext2D, w: number, h: number, cara: Car
 type Acomodado = ReturnType<typeof acomodar>;
 
 /** El grabado, en blanco sobre un canvas transparente. */
-function dibujarCara(ctx: CanvasRenderingContext2D, puestas: Acomodado, fuente: Fuente) {
+function dibujarCara(ctx: CanvasRenderingContext2D, puestas: Acomodado, fuente: Fuente, trazo = 0) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#fff";
@@ -185,7 +185,14 @@ function dibujarCara(ctx: CanvasRenderingContext2D, puestas: Acomodado, fuente: 
       continue;
     }
     ctx.font = `${fuente.peso} ${c.m}px ${fuente.familia}`;
-    c.lineas.forEach((l, n) => ctx.fillText(l, c.cx, c.cy - c.alto / 2 + c.m * (0.6 + 1.14 * n)));
+    ctx.strokeStyle = "#fff";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = c.m * trazo;
+    c.lineas.forEach((l, n) => {
+      const y = c.cy - c.alto / 2 + c.m * (0.6 + 1.14 * n);
+      ctx.fillText(l, c.cx, y);
+      if (trazo) ctx.strokeText(l, c.cx, y);
+    });
   }
 }
 
@@ -209,7 +216,7 @@ const TINTAS: Record<Quemado, { color: string; borde: string; rugoso: number; me
   // Marca oscura del láser sobre el acero.
   acero: { color: "#2b2623", borde: "rgba(255,255,255,.55)", rugoso: 0.75, metal: 0.2 },
   // Donde el láser saca la pintura, aparece el acero.
-  pintado: { color: "#e2dfda", borde: "rgba(0,0,0,.45)", rugoso: 0.36, metal: 0.75 },
+  pintado: { color: "#f2efe9", borde: "rgba(0,0,0,.5)", rugoso: 0.42, metal: 0.35 },
   madera: { color: "#3a2010", borde: "rgba(255,226,186,.4)", rugoso: 0.95, metal: 0 },
 };
 
@@ -225,7 +232,8 @@ function texturaCara(zona: Zona, cara: Cara, tipo: Quemado, fuente: Fuente, marc
   const h = p >= 1 ? Math.round(LADO / p) : LADO;
   const base = lienzoDe(w, h);
   const puestas = acomodar(base.x, w, h, cara, fuente, zona);
-  dibujarCara(base.x, puestas, fuente);
+  // Sobre lo pintado, el láser come un poco más que la letra: sin esto, las cursivas finas casi no se leían en el celu.
+  dibujarCara(base.x, puestas, fuente, tipo === "pintado" ? 0.02 : 0);
   const tinta = TINTAS[tipo];
   // Bajo relieve: el filo de abajo agarra la luz.
   const final = zona.vertical ? lienzoDe(h, w) : lienzoDe(w, h);
@@ -797,7 +805,8 @@ export function ponerPieza(
       : undefined;
   // Lo que está acostado se mira de frente; lo que está parado, apenas desde arriba.
   const [ancho, alto, picado, apoyo] = combo ? MEDIDA_COMBO : unidades[0].armada.medida;
-  e.encuadrar(ancho, alto, pieza.apoyo === "acostada" ? picado : Math.max(picado, 0.13), apoyo);
+  const desdeArriba = pieza.apoyo === "acostada" ? picado : Math.max(picado, 0.13);
+  e.encuadrar(ancho, alto, desdeArriba, apoyo);
 
   // Mover un texto o una imagen con el dedo, sobre la pieza.
   const rayo = new THREE.Raycaster();
@@ -840,6 +849,18 @@ export function ponerPieza(
     agarre = null;
   };
 
+  // Dónde queda el grabado de cada lado, para acercarse mientras lo arman.
+  e.acercar(null);
+  e.grupo.updateMatrixWorld(true);
+  const alGrupo = e.grupo.matrixWorld.clone().invert();
+  const zonas = unidades[0].calcos.map((c) => {
+    c.geometry.computeBoundingBox();
+    const b = c.geometry.boundingBox!.clone().applyMatrix4(alGrupo.clone().multiply(c.matrixWorld));
+    // Mirando desde arriba, lo que está más adelante se ve más abajo (la placa de la pulsera).
+    const adelante = Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) * Math.tan(desdeArriba);
+    return { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 - adelante, ancho: b.max.x - b.min.x, alto: b.max.y - b.min.y };
+  });
+
   const llenos = (c: Cara) => c.filter((x) => x.tipo === "imagen" || x.texto.trim());
   // Los elementos sin cambios no se vuelven a dibujar (al arrastrar, son muchos cuadros por segundo).
   const imagenes = new WeakMap<HTMLImageElement, number>();
@@ -872,6 +893,12 @@ export function ponerPieza(
     },
     guia: (cual: number, caras: { adelante: Cara; atras: Cara }, fuente: Fuente, titulo: string) =>
       hacerGuia(unidades[cual].armada.zonas, { adelante: llenos(caras.adelante), atras: llenos(caras.atras) }, fuente, titulo),
+    /** Se acerca al grabado de ese lado; sin lado, se ve la pieza entera. */
+    mirar(lado?: "adelante" | "atras") {
+      if (combo || pieza.carrito) return; // la chapita ya llena la vista
+      const z = zonas[lado === "atras" ? 1 : 0];
+      e.acercar(lado ? { ...z, x: lado === "atras" ? -z.x : z.x } : null);
+    },
     elegir(cual: number) {
       if (combo) unidades.forEach((u, i) => u.g.scale.setScalar(i === cual ? 1.1 : 0.94));
       e.pedir();

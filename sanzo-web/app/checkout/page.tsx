@@ -3,7 +3,7 @@ import { FormularioCheckout } from "@/components/checkout/FormularioCheckout";
 import { clavePublicaMP, pagoOnlineActivo } from "@/lib/mercadopago";
 
 export const metadata: Metadata = {
-  title: "Checkout — sanzo",
+  title: "Finalizar compra | Sanzo",
   robots: { index: false },
 };
 

@@ -15,7 +15,7 @@ import { FaltaTercera, faltaTerceraChapita } from "@/components/carrito/FaltaTer
 import { MiniaturaLinea } from "@/components/carrito/MiniaturaLinea";
 import { detalleEnvio, formatearPrecio, textoEnvio } from "@/lib/formato";
 import { ahorroChapitas, ahorroTotal, chapitasEnCarrito, MAX_CANTIDAD, precioDeLinea } from "@/lib/carrito";
-import { textoOpcion } from "@/lib/combos";
+import { opcionParaVer, textoOpcion } from "@/lib/combos";
 import { chapita, ofertaChapita } from "@/data/products";
 import { esChapita, regaloKitVigente } from "@/lib/chapita";
 import { textoPersonalizacion } from "@/lib/personalizacion";
@@ -140,7 +140,7 @@ export function CarritoDrawer() {
                     <div className="flex justify-between gap-3">
                       <div>
                         <p className="text-[15px] font-normal">{l.producto.nombre}</p>
-                        {l.opcion && <p className="text-sm text-tinta/70">{textoOpcion(l.producto, l.opcion)}</p>}
+                        {l.opcion && <p className="text-sm text-tinta/70">{opcionParaVer(textoOpcion(l.producto, l.opcion))}</p>}
                         {chapitas.mitadKey === l.key && <p className="mt-1 text-[13px] text-marron">{ofertaChapita.extraManada.aviso}</p>}
                         {enCombo(l.productoId) && (
                           <p className="mt-1 inline-block rounded-full bg-tinta px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-crema">

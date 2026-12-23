@@ -16,6 +16,8 @@ export interface Escena {
   girarA: (angulo: number) => void;
   /** Acomoda la cámara para que entre algo de ese ancho y alto, apoyado en el piso (y = 0). `alto` se puede ver un poco desde arriba. */
   encuadrar: (ancho: number, alto: number, picado?: number, apoyo?: number) => void;
+  /** Acerca la cámara a una parte de la pieza (centro, ancho y alto). Con null, vuelve a verse entera. */
+  acercar: (zona: { x: number; y: number; ancho: number; alto: number } | null) => void;
   /** Se llama antes de cada cuadro (el combo de tres: cada chapita gira sobre sí misma). */
   antes?: () => void;
   /** Tocaron la pieza sin arrastrar: dónde, de -1 a 1. */
@@ -152,6 +154,26 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
     }
   };
 
+  // El acercamiento: `cerca` va de 0 (entera) a 1 (la zona que se graba).
+  let zona: { x: number; y: number; ancho: number; alto: number } | null = null;
+  let cerca = 0;
+  let metaCerca = 0;
+  const lejos = { posicion: new THREE.Vector3(), mira: new THREE.Vector3() };
+  const ponerCamara = () => {
+    const k = zona ? cerca : 0;
+    const [ancho, alto] = medida;
+    // Lo que se ve de alto a la distancia de la pieza.
+    const visto = 2 * Math.tan((camara.fov * Math.PI) / 360) * lejos.posicion.distanceTo(lejos.mira);
+    const aumento = zona ? THREE.MathUtils.clamp(Math.min(visto / (zona.alto * 1.5), (visto * camara.aspect) / (zona.ancho * 1.25)), 1, 2.4) : 1;
+    const dx = zona ? (zona.x * k * (aumento - 1)) / aumento : 0;
+    // Apenas por debajo del medio, para que los botones no tapen el grabado.
+    const dy = zona ? (zona.y - lejos.mira.y - alto * 0.02) * k * Math.min(1, (aumento - 1) * 2) : 0;
+    camara.zoom = 1 + (aumento - 1) * k;
+    camara.position.copy(lejos.posicion).add(new THREE.Vector3(ancho ? dx : 0, dy, 0));
+    camara.lookAt(lejos.mira.x + dx, lejos.mira.y + dy, 0);
+    camara.updateProjectionMatrix();
+  };
+
   const dibujar = (t: number) => {
     cuadro = 0;
     vigilar(t);
@@ -171,6 +193,13 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
         inercia *= 0.94;
         sigue = true;
       }
+    }
+    if (cerca !== metaCerca) {
+      const falta = metaCerca - cerca;
+      cerca = Math.abs(falta) < 0.004 || quieto() ? metaCerca : cerca + falta * 0.11;
+      ponerCamara();
+      if (cerca !== metaCerca) sigue = true;
+      else if (!cerca) zona = null;
     }
     esta.antes?.();
     renderer.render(escena, camara);
@@ -206,6 +235,9 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
       contacto.position.set(-ancho * 0.05, alto * 0.46, -apoyo - 0.01);
       contacto.scale.set(ancho * 1.15, alto * 1.3, 1);
     } else contacto.scale.set(ancho * 1.35, ancho * 1.35, 1);
+    lejos.posicion.copy(camara.position);
+    lejos.mira.set(0, alto * (tela ? 0.48 : 0.45), 0);
+    ponerCamara();
     pedir();
   };
 
@@ -289,6 +321,12 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
     nivel,
     pedir,
     encuadrar,
+    acercar(z) {
+      if (z) zona = z;
+      metaCerca = z ? 1 : 0;
+      ponerCamara();
+      pedir();
+    },
     girarA(angulo) {
       const vuelta = Math.PI * 2;
       const actual = grupo.rotation.y;

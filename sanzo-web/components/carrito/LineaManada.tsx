@@ -1,6 +1,6 @@
 import { getProducto } from "@/data/products";
 import { ImagenProducto } from "@/components/ImagenProducto";
-import { textoOpcion } from "@/lib/combos";
+import { opcionParaVer, textoOpcion } from "@/lib/combos";
 import type { AhorroChapitas, LineaResuelta } from "@/lib/carrito";
 import { PrecioLinea } from "./PrecioLinea";
 
@@ -14,7 +14,7 @@ export function LineaManada({ lineas, ch, onQuitar, chica }: { lineas: LineaResu
   const combos = ch.enManada / 3;
   const grabados = lineas
     .filter((l) => ch.reparto[l.key]?.enManada)
-    .map((l) => ({ key: l.key, texto: textoOpcion(l.producto, l.opcion), n: ch.reparto[l.key].enManada }));
+    .map((l) => ({ key: l.key, texto: opcionParaVer(textoOpcion(l.producto, l.opcion)), n: ch.reparto[l.key].enManada }));
   return (
     <div className="flex gap-4">
       <ImagenProducto

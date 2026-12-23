@@ -20,7 +20,7 @@ import { chapitaConFoto, esChapita } from "@/lib/chapita";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { FaltaTercera, faltaTerceraChapita } from "../carrito/FaltaTercera";
 import { aplicarCupon, normalizarCupon, reglaCupon } from "@/lib/cupon";
-import { textoOpcion } from "@/lib/combos";
+import { opcionParaVer, textoOpcion } from "@/lib/combos";
 import { ahorroChapitas, ahorroTotal, precioDeLinea, zonaDeUbicacion } from "@/lib/carrito";
 import { trackMeta } from "@/lib/meta/cliente";
 import { datosDeContenidos, datosDeLineas } from "@/lib/meta/datos";
@@ -807,7 +807,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
               <div className="flex-1 text-[15px]">
                 <p>{l.producto.nombre}</p>
                 <p className="text-sm text-tinta/70">
-                  {l.opcion ? `${textoOpcion(l.producto, l.opcion)} · ` : ""}
+                  {l.opcion ? `${opcionParaVer(textoOpcion(l.producto, l.opcion))} · ` : ""}
                   {precio.cantidad} u.
                 </p>
                 {chapitas.mitadKey === l.key && <p className="mt-1 text-[13px] text-marron">{ofertaChapita.extraManada.aviso}</p>}

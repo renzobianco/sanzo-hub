@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
 import { CabezaApartado } from "@/components/CabezaApartado";
 import { registro } from "@/data/inicio";
+import { metadatos } from "@/lib/metadatos";
 
-export const metadata: Metadata = { title: "Registrate — sanzo" };
+export const metadata = metadatos("Registrate | Sanzo", registro.texto, "/registrate");
 
 // Todavía no hay cuentas (Renzo, 2026-12-22: "solamente poné ese botón"). Esta página lo avisa.
 export default function Registrate() {

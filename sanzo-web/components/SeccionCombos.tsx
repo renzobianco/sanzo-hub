@@ -44,13 +44,14 @@ function ahorroDe(combo: Producto) {
  * y desenfocadas, para que se note que hay más (idea de Santi). Se desliza con el dedo, tocando
  * una de los costados o con las solapas de arriba (van sincronizadas). Nunca termina.
  * Las fotos de cada combo se pasan con las flechitas.
- * En la compu se ven varias a la vez: ahí no da la vuelta (si no, Sol aparecía a la izquierda de Estilo
- * y parecía otro orden). Arranca en Estilo y a la derecha siguen en el mismo orden que en el celu.
+ * En la compu se ven dos o tres enteras a la vez, todas nítidas y listas para comprar, y asoma la que sigue. Ahí no da
+ * la vuelta (si no, Sol aparecía a la izquierda de Estilo y parecía otro orden): arranca en Estilo y siguen en el mismo orden que en el celu.
  */
 export function SeccionCombos() {
   const [pos, setPos] = useState(N); // posición en la pista (arranca en la vuelta del medio)
   const [saltando, setSaltando] = useState(false);
   const [pc, setPc] = useState(false);
+  const [enteras, setEnteras] = useState(1); // cuántas entran enteras (en el celu, una)
   const pista = useRef<HTMLUListElement>(null);
   const fin = useRef<number | undefined>(undefined);
   const activo = pos % N;
@@ -61,11 +62,22 @@ export function SeccionCombos() {
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 768px)");
-    const cambiar = () => setPc(mq.matches);
+    const ancha = window.matchMedia("(min-width: 1160px)");
+    const cambiar = () => {
+      setPc(mq.matches);
+      setEnteras(!mq.matches ? 1 : ancha.matches ? 3 : 2);
+    };
     cambiar();
     mq.addEventListener("change", cambiar);
-    return () => mq.removeEventListener("change", cambiar);
+    ancha.addEventListener("change", cambiar);
+    return () => {
+      mq.removeEventListener("change", cambiar);
+      ancha.removeEventListener("change", cambiar);
+    };
   }, []);
+
+  /** Si esa posición se ve entera (en el celu, solo la del medio). */
+  const seVe = (p: number) => p >= pos && p < pos + enteras;
 
   const paso = () => {
     const primera = pista.current?.firstElementChild as HTMLElement | null;
@@ -79,8 +91,17 @@ export function SeccionCombos() {
     const pedido = combos.findIndex((c) => c.id === new URLSearchParams(window.location.search).get("combo"));
     const inicio = N + Math.max(0, pedido);
     const el = pista.current;
-    if (el) el.scrollLeft = (inicio - corrido) * paso();
+    if (!el) return;
+    // Al pasar a compu cambian las tarjetas y el imán del carrusel lo podía dejar en otro combo: se suelta un momento.
+    const acomodar = () => (el.scrollLeft = (inicio - corrido) * paso());
+    el.style.scrollSnapType = "none";
+    acomodar();
     setPos(inicio);
+    const cuadro = requestAnimationFrame(() => {
+      acomodar();
+      el.style.scrollSnapType = "";
+    });
+    return () => cancelAnimationFrame(cuadro);
   }, [corrido]);
 
   function irA(p: number) {
@@ -159,17 +180,17 @@ export function SeccionCombos() {
                 key={c.id}
                 type="button"
                 role="tab"
-                aria-selected={i === activo}
+                aria-selected={seVe(pos - activo + i)}
                 onClick={() => irCombo(i)}
                 className={`relative shrink-0 py-2 text-[11px] uppercase tracking-[0.16em] transition-colors duration-300 ease-suave ${
-                  i === activo ? "text-tinta" : "text-tinta/45 hover:text-tinta/70"
+                  seVe(pos - activo + i) ? "text-tinta" : "text-tinta/45 hover:text-tinta/70"
                 }`}
               >
                 {c.nombre.replace(/^Combo /, "")}
                 <span
                   aria-hidden="true"
                   className={`absolute inset-x-0 bottom-0 h-px origin-center bg-tinta transition-transform duration-500 ease-suave motion-reduce:transition-none ${
-                    i === activo ? "scale-x-100" : "scale-x-0"
+                    seVe(pos - activo + i) ? "scale-x-100" : "scale-x-0"
                   }`}
                 />
               </button>
@@ -180,8 +201,8 @@ export function SeccionCombos() {
           <ul
             ref={pista}
             aria-label="Combos"
-            // En PC la pista ocupa todo el ancho de la pantalla y la tarjeta va centrada con su ancho fijo.
-            className="sin-scrollbar -mx-4 flex snap-x snap-mandatory items-start overflow-x-auto px-12 pb-2 [scroll-padding-inline:3rem] md:mx-[calc(50%-50vw)] md:w-screen md:px-[calc(50vw-11rem)] md:[scroll-padding-inline:0px]"
+            // En PC la pista ocupa todo el ancho de la pantalla y las que entran enteras (2 o 3, de 22rem) quedan centradas.
+            className="sin-scrollbar -mx-4 flex snap-x snap-mandatory items-start overflow-x-auto px-12 pb-2 [scroll-padding-inline:3rem] md:mx-[calc(50%-50vw)] md:w-screen md:px-[calc(50vw-22rem-5px)] md:[scroll-padding-inline:calc(50vw-22rem-5px)] min-[1160px]:px-[calc(50vw-33rem-10px)] min-[1160px]:[scroll-padding-inline:calc(50vw-33rem-10px)]"
             style={{ gap: GAP }}
             onScroll={(e) => {
               const p = Math.round(e.currentTarget.scrollLeft / paso()) + corrido;
@@ -191,16 +212,16 @@ export function SeccionCombos() {
             }}
           >
             {tarjetas.map(({ combo, i, pos: p }) => {
-              const enfocado = p === pos;
+              const enfocado = seVe(p);
               const copia = p < N || p >= 2 * N;
               return (
                 <li
                   key={`${combo.id}-${p}`}
                   aria-hidden={copia || undefined}
                   aria-label={copia ? undefined : `${combo.nombre}, ${i + 1} de ${N}`}
-                  className={`relative w-full shrink-0 snap-center md:w-[22rem] ${
+                  className={`relative w-full shrink-0 snap-center md:w-[22rem] md:snap-start ${
                     saltando ? "" : "transition-[transform,filter,opacity] duration-500 ease-suave"
-                  } motion-reduce:transition-none ${enfocado ? "scale-100 opacity-100" : "scale-[0.94] opacity-60 blur-[2px]"}`}
+                  } motion-reduce:transition-none ${enfocado ? "scale-100 opacity-100" : "scale-[0.94] opacity-60 blur-[2px] md:scale-100 md:blur-none"}`}
                 >
                   <article inert={!enfocado} className="overflow-hidden rounded-[0.85rem] bg-crema">
                     <div className="relative">
@@ -262,7 +283,7 @@ export function SeccionCombos() {
           {/* Puntitos: cuántos hay y en cuál estás. */}
           <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
             {combos.map((c, i) => (
-              <span key={c.id} className={`h-[3px] rounded-full transition-all duration-500 ${i === activo ? "w-6 bg-tinta" : "w-2.5 bg-tinta/25"}`} />
+              <span key={c.id} className={`h-[3px] rounded-full transition-all duration-500 ${seVe(pos - activo + i) ? "w-6 bg-tinta" : "w-2.5 bg-tinta/25"}`} />
             ))}
           </div>
         </Reveal>

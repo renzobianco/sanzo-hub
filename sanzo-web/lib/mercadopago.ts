@@ -1,6 +1,6 @@
 import type { Totales } from "./carrito";
 import { textoPersonalizacion } from "./personalizacion";
-import { textoOpcion } from "./combos";
+import { opcionParaVer, textoOpcion } from "./combos";
 import type { DatosCheckout } from "./validacion";
 import { detalleEnvio } from "./formato";
 
@@ -24,7 +24,7 @@ export async function crearPreferencia(numero: string, c: DatosCheckout, t: Tota
     id: l.productoId,
     title: [
       l.producto.nombre,
-      textoOpcion(l.producto, l.opcion),
+      opcionParaVer(textoOpcion(l.producto, l.opcion)),
       l.personalizacion ? `Personalizado: ${textoPersonalizacion(l.personalizacion)}` : "",
     ]
       .filter(Boolean)

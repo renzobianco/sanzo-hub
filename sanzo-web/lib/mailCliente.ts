@@ -1,3 +1,4 @@
+import { opcionParaVer } from "./combos";
 import nodemailer from "nodemailer";
 import { puntoGuardado, retiro } from "@/data/envios";
 import { sitio } from "@/data/products";
@@ -37,7 +38,7 @@ function armar(p: PedidoGuardado) {
   const whatsapp = sitio.whatsapp.numero ? `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(`Hola sanzo! Tengo una consulta por mi pedido ${p.numero}`)}` : "";
   const items = p.items.map((i) => ({
     titulo: `${i.cantidad} x ${i.nombre}`,
-    detalle: [i.opcion, i.personalizacion && `Personalizado: ${i.personalizacion}`].filter(Boolean).join(" · "),
+    detalle: [i.opcion && opcionParaVer(i.opcion), i.personalizacion && `Personalizado: ${i.personalizacion}`].filter(Boolean).join(" · "),
     precio: formatearPrecio(i.subtotal),
   }));
 
