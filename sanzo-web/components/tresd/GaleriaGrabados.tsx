@@ -75,11 +75,11 @@ export function GaleriaGrabados() {
           <CabezaApartado previa={grabados.previa} titulo={grabados.titulo} bajada={grabados.bajada} />
           {primera && (
             <section aria-labelledby="chapita-titulo" className="mx-auto max-w-7xl px-4 md:px-8">
-              <div className="overflow-hidden rounded-[1.4rem] bg-lino md:grid md:grid-cols-[5fr_7fr]">
-                <button type="button" onClick={() => ir(primera)} aria-hidden="true" tabIndex={-1} className="group relative block aspect-[5/6] w-full overflow-hidden md:aspect-auto md:min-h-[620px]">
+              <div className="overflow-hidden rounded-[1.4rem] bg-lino md:grid md:grid-cols-2 xl:grid-cols-[5fr_7fr]">
+                <button type="button" onClick={() => ir(primera)} aria-hidden="true" tabIndex={-1} className="group relative block aspect-[5/6] w-full overflow-hidden md:m-5 md:w-auto md:self-center md:rounded-[1.1rem] xl:m-0 xl:aspect-auto xl:min-h-[620px] xl:self-stretch xl:rounded-none">
                   <Image src={primera.foto} alt="" fill priority sizes="(min-width: 768px) 540px, 100vw" className="object-cover object-[50%_55%]" />
                 </button>
-                <div className="flex flex-col justify-center p-5 pb-6 md:p-12">
+                <div className="flex flex-col justify-center p-5 pb-6 xl:p-12">
                   <p className="text-[14px] text-marron">{t.galeria.destacada}</p>
                   <h2 id="chapita-titulo" className="mt-1 text-[2rem] leading-none md:text-5xl">
                     {primera.nombre}

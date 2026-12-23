@@ -49,7 +49,7 @@ export const extraGrabado = { incluidos: 2, precio: 2000, maximoPorLado: 4 };
 
 export const piezasGrabables: PiezaGrabable[] = [
   {
-    id: "chapita", carrito: true, tope: { adelante: 12, atras: 20 }, nombre: "Chapita", foto: "/grabados/chapitas-linea.jpg", detalle: "Acero, con argolla", colores: [acero], precio: chapita.precio, ejemplo: { adelante: "Kala", atras: "11 2345 6789" },
+    id: "chapita", carrito: true, tope: { adelante: 12, atras: 20 }, nombre: "Chapita", foto: "/grabados/chapitas-linea-2.jpg", detalle: "Acero, con argolla", colores: [acero], precio: chapita.precio, ejemplo: { adelante: "Kala", atras: "11 2345 6789" },
     // Los nombres tienen que ser iguales a los del Hub (sanzo-hub/src/lib/chapitas.js). Falta el precio de la XXL.
     formas: [
       { id: "Huesito", nombre: "Huesito", foto: "/productos/chapitas/recortes/huesito-frente.webp", escala: 0.85 },
