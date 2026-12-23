@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { extraGrabado } from "@/data/grabados";
 import { getProducto, ofertaChapita } from "@/data/products";
@@ -25,6 +25,8 @@ export function CambiarGrabado({ linea, nombre }: { linea: LineaCarrito; nombre?
   const [g, setG] = useState<Grabado | null>(null);
   const [textos, setTextos] = useState(["", "", "", ""]);
   const [error, setError] = useState("");
+  // Al guardar cambia la key de la línea y esto se desmonta antes del onClose: sin soltar acá, la página queda trabada.
+  useEffect(() => () => liberar.current?.(), []);
   const producto = getProducto(linea.productoId);
   const leida = producto && leerOpcion(producto, linea.opcion);
   if (!producto || !leida) return null;

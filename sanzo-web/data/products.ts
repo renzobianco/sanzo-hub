@@ -641,7 +641,7 @@ export const individuales: Producto[] = [
     envioGratis: false,
     linkPago: "",
     disponible: true,
-    // Collar S disponible otra vez (Santi, 2026-12-23). Su medida es aproximada (sale del cuello del arnés S, 35 a 44 cm): cambiarla cuando lo midan.
+    // Collar S disponible otra vez (Santi, 2026-12-23). Su medida es estimada (tope del cuello del arnés S, 44 cm, y el margen que regula el M): cambiarla cuando lo midan.
     opcion: { nombre: "Talle", valores: TALLES, agotados: TALLES_AGOTADOS },
   },
   {
