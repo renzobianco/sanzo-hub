@@ -48,7 +48,7 @@ export function SeccionKit() {
             <div className="mt-6">
               {/* Arriba, tachado, lo que sale por separado; abajo, grande, lo que se paga. */}
               {porSeparado !== null && ahorro > 0 && (
-                <p className="mb-2 text-[13px] text-tinta/50">
+                <p className="mb-2 text-[13px] text-tinta/70">
                   {sitio.kit.porSeparado} <s className="decoration-tinta/60">{formatearPrecio(porSeparado)}</s>
                 </p>
               )}

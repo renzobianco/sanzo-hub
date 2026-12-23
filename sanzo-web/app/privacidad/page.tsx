@@ -45,7 +45,7 @@ export default function Privacidad() {
     <section className="bg-crema px-4 py-16 md:py-24">
       <div className="mx-auto max-w-2xl">
         <h1 className="titulo-seccion">Política de privacidad</h1>
-        <p className="mt-3 text-[14px] font-light text-tinta/60">Última actualización: 17 de diciembre de 2026</p>
+        <p className="mt-3 text-[14px] font-light text-tinta/70">Última actualización: 17 de diciembre de 2026</p>
         {secciones.map((s) => (
           <div key={s.titulo} className="mt-9">
             <h2 className="text-[18px] font-medium text-tinta">{s.titulo}</h2>

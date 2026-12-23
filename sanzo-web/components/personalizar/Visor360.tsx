@@ -129,7 +129,7 @@ export function Visor360() {
 
       <p
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 bottom-14 text-center text-[10px] uppercase tracking-amplio text-tinta/55 transition-opacity duration-700 ${
+        className={`pointer-events-none absolute inset-x-0 bottom-14 text-center text-[10px] uppercase tracking-amplio text-tinta/70 transition-opacity duration-700 ${
           tocado ? "opacity-0" : "opacity-100"
         }`}
       >

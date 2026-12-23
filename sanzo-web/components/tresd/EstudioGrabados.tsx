@@ -416,7 +416,7 @@ export function EstudioGrabados({
                     const texto = limpiar(ev.target.value, l);
                     cambiar(l, (v) => v.map((x) => (x.id === e.id ? { ...x, tipo: "texto", texto } : x)));
                   }}
-                  className="block min-w-0 flex-1 resize-none rounded-xl border border-tinta/25 bg-transparent px-4 py-3 text-base outline-none placeholder:text-tinta/45 focus:border-tinta"
+                  className="block min-w-0 flex-1 resize-none rounded-xl border border-tinta/25 bg-transparent px-4 py-3 text-base outline-none placeholder:text-tinta/60 focus:border-tinta"
                 />
               ) : (
                 <span className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-tinta/25 p-1.5 text-[15px]">
@@ -529,7 +529,7 @@ export function EstudioGrabados({
                       <span className="block text-[15px] leading-tight">{n === 1 ? t.cuantas.una : t.cuantas.tres}</span>
                       <span className="mt-1 block text-[18px]">
                         {formatearPrecio(pieza.precio! * (n === 1 ? 1 : 2))}
-                        {n === 3 && <s className="ml-2 inline-block text-[14px] text-tinta/55 max-[359px]:ml-0">{formatearPrecio(pieza.precio! * 3)}</s>}
+                        {n === 3 && <s className="ml-2 inline-block text-[14px] text-tinta/70 max-[359px]:ml-0">{formatearPrecio(pieza.precio! * 3)}</s>}
                       </span>
                       {n === 3 && <span className="mt-0.5 block text-[13px] leading-tight text-marron">{t.cuantas.tresDetalle}</span>}
                     </button>

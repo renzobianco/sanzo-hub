@@ -472,7 +472,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                     </span>
                     {envioCobrable && <span className="text-right">
                       {valor === "transferencia" && descuentoTransf > 0 && (
-                        <span className="block text-[12px] text-tinta/50 line-through">{formatearPrecio(total)}</span>
+                        <span className="block text-[12px] text-tinta/70 line-through">{formatearPrecio(total)}</span>
                       )}
                       {formatearPrecio(monto)}
                     </span>}
@@ -742,7 +742,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                 gps={gps}
                 textoPunto={origenPunto === "casa" ? "Cerca de tu casa" : undefined}
               />
-              <p className="mt-3 text-[13px] leading-snug text-tinta/60">
+              <p className="mt-3 text-[13px] leading-snug text-tinta/70">
                 Tu dirección la pide el Correo para el rótulo. El paquete va a la sucursal que elijas.
               </p>
             </div>
@@ -750,7 +750,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
           <fieldset className="sm:col-span-2">
             <legend className="etiqueta">
               {comoNosConociste.titulo}
-              <span className="ml-1 text-tinta/60">(opcional)</span>
+              <span className="ml-1 text-tinta/70">(opcional)</span>
             </legend>
             <div className="flex flex-wrap gap-2">
               {comoNosConociste.opciones.map((o) => (
@@ -880,7 +880,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
           {cupon && montoCupon === 0 && (
             <div className="text-sm text-tinta/80">
               El código {cupon} no aplica a lo que tenés en el carrito. {reglaCupon(cupon).aviso}
-              <button type="button" onClick={() => setCupon(null)} className="ml-2 text-xs underline text-tinta/60">
+              <button type="button" onClick={() => setCupon(null)} className="ml-2 text-xs underline text-tinta/70">
                 quitar
               </button>
             </div>
@@ -889,7 +889,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
             <div className="flex justify-between text-marron">
               <dt>
                 Código {cupon} ({Math.round(reglaCupon(cupon!).pct * 100)}% OFF)
-                <button type="button" onClick={() => setCupon(null)} className="ml-2 text-xs underline text-tinta/60">
+                <button type="button" onClick={() => setCupon(null)} className="ml-2 text-xs underline text-tinta/70">
                   quitar
                 </button>
               </dt>
@@ -1005,7 +1005,7 @@ function Campo({
     <div className={className}>
       <label htmlFor={`f-${id}`} className="etiqueta">
         {label}
-        {opcional && <span className="ml-1 text-tinta/60">(opcional)</span>}
+        {opcional && <span className="ml-1 text-tinta/70">(opcional)</span>}
       </label>
       {children}
       {error && (

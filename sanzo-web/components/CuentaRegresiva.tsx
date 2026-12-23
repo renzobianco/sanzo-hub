@@ -50,7 +50,7 @@ export function CuentaRegresiva({ className = "" }: { className?: string }) {
             <span key={u.id} className="flex items-end gap-[3px]">
               <Paleta c={dos[0]} />
               <Paleta c={dos[1]} />
-              <span className="ml-0.5 text-[11px] leading-none text-tinta/55">{u.id}</span>
+              <span className="ml-0.5 text-[11px] leading-none text-tinta/70">{u.id}</span>
             </span>
           );
         })}

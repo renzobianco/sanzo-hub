@@ -29,13 +29,13 @@ export function LineaManada({ lineas, ch, onQuitar, chica }: { lineas: LineaResu
           <div>
             <p className="text-[15px] font-normal">
               {nombre}
-              {combos > 1 && <span className="text-tinta/60"> × {combos}</span>}
+              {combos > 1 && <span className="text-tinta/70"> × {combos}</span>}
             </p>
             <ul className="text-sm text-tinta/70">
               {grabados.map((g) => (
                 <li key={g.key}>
                   {g.texto}
-                  {g.n > 1 && <span className="text-tinta/50"> × {g.n}</span>}
+                  {g.n > 1 && <span className="text-tinta/70"> × {g.n}</span>}
                 </li>
               ))}
             </ul>

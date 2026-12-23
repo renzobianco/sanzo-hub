@@ -86,7 +86,7 @@ export function ImagenProducto({
           aria-label={nombre}
           className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_30%_20%,rgb(var(--crema)/0.7),transparent_60%)] p-3 text-center"
         >
-          <span className={`font-light uppercase tracking-marca text-tinta/60 ${tamTexto}`}>{nombre}</span>
+          <span className={`font-light uppercase tracking-marca text-tinta/70 ${tamTexto}`}>{nombre}</span>
         </div>
       )}
       {video && (

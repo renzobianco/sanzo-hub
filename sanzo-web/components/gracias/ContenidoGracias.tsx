@@ -290,7 +290,7 @@ function DatosTransferencia({ numero, monto, clave, subido, onAprobado }: { nume
           .map(([k, v, copiable]) => (
             <div key={k} className="flex items-center justify-between gap-3 py-3">
               <div className="min-w-0">
-                <dt className="text-[13px] uppercase tracking-marca text-tinta/60">{k}</dt>
+                <dt className="text-[13px] uppercase tracking-marca text-tinta/70">{k}</dt>
                 <dd className={`break-all ${k === "Monto" ? "text-xl" : "text-[16px]"}`}>{v}</dd>
               </div>
               {(copiable || k === "Monto") && <Copiar texto={k === "Monto" ? String(monto) : v} />}
@@ -406,7 +406,7 @@ function SubirComprobante({ numero, clave, subidoAntes, linkWhatsapp, onAprobado
       {estado === "listo" ? (
         <>
           <p className="text-[15px] leading-relaxed text-tinta/85">{textos.listo}</p>
-          <label className="mt-3 inline-block cursor-pointer text-[13px] uppercase tracking-marca text-tinta/60 underline underline-offset-4">
+          <label className="mt-3 inline-block cursor-pointer text-[13px] uppercase tracking-marca text-tinta/70 underline underline-offset-4">
             {textos.otro}
             {input}
           </label>
@@ -420,7 +420,7 @@ function SubirComprobante({ numero, clave, subidoAntes, linkWhatsapp, onAprobado
           <p className="mt-3 text-[14px] text-tinta/70">{estado === "subiendo" && nombre ? nombre : textos.ayuda}</p>
           {error && <p className="mt-2 text-[14px] text-marron">{error}</p>}
           {linkWhatsapp && (
-            <a href={linkWhatsapp} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 text-[13px] uppercase tracking-marca text-tinta/60 underline underline-offset-4">
+            <a href={linkWhatsapp} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 text-[13px] uppercase tracking-marca text-tinta/70 underline underline-offset-4">
               <IconoWhatsapp width={14} height={14} />
               {textos.whatsapp}
             </a>

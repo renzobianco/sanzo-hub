@@ -95,7 +95,7 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
 
         <div className="-mr-2 flex items-center gap-1 md:gap-4">
         {/* Registrate (Renzo, 2026-12-22): todavía sin cuentas, lleva a /registrate que lo avisa. */}
-        <Link href="/registrate" className="flex items-center gap-1.5 p-2 text-[12px] uppercase tracking-marca text-tinta/80 transition-colors hover:text-marron" >
+        <Link href="/registrate" aria-label={registro.boton} className="flex items-center gap-1.5 p-2 text-[12px] uppercase tracking-marca text-tinta/80 transition-colors hover:text-marron" >
           <IconoPersona />
           <span className="hidden md:inline">{registro.boton}</span>
         </Link>

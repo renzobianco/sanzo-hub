@@ -103,7 +103,7 @@
   }
   /* Campos de formulario: recuadro completo y letra normal, que se entienda dónde escribir. */
   .campo {
-    @apply w-full rounded-lg border border-tinta/35 bg-lino/40 px-4 py-3 text-base font-normal text-tinta placeholder:text-tinta/45 focus:border-tinta focus:outline-none focus:ring-1 focus:ring-tinta aria-[invalid=true]:border-marron aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-marron;
+    @apply w-full rounded-lg border border-tinta/35 bg-lino/40 px-4 py-3 text-base font-normal text-tinta placeholder:text-tinta/60 focus:border-tinta focus:outline-none focus:ring-1 focus:ring-tinta aria-[invalid=true]:border-marron aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-marron;
   }
   .etiqueta {
     @apply mb-1.5 block text-[15px] font-normal text-tinta;

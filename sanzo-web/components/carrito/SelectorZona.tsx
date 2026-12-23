@@ -78,7 +78,7 @@ export function SelectorZona({ elegir = true }: { elegir?: boolean }) {
         <div className="flex items-baseline justify-between gap-3 text-[14px]">
           <span>
             Envío a <span className="font-medium">{destino}</span>
-            <span className="text-tinta/60"> · {zona.nombre}</span>
+            <span className="text-tinta/70"> · {zona.nombre}</span>
           </span>
           <button
             type="button"
@@ -196,7 +196,7 @@ export function SelectorZona({ elegir = true }: { elegir?: boolean }) {
               bajada={`${op.bajada} · ${cotizacion.plazo}`}
               precio={
                 !zona ? (
-                  <span className="block max-w-[96px] text-right text-[12px] leading-tight text-tinta/55">
+                  <span className="block max-w-[96px] text-right text-[12px] leading-tight text-tinta/70">
                     {envioInfo.sinCP}
                   </span>
                 ) : precio == null ? (

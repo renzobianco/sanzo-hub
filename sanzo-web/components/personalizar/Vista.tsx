@@ -31,7 +31,9 @@ function useAnchoTexto(texto: string, fam: string, peso: number, espaciado: numb
   useEffect(() => {
     if (!resuelta || !document.fonts) return;
     let vivo = true;
-    document.fonts.load(`${peso} 100px ${resuelta}`, texto).then(() => vivo && setCargada((x) => x + 1));
+    const lista = () => vivo && setCargada((x) => x + 1);
+    // Solo la primera familia: la de reemplazo falla en los celulares que no traen Times o Arial, y no se volvía a medir.
+    document.fonts.load(`${peso} 100px ${resuelta.split(",")[0]}`, texto).then(lista, lista);
     return () => {
       vivo = false;
     };
@@ -476,7 +478,7 @@ export function VistaPieza({
           {sl > 0 && (
             <Escena pieza={pieza} diseno={diseno} lugar={lugar} s={sl} ox={l0.x} oy={l0.y} arrastrando={arrastrando} capaParche={capaParcheLupa} capaFoto={capaFotoLupa} oculto={oculto} />
           )}
-          <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-crema/90 px-2 py-0.5 text-[9px] uppercase tracking-[0.14em] text-tinta/60">{fija ? "De cerca" : "De cerca · arrastralo acá"}</span>
+          <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-crema/90 px-2 py-0.5 text-[9px] uppercase tracking-[0.14em] text-tinta/70">{fija ? "De cerca" : "De cerca · arrastralo acá"}</span>
         </div>
       )}
       <div
@@ -488,12 +490,12 @@ export function VistaPieza({
         {s > 0 && <Escena pieza={pieza} diseno={diseno} lugar={lugar} s={s} ox={vista[0]} oy={vista[1]} arrastrando={arrastrando} capaParche={capaParche} oculto={oculto} />}
       </div>
       {lugar.k < 0.99 && (
-        <p className="pointer-events-none mt-3 text-center text-[10px] uppercase tracking-[0.12em] text-tinta/60">
+        <p className="pointer-events-none mt-3 text-center text-[10px] uppercase tracking-[0.12em] text-tinta/70">
           Acá va a {String(Math.round(ancho * lugar.k * 10) / 10).replace(".", ",")} cm: lo máximo que entra
         </p>
       )}
       {!fija && !movio && lugar.k >= 0.99 && (
-        <p className="pointer-events-none mt-3 text-center text-[10px] uppercase tracking-[0.12em] text-tinta/50">También podés arrastrarlo</p>
+        <p className="pointer-events-none mt-3 text-center text-[10px] uppercase tracking-[0.12em] text-tinta/70">También podés arrastrarlo</p>
       )}
     </div>
   );

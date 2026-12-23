@@ -59,11 +59,11 @@ export function SeccionTalles() {
           }}
           aria-describedby={`talle-${m}-ayuda`}
         />
-        <span aria-hidden="true" className="absolute inset-y-0 right-4 flex items-center text-[14px] text-tinta/50">
+        <span aria-hidden="true" className="absolute inset-y-0 right-4 flex items-center text-[14px] text-tinta/70">
           cm
         </span>
       </div>
-      <p id={`talle-${m}-ayuda`} className="mt-1.5 text-[13px] text-tinta/60">
+      <p id={`talle-${m}-ayuda`} className="mt-1.5 text-[13px] text-tinta/70">
         {ayuda}
       </p>
     </div>
@@ -106,7 +106,7 @@ export function SeccionTalles() {
                   )),
                 )}
               </div>
-              <p className="mt-3 text-[13px] text-tinta/60">{guiaTalles.porRaza.fuera}</p>
+              <p className="mt-3 text-[13px] text-tinta/70">{guiaTalles.porRaza.fuera}</p>
             </div>
           </div>
 

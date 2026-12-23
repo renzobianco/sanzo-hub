@@ -41,7 +41,7 @@ export function VistaPedido({ producto, p }: { producto: Producto; p: Personaliz
           return (
             <section key={pz}>
               <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-tinta/70">
-                {getProducto(pz)?.nombre ?? pz} <span className="normal-case tracking-normal text-tinta/50">· {textoCorto(d)}</span>
+                {getProducto(pz)?.nombre ?? pz} <span className="normal-case tracking-normal text-tinta/70">· {textoCorto(d)}</span>
               </p>
               <VistaPieza
                 fija

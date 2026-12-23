@@ -183,7 +183,7 @@ export function SeccionCombos() {
                 aria-selected={seVe(pos - activo + i)}
                 onClick={() => irCombo(i)}
                 className={`relative shrink-0 py-2 text-[11px] uppercase tracking-[0.16em] transition-colors duration-300 ease-suave ${
-                  seVe(pos - activo + i) ? "text-tinta" : "text-tinta/45 hover:text-tinta/70"
+                  seVe(pos - activo + i) ? "text-tinta" : "text-tinta/70 hover:text-tinta"
                 }`}
               >
                 {c.nombre.replace(/^Combo /, "")}
@@ -243,13 +243,13 @@ export function SeccionCombos() {
                         <div className="mt-3.5">
                           {/* Con ahorro: arriba, chiquito y tachado, lo que sale por separado; abajo, grande, lo que se paga. */}
                           {ahorroDe(combo) && (
-                            <p className="mb-1.5 text-[13px] text-tinta/50">
+                            <p className="mb-1.5 text-[13px] text-tinta/70">
                               {sitio.kit.porSeparado} <s className="decoration-tinta/60">{formatearPrecio(ahorroDe(combo)!.porSeparado)}</s>
                             </p>
                           )}
                           <div className="flex items-center justify-between gap-3">
                             <p className="text-[1.3rem] font-light leading-none tracking-wide">
-                              {ahorroDe(combo) && <span className="eyebrow mr-2 align-middle text-[10px] text-tinta/60">Pagás</span>}
+                              {ahorroDe(combo) && <span className="eyebrow mr-2 align-middle text-[10px] text-tinta/70">Pagás</span>}
                               {formatearPrecio(combo.precio)}
                             </p>
                             {ahorroDe(combo) && (

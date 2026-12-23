@@ -110,7 +110,7 @@ export function DireccionRapida({ resumen, onElegir, onUbicacion, ubicando, onEd
   return (
     <div className="grid gap-2.5">
       <div className="relative">
-        <Lupa className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-tinta/50" />
+        <Lupa className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-tinta/70" />
         <input
           ref={input}
           className="campo !pl-11"
@@ -129,15 +129,15 @@ export function DireccionRapida({ resumen, onElegir, onUbicacion, ubicando, onEd
             {sugerencias.map((s) => (
               <li key={s.id} role="option" aria-selected={false}>
                 <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(s)} className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-lino/60">
-                  <Pin className="mt-0.5 h-4 w-4 shrink-0 text-tinta/50" />
+                  <Pin className="mt-0.5 h-4 w-4 shrink-0 text-tinta/70" />
                   <span className="min-w-0">
                     <span className="block text-[15px] leading-snug">{s.texto}</span>
-                    {s.detalle && <span className="block text-[13px] leading-snug text-tinta/60">{s.detalle}</span>}
+                    {s.detalle && <span className="block text-[13px] leading-snug text-tinta/70">{s.detalle}</span>}
                   </span>
                 </button>
               </li>
             ))}
-            {!buscando && sugerencias.length === 0 && <li className="px-4 py-3 text-[14px] text-tinta/60">No la encontramos. Probá con calle y altura.</li>}
+            {!buscando && sugerencias.length === 0 && <li className="px-4 py-3 text-[14px] text-tinta/70">No la encontramos. Probá con calle y altura.</li>}
             <li className="border-t border-tinta/10">
               <button
                 type="button"
@@ -160,7 +160,7 @@ export function DireccionRapida({ resumen, onElegir, onUbicacion, ubicando, onEd
           <span className="underline underline-offset-4">{ubicando === "buscando" ? "Buscando dónde estás…" : "Usar mi ubicación"}</span>
         </button>
         {!editando && (
-          <button type="button" onClick={onEditar} className="text-[13px] text-tinta/60 underline underline-offset-4">
+          <button type="button" onClick={onEditar} className="text-[13px] text-tinta/70 underline underline-offset-4">
             Prefiero escribirla a mano
           </button>
         )}

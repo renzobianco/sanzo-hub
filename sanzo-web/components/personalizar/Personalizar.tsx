@@ -195,10 +195,10 @@ function Resumen({
             <li key={pz} className="flex items-center gap-3 py-2">
               <ParcheSolo diseno={disenoDe({ ...d, piezas: undefined })} className={compacto ? "h-8 w-12 shrink-0" : "h-10 w-16 shrink-0"} />
               <div className="min-w-0 flex-1">
-                {piezas.length > 1 && <p className="text-[10px] uppercase tracking-[0.14em] text-tinta/60">{getProducto(pz)?.nombre ?? pz}</p>}
+                {piezas.length > 1 && <p className="text-[10px] uppercase tracking-[0.14em] text-tinta/70">{getProducto(pz)?.nombre ?? pz}</p>}
                 <p className={`break-words leading-snug text-marron ${compacto ? "text-[12px]" : "text-[13px]"}`}>{textoCorto(d)}</p>
               </div>
-              <button type="button" onClick={() => quitar(pz)} aria-label={`Quitar el parche de ${getProducto(pz)?.nombre ?? pz}`} className="shrink-0 py-1 text-[11px] uppercase tracking-[0.12em] text-tinta/60 underline underline-offset-4">
+              <button type="button" onClick={() => quitar(pz)} aria-label={`Quitar el parche de ${getProducto(pz)?.nombre ?? pz}`} className="shrink-0 py-1 text-[11px] uppercase tracking-[0.12em] text-tinta/70 underline underline-offset-4">
                 Quitar
               </button>
             </li>
@@ -206,7 +206,7 @@ function Resumen({
         })}
       </ul>
       {piezas.length > 1 && conParche.length < piezas.length && (
-        <p className="mt-1 text-[11px] text-tinta/50">
+        <p className="mt-1 text-[11px] text-tinta/70">
           Sin parche: {piezas.filter((pz) => !porPieza[pz]).map((pz) => getProducto(pz)?.nombre ?? pz).join(", ")}
         </p>
       )}
@@ -670,7 +670,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
               {/* Como ahora el modal se puede abrir solo (abrirAlElegir), dejamos explícito que no
                   hace falta personalizar nada: no todos van a leer la X como "seguir sin esto". */}
               {!valor && (
-                <button type="button" onClick={seguirSin} className="hidden text-xs text-tinta/60 underline underline-offset-4 sm:inline">
+                <button type="button" onClick={seguirSin} className="hidden text-xs text-tinta/70 underline underline-offset-4 sm:inline">
                   {textoSin}
                 </button>
               )}
@@ -683,7 +683,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
             <button
               type="button"
               onClick={seguirSin}
-              className="border-b border-tinta/10 px-4 py-2 text-center text-xs text-tinta/60 underline underline-offset-4 sm:hidden"
+              className="border-b border-tinta/10 px-4 py-2 text-center text-xs text-tinta/70 underline underline-offset-4 sm:hidden"
             >
               {textoSin}
             </button>
@@ -730,7 +730,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                 />
               ) : null}
             </div>
-            <p className="pb-3 pt-2 text-center text-[11px] text-tinta/60">
+            <p className="pb-3 pt-2 text-center text-[11px] text-tinta/70">
               {cm(final.ancho)} × {cm(final.alto)} cm{piezas.length > 1 ? ` · va en ${piezas.length} piezas, todas menos el moño y la bandana` : ""}
             </p>
           </div>
@@ -804,7 +804,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                   className="group flex flex-col gap-1.5 text-left"
                 >
                   <span className={`h-[3px] w-full rounded-full transition-colors duration-500 ${i <= paso ? "bg-tinta" : "bg-tinta/15"}`} />
-                  <span className={`text-[9px] uppercase leading-tight tracking-[0.1em] ${paso === i ? "text-tinta" : "text-tinta/50"}`}>
+                  <span className={`text-[9px] uppercase leading-tight tracking-[0.1em] ${paso === i ? "text-tinta" : "text-tinta/70"}`}>
                     {i + 1} · {p === "Forma y color" ? "Forma" : p}
                   </span>
                 </button>
@@ -837,7 +837,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                           </button>
                         );
                       })}
-                      <span className={`flex h-12 items-center justify-center border border-dashed text-[11px] uppercase tracking-[0.12em] ${lugarElegido ? "border-tinta/20 text-tinta/50" : "border-tinta text-tinta"}`}>
+                      <span className={`flex h-12 items-center justify-center border border-dashed text-[11px] uppercase tracking-[0.12em] ${lugarElegido ? "border-tinta/20 text-tinta/70" : "border-tinta text-tinta"}`}>
                         A mano
                       </span>
                     </div>
@@ -867,7 +867,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                       ))}
                     </div>
                   )}
-                  <p className="mt-3 text-[12px] leading-relaxed text-tinta/60">
+                  <p className="mt-3 text-[12px] leading-relaxed text-tinta/70">
                     Tocá un lugar o arrastralo sobre la foto, donde quieras dentro de la tela.
                     {""}
                   </p>
@@ -887,7 +887,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                         <ParcheSolo diseno={disenoDe(u.diseno)} className="h-10 w-16 shrink-0" />
                         <span className="min-w-0 flex-1">
                           <span className="block text-[13px] text-tinta">Usar el mismo parche de tu {u.de.toLowerCase()}</span>
-                          <span className="block truncate text-[11px] text-tinta/60">{[u.diseno.modo === "imagen" ? "Su imagen" : u.diseno.nombre, u.diseno.telefono].filter(Boolean).join(" · ")}</span>
+                          <span className="block truncate text-[11px] text-tinta/70">{[u.diseno.modo === "imagen" ? "Su imagen" : u.diseno.nombre, u.diseno.telefono].filter(Boolean).join(" · ")}</span>
                         </span>
                         <span className="shrink-0 text-[11px] uppercase tracking-[0.12em] text-marron underline underline-offset-4">Usar</span>
                       </button>
@@ -945,14 +945,14 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                       </span>
                       <span className="min-w-0 text-[13px] leading-snug">
                         <span className="block uppercase tracking-[0.12em]">{subida === "nada" ? "Subir imagen" : "Cambiar imagen"}</span>
-                        <span className="mt-0.5 block text-tinta/60">Cualquier foto, dibujo o logo. Nosotros la pasamos a grabado.</span>
+                        <span className="mt-0.5 block text-tinta/70">Cualquier foto, dibujo o logo. Nosotros la pasamos a grabado.</span>
                       </span>
                     </label>
                     {errores.imagen && <p className="mt-1.5 text-sm text-marron">{errores.imagen}</p>}
                     {/* Ideas para que se animen: lo que imaginen se puede grabar. */}
                     {subida === "nada" && (
                       <div className="mt-3">
-                        <p className="text-[12px] text-tinta/60">Ideas: lo que imagines se graba.</p>
+                        <p className="text-[12px] text-tinta/70">Ideas: lo que imagines se graba.</p>
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {config.ideasImagen.map((idea) => (
                             <span key={idea} className="rounded-full bg-lino px-3 py-1.5 text-[11px] text-tinta/80">
@@ -1106,7 +1106,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                                     {f.mayusculas ? muestra.toUpperCase() : muestra}
                                   </span>
                                 )}
-                                <span className="text-[9px] uppercase tracking-[0.14em] text-tinta/60">{f.nombre}</span>
+                                <span className="text-[9px] uppercase tracking-[0.14em] text-tinta/70">{f.nombre}</span>
                               </span>
                             </label>
                           );
@@ -1193,7 +1193,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                       </span>
                       <p className="text-[13px] leading-snug">Su silueta: recortamos el parche siguiendo el contorno de tu imagen.</p>
                     </div>
-                    <p className="mt-3 text-[12px] leading-relaxed text-tinta/60">
+                    <p className="mt-3 text-[12px] leading-relaxed text-tinta/70">
                       ¿Querés otra forma o ayuda con el diseño?{" "}
                       <a href={linkAyuda} target="_blank" rel="noreferrer" className="text-tinta underline underline-offset-4">
                         Escribinos por WhatsApp
@@ -1225,7 +1225,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                           />
                           <span className="flex flex-col items-center gap-1 border border-tinta/20 px-1 pb-2 pt-1.5 transition-colors peer-checked:border-tinta peer-checked:bg-lino peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marron">
                             {f.especial === "otra" ? (
-                              <span aria-hidden="true" className="flex h-12 items-center text-2xl font-light text-tinta/60">
+                              <span aria-hidden="true" className="flex h-12 items-center text-2xl font-light text-tinta/70">
                                 ?
                               </span>
                             ) : (
@@ -1255,7 +1255,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                         }}
                         aria-invalid={!!errores.formaOtra}
                       />
-                      <p className="mt-1.5 text-[12px] leading-relaxed text-tinta/60">
+                      <p className="mt-1.5 text-[12px] leading-relaxed text-tinta/70">
                         La recortamos a medida (la vista previa la muestra redondeada). Si querés ayuda con el diseño u otra silueta,{" "}
                         <a href={linkAyuda} target="_blank" rel="noreferrer" className="text-tinta underline underline-offset-4">
                           escribinos por WhatsApp
@@ -1271,7 +1271,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
     
                 <fieldset>
                   <legend className="eyebrow mb-3">
-                    Color <span className="ml-1 normal-case tracking-normal text-tinta/60">{colorElegido.nombre}</span>
+                    Color <span className="ml-1 normal-case tracking-normal text-tinta/70">{colorElegido.nombre}</span>
                   </legend>
                   <div className="flex flex-wrap gap-x-1 gap-y-3">
                     {config.colores.map((c) => {
@@ -1295,7 +1295,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                             </svg>
                             {no && <span aria-hidden="true" className="absolute left-1/2 top-1/2 h-px w-[2.6rem] -translate-x-1/2 -translate-y-1/2 -rotate-45 bg-tinta/60" />}
                           </span>
-                          <span className={`mt-1.5 text-center text-[9px] uppercase leading-tight tracking-[0.1em] ${no ? "text-tinta/45" : "text-tinta/80"}`}>
+                          <span className={`mt-1.5 text-center text-[9px] uppercase leading-tight tracking-[0.1em] ${no ? "text-tinta/70" : "text-tinta/80"}`}>
                             {c.nombre}
                             {no && <span className="mt-0.5 block normal-case tracking-normal">Agotado</span>}
                           </span>
@@ -1311,7 +1311,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                 <fieldset>
                   <legend className="eyebrow mb-3">
                     Medida
-                    <span className="ml-1 normal-case tracking-normal text-tinta/60">
+                    <span className="ml-1 normal-case tracking-normal text-tinta/70">
                       {tramo?.nombre}
                       {tramo && tramo.precioExtra > 0 && ` · + ${formatearPrecio(tramo.precioExtra)}`}
                     </span>
@@ -1320,7 +1320,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                     <Medida etiqueta="Ancho" valor={anchoOk} min={minCm} max={anchoMax} onCambio={setAncho} />
                     {proporcion === null && <Medida etiqueta="Alto" valor={altoOk} min={minCm} max={max.alto} onCambio={setAlto} />}
                   </div>
-                  <p className="mt-2 text-[12px] text-tinta/60">
+                  <p className="mt-2 text-[12px] text-tinta/70">
                     {proporcion !== null ? `Esta forma mantiene su proporción: ${cm(final.ancho)} × ${cm(final.alto)} cm. ` : ""}
                     {piezas.length > 1 ? "En las piezas más chicas se ajusta a lo que entra." : ""}
                   </p>
@@ -1331,7 +1331,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
                       return (
                         <div
                           key={t.nombre}
-                          className={`flex h-14 flex-col items-center justify-center border text-[11px] uppercase tracking-[0.12em] transition-colors duration-300 ${es ? "border-tinta bg-tinta text-crema" : "border-tinta/15 text-tinta/60"}`}
+                          className={`flex h-14 flex-col items-center justify-center border text-[11px] uppercase tracking-[0.12em] transition-colors duration-300 ${es ? "border-tinta bg-tinta text-crema" : "border-tinta/15 text-tinta/70"}`}
                         >
                           {t.nombre}
                           {t.precioExtra > 0 && (

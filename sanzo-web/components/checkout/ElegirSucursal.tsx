@@ -169,7 +169,7 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
                   <span className="block text-[13.5px] leading-snug text-tinta/75">
                     {direccionLinda(s.direccion)}, {nombreLindo(s.localidad)}
                   </span>
-                  {s.horario && <span className="mt-0.5 block text-[12.5px] leading-snug text-tinta/60">{horarioLindo(s.horario)}</span>}
+                  {s.horario && <span className="mt-0.5 block text-[12.5px] leading-snug text-tinta/70">{horarioLindo(s.horario)}</span>}
                 </span>
                 <span className="shrink-0 pt-0.5 text-[13px] text-tinta/70">{textoDistancia(s.km)}</span>
               </button>

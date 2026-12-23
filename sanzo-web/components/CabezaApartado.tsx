@@ -4,7 +4,7 @@ import { Palabras } from "./Palabras";
 export function CabezaApartado({ previa, titulo, bajada }: { previa: string; titulo: string; bajada?: string }) {
   return (
     <div className="mx-auto max-w-3xl px-4 pb-10 pt-10 text-center md:px-8 md:pb-14 md:pt-16">
-      <p className="text-[12px] text-tinta/60">
+      <p className="text-[12px] text-tinta/70">
         <a href="/" className="border-b border-tinta/30">Inicio</a> / {titulo}
       </p>
       <p className="eyebrow mt-6">{previa}</p>

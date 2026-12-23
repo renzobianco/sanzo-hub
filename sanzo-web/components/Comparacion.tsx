@@ -18,7 +18,7 @@ export function Comparacion({ datos }: { datos: DatosComparacion }) {
               <th scope="col" className="rounded-t-2xl bg-tinta px-4 py-4 text-[14px] font-normal text-crema md:px-6 md:text-lg">
                 {nuestro}
               </th>
-              <th scope="col" className="px-4 py-4 text-[14px] font-normal text-tinta/60 md:px-6 md:text-lg">
+              <th scope="col" className="px-4 py-4 text-[14px] font-normal text-tinta/70 md:px-6 md:text-lg">
                 {otro}
               </th>
             </tr>
@@ -36,7 +36,7 @@ export function Comparacion({ datos }: { datos: DatosComparacion }) {
                   {f.nuestro}
                 </td>
                 <td className="border-t border-tinta/15 px-4 py-4 text-[15px] leading-snug text-tinta/70 md:px-6 md:py-5 md:text-base">
-                  <span aria-hidden="true" className="mb-1 block text-[12px] text-tinta/50 md:hidden">
+                  <span aria-hidden="true" className="mb-1 block text-[12px] text-tinta/70 md:hidden">
                     {f.que}
                   </span>
                   {f.otro}
@@ -58,7 +58,7 @@ export function ComparacionCorta({ datos, abierta = false, className = "" }: { d
     <details open={abierta} className={`group/comp border-y border-tinta/15 ${className}`}>
       <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-4 py-3 text-[15px] [&::-webkit-details-marker]:hidden">
         <span>
-          <span className="block text-[12px] text-tinta/60">{previa}</span>
+          <span className="block text-[12px] text-tinta/70">{previa}</span>
           {titulo}
         </span>
         <span aria-hidden="true" className="text-xl font-light leading-none transition-transform duration-300 group-open/comp:rotate-45">+</span>
@@ -67,18 +67,18 @@ export function ComparacionCorta({ datos, abierta = false, className = "" }: { d
         <thead>
           <tr className="align-bottom">
             <th scope="col" className="pb-2 pr-3 font-normal text-marron">{nuestro}</th>
-            <th scope="col" className="pb-2 pl-3 font-normal text-tinta/60">{otro}</th>
+            <th scope="col" className="pb-2 pl-3 font-normal text-tinta/70">{otro}</th>
           </tr>
         </thead>
         <tbody>
           {filas.map((f) => (
             <tr key={f.que} className="border-t border-tinta/10 align-top">
               <td className="py-3 pr-3">
-                <span className="mb-0.5 block text-[12px] text-tinta/55">{f.que}</span>
+                <span className="mb-0.5 block text-[12px] text-tinta/70">{f.que}</span>
                 {f.nuestro}
               </td>
               <td className="py-3 pl-3 text-tinta/65">
-                <span className="mb-0.5 block text-[12px] text-tinta/55">{f.que}</span>
+                <span className="mb-0.5 block text-[12px] text-tinta/70">{f.que}</span>
                 {f.otro}
               </td>
             </tr>
