@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { PROVINCIAS, idRetiroVigente, provinciaPorCP, puntoRetiro, retiro } from "@/data/envios";
+import { CambiarGrabado } from "@/components/carrito/CambiarGrabado";
 import { LineaManada } from "@/components/carrito/LineaManada";
 import { MiniaturaLinea } from "@/components/carrito/MiniaturaLinea";
 import { PrecioLinea } from "@/components/carrito/PrecioLinea";
@@ -807,6 +808,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                   {l.opcion ? `${opcionParaVer(textoOpcion(l.producto, l.opcion))} · ` : ""}
                   {precio.cantidad} u.
                 </p>
+                <CambiarGrabado linea={l} />
                 {chapitas.mitadKey === l.key && <p className="mt-1 text-[13px] text-marron">{ofertaChapita.extraManada.aviso}</p>}
                 {/* Personalizar también acá: si entraron directo al pedido, que no se lo pierdan. */}
                 {esPersonalizable(l.producto) ? (

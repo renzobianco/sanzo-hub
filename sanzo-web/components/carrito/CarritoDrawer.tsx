@@ -10,6 +10,7 @@ import { Personalizar } from "../personalizar/Personalizar";
 import { esPersonalizable } from "@/lib/personalizacion";
 import { IconoCerrar, IconoMas, IconoMenos } from "../Iconos";
 import { PrecioLinea } from "@/components/carrito/PrecioLinea";
+import { CambiarGrabado } from "@/components/carrito/CambiarGrabado";
 import { LineaManada } from "@/components/carrito/LineaManada";
 import { FaltaTercera, faltaTerceraChapita } from "@/components/carrito/FaltaTercera";
 import { MiniaturaLinea } from "@/components/carrito/MiniaturaLinea";
@@ -24,19 +25,14 @@ import { totalTransferencia, transferenciaLista } from "@/lib/transferencia";
 import { transferencia } from "@/data/products";
 
 export function CarritoDrawer() {
-  const { abierto, cerrar, totales, cambiarCantidad, quitar, personalizar, agregar, pedirGrabado } = useCarrito();
+  const { abierto, cerrar, totales, cambiarCantidad, quitar, deshacer, personalizar, agregar, pedirGrabado } = useCarrito();
   const botonCerrar = useRef<HTMLButtonElement>(null);
   const { lineas, subtotal, descuentos, envio, total, contieneKit, faltaParaGratis } = totales;
   // Cada línea muestra lo que paga de verdad (con el precio de lista tachado si ahorra).
   const chapitas = ahorroChapitas(lineas);
   const ahorra = ahorroTotal(totales);
   // Saca del carrito las chapitas que forman el Combo Manada (las sueltas quedan).
-  const quitarManada = () => {
-    for (const l of lineas) {
-      const r = chapitas.reparto[l.key];
-      if (r?.enManada) cambiarCantidad(l.key, l.cantidad - r.enManada);
-    }
-  };
+  const quitarManada = () => quitar(Object.fromEntries(lineas.map((l) => [l.key, chapitas.reparto[l.key]?.enManada ?? 0])));
   // Nombre del combo que arma esa pieza (para la etiquetita en la línea).
   // Cada combo a medio armar va debajo del primer producto del carrito que lo empieza (uno por producto).
   const sugerenciaDe = new Map<string, Sugerencia>();
@@ -111,6 +107,14 @@ export function CarritoDrawer() {
           </button>
         </div>
 
+        {deshacer && (
+          <p role="status" className="flex animate-entrada items-center justify-between gap-3 bg-tinta px-5 py-2.5 text-[14px] text-crema">
+            Lo sacaste del carrito.
+            <button type="button" onClick={deshacer} className="-my-1 py-1.5 underline underline-offset-4">
+              Deshacer
+            </button>
+          </p>
+        )}
         {lineas.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-6 px-8 text-center">
             <p className="text-lg font-light">Todavía no agregaste nada.</p>
@@ -141,6 +145,7 @@ export function CarritoDrawer() {
                       <div>
                         <p className="text-[15px] font-normal">{l.producto.nombre}</p>
                         {l.opcion && <p className="text-sm text-tinta/70">{opcionParaVer(textoOpcion(l.producto, l.opcion))}</p>}
+                        <CambiarGrabado linea={l} />
                         {chapitas.mitadKey === l.key && <p className="mt-1 text-[13px] text-marron">{ofertaChapita.extraManada.aviso}</p>}
                         {enCombo(l.productoId) && (
                           <p className="mt-1 inline-block rounded-full bg-tinta px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-crema">
@@ -167,7 +172,7 @@ export function CarritoDrawer() {
                         <button
                           type="button"
                           className="p-2 disabled:opacity-30"
-                          onClick={() => cambiarCantidad(l.key, l.cantidad - 1)}
+                          onClick={() => (l.cantidad > 1 ? cambiarCantidad(l.key, l.cantidad - 1) : quitar({ [l.key]: 1 }))}
                           aria-label={`Restar una unidad de ${l.producto.nombre}`}
                         >
                           <IconoMenos />
@@ -187,7 +192,7 @@ export function CarritoDrawer() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => (precio.cantidad === l.cantidad ? quitar(l.key) : cambiarCantidad(l.key, l.cantidad - precio.cantidad))}
+                        onClick={() => quitar({ [l.key]: precio.cantidad })}
                         className="text-xs uppercase tracking-marca text-tinta/70 underline-offset-4 hover:underline"
                       >
                         Quitar
@@ -263,7 +268,7 @@ export function CarritoDrawer() {
                 {/* Transferencia: deja más que Mercado Pago (no hay comisión), así que se muestra el precio con el descuento. */}
                 {transferenciaLista() && (
                   <div className="flex justify-between gap-3 rounded-lg bg-crema/70 px-3 py-2 text-[14px] text-marron">
-                    <dt>Pagando por transferencia ({Math.round(transferencia.descuento * 100)}% off)</dt>
+                    <dt>Pagando por transferencia</dt>
                     <dd className="shrink-0 font-medium">
                       {envio.tipo === "cotizar" || envio.tipo === "sin-zona" ? `${Math.round(transferencia.descuento * 100)}% menos` : formatearPrecio(totalTransferencia({ total }))}
                     </dd>

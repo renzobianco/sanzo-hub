@@ -147,6 +147,12 @@ export function textoGrabado(g: Grabado) {
 
 /** Revisa la opción que llega del carrito (o del pedido). Devuelve el texto limpio o null si no sirve. */
 export function normalizarOpcionChapita(opcion?: string): string | null {
+  const g = leerGrabado(opcion);
+  return g && textoGrabado(g);
+}
+
+/** Opción de la chapita ("Placa · Coco · Atrás: Kala") → lo que pidió grabar. null si no sirve. */
+function leerGrabado(opcion?: string): Grabado | null {
   if (!opcion) return null;
   const [tipo, ...conTam] = opcion.split(SEP).map((p) => p.trim());
   // El tamaño de letra va al final de todo ("Tamaño 80 %"); tiene que ser uno de los que se pueden elegir.
@@ -197,9 +203,17 @@ export function normalizarOpcionChapita(opcion?: string): string | null {
     g.atrasTelefono = g.telefono;
     g.telefono = "";
   }
-  if (Object.keys(validarGrabado(g)).length > 0) return null;
-  return textoGrabado(g);
+  return Object.keys(validarGrabado(g)).length > 0 ? null : g;
 }
+
+/** Lo grabado en una línea del carrito: la chapita suelta o un combo que la trae ("M · Corazón · Coco"). null si no lleva. */
+export function leerOpcion(producto: Producto, opcion?: string): { talle: string; grabado: Grabado } | null {
+  if (!opcion || !llevaChapita(producto)) return null;
+  const i = esChapita(producto.id) ? -SEP.length : opcion.indexOf(SEP);
+  const grabado = leerGrabado(opcion.slice(i + SEP.length));
+  return grabado && { talle: i > 0 ? opcion.slice(0, i) : "", grabado };
+}
+export const armarOpcion = (talle: string, g: Grabado) => [talle, textoGrabado(g)].filter(Boolean).join(SEP);
 
 /** Cuántos textos e imágenes lleva la opción de una chapita ("Huesito · Kala · Atrás: Tel. 11…" = 2). */
 export function elementosDe(opcion: string) {
