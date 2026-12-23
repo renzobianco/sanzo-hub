@@ -1,5 +1,7 @@
 import { Palabras } from "./Palabras";
-import { vitrinaIndividuales } from "@/data/products";
+import { Fragment } from "react";
+import { resenasGoogle, vitrinaIndividuales } from "@/data/products";
+import { FraseCliente } from "./Valoraciones";
 import { TarjetaProducto } from "./TarjetaProducto";
 import { Reveal } from "./Reveal";
 
@@ -16,11 +18,21 @@ export function SeccionProductos() {
 
         <ul className="grid grid-cols-2 gap-x-3 gap-y-10 md:grid-cols-4 md:gap-x-6 md:gap-y-14">
           {vitrinaIndividuales.map((p, i) => (
-            <li key={p.id}>
-              <Reveal delay={(i % 4) * 80} className="group flex h-full flex-col">
-                <TarjetaProducto producto={p} />
-              </Reveal>
-            </li>
+            <Fragment key={p.id}>
+              <li>
+                <Reveal delay={(i % 3) * 80} className="group flex h-full flex-col">
+                  <TarjetaProducto producto={p} />
+                </Reveal>
+              </li>
+              {/* Cada tres productos, lo que dijo un cliente (Santi, 2026-12-23). */}
+              {i % 3 === 2 && resenasGoogle.entreProductos[(i - 2) / 3] && (
+                <li>
+                  <Reveal delay={240} className="h-full">
+                    <FraseCliente autor={resenasGoogle.entreProductos[(i - 2) / 3]} id={p.id} />
+                  </Reveal>
+                </li>
+              )}
+            </Fragment>
           ))}
         </ul>
       </div>

@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Hero } from "@/components/Hero";
 import { Cinta } from "@/components/Cinta";
-import { Comparacion } from "@/components/Comparacion";
-import { comparaciones } from "@/data/comparaciones";
 import { SeccionTalles } from "@/components/SeccionTalles";
 import { SeccionKit } from "@/components/SeccionKit";
 import { SeccionCombos } from "@/components/SeccionCombos";
@@ -27,12 +25,12 @@ export default async function Mascotas() {
       {/* La tienda primero: kit, combos e individuales. */}
       <div>
         <SeccionKit />
-        <SeccionTalles />
         <SeccionCombos />
         <SeccionResenasGoogle />
         <SeccionProductos />
+        {/* El talle, abajo de todo lo que se compra; "arnés o solo collar" va adentro de cada producto (Santi, 2026-12-23). */}
+        <SeccionTalles />
       </div>
-      <Comparacion datos={comparaciones.arnes} />
       <SeccionClientes />
       <SeccionResenas />
       <SeccionPreguntas />

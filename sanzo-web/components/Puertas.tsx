@@ -1,8 +1,6 @@
 import { getImageProps } from "next/image";
 import { marcas as MARCAS, puertas } from "@/data/inicio";
 
-const LOGO = "url(/logo-sanzo-general.png)";
-
 /** Inicio de Sanzo: una puerta por marca, a pantalla completa (Santi, 2026-12-22). En el celu van una abajo de la otra. */
 export function Puertas() {
   const { titulo, boton, marcas } = puertas;
@@ -13,7 +11,9 @@ export function Puertas() {
       </h1>
       <ul className="grid gap-px md:grid-cols-3">
         {marcas.map((m, i) => {
-          const cerrada = !!MARCAS.find((x) => x.href === m.link)?.cerrada;
+          const marca = MARCAS.find((x) => x.href === m.link)!;
+          const cerrada = !!marca.cerrada;
+          const logo = `url(${marca.logo.src})`;
           // Cerrada: se ve igual, pero no lleva a ningún lado.
           const Puerta = cerrada ? "div" : "a";
           return (
@@ -24,8 +24,8 @@ export function Puertas() {
               {m.cartel && <span className="absolute left-5 top-4 rounded-full bg-crema px-3 py-1 text-[13px] text-tinta md:left-auto md:right-6 md:top-6">{m.cartel}</span>}
               <span className="absolute inset-x-0 bottom-0 flex animate-entrada items-end justify-between gap-4 p-5 md:flex-col md:items-center md:gap-0 md:p-10 md:text-center" style={{ animationDelay: `${i * 90}ms` }}>
                 <span className="block md:flex md:flex-col md:items-center">
-                  {/* Manda el nombre de cada marca: de lejos se tiene que saber cuál es cuál (Santi). El logo real, en claro (la imagen usada como recorte). */}
-                  <span aria-hidden="true" className="block aspect-[1549/361] w-[72px] bg-crema md:w-[118px]" style={{ maskImage: LOGO, WebkitMaskImage: LOGO, maskSize: "100% 100%", WebkitMaskSize: "100% 100%" }} />
+                  {/* Manda el nombre de cada marca: de lejos se tiene que saber cuál es cuál (Santi). El logo de cada marca, con su dibujo en la o, en claro (la imagen usada como recorte). */}
+                  <span aria-hidden="true" className="block w-[104px] bg-crema md:w-[176px]" style={{ aspectRatio: `${marca.logo.ancho} / ${marca.logo.alto}`, maskImage: logo, WebkitMaskImage: logo, maskSize: "100% 100%", WebkitMaskSize: "100% 100%" }} />
                   <span aria-hidden="true" className="mt-1.5 block text-[2.5rem] font-medium leading-none md:mt-3 md:text-[clamp(3.2rem,5.6vw,6rem)]">
                     {m.apellido}
                   </span>

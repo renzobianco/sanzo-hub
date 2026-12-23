@@ -229,10 +229,7 @@ export default function ItemPedido({
     const esSolo = /chapita/i.test(nombre)
     const dosLados = !!(c.atrasTexto || c.atrasTel || c.atrasFoto)
     // Igual que en Pedidos web: la imagen que subió para grabar (en combos, la de la chapita si viene por pieza).
-    // "Así queda" (web, personalizador de Grabados): el dibujo con el tamaño y el lugar que eligió el cliente.
-    const esGuia = (m) => m && m.url && m.pieza === 'Así queda'
-    const guia = imagenes.find(esGuia)
-    const imgs = c.foto || c.atrasFoto ? imagenes.filter((m) => m && m.url && !esGuia(m)) : []
+    const imgs = c.foto || c.atrasFoto ? imagenes.filter((m) => m && m.url) : []
     // Adelante y atrás pueden traer cada una su imagen ("Chapita adelante" / "Chapita atrás").
     const imgAtras = c.atrasFoto ? imgs.find((m) => /atr[aá]s/i.test(m.pieza || ''))?.url || '' : ''
     const delante = imgs.filter((m) => !/atr[aá]s/i.test(m.pieza || ''))
@@ -273,12 +270,6 @@ export default function ItemPedido({
               </Cara>
             )}
           </div>
-          {guia && (
-            <a href={guia.url} target="_blank" rel="noreferrer" className="small" style={{ display: 'block', marginTop: 8 }}>
-              <img src={guia.url} alt="Así queda, con el tamaño y el lugar que eligió" loading="lazy" style={{ display: 'block', width: '100%', maxWidth: 340, borderRadius: 8, border: '1px solid rgba(0,0,0,.12)' }} />
-              <span>Así lo acomodó el cliente: copiar tamaño y lugar (tocar para verlo grande)</span>
-            </a>
-          )}
           {otras.length > 0 && <MasPiezas piezas={otras} />}
           {(etiquetas.length > 0 || personalizacion || extra) && (
             <div className="item-etiquetas">

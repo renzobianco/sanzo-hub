@@ -277,8 +277,6 @@ export async function guardarPedidoEnHub(numero: string, c: DatosCheckout, t: To
         : [
             ...(l.imagen ? [{ pieza: l.imagenAtras ? "Chapita adelante" : "Chapita", url: l.imagen }] : []),
             ...(l.imagenAtras ? [{ pieza: "Chapita atrás", url: l.imagenAtras }] : []),
-            // Tamaño y lugar que eligió el cliente: el Hub la muestra como "Así queda" (ItemPedido.jsx).
-            ...(l.guia ? [{ pieza: "Así queda", url: l.guia }] : []),
           ],
       // Dónde va el parche en cada pieza: foto de la pieza + punto (x, y en % de la foto).
       ubicacion: Object.entries(l.personalizacion?.posiciones ?? {}).filter(([pieza]) => l.personalizacion?.piezas?.[pieza] !== null).map(([pieza, [x, y]]) => ({

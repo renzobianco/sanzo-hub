@@ -139,11 +139,10 @@ function armarMail(numero: string, c: DatosCheckout, t: Totales, pago: string, t
       (l.personalizacion ? ` — PERSONALIZADO: ${textoPersonalizacion(l.personalizacion)}` : ""),
     imagenes: l.personalizacion
       ? imagenesPersonalizacion(l.personalizacion).map((i) => ({ pieza: i.pieza, url: i.url ?? "FALTA LA IMAGEN: la manda por WhatsApp" }))
-      : l.imagen || l.imagenAtras || l.guia
+      : l.imagen || l.imagenAtras
         ? [
             ...(l.imagen ? [{ pieza: l.imagenAtras ? "Chapita adelante" : "Chapita", url: l.imagen }] : []),
             ...(l.imagenAtras ? [{ pieza: "Chapita atrás", url: l.imagenAtras }] : []),
-            ...(l.guia ? [{ pieza: "Así queda", url: l.guia }] : []),
           ]
         : [],
     cantidad: l.cantidad,
@@ -221,7 +220,6 @@ export async function POST(req: Request) {
     personalizacion: limpiarPersonalizacion(l?.personalizacion),
     imagen: imagenNuestra(l?.imagen),
     imagenAtras: imagenNuestra(l?.imagenAtras),
-    guia: imagenNuestra(l?.guia),
     cantidad: Number(l?.cantidad) || 1,
   }));
 

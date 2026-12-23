@@ -554,7 +554,7 @@ export const combos: Producto[] = [
     chapitas: 3,
     // Fotos hechas con el ChatGPT de Sanzo a partir de las chapitas reales, sobre el fondo sábana.
     // collares-lila.jpg sacada mientras tanto (Renzo, 2026-12-18): van a entrar la del ad de Meta (la que más vendió) y la de antes.
-    imagenes: ["/productos/combo-manada/sabana-juan.jpg"],
+    imagenes: ["/productos/chapitas/tres-sabana.jpg"],
     envioGratis: false,
     linkPago: "",
     disponible: true,
@@ -782,6 +782,8 @@ export const resenasGoogle = {
   dejarResena: "Dejá tu reseña",
   /** Reseñas que no se muestran en la web (por nombre de autor, tal cual figura en Google). Ej: las de los dueños. */
   ocultarAutores: ["SantyMiani"],
+  /** Frases que van intercaladas entre los individuales, en orden (autor tal cual). Tienen que estar en `respaldo`. */
+  entreProductos: ["pedro tiscornia", "Bautista Morales", "Malena Maura"],
   /**
    * Copia de las reseñas de Google (13 dic 2026), de la más nueva a la más vieja. Se usa mientras no haya
    * GOOGLE_PLACES_API_KEY. Para actualizar: copiar las nuevas de la ficha y sumarlas arriba con su fecha
@@ -796,7 +798,7 @@ export const resenasGoogle = {
       { autor: "Matias Romero", foto: "https://lh3.googleusercontent.com/a-/ALV-UjXC2BXV1GPLpA7x8NVz44xYroWlvxb-olVbOyf8pavNO_ms20hfnw=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muchas gracias por la buena atención, y muy buena la calidad de los productos" },
       { autor: "Zoel zz", foto: "https://lh3.googleusercontent.com/a-/ALV-UjWZK3V427I1jeeLdlp7rL-tJO3IjYfiCPwfgIWLoFF0Qu4UBGqIMA=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muy buena calidad y atención, los precios adecuados." },
       { autor: "franco Paiva", foto: "https://lh3.googleusercontent.com/a/ACg8ocLWsgFtAvLWVeYj8uYoUqecbkzuTZ5RXcUn7LwbV5DzYaAZ_5E2=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Gracias Renzo y Santino, buena atención y servicio. Recomendable" },
-      { autor: "Ronsar Bianco", foto: "https://lh3.googleusercontent.com/a-/ALV-UjWgCU6bdyhFbu77DApoaQR5_KKCYEBEV931FJ6SdEuvezg2IdYA=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Gracias x las medallistas con los nombres de mis caniches, hermosas" },
+      { autor: "Ronsar Bianco", producto: "chapita", foto: "https://lh3.googleusercontent.com/a-/ALV-UjWgCU6bdyhFbu77DApoaQR5_KKCYEBEV931FJ6SdEuvezg2IdYA=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Gracias x las medallistas con los nombres de mis caniches, hermosas" },
       { autor: "Malena Maura", producto: "chapita", foto: "https://lh3.googleusercontent.com/a-/ALV-UjWz1N5IEakm1uIMPANdD341v5rgwJBXAimCEX8-58iti_et_x6QxQ=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muy buenas las chapitas ! Todo llegó rapidísimo muchas gracias ! Súper recomendable" },
       { autor: "Andrea Zabala", producto: "chapita", foto: "https://lh3.googleusercontent.com/a-/ALV-UjXGVK1gv-IJsIej6CDwsWMGddzyCJkjsvjEaGdqV8XQJLzNF9JdFw=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Rápida entrega. Hermosas chapitas!!!" },
       { autor: "Martin", producto: "chapita", foto: "https://lh3.googleusercontent.com/a/ACg8ocKGxlKv8IkKraVxk-YX4x7o_BruYvahShWqFLqHKkU4tau8=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "La verdad, muy satisfecho con el producto, y los chicos unos genios, me equivoqué con una chapitas y la cambiaron al instante. Saben exactamente cómo tratar a los clientes, 10/10" },
@@ -834,6 +836,8 @@ export const cinta: string[] = [];
 export const clientes = {
   numero: 150 as number | null,
   texto: "clientes satisfechos",
+  /** Pedidos por producto, sacados de las ventas del búnker (304 chapitas al 23 dic 2026). Solo números reales. */
+  pedidos: { chapita: "+300 pedidas" } as Record<string, string>,
   /** Al lado del número, con un puntito que late. Vacío → no aparece. */
   sumando: "y sumando",
   bajada: "Perros que ya salen con sanzo. Mirá cómo les queda.",
@@ -944,7 +948,7 @@ export const chapita: Producto = {
   precio: 8000,
   miniatura: "/productos/piezas/chapita.jpg",
   circulo: "/productos/piezas-fondo/chapita-circ.jpg",
-  imagenes: ["/productos/piezas/chapita-grabadas.jpg"],
+  imagenes: ["/productos/chapitas/tres-sabana.jpg"],
   envioGratis: false,
   linkPago: "",
   disponible: true,
@@ -1030,8 +1034,8 @@ export const ofertaChapita = {
   /** Pieza del cartel (Renzo, 2026-10-30): ya trae título, texto y precio; abajo van los avisos y los botones. */
   cartelPieza: "/productos/chapitas/cartel-pieza.jpg",
   cartelPiezaTam: { ancho: 1672, alto: 941 },
-  /** Cartel armado en la web (antes de la pieza): foto de las 4 chapitas grabadas y textos de la marca. */
-  cartelFoto: "/productos/piezas/chapita-grabadas.jpg",
+  /** Cartel armado en la web (antes de la pieza): foto de las 3 chapitas grabadas y textos de la marca. */
+  cartelFoto: "/productos/chapitas/tres-sabana.jpg",
   cartelPrevia: "Sumala a tu compra",
   cartelTitulo: "¿Le sumás su chapita grabada?",
   cartelTexto: "Su nombre, tu teléfono o su carita, grabados con láser en la forma que elijas.",
@@ -1088,7 +1092,7 @@ export const ofertaChapita = {
       titulo: "Chapita grabada",
       etiqueta: "Gratis",
       bajada: "",
-      foto: "/productos/piezas/chapita-grabadas.jpg",
+      foto: "/productos/chapitas/tres-sabana.jpg",
     },
     /** Cartel de la chapita cuando se suma el kit. */
     cartelPrevia: "De regalo",

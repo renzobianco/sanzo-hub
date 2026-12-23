@@ -44,3 +44,7 @@ export const comparaciones = {
     ],
   },
 } satisfies Record<string, DatosComparacion>;
+
+/** Qué comparación va adentro de cada producto (Santi, 2026-12-23): la del arnés en todo lo que lleva arnés y en el collar. */
+export const comparacionDe = (p: { id: string; incluye: string[] }) =>
+  p.id === "chapita" ? comparaciones.chapita : p.id === "arnes" || p.id === "collar" || p.incluye.includes("arnes") ? comparaciones.arnes : null;

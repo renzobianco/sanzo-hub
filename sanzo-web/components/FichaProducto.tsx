@@ -12,6 +12,8 @@ import { useCarrito } from "./carrito/CarritoProvider";
 import { SelectorZona } from "./carrito/SelectorZona";
 import { CuandoLlega } from "./CuandoLlega";
 import { ConZoom } from "./ConZoom";
+import { ComparacionCorta } from "./Comparacion";
+import { comparacionDe } from "@/data/comparaciones";
 import { Detalles } from "./Detalles";
 import { FlechasGaleria } from "./FlechasGaleria";
 import { IconoCerrar } from "./Iconos";
@@ -40,6 +42,7 @@ export function FichaProducto({
   /** Color elegido en la tarjeta. */
   color?: string;
 }) {
+  const comparacion = comparacionDe(producto);
   const ref = useRef<HTMLDialogElement>(null);
   const { abierto: carritoAbierto } = useCarrito();
   const [arriba, setArriba] = useState(false); // la hoja ya subió
@@ -198,7 +201,7 @@ export function FichaProducto({
                 <h2 className="text-2xl font-light uppercase tracking-marca">{producto.nombre}</h2>
                 {producto.incluyeExtra && <Rollito texto={producto.incluyeExtra} foto={producto.incluyeExtraFoto} />}
               </div>
-              <ValoracionProducto id={producto.id} className="mt-2" />
+              <ValoracionProducto id={producto.id} completa className="mt-2" />
               {producto.precio !== null && <p className="mt-1.5 text-xl font-light tracking-wide">{formatearPrecio(producto.precio)}</p>}
               {producto.descripcion && <p className="mt-3 text-[15px] text-tinta/75">{producto.descripcion}</p>}
               {producto.id === chapita.id && <GarantiaChapita className="mt-4" />}
@@ -274,7 +277,9 @@ export function FichaProducto({
                 {producto.tipo === "individual" && <CuandoLlega className="mt-4" />}
               </div>
 
-              <ResenasProducto id={producto.id} className="mt-8" />
+              {comparacion && <ComparacionCorta datos={comparacion} abierta={producto.id === "arnes"} className="mt-7" />}
+
+              <ResenasProducto id={producto.id} minimo={3} className="mt-8" />
 
               {/* En los individuales no va el cálculo de envío (Santino, 2026-10-30): se ve en el carrito. */}
               {producto.tipo !== "individual" && (

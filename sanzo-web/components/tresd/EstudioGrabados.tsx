@@ -11,7 +11,7 @@ import type { Caja, Elemento, ponerPieza } from "@/lib/piezas3d";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { CuandoLlega } from "../CuandoLlega";
 import { Estrellas } from "../Estrellas";
-import { ValoracionProducto } from "../Valoraciones";
+import { puntajeGoogle, ValoracionProducto } from "../Valoraciones";
 import { Pestanas } from "./Controles";
 import { useEscena } from "./useEscena";
 
@@ -62,7 +62,7 @@ function aGrabado(d: Diseno): Grabado {
     atrasTexto2: at.textos[1],
     atrasTelefono: tel,
     letra: d.letra,
-    // El tamaño y el lugar de cada cosa van en la guía (la imagen "Así queda"); esto es el 120 % de siempre, para la vista del Hub.
+    // El 120 % de siempre.
     tamLetra: 1.2,
     libre: true,
   };
@@ -153,7 +153,7 @@ export function EstudioGrabados({
         puesta.current = ponerPieza(escena.current, pieza, color, formas.split("|"), (n) => {
           setCual(n);
           setAviso("");
-        }, (...a) => moverEn.current?.(...a));
+        }, pieza.carrito ? undefined : (...a) => moverEn.current?.(...a));
         setVersion((v) => v + 1);
       })
       .catch(() => vivo && fallo());
@@ -172,7 +172,7 @@ export function EstudioGrabados({
   useEffect(() => {
     if (!version) return;
     let vivo = true;
-    const marcado = elegido !== null && (paso === "adelante" || paso === "atras") ? { id: elegido, arrastra } : undefined;
+    const marcado = !pieza.carrito && elegido !== null && (paso === "adelante" || paso === "atras") ? { id: elegido, arrastra } : undefined;
     disenos.forEach((d, n) => {
       const fuente = fuenteDe(d.letra);
       const ejemplo = { ...pieza.ejemplo, ...(n ? { adelante: t.cuantas.ejemplos[n] } : {}) };
@@ -215,6 +215,13 @@ export function EstudioGrabados({
     cambiar(l, (v) => [...v, { id: proximoId++, tipo: "texto", texto: "" }]);
     window.setTimeout(() => campos.current?.querySelector<HTMLTextAreaElement>("li:last-child textarea")?.focus(), 30);
   };
+  /** En la chapita, el orden de los textos. */
+  const mover = (l: Lado, i: number, d: number) =>
+    cambiar(l, (v) => {
+      const n = [...v];
+      [n[i], n[i + d]] = [n[i + d], n[i]];
+      return n;
+    });
   /** Antes de mover una cosa, las demás de ese lado quedan fijas donde están. */
   const fijar = (v: Item[], donde: Caja[]) =>
     v.map((e) => {
@@ -326,12 +333,10 @@ export function EstudioGrabados({
       return setAviso(cuantas === 3 ? `Chapita ${mal + 1}: ${error}` : (error ?? ""));
     }
     setGuardando(true);
-    const guias = Promise.all(disenos.map((_, n) => subirGuia(n)));
     const subida = (d: Diseno, l: Lado) => d.caras[l].find((e) => e.tipo === "imagen")?.subida;
     const urls = await Promise.all(disenos.map((d) => Promise.all([subida(d, "adelante"), subida(d, "atras")])));
-    const asiQueda = await guias;
     setGuardando(false);
-    grabados.forEach((g, i) => agregar(chapita.id, textoGrabado(g), { abrir: false, imagen: urls[i][0], imagenAtras: urls[i][1], guia: asiQueda[i] }));
+    grabados.forEach((g, i) => agregar(chapita.id, textoGrabado(g), { abrir: false, imagen: urls[i][0], imagenAtras: urls[i][1] }));
     abrir();
     onListo();
   }
@@ -339,9 +344,12 @@ export function EstudioGrabados({
 
   /** Tamaño y lugar de un texto o una imagen. */
   const acomodo = (l: Lado, e: Item) => {
-    const c = cajas[l].find((x) => x.id === e.id);
+    // En la chapita se acomoda todo solo (Santi, 2026-12-23: "el sistema de las chapitas estaba perfecto").
+    const c = !pieza.carrito && cajas[l].find((x) => x.id === e.id);
     if (!c) return null;
-    const valor = Math.min(ESCALA.max, Math.max(ESCALA.min, e.escala === undefined || c.tope ? Math.min(e.escala ?? Infinity, c.escala) : e.escala));
+    // La barra llega justo hasta lo más grande que entra.
+    const maximo = Math.max(ESCALA.min + 0.1, Math.min(ESCALA.max, c.maxima));
+    const valor = Math.min(maximo, Math.max(ESCALA.min, e.escala === undefined || c.tope ? Math.min(e.escala ?? Infinity, c.escala) : e.escala));
     const boton = "flex h-11 w-11 flex-none items-center justify-center rounded-full border border-tinta/25 text-tinta hover:border-tinta/60 disabled:opacity-30";
     const flechas = [
       { nombre: "Izquierda", giro: "-rotate-90", d: [-0.03, 0] },
@@ -356,8 +364,8 @@ export function EstudioGrabados({
           <button type="button" aria-label="Más chico" disabled={valor <= ESCALA.min} onClick={() => agrandar(l, e.id, Math.max(ESCALA.min, valor / 1.1))} className={boton}>
             <span aria-hidden="true" className="text-[14px] leading-none">A</span>
           </button>
-          <input type="range" aria-label={t.acomodo.tamano} min={ESCALA.min} max={ESCALA.max} step={0.01} value={valor} onChange={(ev) => agrandar(l, e.id, Number(ev.target.value))} className="h-11 min-w-0 flex-1 accent-tinta" />
-          <button type="button" aria-label="Más grande" disabled={c.tope || valor >= ESCALA.max} onClick={() => agrandar(l, e.id, Math.min(ESCALA.max, valor * 1.1))} className={boton}>
+          <input type="range" aria-label={t.acomodo.tamano} min={ESCALA.min} max={maximo} step={0.01} value={valor} onChange={(ev) => agrandar(l, e.id, Number(ev.target.value))} className="h-11 min-w-0 flex-1 accent-tinta" />
+          <button type="button" aria-label="Más grande" disabled={c.tope || valor >= maximo} onClick={() => agrandar(l, e.id, Math.min(maximo, valor * 1.1))} className={boton}>
             <span aria-hidden="true" className="text-[22px] leading-none">A</span>
           </button>
         </div>
@@ -389,7 +397,7 @@ export function EstudioGrabados({
         <p className="text-[15px] leading-snug text-tinta/75">{t.vacioLado[l]}</p>
         <ul ref={campos} className="space-y-3">
           {lista.map((e, i) => (
-            <li key={e.id} onFocus={() => setElegido(e.id)} className={lista.length > 1 ? "rounded-2xl border border-tinta/15 p-2.5" : ""}>
+            <li key={e.id} onFocus={() => setElegido(e.id)} className={lista.length > 1 && !pieza.carrito ? "rounded-2xl border border-tinta/15 p-2.5" : ""}>
               <div className="flex items-center gap-1">
               {e.tipo === "texto" ? (
                 <textarea
@@ -413,6 +421,13 @@ export function EstudioGrabados({
                   Tu imagen
                 </span>
               )}
+              {pieza.carrito && lista.length > 1 && (
+                <button type="button" aria-label={i ? "Subir" : "Bajar"} onClick={() => (i ? mover(l, i, -1) : mover(l, 0, 1))} className="flex h-11 w-9 flex-none items-center justify-center text-tinta/70 hover:text-tinta">
+                  <svg aria-hidden="true" viewBox="0 0 14 14" className={`h-4 w-4 fill-none stroke-current stroke-[1.4] ${i ? "" : "rotate-180"}`}>
+                    <path d="M7 13V1.500M2 6.500l5-5 5 5" />
+                  </svg>
+                </button>
+              )}
               <button type="button" aria-label="Sacar" onClick={() => cambiar(l, (v) => v.filter((x) => x.id !== e.id))} className="flex h-11 w-9 flex-none items-center justify-center text-tinta/70 hover:text-tinta">
                 <svg aria-hidden="true" viewBox="0 0 14 14" className="h-3.5 w-3.5 stroke-current stroke-[1.4]">
                   <path d="m1.500 1.500 11 11m0-11-11 11" />
@@ -423,7 +438,7 @@ export function EstudioGrabados({
             </li>
           ))}
         </ul>
-        {lista.some(lleno) && (
+        {!pieza.carrito && lista.some(lleno) && (
           <p className="text-[14px] leading-snug text-tinta/70">
             {t.acomodo.ayuda}
             {lista.some((e) => e.x !== undefined || e.escala !== undefined) && (
@@ -433,7 +448,7 @@ export function EstudioGrabados({
             )}
           </p>
         )}
-        {encimados(cajas[l]) && <p className="text-[14px] leading-snug text-marron">{t.acomodo.encimados}</p>}
+        {!pieza.carrito && encimados(cajas[l]) && <p className="text-[14px] leading-snug text-marron">{t.acomodo.encimados}</p>}
         {(entraTexto || entraImagen) && (
           <div>
             <div className="grid grid-cols-2 gap-2">
@@ -474,7 +489,7 @@ export function EstudioGrabados({
             ) : (
               <a href="#opiniones" className="flex items-center gap-2 text-[12px] text-tinta/65">
                 <Estrellas valor={resenasGoogle.respaldo.promedio} tamano={13} />
-                sanzo en Google
+                {puntajeGoogle} en Google
               </a>
             )}
           </div>
@@ -639,7 +654,7 @@ export function EstudioGrabados({
                   {guardando ? t.subiendo : cuantas === 3 ? t.agregarTres : t.agregar}
                 </button>
               ) : (
-                <a href={wa} onClick={pedirPorWhatsapp} aria-disabled={guardando} target="_blank" rel="noopener noreferrer" data-no-tapar className={`btn-primario mt-4 w-full py-4 text-sm ${guardando ? "pointer-events-none opacity-60" : ""}`}>
+                <a href={wa} onClick={pieza.carrito ? undefined : pedirPorWhatsapp} aria-disabled={guardando} target="_blank" rel="noopener noreferrer" data-no-tapar className={`btn-primario mt-4 w-full py-4 text-sm ${guardando ? "pointer-events-none opacity-60" : ""}`}>
                   {guardando ? t.armandoPedido : t.boton}
                 </a>
               )}

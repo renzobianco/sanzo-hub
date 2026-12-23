@@ -20,6 +20,8 @@ export interface Caja {
   alto: number;
   /** El tamaño que tiene ahora, en la medida de `Elemento.escala`. */
   escala: number;
+  /** Lo más grande que entra en la pieza, en la misma medida. */
+  maxima: number;
   tope: boolean;
 }
 export type Cara = Elemento[];
@@ -38,6 +40,8 @@ interface Zona {
   ancho?: (y: number) => number;
   /** El borde de la pieza, de 0 a 1 en la zona (puede pasarse): se dibuja en la guía para grabar. */
   contorno?: [number, number][];
+  /** Con qué parte del tamaño más grande arranca lo que todavía no tocaron (para que se pueda agrandar). Sin esto, lo más grande que entre. */
+  arranque?: number;
 }
 
 export interface PiezaArmada {
@@ -104,7 +108,7 @@ function acomodar(ctx: CanvasRenderingContext2D, w: number, h: number, cara: Car
     // Una imagen pide más lugar que un renglón.
     const pide = (c: Cosa) => (c.e.tipo === "imagen" ? 2.6 : c.lineas.length * 1.05);
     const suma = solos.reduce((x, c) => x + pide(c), 0);
-    for (const c of solos) c.m = base(c, zona.fila ? h : (queda * pide(c)) / suma);
+    for (const c of solos) c.m = base(c, zona.fila ? h : (queda * pide(c)) / suma) * (zona.arranque ?? 1);
     achicar(solos, queda);
     const ubicar = () => {
       let p = de + (a - de - sueltos.reduce((x, c) => x + mide(c), 0) - aire * (sueltos.length - 1)) / 2;
@@ -165,7 +169,7 @@ function acomodar(ctx: CanvasRenderingContext2D, w: number, h: number, cara: Car
     if (a - de > largo * 0.12) flujo(de, a);
     else flujo(0, largo);
   }
-  return cosas.map((c) => ({ ...c, ancho: ancho(c), alto: alto(c), escala: c.m / base(c, h * 0.96) }));
+  return cosas.map((c) => ({ ...c, ancho: ancho(c), alto: alto(c), escala: c.m / base(c, h * 0.96), maxima: Math.min((w * 0.96) / c.aspecto, (h * 0.96) / (alto(c) / c.m)) / base(c, h * 0.96) }));
 }
 
 type Acomodado = ReturnType<typeof acomodar>;
@@ -252,7 +256,7 @@ function texturaCara(zona: Zona, cara: Cara, tipo: Quemado, fuente: Fuente, marc
   const t = new THREE.CanvasTexture(final.c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  const cajas: Caja[] = puestas.map((c) => ({ id: c.e.id, x: c.cx / w, y: c.cy / h, ancho: c.ancho / w, alto: c.alto / h, escala: c.escala, tope: c.tope }));
+  const cajas: Caja[] = puestas.map((c) => ({ id: c.e.id, x: c.cx / w, y: c.cy / h, ancho: c.ancho / w, alto: c.alto / h, escala: c.escala, maxima: c.maxima, tope: c.tope }));
   return { t, cajas };
 }
 
@@ -476,7 +480,7 @@ function chapita(g: THREE.Group, forma: string): PiezaArmada {
     s.absarc(cx, -cy, r, Math.PI + borde, Math.PI * 2 - lado, false);
     arriba = medio + 0.16;
     abajo = cy + r;
-    zona = { w: 2.86, h: 1.3, y: 0 };
+    zona = { w: 2.5, h: 1.22, y: 0 };
   } else {
     const r = forma === "Circular XXL" ? 1.75 : 1.32;
     s.absarc(0, 0, r, 0, Math.PI * 2, false);
@@ -634,6 +638,54 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
     g.add(m);
     return { medida: [4.2, 5.9, 0.02, 0.5], zonas: { adelante: zonaPlana(2.8, 3.3, 2.1, 0.155, false), atras: zonaPlana(2.8, 3.3, 2.1, 0.155, true) } };
   },
+  cuchillo(g, color) {
+    // Apoyado de filo sobre un taco de madera, con el mango a la izquierda. El color es el del mango.
+    const base = 0.42;
+    const alto = 1.02;
+    const taco = malla(chapa(rectangulo(5.4, base, 0.08, base / 2), 1.3, 0.05), new THREE.MeshStandardMaterial({ map: vetas("#b98a5c"), roughness: 0.75 }));
+    (taco.material as THREE.MeshStandardMaterial).map!.repeat.set(0.18, 0.3);
+    g.add(taco);
+    const eje = new THREE.Group();
+    // Hoja: lomo recto y filo que sube hacia la punta.
+    const h = new THREE.Shape();
+    h.moveTo(-0.75, 0.06);
+    h.lineTo(-0.75, alto);
+    h.lineTo(2.6, alto);
+    h.quadraticCurveTo(3.35, alto - 0.04, 3.8, alto - 0.34);
+    h.bezierCurveTo(3.3, 0.18, 2.5, 0, 1.6, 0);
+    h.lineTo(-0.62, 0);
+    h.quadraticCurveTo(-0.75, 0, -0.75, 0.06);
+    eje.add(malla(chapa(h, 0.09, 0.03), acero("#d3d0cb")));
+    // Virola y mango, con dos remaches.
+    const virola = malla(chapa(rectangulo(0.26, 0.86, 0.1, alto - 0.42), 0.36, 0.05), pulido());
+    virola.position.x = -0.86;
+    eje.add(virola);
+    const m = new THREE.Shape();
+    m.moveTo(-0.96, alto - 0.8);
+    m.lineTo(-0.96, alto - 0.05);
+    m.bezierCurveTo(-1.7, alto + 0.08, -2.6, alto - 0.02, -3.45, alto + 0.06);
+    m.quadraticCurveTo(-3.85, alto - 0.1, -3.8, alto - 0.62);
+    m.quadraticCurveTo(-3.72, alto - 0.98, -3.4, alto - 0.92);
+    m.bezierCurveTo(-2.7, alto - 0.72, -1.7, alto - 0.94, -0.96, alto - 0.8);
+    const madera = new THREE.MeshStandardMaterial({ map: vetas(color.hex), roughness: 0.55 });
+    madera.map!.rotation = Math.PI / 2;
+    madera.map!.repeat.set(0.3, 0.2);
+    eje.add(malla(chapa(m, 0.46, 0.14), madera));
+    for (const x of [-1.6, -2.9]) {
+      const remache = malla(new THREE.CylinderGeometry(0.085, 0.085, 0.475, 24), pulido());
+      remache.rotation.x = Math.PI / 2;
+      remache.position.set(x, alto - 0.42, 0);
+      eje.add(remache);
+    }
+    eje.position.y = base;
+    g.add(eje);
+    const zona = (atras: boolean): Zona => {
+      const z = zonaPlana(3.1, 0.7, base + 0.58, 0.049, atras);
+      z.geometria.translate(1, 0, 0);
+      return { ...z, fila: true };
+    };
+    return { medida: [7.9, 4.6, 0.13, 0.5], zonas: { adelante: zona(false), atras: zona(true) } };
+  },
   bombilla(g, color) {
     const metal = acero(color.hex, true);
     // Pico chato, cuerpo y coco. Se muestra parada y de cerca.
@@ -690,7 +742,7 @@ export function ponerPieza(
 ) {
   vaciar(e.grupo);
   const combo = formas.length > 1;
-  const tipo: Quemado = pieza.id === "tabla" ? "madera" : color.metal && color.id !== "negro" ? "acero" : "pintado";
+  const tipo: Quemado = pieza.id === "tabla" ? "madera" : pieza.id === "cuchillo" ? "acero" : color.metal && color.id !== "negro" ? "acero" : "pintado";
   const tinta = TINTAS[tipo];
   const clara = tipo === "pintado" && new THREE.Color(color.hex).getHSL({ h: 0, s: 0, l: 0 }).l > 0.4;
   // El grupo gira entero: con el combo, este lo compensa y gira cada una en su lugar.
@@ -701,6 +753,7 @@ export function ponerPieza(
     if (combo) g.position.set(...LUGARES_COMBO[n], 0);
     quieto.add(g);
     const armada = PIEZAS[pieza.id](g, color, forma);
+    if (!pieza.carrito) for (const z of Object.values(armada.zonas)) z.arranque = 0.74;
     const calcos = (["adelante", "atras"] as const).map((lado) => {
       const m = new THREE.Mesh(
         armada.zonas[lado].geometria,
