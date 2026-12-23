@@ -1,10 +1,11 @@
 // Buscador global (Ctrl+K o Ctrl+F): secciones, productos, clientes y pedidos. Idea de Escalafy, código propio.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
+import { armarCompras, etapaDe } from '../lib/compras.js'
 import { fmtARS, fmtDate } from '../utils/format.js'
 
 export const BUSCAR_VENTAS_KEY = 'sanzo_buscar_ventas'
-const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+export const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 export default function Buscador({ nav, onNavigate }) {
   const { state } = useApp()
@@ -39,22 +40,19 @@ export default function Buscador({ nav, onNavigate }) {
     for (const n of nav) if (sinTildes(n.label).includes(t)) out.push({ tipo: 'Sección', titulo: n.label, ir: () => onNavigate(n.key) })
     for (const p of state.products) if (sinTildes(p.name).includes(t)) out.push({ tipo: 'Producto', titulo: p.name, sub: `Stock ${p.stock ?? '—'} · ${fmtARS(p.priceARS)}`, ir: () => onNavigate('productos') })
     // Ventas: por cliente, @, celular, número de pedido o nota. Una por compra.
-    const pedidos = new Map((state.webOrders || []).map((o) => [o.id, o]))
-    const vistas = new Set()
-    const ventas = [...state.sales].sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-    for (const s of ventas) {
-      const o = s.webOrderId ? pedidos.get(s.webOrderId) : null
-      const k = s.webOrderId || `${s.clientName}|${s.date}`
-      if (vistas.has(k)) continue
-      const texto = sinTildes(`${s.clientName} ${s.clientHandle} ${s.clientPhone} ${o?.numero} ${o?.cliente?.nombre} ${o?.cliente?.celular} ${o?.cliente?.email} ${s.nota} ${s.notes}`)
+    // Muestra qué pidió y en qué anda, también las ya enviadas o entregadas (Santino, 2026-12-23).
+    const productName = (id) => state.products.find((p) => p.id === id)?.name || '—'
+    for (const g of armarCompras(state.sales, state.webOrders || [], productName)) {
+      const lleva = g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : ''}${it.nombre}${it.opcion ? ` (${it.opcion})` : ''}`).join(' + ')
+      const o = g.pedido
+      const texto = sinTildes(`${g.nombre} ${g.lineas.map((s) => `${s.clientName || ''} ${s.clientHandle || ''} ${s.clientPhone || ''} ${s.notes || ''}`).join(' ')} ${o?.numero || ''} ${g.celular} ${g.email} ${g.nota}`)
       if (!texto.includes(t)) continue
-      vistas.add(k)
-      const nombre = o?.cliente?.nombre || s.clientName || (s.clientHandle ? `@${s.clientHandle}` : 'Sin nombre')
-      const buscar = o?.numero || s.clientName || s.clientHandle || q
+      const buscar = o?.numero || g.nombre || g.handle || q
       out.push({
         tipo: 'Venta',
-        titulo: `${nombre}${o?.numero ? ` · ${o.numero}` : ''}`,
-        sub: `${fmtDate(s.date)} · ${s.channel || ''}`,
+        titulo: `${g.nombre || (g.handle ? `@${g.handle}` : 'Sin nombre')}${o?.numero ? ` · ${o.numero}` : ''}`,
+        sub: `${etapaDe(g)} · ${fmtDate(g.date)} · ${g.canal || ''}`,
+        pide: lleva,
         ir: () => {
           sessionStorage.setItem(BUSCAR_VENTAS_KEY, buscar)
           onNavigate('ventas')
@@ -101,6 +99,7 @@ export default function Buscador({ nav, onNavigate }) {
               <span className="buscador-tipo">{r.tipo}</span>
               <span className="buscador-titulo">{r.titulo}</span>
               {r.sub && <span className="buscador-sub">{r.sub}</span>}
+              {r.pide && <span className="buscador-pide">{r.pide}</span>}
             </button>
           ))}
         </div>

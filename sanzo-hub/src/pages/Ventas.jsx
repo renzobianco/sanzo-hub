@@ -1,6 +1,6 @@
 import { RecorridoLinea } from '../components/RecorridoCliente.jsx'
 import { recorridoDe } from '../lib/recorrido.js'
-import { armarCompras } from '../lib/compras.js'
+import { armarCompras, etapaDe } from '../lib/compras.js'
 import { useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { PageHeader, Modal, ConfirmDialog, EmptyState, Field, MoneyInput, Segmented } from '../components/ui/Primitives.jsx'
@@ -10,7 +10,7 @@ import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../
 import { saleTotal, inRange, countPurchases, packagingPerLine } from '../utils/calc.js'
 import { desgloseCompra } from '../lib/rentabilidad.js'
 import { usePublicidadPorCompra } from '../lib/publicidadVenta.js'
-import { BUSCAR_VENTAS_KEY } from '../components/Buscador.jsx'
+import { BUSCAR_VENTAS_KEY, sinTildes } from '../components/Buscador.jsx'
 import ItemPedido, { piezaDeItem, formaDeItem, FORMAS } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
 import Rotulos, { queLleva, envioDe as envioRotulo, cargarRotulo, abrirRotulos, rotuloEnLista } from '../components/Rotulos.jsx'
@@ -49,6 +49,8 @@ const emptyForm = (products) => ({
   envioDatos: null,
 })
 
+/** Buscando, cuántos pedidos de otros pasos se muestran enteros. */
+const MAX_ENCONTRADAS = 30
 const FILTROS_VACIOS = { q: '', payment: '', entrega: '', entregaTipo: '', rotuloEstado: '', from: '', to: '' }
 
 // Rango de fechas de cada atajo (desde, hasta) en formato AAAA-MM-DD.
@@ -200,11 +202,12 @@ export default function Ventas() {
   const [desde, hasta] = filters.from || filters.to ? [filters.from || null, filters.to || null] : rangoPeriodo(periodo)
 
   // Los filtros de arriba (producto, canal, pago, búsqueda) para una línea de venta, sin mirar la fecha.
+  const textoPedido = useMemo(() => new Map((webOrders || []).map((o) => [o.id, `${o.numero || ''} ${o.cliente?.nombre || ''} ${o.cliente?.celular || ''} ${o.cliente?.email || ''} ${o.cliente?.dni || ''} ${(o.items || []).map((it) => `${it.nombre || ''} ${it.opcion || ''}`).join(' ')}`])), [webOrders])
   const pasaFiltros = (s) => {
-    const q = filters.q.trim().toLowerCase()
+    const q = sinTildes(filters.q.trim())
     if (filters.payment && s.payment !== filters.payment) return false
     if (q) {
-      const hay = `${s.clientName || ''} ${s.clientHandle || ''} ${s.notes || ''} ${s.nota || ''} ${s.destino || ''} ${productName(s.productId)} ${s.payment || ''}`.toLowerCase()
+      const hay = sinTildes(`${s.clientName || ''} ${s.clientHandle || ''} ${s.clientPhone || ''} ${s.notes || ''} ${s.nota || ''} ${s.destino || ''} ${productName(s.productId)} ${s.payment || ''} ${textoPedido.get(s.webOrderId) || ''}`)
       if (!hay.includes(q)) return false
     }
     return true
@@ -475,6 +478,67 @@ export default function Ventas() {
       return next
     })
 
+  const tarjeta = (g) => (
+    <Compra
+      key={g.key}
+      g={nroCompra.get(g.key) > 1 ? { ...g, compraN: nroCompra.get(g.key) } : g}
+      abierta={abiertas.has(g.key)}
+      onToggle={() => toggleAbierta(g.key)}
+      onDespachar={(si) => setDespachada(g, si)}
+      onTerminar={(si) => setTerminada(g, si)}
+      onSeguimiento={(patch) => updateSale(g.lineas[0].id, patch)}
+      onOrigen={(v) => {
+        g.lineas.forEach((s) => updateSale(s.id, { origen: v }))
+        notify('Guardado cómo nos conoció')
+      }}
+      onNota={(texto) => guardarNotaPedido(g, texto)}
+      onEdit={(s) => setModal(s)}
+      onDelete={(s) => {
+        setRestoreStock(true)
+        setToDelete(s)
+      }}
+      onCancelarTodo={() => setCancelando(g)}
+      onPerdida={() => setAnotandoPerdida(g)}
+      onSumarChapita={g.pedido?.items?.length ? () => setSumandoChapita(g) : null}
+      productName={productName}
+      neto={netoDe(g)}
+      verEnvio={despacho === 'pendiente' || despacho === 'terminadas'}
+      forma={formaActiva}
+      onEtiqueta={g.destino?.retira ? () => imprimirEtiquetas([g]) : null}
+      rotulo={
+        eligiendo && paraFacil.some((x) => x.key === g.key)
+          ? {
+              elegido: paraRotulo.has(g.key),
+              alternar: () => alternarRotulo(g.key),
+              subir: (file) => cargarRotulo(g, file, guardarEnPedido, notify),
+              ver: () => abrirRotulos([g], { marcar: false, notify }),
+            }
+          : null
+      }
+    />
+  )
+
+  // Buscando a alguien, el pedido aparece entero (qué pidió) esté en el paso que esté: también enviado, entregado o de otra fecha. Santino, 2026-12-23.
+  const conDetalle = !['listo', 'seguimiento', 'llegaron'].includes(despacho)
+  const yaSeVen = new Set(conDetalle ? compras.map((g) => g.key) : [])
+  const encontradas = filters.q.trim().length > 1 ? todasFiltradas.filter((g) => !yaSeVen.has(g.key)) : []
+  const verEncontradas = encontradas.length > 0 && (
+    <div className="ventas-dias ventas-encontradas">
+      <div className="ventas-dia">
+        <span className="ventas-dia-titulo">{conDetalle && compras.length ? 'También en otros pasos o fechas' : 'Qué pidió'}</span>
+        <span className="muted small">{encontradas.length > MAX_ENCONTRADAS ? `las ${MAX_ENCONTRADAS} más nuevas de ${fmtNum(encontradas.length)}` : `${fmtNum(encontradas.length)} ${encontradas.length === 1 ? 'pedido' : 'pedidos'}`} con “{filters.q.trim()}”</span>
+      </div>
+      {encontradas.slice(0, MAX_ENCONTRADAS).map((g) => (
+        <div key={g.key}>
+          <div className="ventas-encontrada-dia">
+            <b>{etapaDe(g)}</b> · comprado el {fmtDate(g.date)}
+          </div>
+          {tarjeta(g)}
+        </div>
+      ))}
+    </div>
+  )
+
   return (
     <div>
       <PageHeader eyebrow="Ventas" title="Ventas" subtitle="Cada compra con su fecha, qué pidió, a dónde va y si ya salió. Las ventas que cargás descuentan el stock solas.">
@@ -655,6 +719,7 @@ export default function Ventas() {
           </div>
         )}
 
+        {!conDetalle && verEncontradas}
         {despacho === 'retiros' && <Retiros lista={todasFiltradas.filter(enRetiro)} onImprimir={imprimirEtiquetas} armando={armandoEtiquetas} onCambio={guardarEnPedido} />}
         {despacho === 'listo' && (
           // Todo desde 3 Rótulos (Santino, 2026-12-13): el cartel de rótulos de envío del paso 1, con copiar los que
@@ -702,7 +767,7 @@ export default function Ventas() {
         {/* En 3 Rótulos alcanza con la lista de rótulos (nombre, qué pidió, envío y total): sin el detalle de cada venta. Santino, 2026-12-13. */}
         {despacho === 'seguimiento' || despacho === 'listo' || despacho === 'llegaron' ? null : sales.length === 0 ? (
           <EmptyState title="Todavía no hay ventas" text="Cuando llegue el lote y hagas la primera venta, cargala acá. El stock se descuenta solo." action={() => setModal('new')} actionLabel="Cargar la primera venta" />
-        ) : compras.length === 0 ? (
+        ) : compras.length === 0 && encontradas.length ? null : compras.length === 0 ? (
           <EmptyState
             compact
             title={despacho === 'pendiente' ? 'Nada por hacer' : despacho === 'terminadas' ? 'Nada en proceso' : despacho === 'retiros' ? 'Nadie por retirar' : 'No hay ventas acá'}
@@ -719,49 +784,12 @@ export default function Ventas() {
                     {haceDias(d.date) && ` · ${haceDias(d.date)}`} · {fmtNum(d.compras.length)} {d.compras.length === 1 ? 'venta' : 'ventas'} · {fmtARS(d.compras.reduce((a, g) => a + g.total, 0))}
                   </span>
                 </div>
-                {d.compras.map((g) => (
-                  <Compra
-                    key={g.key}
-                    g={nroCompra.get(g.key) > 1 ? { ...g, compraN: nroCompra.get(g.key) } : g}
-                    abierta={abiertas.has(g.key)}
-                    onToggle={() => toggleAbierta(g.key)}
-                    onDespachar={(si) => setDespachada(g, si)}
-                    onTerminar={(si) => setTerminada(g, si)}
-                    onSeguimiento={(patch) => updateSale(g.lineas[0].id, patch)}
-                    onOrigen={(v) => {
-                      g.lineas.forEach((s) => updateSale(s.id, { origen: v }))
-                      notify('Guardado cómo nos conoció')
-                    }}
-                    onNota={(texto) => guardarNotaPedido(g, texto)}
-                    onEdit={(s) => setModal(s)}
-                    onDelete={(s) => {
-                      setRestoreStock(true)
-                      setToDelete(s)
-                    }}
-                    onCancelarTodo={() => setCancelando(g)}
-                    onPerdida={() => setAnotandoPerdida(g)}
-                    onSumarChapita={g.pedido?.items?.length ? () => setSumandoChapita(g) : null}
-                    productName={productName}
-                    neto={netoDe(g)}
-                    verEnvio={despacho === 'pendiente' || despacho === 'terminadas'}
-                    forma={formaActiva}
-                    onEtiqueta={g.destino?.retira ? () => imprimirEtiquetas([g]) : null}
-                    rotulo={
-                      eligiendo && paraFacil.some((x) => x.key === g.key)
-                        ? {
-                            elegido: paraRotulo.has(g.key),
-                            alternar: () => alternarRotulo(g.key),
-                            subir: (file) => cargarRotulo(g, file, guardarEnPedido, notify),
-                            ver: () => abrirRotulos([g], { marcar: false, notify }),
-                          }
-                        : null
-                    }
-                  />
-                ))}
+                {d.compras.map(tarjeta)}
               </section>
             ))}
           </div>
         )}
+        {conDetalle && verEncontradas}
       </div>
 
       {modal && <SaleForm key={modal === 'new' ? 'new' : modal.id} sale={modal === 'new' ? null : modal} products={products} onClose={() => setModal(null)} onSave={onSave} />}
