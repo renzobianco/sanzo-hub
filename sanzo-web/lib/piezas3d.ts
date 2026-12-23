@@ -36,6 +36,8 @@ interface Zona {
   vertical?: boolean;
   /** Pieza finita: los elementos van uno al lado del otro. */
   fila?: boolean;
+  /** Pieza ancha (huesito): una imagen con textos van lado a lado, la imagen a la izquierda (como la vista del carrito). */
+  alLado?: boolean;
   /** Qué parte del ancho se puede usar a esa altura (0 = arriba, 1 = abajo). Sin esto, todo el ancho. */
   ancho?: (y: number) => number;
   /** El borde de la pieza, de 0 a 1 en la zona (puede pasarse): se dibuja en la guía para grabar. */
@@ -63,7 +65,7 @@ const renglones = (t: string) => t.split("\n").map((l) => l.trim()).filter(Boole
  * Dónde y de qué tamaño va cada elemento (en píxeles de la zona). Lo que no movieron se acomoda solo, centrado y lo más grande que entre;
  * lo que movieron queda donde lo dejaron. Nada se sale de la zona: primero se corre y, si no hay lugar, se achica.
  */
-function acomodar(ctx: CanvasRenderingContext2D, w: number, h: number, cara: Cara, fuente: Fuente, zona: Zona) {
+function repartir(ctx: CanvasRenderingContext2D, w: number, h: number, cara: Cara, fuente: Fuente, zona: Zona) {
   const cosas = cara.map((e) => {
     const k = e.escala;
     if (e.tipo === "imagen") return { e, k, lineas: [] as string[], aspecto: e.imagen.width / e.imagen.height, m: 0, cx: w / 2, cy: h / 2, tope: false };
@@ -170,6 +172,14 @@ function acomodar(ctx: CanvasRenderingContext2D, w: number, h: number, cara: Car
     else flujo(0, largo);
   }
   return cosas.map((c) => ({ ...c, ancho: ancho(c), alto: alto(c), escala: c.m / base(c, h * 0.96), maxima: Math.min((w * 0.96) / c.aspecto, (h * 0.96) / (alto(c) / c.m)) / base(c, h * 0.96) }));
+}
+
+/** Lo mismo, y en las piezas anchas con imagen y texto, la imagen a la izquierda y el texto a la derecha: apilados quedaban diminutos. */
+function acomodar(ctx: CanvasRenderingContext2D, w: number, h: number, cara: Cara, fuente: Fuente, zona: Zona) {
+  const imagenes = cara.filter((e) => e.tipo === "imagen");
+  if (!zona.alLado || !imagenes.length || imagenes.length === cara.length) return repartir(ctx, w, h, cara, fuente, zona);
+  const parte = (c: Cara, de: number, a: number) => repartir(ctx, w * (a - de), h, c, fuente, zona).map((x) => ({ ...x, cx: x.cx + w * de }));
+  return [...parte(imagenes, 0, 0.38), ...parte(cara.filter((e) => e.tipo !== "imagen"), 0.41, 1)];
 }
 
 type Acomodado = ReturnType<typeof acomodar>;
@@ -550,7 +560,7 @@ function chapita(g: THREE.Group, forma: string): PiezaArmada {
 
   cuerpo.position.y = abajo + 0.06;
   g.add(cuerpo);
-  const cara = (atras: boolean): Zona => ({ ...zonaPlana(zona.w, zona.h, zona.y + abajo + 0.06, 0.079, atras), ancho: zona.ancho, contorno: s.getPoints(24).map((q) => [q.x / zona.w + 0.5, 0.5 - (q.y - zona.y) / zona.h] as [number, number]) });
+  const cara = (atras: boolean): Zona => ({ ...zonaPlana(zona.w, zona.h, zona.y + abajo + 0.06, 0.079, atras), alLado: forma === "Huesito", ancho: zona.ancho, contorno: s.getPoints(24).map((q) => [q.x / zona.w + 0.5, 0.5 - (q.y - zona.y) / zona.h] as [number, number]) });
   return { medida: [4.1, 5.2, 0.02, 0.4], zonas: { adelante: cara(false), atras: cara(true) } };
 }
 

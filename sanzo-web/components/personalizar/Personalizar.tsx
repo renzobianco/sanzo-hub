@@ -586,6 +586,8 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
     }
   }
 
+  /** En cuántas piezas va el parche, de las que tildó. */
+  const cuantasVan = piezas.filter((pz) => activas[pz] !== false).length;
   const precio = piezas.reduce((t, pz) => (activas[pz] !== false ? t + precioPieza({ ...efectivo(pz), ...medidaDe(efectivo(pz), max) }) : t), 0);
   const extra = precio > 0 ? `+ ${formatearPrecio(precio)}` : "";
   const extraGuardado = valor ? precioPersonalizacion(producto, valor) : 0;
@@ -731,7 +733,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
               ) : null}
             </div>
             <p className="pb-3 pt-2 text-center text-[11px] text-tinta/70">
-              {cm(final.ancho)} × {cm(final.alto)} cm{piezas.length > 1 ? ` · va en ${piezas.length} piezas, todas menos el moño y la bandana` : ""}
+              {cm(final.ancho)} × {cm(final.alto)} cm{piezas.length > 1 && cuantasVan > 0 ? ` · va en ${cuantasVan} ${cuantasVan === 1 ? "pieza" : "piezas"}` : ""}
             </p>
           </div>
 

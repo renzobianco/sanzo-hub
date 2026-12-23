@@ -63,7 +63,7 @@ function useResolverFamilia(fam: string) {
 }
 
 /** Nombre (y teléfono) grabados, achicados para que entren en la zona. */
-function TextoGrabado({ ancho, alto, dy, nombre, telefono, fuente, color, escala = 1 }: { ancho: number; alto: number; dy: number; nombre: string; telefono: string; fuente: string; color: string; escala?: number }) {
+function TextoGrabado({ ancho, alto, dy, nombre, telefono, fuente, color, oscuro = false, escala = 1 }: { ancho: number; alto: number; dy: number; nombre: string; telefono: string; fuente: string; color: string; oscuro?: boolean; escala?: number }) {
   const f = fuentePorId(fuente);
   const { familia: fam, peso } = familia(fuente);
   const vacio = !nombre.trim();
@@ -96,8 +96,8 @@ function TextoGrabado({ ancho, alto, dy, nombre, telefono, fuente, color, escala
 
   return (
     <g textAnchor="middle" dominantBaseline="central" style={{ fontFamily: fam, fontWeight: peso }}>
-      {/* Luz en el borde de abajo: el láser hunde apenas la cuerina. */}
-      {!vacio && capa(Math.max(0.4, tamNombre * 0.03), "#fff", 0.16)}
+      {/* Luz en el borde de abajo: el láser hunde apenas la cuerina. En la negra es más marcada: negro sobre negro no se leía. */}
+      {!vacio && capa(Math.max(0.4, tamNombre * (oscuro ? 0.045 : 0.03)), "#fff", oscuro ? 0.5 : 0.16)}
       {capa(0, color, vacio ? 0.3 : 0.92)}
     </g>
   );
@@ -165,7 +165,7 @@ export function Parche({ forma, w, h, color, pxCm, contenido }: { forma: string;
           {img(0)}
           {img(luz)}
         </defs>
-        <rect {...caja} fill="#fff" fillOpacity={0.14} mask={`url(#${uid}imgl)`} />
+        <rect {...caja} fill="#fff" fillOpacity={oscuro ? 0.42 : 0.14} mask={`url(#${uid}imgl)`} />
         <rect {...caja} fill={color.grabado} mask={`url(#${uid}img)`} style={{ transition: "fill 0.4s" }} />
       </>
     );
@@ -191,6 +191,7 @@ export function Parche({ forma, w, h, color, pxCm, contenido }: { forma: string;
         telefono={contenido.telefono}
         fuente={contenido.fuente}
         color={color.grabado}
+        oscuro={oscuro}
         escala={contenido.tamLetra ?? 1}
       />
     );

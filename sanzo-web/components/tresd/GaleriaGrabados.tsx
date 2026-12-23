@@ -13,9 +13,10 @@ import { CuandoLlega } from "../CuandoLlega";
 import { ResenasProducto, ValoracionProducto } from "../Valoraciones";
 import { EstudioGrabados, disenoVacio, type Diseno } from "./EstudioGrabados";
 
+const vistaDe = (pieza?: string | null, cuantas?: string | null) => ({ pieza: piezasGrabables.find((p) => p.id === pieza) ?? null, cuantas: (cuantas === "3" ? 3 : 1) as 1 | 3 });
 const deUrl = () => {
   const q = new URLSearchParams(location.search);
-  return { pieza: piezasGrabables.find((p) => p.id === q.get("pieza")) ?? null, cuantas: (q.get("cuantas") === "3" ? 3 : 1) as 1 | 3 };
+  return vistaDe(q.get("pieza"), q.get("cuantas"));
 };
 const tresVacios = (p: PiezaGrabable) => [0, 1, 2].map((n) => disenoVacio(p, n));
 
@@ -23,8 +24,9 @@ const tresVacios = (p: PiezaGrabable) => [0, 1, 2].map((n) => disenoVacio(p, n))
  * Grabados: primero la chapita (la que más se vende, con el combo de tres), después las demás piezas y, al tocar una, su personalizador (Santi, 2026-12-22).
  * La pieza queda en la dirección (?pieza=termo): se puede compartir y el "atrás" del celu vuelve a la galería.
  */
-export function GaleriaGrabados() {
-  const [{ pieza, cuantas }, setVista] = useState<ReturnType<typeof deUrl>>({ pieza: null, cuantas: 1 });
+export function GaleriaGrabados({ inicial }: { inicial?: { pieza?: string; cuantas?: string } }) {
+  // La pieza del link llega del servidor: así se abre directo en ella, sin mostrar antes la galería.
+  const [{ pieza, cuantas }, setVista] = useState(() => vistaDe(inicial?.pieza, inicial?.cuantas));
   // Cada pieza guarda lo suyo aunque se vuelva a la galería.
   const [disenos, setDisenos] = useState<Record<string, Diseno[]>>({});
   const arriba = useRef<HTMLDivElement>(null);

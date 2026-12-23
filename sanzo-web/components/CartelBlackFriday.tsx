@@ -11,9 +11,9 @@ import { cartelBlackFridayVigente } from "@/lib/chapita";
  * termina el Black Friday. El contenido se repite para que el loop no tenga corte (como la Cinta del hero).
  */
 export function CartelBlackFriday() {
-  const [blackFriday, setBlackFriday] = useState<boolean | null>(null);
+  // Arranca con el de transferencia ya puesto: si aparecía después, empujaba toda la página para abajo.
+  const [blackFriday, setBlackFriday] = useState(false);
   useEffect(() => setBlackFriday(cartelBlackFridayVigente()), []);
-  if (blackFriday === null) return null;
   const textos = [...(blackFriday ? ofertaChapita.regaloKit.cartel : []), ...(transferencia.activo ? [transferencia.cartel] : [])];
   if (!textos.length) return null;
   return (

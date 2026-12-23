@@ -342,7 +342,6 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
               fill
               sizes="(min-width: 640px) 448px, 100vw"
               className="object-cover object-[50%_55%]"
-              priority
             />
             <button type="button" onClick={onNo} aria-label="Cerrar" className="absolute right-3 top-3 z-10 rounded-full bg-crema/85 p-2 backdrop-blur-sm">
               <IconoCerrar />

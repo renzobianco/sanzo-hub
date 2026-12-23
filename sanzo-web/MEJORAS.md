@@ -16,6 +16,10 @@ Hoja de ruta de la web de clientes. La lee `/web` antes de tocar nada. Anotar ac
   - Título, descripción y foto al compartir de cada página (`lib/metadatos.ts`, fotos en `public/compartir/`), más `sitemap` y `robots`. Una página nueva para clientes usa `metadatos()` y se suma a `app/sitemap.ts`.
   - Combos en la compu: tres enteros a la vez, nítidos y con el botón activo (antes uno solo, corrido a la derecha y los demás borrosos). En el celu queda igual.
   - Personalizador de Grabados: al tocar Adelante o Atrás la vista se acerca a lo que se graba (`acercar` en lib/escena3d.ts); sobre lo pintado, el grabado es más claro y con más trazo. El vaso arranca con dos textos, como en la foto (`abajo` en el ejemplo).
+  - Las páginas ya no saltan al cargar: el cartel de arriba (transferencia) viene puesto desde el servidor y los títulos cortos van en un renglón. `/grabados?pieza=…` abre directo en la pieza.
+  - Huesito con imagen y texto: la imagen a la izquierda y el texto a la derecha (`alLado` en lib/piezas3d.ts).
+  - Personalizador de Pets: debajo de la vista dice en cuántas piezas va de las que tildó (antes decía 4 siempre) y el grabado en cuerina negra tiene el filo más marcado para que se lea.
+  - Una imagen sin nada para grabar (en blanco) avisa en vez de sumar un elemento vacío. Con un combo ya en 10 unidades, las piezas que se suman quedan sueltas.
   - Portada: foto de Grabados pensada para cada formato (`public/inicio/grabados-puerta*.jpg`), sin texto encima de las chapitas.
   - El cliente ya no ve "Tamaño 120 %" (`opcionParaVer`); en el pedido del Hub sigue estando.
   - Textos secundarios un poco más oscuros, para que se lean al sol.
