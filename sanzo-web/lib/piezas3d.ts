@@ -642,7 +642,7 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
     // Apoyado de filo sobre un taco de madera, con el mango a la izquierda. El color es el del mango.
     const base = 0.42;
     const alto = 1.02;
-    const taco = malla(chapa(rectangulo(5.4, base, 0.08, base / 2), 1.3, 0.05), new THREE.MeshStandardMaterial({ map: vetas("#b98a5c"), roughness: 0.75 }));
+    const taco = malla(chapa(rectangulo(5.4, base, 0.08, base / 2), 1.3, 0.05), new THREE.MeshStandardMaterial({ map: vetas("#74543a"), roughness: 0.8 }));
     (taco.material as THREE.MeshStandardMaterial).map!.repeat.set(0.18, 0.3);
     g.add(taco);
     const eje = new THREE.Group();
@@ -684,7 +684,7 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
       z.geometria.translate(1, 0, 0);
       return { ...z, fila: true };
     };
-    return { medida: [7.9, 4.6, 0.13, 0.5], zonas: { adelante: zona(false), atras: zona(true) } };
+    return { medida: [7.6, 6.9, 0.13, 0.5], zonas: { adelante: zona(false), atras: zona(true) } };
   },
   bombilla(g, color) {
     const metal = acero(color.hex, true);

@@ -11,7 +11,7 @@ import type { Caja, Elemento, ponerPieza } from "@/lib/piezas3d";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { CuandoLlega } from "../CuandoLlega";
 import { Estrellas } from "../Estrellas";
-import { puntajeGoogle, ValoracionProducto } from "../Valoraciones";
+import { puntajeGoogle } from "../Valoraciones";
 import { Pestanas } from "./Controles";
 import { useEscena } from "./useEscena";
 
@@ -482,21 +482,15 @@ export function EstudioGrabados({
           </button>
           <div className="flex flex-col items-end gap-1">
             <h1 className="text-xl leading-none md:text-3xl">{pieza.nombre}</h1>
-            {pieza.carrito ? (
-              <a href="#opiniones" aria-label="Ver las opiniones">
-                <ValoracionProducto id={chapita.id} />
-              </a>
-            ) : (
-              <a href="#opiniones" className="flex items-center gap-2 text-[12px] text-tinta/65">
-                <Estrellas valor={resenasGoogle.respaldo.promedio} tamano={13} />
-                {puntajeGoogle} en Google
-              </a>
-            )}
+            <a href="#opiniones" className="flex items-center gap-2 text-[12px] text-tinta/65">
+              <Estrellas valor={resenasGoogle.respaldo.promedio} tamano={13} />
+              {puntajeGoogle} en Google
+            </a>
           </div>
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12">
           {/* En el celu la pieza queda a la vista mientras se escribe. */}
-          <div className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.carrito ? "bg-[url(/inicio/sabana.jpg)] bg-center" : "bg-[url(/inicio/repisa.jpg)] bg-bottom"} md:top-20 md:h-[620px] md:rounded-[1.4rem]`}>
+          <div className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.carrito ? "bg-[url(/inicio/piedra.jpg)] bg-center" : "bg-[url(/inicio/repisa.jpg)] bg-bottom"} md:top-20 md:h-[620px] md:rounded-[1.4rem]`}>
             {/* Mientras carga, o si el celu no puede con el 3D, se ve la foto. */}
             <Image src={pieza.foto} alt="" fill priority sizes="(min-width: 768px) 640px, 100vw" className={`pointer-events-none object-cover transition-opacity duration-700 ${version && estado === "3d" ? "opacity-0" : "opacity-100"}`} />
             <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`relative h-full w-full transition-opacity duration-700 ${version && estado === "3d" ? "opacity-100" : "opacity-0"}`} />

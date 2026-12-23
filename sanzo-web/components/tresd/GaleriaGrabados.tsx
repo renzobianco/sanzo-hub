@@ -75,9 +75,9 @@ export function GaleriaGrabados() {
           <CabezaApartado previa={grabados.previa} titulo={grabados.titulo} bajada={grabados.bajada} />
           {primera && (
             <section aria-labelledby="chapita-titulo" className="mx-auto max-w-7xl px-4 md:px-8">
-              <div className="overflow-hidden rounded-[1.4rem] bg-lino md:grid md:grid-cols-2">
-                <button type="button" onClick={() => ir(primera)} aria-hidden="true" tabIndex={-1} className="group relative block aspect-[5/4] w-full overflow-hidden md:aspect-auto md:min-h-[540px]">
-                  <Image src={primera.foto} alt="" fill priority sizes="(min-width: 768px) 640px, 100vw" className="scale-[1.35] object-cover object-[45%_40%]" />
+              <div className="overflow-hidden rounded-[1.4rem] bg-lino md:grid md:grid-cols-[5fr_7fr]">
+                <button type="button" onClick={() => ir(primera)} aria-hidden="true" tabIndex={-1} className="group relative block aspect-[5/6] w-full overflow-hidden md:aspect-auto md:min-h-[620px]">
+                  <Image src={primera.foto} alt="" fill priority sizes="(min-width: 768px) 540px, 100vw" className="object-cover object-[50%_55%]" />
                 </button>
                 <div className="flex flex-col justify-center p-5 pb-6 md:p-12">
                   <p className="text-[14px] text-marron">{t.galeria.destacada}</p>
@@ -121,7 +121,7 @@ export function GaleriaGrabados() {
             <h2 id="resto-titulo" className="titulo-seccion mb-8 text-center md:mb-12">
               {t.galeria.resto}
             </h2>
-            <ul className="grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-5 md:gap-x-5">
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 lg:grid-cols-6">
               {resto.map((p, i) => (
                 <li key={p.id} className={i === resto.length - 1 && resto.length % 2 ? "col-span-2 md:col-span-1" : ""}>
                   <button type="button" onClick={() => ir(p)} aria-label={`${t.galeria.boton}: ${p.nombre}`} className="group block w-full text-left">

@@ -32,7 +32,7 @@ export const puertas = {
   boton: "Entrar",
   marcas: [
     { link: "/mascotas", apellido: "Pets", texto: "Accesorios para perros y gatos.", foto: "/productos/hero/salchicha.jpg", encuadre: "50% 35%", fotoCelu: "/productos/hero/salchicha.jpg", encuadreCelu: "50% 32%" },
-    { link: "/grabados", apellido: "Grabados", texto: "Tu frase, tu nombre o tu foto, con láser.", foto: "/inicio/grabados.jpg", encuadre: "50% 0%", fotoCelu: "/inicio/grabados-celu.jpg", encuadreCelu: "100% 50%" },
+    { link: "/grabados", apellido: "Grabados", texto: "Tu frase, tu nombre o tu foto, con láser.", foto: "/grabados/chapitas-retrato.jpg", encuadre: "50% 0%", fotoCelu: "/inicio/grabados-chapitas-celu.jpg", encuadreCelu: "50% 40%" },
     { link: "/3d", apellido: "3D", texto: "Figuras impresas de tu perro y vos.", foto: "/inicio/figura.jpg", encuadre: "50% 8%", fotoCelu: "/inicio/figura-celu.jpg", encuadreCelu: "92% 40%", cartel: "Muy pronto" },
   ],
 };
