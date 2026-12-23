@@ -20,6 +20,13 @@ function itemsCargados(lineas, productName) {
   return items
 }
 
+/** En qué anda una compra, en una palabra (para el buscador). */
+export function etapaDe(g) {
+  if (!g.despachada) return g.terminadoEl ? 'En proceso' : 'Pendiente'
+  if (g.destino?.retira) return g.retiradoEl || (g.despachadaEl || '') < '2026-12-02' ? 'Retirado' : 'Listo para retirar'
+  return g.entregada ? 'Entregado' : 'Enviado'
+}
+
 export function armarCompras(sales, webOrders, productName) {
   const pedidos = new Map(webOrders.map((o) => [o.id, o]))
   const map = new Map()
