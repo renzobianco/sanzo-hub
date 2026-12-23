@@ -425,7 +425,7 @@ export const guiaTalles = {
     justo: "Le queda bien con esas medidas.",
     distinto: "El pecho y el cuello le dan talles distintos. Escribinos y lo vemos juntos.",
     fuera: "Con esas medidas todavía no tenemos talle.",
-    collar: "Collar: el M regula de 33 a 51 cm.",
+    collar: "Collar: S de 28 a 44 cm aprox., M de 33 a 51 cm.",
     gorra: "Gorra: S 16 cm, M 18 cm de ancho.",
     piluso: "Piluso: S 21 cm, M 23 cm de ancho.",
     boton: "Ver el kit",
@@ -634,11 +634,14 @@ export const individuales: Producto[] = [
     incluye: [],
     precio: 10499,
     imagenes: ["/productos/solo/collar/1.jpg", "/productos/solo/collar/atras.jpg"],
-    medidas: [{ talle: "M", texto: "Regula de 33 a 51 cm · Ancho 2 cm" }],
+    medidas: [
+      { talle: "S", texto: "Regula de 28 a 44 cm aprox. · Ancho 2 cm" },
+      { talle: "M", texto: "Regula de 33 a 51 cm · Ancho 2 cm" },
+    ],
     envioGratis: false,
     linkPago: "",
     disponible: true,
-    // Collar S disponible otra vez (Santi, 2026-12-23). Falta su medida: por ahora se muestra solo la del M.
+    // Collar S disponible otra vez (Santi, 2026-12-23). Su medida es aproximada (sale del cuello del arnés S, 35 a 44 cm): cambiarla cuando lo midan.
     opcion: { nombre: "Talle", valores: TALLES, agotados: TALLES_AGOTADOS },
   },
   {
