@@ -373,7 +373,9 @@ export function EstudioGrabados({
     const llenas = { adelante: caras.adelante.filter(lleno), atras: caras.atras.filter(lleno) };
     const texto = (l: Lado) => llenas[l].map((e) => (e.tipo === "imagen" ? null : e.texto));
     const subidas = [...llenas.adelante, ...llenas.atras].flatMap((e) => (e.tipo === "imagen" ? [e.subida] : []));
-    const guia = async () => (await subirGuia(actual).catch(() => undefined)) ?? subirGuia(actual).catch(() => undefined);
+    // Con mala señal no se queda esperando: dos intentos de 9 segundos y sigue sin la guía (el texto ya dice qué va).
+    const intento = () => Promise.race([subirGuia(actual).catch(() => undefined), new Promise<undefined>((listo) => setTimeout(() => listo(undefined), 9000))]);
+    const guia = async () => (await intento()) ?? intento();
     const [asiQueda, miniatura, ...originales] = await Promise.all([guia(), fotito(), ...subidas]);
     setGuardando(false);
     agregar(idGrabado(pieza), textoGrabadoPieza(pieza, { ...diseno, color: color.id, caras: { adelante: texto("adelante"), atras: texto("atras") } }), {
