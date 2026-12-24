@@ -295,7 +295,23 @@ export async function aGrabadoLaser(archivo: File, { lado = 480, foto = true, sa
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(bmp, -zona.x * k, -zona.y * k, bmp.width * k, bmp.height * k);
   // Sacar el fondo baja 46 MB y usa mucha memoria: en celulares flojos se saltea (sacarFondo: false).
-  const mascara = foto && sacarFondo ? await mascaraSujeto(recorte, w, h) : null;
+  let mascara: Float32Array | null = null;
+  if (foto && sacarFondo && encuadre) {
+    // Con la cara llenando el cuadro el modelo se confunde y la borra: se le muestra un poco más de foto y después se corta al círculo.
+    const R = encuadre.radio * 1.6;
+    const [ax, ay] = [Math.max(0, encuadre.x - R), Math.max(0, encuadre.y - R)];
+    const [aw, ah] = [Math.min(bmp.width, encuadre.x + R) - ax, Math.min(bmp.height, encuadre.y + R) - ay];
+    const amplio = lienzo(Math.max(1, Math.round(aw * k)), Math.max(1, Math.round(ah * k)));
+    const [mw, mh] = [amplio.canvas.width, amplio.canvas.height];
+    amplio.ctx.imageSmoothingQuality = "high";
+    amplio.ctx.drawImage(bmp, ax, ay, aw, ah, 0, 0, mw, mh);
+    const m = await mascaraSujeto(amplio.canvas, mw, mh);
+    if (m) {
+      const [dx, dy] = [Math.round((ax - zona.x) * k), Math.round((ay - zona.y) * k)];
+      mascara = new Float32Array(w * h);
+      for (let y = Math.max(0, dy); y < Math.min(h, dy + mh); y++) for (let x = Math.max(0, dx); x < Math.min(w, dx + mw); x++) mascara[y * w + x] = m[(y - dy) * mw + x - dx];
+    }
+  } else if (foto && sacarFondo) mascara = await mascaraSujeto(recorte, w, h);
   bmp.close();
 
   const d = ctx.getImageData(0, 0, w, h).data;

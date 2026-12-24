@@ -195,7 +195,7 @@ export const estudioGrabados = {
   /** Después de elegir la foto: se marca la cara, porque muchas son de lejos o de cuerpo entero (Santi, 2026-12-24). */
   encuadre: {
     titulo: "Poné la cara en el círculo",
-    ayuda: "Mové la foto con el dedo y acercala hasta que la cara llene el círculo.",
+    ayuda: "Mové la foto con el dedo y acercala hasta que entre toda la cara, con las orejas.",
     tamano: "Acercar",
     cara: "Grabar la cara",
     entera: "Usar la imagen entera",
