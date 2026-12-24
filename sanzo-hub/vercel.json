@@ -6,6 +6,7 @@
       "main": true
     }
   },
+  "rewrites": [{ "source": "/bunker", "destination": "/index.html" }],
   "functions": {
     "api/whatsapp.js": {
       "maxDuration": 60

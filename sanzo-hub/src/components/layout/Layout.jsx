@@ -245,7 +245,7 @@ export function TopBar({ title, accent, children }) {
         <Avatar src={partner?.photo} name={partner?.name || '?'} onClick={() => setMenu(true)} />
       </div>
 
-      <Modal open={menu} onClose={() => setMenu(false)} title={partner ? `Hola, ${partner.name}` : 'Sanzo Hub'} subtitle="Tu perfil, backups y ajustes generales" size="narrow">
+      <Modal open={menu} onClose={() => setMenu(false)} title={partner ? `Hola, ${partner.name}` : 'El Búnker'} subtitle="Tu perfil, backups y ajustes generales" size="narrow">
         {partner && (
           <div className="row" style={{ gap: 16, marginBottom: 18 }}>
             <ImageUpload value={partner.photo} onChange={(v) => setPartnerPhoto(user, v)} shape="round" size={84} text="Tu foto" maxSize={400} canClear={false} />
@@ -372,7 +372,7 @@ export function UserPicker() {
         )}
         <h1>¿Quién está usando?</h1>
         <p className="muted" style={{ marginTop: 8 }}>
-          Elegí tu perfil para entrar a Sanzo Hub. Podés subir tu foto tocando el círculo.
+          Elegí tu perfil para entrar al búnker. Podés subir tu foto tocando el círculo.
         </p>
         <div className="options">
           {Object.entries(state.partners).map(([key, p]) => (
@@ -393,7 +393,7 @@ export function UserPicker() {
 
 export function useDocumentTitle(title) {
   useEffect(() => {
-    document.title = title ? `${title} · Sanzo Hub` : 'Sanzo Hub'
+    document.title = title ? `${title} · El Búnker` : 'El Búnker'
   }, [title])
 }
 

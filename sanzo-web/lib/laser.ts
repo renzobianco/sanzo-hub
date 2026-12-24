@@ -54,7 +54,7 @@ const percentil = (vals: number[], p: number) => {
 /** Todo se dibuja en este tamaño: así el grosor de las líneas no depende de la foto. */
 const LADO_TRAZOS = 640;
 /** Qué parte de la cara queda grabada, como mínimo y como máximo. */
-const MENOS_CARGADO = 0.34, MAS_CARGADO = 0.42;
+const MENOS_CARGADO = 0.43, MAS_CARGADO = 0.47;
 
 /** Junta de a un grupo por vez los puntos que se tocan y cumplen `vale`. Devuelve el número de grupo de cada punto y cuántos tiene cada uno. */
 function grupos(vale: (i: number) => boolean, w: number, h: number) {
@@ -129,12 +129,12 @@ function trazos(lum: Float32Array, sujeto: Float32Array, w: number, h: number, c
     for (let i = 0; i < N; i++) o[i] = f(i);
     return o;
   };
-  const ZONA = 38;
+  const ZONA = 23;
   const pz = desenfocar(peso, w, h, ZONA);
   const media = desenfocar(nuevo((i) => lum[i] * peso[i]), w, h, ZONA);
   for (let i = 0; i < N; i++) media[i] /= pz[i];
   const varia = desenfocar(nuevo((i) => (lum[i] - media[i]) ** 2 * peso[i]), w, h, ZONA);
-  const pareja = nuevo((i) => Math.min(1, Math.max(0, 0.5 + (lum[i] - media[i]) / (Math.sqrt(varia[i] / pz[i]) * 3.4 + 0.1))));
+  const pareja = nuevo((i) => Math.min(1, Math.max(0, 0.5 + (lum[i] - media[i]) / (Math.sqrt(varia[i] / pz[i]) * 3.2 + 0.06))));
   // Suaviza sin borrar los bordes.
   const cerca: [number, number, number][] = [];
   for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y <= 10) cerca.push([x, y, Math.exp(-(x * x + y * y) / 32)]);
@@ -178,7 +178,7 @@ function trazos(lum: Float32Array, sujeto: Float32Array, w: number, h: number, c
   };
   const adentro = desenfocar(sujeto, w, h, 2);
   // De un lado al otro del trazo: qué tan marcado está.
-  const S1 = 1.15, S2 = S1 * 1.6, FUERZA = 20, PLANO = 0.7, ANCHO = Math.floor(3 * S2);
+  const S1 = 1.15, S2 = S1 * 1.6, FUERZA = 20, PLANO = 0.9, ANCHO = Math.floor(3 * S2);
   const k1: number[] = [], k2: number[] = [];
   let t1 = 0, t2 = 0;
   for (let i = -ANCHO; i <= ANCHO; i++) {
@@ -229,7 +229,7 @@ function trazos(lum: Float32Array, sujeto: Float32Array, w: number, h: number, c
   // La misma cantidad de grabado para todas: un perro blanco no queda vacío ni uno de rulos, cargado.
   const orden = valor.filter((_, i) => adentro[i] > 0.5).sort();
   const parte = (p: number) => orden[Math.min(orden.length - 1, Math.floor(orden.length * p))] ?? 0.5;
-  const corte = Math.min(0.66, Math.max(0.3, Math.min(parte(MAS_CARGADO), Math.max(parte(MENOS_CARGADO), 0.5))));
+  const corte = Math.min(0.8, Math.max(0.3, Math.min(parte(MAS_CARGADO), Math.max(parte(MENOS_CARGADO), 0.5))));
   const out = new Float32Array(N);
   for (let i = 0; i < N; i++) {
       const m = adentro[i], v = valor[i];
@@ -237,7 +237,7 @@ function trazos(lum: Float32Array, sujeto: Float32Array, w: number, h: number, c
       const c = Math.min(1, Math.max(0, (t - 0.3) / 0.4));
       let q = c * c * (3 - 2 * c);
       // El contorno, un poco más grueso (Santi, 2026-12-23).
-      if (conContorno) q = Math.max(q, Math.min(1, 1.6 * Math.max(0, 1 - Math.abs(m - 0.5) / 0.32)));
+      if (conContorno) q = Math.max(q, Math.min(1, 2 * Math.max(0, 1 - Math.abs(m - 0.5) / 0.38)));
       out[i] = q;
     }
   return out;

@@ -15,6 +15,9 @@ iniciarTema()
 iniciarColoresFondo()
 iniciarFondoHub()
 
+// Que el navegador lo encuentre escribiendo «bunker» (Santino, 2026-12-24): la dirección lo dice, además del título.
+if (window.location.pathname === '/') window.history.replaceState(null, '', `/bunker${window.location.search}${window.location.hash}`)
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <Ingreso>

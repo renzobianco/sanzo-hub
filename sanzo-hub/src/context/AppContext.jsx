@@ -868,7 +868,7 @@ export function AppProvider({ children }) {
           try {
             const parsed = JSON.parse(reader.result)
             if (!parsed || typeof parsed !== 'object' || !('products' in parsed || 'sales' in parsed)) {
-              throw new Error('El archivo no parece un backup de Sanzo Hub')
+              throw new Error('El archivo no parece un backup del búnker')
             }
             const next = hydrate(parsed)
             next.settings.lastBackupExport = parsed.settings?.lastBackupExport || parsed.exportedAt || null
@@ -1001,7 +1001,7 @@ function BootScreen() {
     <div className="user-picker">
       <div className="user-picker-card">
         <BrandMark size={84} style={{ display: 'block', margin: '0 auto' }} />
-        <h1 style={{ marginTop: 18 }}>Sanzo Hub</h1>
+        <h1 style={{ marginTop: 18 }}>El Búnker</h1>
         <p className="muted" style={{ marginTop: 8 }}>
           Conectando con la base compartida…
         </p>
@@ -1017,7 +1017,7 @@ function ErrorScreen({ onRetry }) {
         <BrandMark size={84} style={{ display: 'block', margin: '0 auto' }} />
         <h1 style={{ marginTop: 18 }}>No pudimos conectar</h1>
         <p className="muted" style={{ marginTop: 8 }}>
-          Revisá tu conexión a internet. Sanzo Hub necesita llegar a la base compartida para mostrar los datos de los dos socios.
+          Revisá tu conexión a internet. El búnker necesita llegar a la base compartida para mostrar los datos de los dos socios.
         </p>
         <button className="btn btn-primary" style={{ marginTop: 20 }} onClick={onRetry}>
           Reintentar
