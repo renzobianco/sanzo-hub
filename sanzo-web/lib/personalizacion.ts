@@ -96,8 +96,8 @@ export function esPersonalizable(producto: Producto) {
  * Una vez que se manda a fabricar algo a medida, no hay vuelta atrás: por eso ese pedido no puede pagarse
  * en efectivo al retirar (Renzo, 2026-12-05).
  */
-export function algoPersonalizado(lineas: { personalizacion?: Personalizacion }[]) {
-  return lineas.some((l) => !!l.personalizacion);
+export function algoPersonalizado(lineas: { productoId: string; personalizacion?: Personalizacion }[]) {
+  return lineas.some((l) => !!l.personalizacion || l.productoId.startsWith("grabado-"));
 }
 
 /** Lo más grande que se puede pedir para estas piezas: lo que entra en la más grande (en las chicas se achica solo). */

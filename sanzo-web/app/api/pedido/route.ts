@@ -11,6 +11,7 @@ import { montoLibre } from "@/lib/transferenciasMP";
 import { mandarConfirmacionAlCliente } from "@/lib/mailCliente";
 import { aplicarCupon } from "@/lib/cupon";
 import { imagenesPersonalizacion, textoPersonalizacion, type DisenoPieza, type Personalizacion } from "@/lib/personalizacion";
+import { imagenesDeLinea } from "@/lib/grabado";
 import { textoOpcion } from "@/lib/combos";
 import { validarCheckout, type DatosCheckout } from "@/lib/validacion";
 import { metaDelPedido } from "@/lib/meta/capi";
@@ -139,12 +140,7 @@ function armarMail(numero: string, c: DatosCheckout, t: Totales, pago: string, t
       (l.personalizacion ? ` — PERSONALIZADO: ${textoPersonalizacion(l.personalizacion)}` : ""),
     imagenes: l.personalizacion
       ? imagenesPersonalizacion(l.personalizacion).map((i) => ({ pieza: i.pieza, url: i.url ?? "FALTA LA IMAGEN: la manda por WhatsApp" }))
-      : l.imagen || l.imagenAtras
-        ? [
-            ...(l.imagen ? [{ pieza: l.imagenAtras ? "Chapita adelante" : "Chapita", url: l.imagen }] : []),
-            ...(l.imagenAtras ? [{ pieza: "Chapita atrás", url: l.imagenAtras }] : []),
-          ]
-        : [],
+      : imagenesDeLinea(l).map((i) => ({ ...i, url: i.url || "FALTA LA IMAGEN: pedísela por WhatsApp" })),
     cantidad: l.cantidad,
     unitario: formatearPrecio(l.unitario),
     subtotal: formatearPrecio(l.subtotal),
@@ -216,10 +212,13 @@ export async function POST(req: Request) {
     key: "",
     productoId: str(l?.productoId, 60),
     // Chapita grabada de los dos lados: la opción puede pasar los 100 caracteres (antes se cortaba en 80 y el pedido no pasaba).
-    opcion: str(l?.opcion, 300) || undefined,
+    opcion: str(l?.opcion, 900) || undefined,
     personalizacion: limpiarPersonalizacion(l?.personalizacion),
     imagen: imagenNuestra(l?.imagen),
     imagenAtras: imagenNuestra(l?.imagenAtras),
+    guia: imagenNuestra(l?.guia),
+    // Los lugares vacíos se guardan: dicen cuál es la imagen que falta.
+    originales: (Array.isArray(l?.originales) ? l.originales : []).slice(0, 8).map((u) => imagenNuestra(u) ?? ""),
     cantidad: Number(l?.cantidad) || 1,
   }));
 

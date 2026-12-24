@@ -1,5 +1,5 @@
 import { chapita, ofertaChapita, personalizacion, type Producto } from "@/data/products";
-import { extraGrabado } from "@/data/grabados";
+import { extraGrabado, piezasGrabables, precioPieza } from "@/data/grabados";
 import { tamLetraValido } from "./personalizacion";
 
 /** Lo que el cliente pidió grabar en la chapita: la cara de su perro u otra imagen, el nombre, el teléfono (al menos uno). */
@@ -74,7 +74,16 @@ export function esChapita(productoId: string) {
 }
 
 export function tipoChapita(id: string) {
+  // La XXL es la circular más grande: se elige solo en el personalizador de Grabados, y se vende si tiene precio.
+  if (id === XXL) return precioChapita(XXL) === null ? undefined : { ...ofertaChapita.tipos.find((t) => t.id === "Circular")!, id: XXL, texto: XXL };
   return ofertaChapita.tipos.find((t) => t.id === id);
+}
+const XXL = "Circular XXL";
+
+/** Lo que sale la chapita según su forma (la primera parte de la opción). */
+export function precioChapita(opcion: string) {
+  const pieza = piezasGrabables.find((p) => p.id === "chapita")!;
+  return precioPieza(pieza, opcion.split(SEP)[0]);
 }
 
 const limpiarNombre = (s: string) => s.trim().replace(/\s+/g, " ");

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Palabras } from "./Palabras";
 
 /** En el celu van sin migas: arriba ya está la barra con "Inicio".
@@ -7,7 +8,7 @@ export function CabezaApartado({ previa, titulo, bajada }: { previa: string; tit
   return (
     <div className="mx-auto max-w-3xl px-4 pb-10 pt-10 text-center md:px-8 md:pb-14 md:pt-16">
       <p className="hidden text-[12px] text-tinta/70 md:block">
-        <a href="/" className="border-b border-tinta/30">Inicio</a> / {titulo}
+        <Link href="/" className="border-b border-tinta/30">Inicio</Link> / {titulo}
       </p>
       <p className="eyebrow md:mt-6">{previa}</p>
       <h1 className={`titulo-seccion mt-3 ${titulo.length <= 20 ? "max-md:whitespace-nowrap max-md:text-[clamp(1.1rem,5.7vw,1.5rem)]" : ""}`}>

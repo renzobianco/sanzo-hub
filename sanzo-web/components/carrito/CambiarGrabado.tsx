@@ -5,7 +5,7 @@ import Image from "next/image";
 import { extraGrabado } from "@/data/grabados";
 import { getProducto, ofertaChapita } from "@/data/products";
 import type { LineaCarrito } from "@/lib/carrito";
-import { armarOpcion, elementosDe, extraPorElementos, leerOpcion, MAX_ATRAS, validarGrabado, type Grabado } from "@/lib/chapita";
+import { armarOpcion, elementosDe, extraPorElementos, leerOpcion, MAX_ATRAS, tipoChapita, validarGrabado, type Grabado } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
 import { trabarScroll } from "@/lib/scroll";
 import { IconoCerrar } from "../Iconos";
@@ -119,7 +119,7 @@ export function CambiarGrabado({ linea, nombre }: { linea: LineaCarrito; nombre?
               </button>
             </div>
             <ul aria-label="Forma" className="mt-4 grid grid-cols-4 gap-2">
-              {ofertaChapita.tipos.filter((x) => !x.agotado || x.id === g.tipo).map((x) => (
+              {[...ofertaChapita.tipos, ...(ofertaChapita.tipos.some((x) => x.id === leida.grabado.tipo) ? [] : [tipoChapita(leida.grabado.tipo)!])].filter((x) => !x.agotado || x.id === g.tipo).map((x) => (
                 <li key={x.id}>
                   <button
                     type="button"

@@ -1,5 +1,6 @@
 import { getProducto } from "@/data/products";
 import { ImagenProducto } from "@/components/ImagenProducto";
+import { fotoDeLinea } from "@/lib/chapita";
 import { opcionParaVer, textoOpcion } from "@/lib/combos";
 import type { AhorroChapitas, LineaResuelta } from "@/lib/carrito";
 import { CambiarGrabado } from "./CambiarGrabado";
@@ -16,6 +17,8 @@ export function LineaManada({ lineas, ch, onQuitar, chica }: { lineas: LineaResu
   const grabados = lineas
     .filter((l) => ch.reparto[l.key]?.enManada)
     .map((l) => ({ key: l.key, linea: l, texto: opcionParaVer(textoOpcion(l.producto, l.opcion)), n: ch.reparto[l.key].enManada }));
+  // Si se cambió una, su foto ya no vale: va la de la forma.
+  const conFotos = grabados.some((g) => g.linea.miniatura);
   return (
     <div className="flex gap-4">
       <ImagenProducto
@@ -34,10 +37,14 @@ export function LineaManada({ lineas, ch, onQuitar, chica }: { lineas: LineaResu
             </p>
             <ul className="mt-1 space-y-1.5 text-sm text-tinta/70">
               {grabados.map((g) => (
-                <li key={g.key}>
-                  {g.texto}
-                  {g.n > 1 && <span className="text-tinta/70"> × {g.n}</span>}{" "}
-                  <CambiarGrabado linea={g.linea} nombre={g.texto} />
+                <li key={g.key} className="flex items-start gap-2.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- la hizo el navegador, no está en el servidor */}
+                  {conFotos && <img src={g.linea.miniatura ?? fotoDeLinea(g.linea.producto, g.linea.opcion)} alt="" className="h-[50px] w-10 flex-none object-cover" />}
+                  <span className="min-w-0">
+                    {g.texto}
+                    {g.n > 1 && <span className="text-tinta/70"> × {g.n}</span>}{" "}
+                    <CambiarGrabado linea={g.linea} nombre={g.texto} />
+                  </span>
                 </li>
               ))}
             </ul>

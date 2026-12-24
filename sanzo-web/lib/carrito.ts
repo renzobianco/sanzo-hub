@@ -1,5 +1,6 @@
 import { chapita, getProducto, kit, ofertaChapita, promoKits, transferencia, type Producto } from "@/data/products";
-import { elementosDe, esChapita, extraPorElementos, llevaChapita, regaloKitVigente, normalizarOpcionChapita, normalizarOpcionComboChapita } from "./chapita";
+import { elementosDe, esChapita, extraPorElementos, llevaChapita, regaloKitVigente, normalizarOpcionChapita, normalizarOpcionComboChapita, precioChapita } from "./chapita";
+import { leerLineaGrabado } from "./grabado";
 import { envioInfo, puntoRetiro, retiro, zonaPorCP, zonaPorProvincia, type Entrega, type PuntoRetiro, type TipoEntrega, type ZonaEnvio } from "@/data/envios";
 import { clavePersonalizacion, normalizarPersonalizacion, precioPersonalizacion, type Personalizacion } from "./personalizacion";
 import { armables, calcularPromos, type DescuentoAplicado, type Sugerencia } from "./promos";
@@ -16,6 +17,11 @@ export interface LineaCarrito {
   imagen?: string;
   /** Chapita grabada atrás con imagen: la de atrás (la de adelante va en `imagen`). */
   imagenAtras?: string;
+  /** Piezas de Grabados: la imagen "Así queda" (con el tamaño y el lugar que eligió) y las imágenes originales que subió. */
+  guia?: string;
+  originales?: string[];
+  /** Fotito del diseño en 3D para el carrito. Queda en el navegador, no va con el pedido. */
+  miniatura?: string;
   cantidad: number;
 }
 
@@ -45,6 +51,8 @@ export interface LineaResuelta extends LineaCarrito {
   /** Precio por unidad, con la personalización incluida. */
   unitario: number;
   subtotal: number;
+  /** Combo de Grabados: lo que saldría comprando cada cosa sola. */
+  separado?: number | null;
 }
 
 export interface Totales {
@@ -77,7 +85,15 @@ export function claveLinea(productoId: string, opcion?: string, personalizacion?
 export function resolverLineas(lineas: LineaCarrito[]): LineaResuelta[] {
   const out: LineaResuelta[] = [];
   for (const l of lineas) {
-    const producto = getProducto(l.productoId);
+    const cantidad = Math.min(MAX_CANTIDAD, Math.max(1, Math.floor(l.cantidad) || 1));
+    // Termo, mates, tabla… (lib/grabado.ts): el precio sale de la forma y de lo que lleva grabado.
+    const grabado = leerLineaGrabado(l.productoId, l.opcion);
+    if (grabado) {
+      const unitario = grabado.producto.precio! + grabado.extra;
+      out.push({ ...l, personalizacion: undefined, opcion: grabado.opcion, cantidad, producto: grabado.producto, unitario, subtotal: unitario * cantidad, separado: grabado.separado });
+      continue;
+    }
+    let producto = getProducto(l.productoId);
     if (!producto || producto.precio === null || !producto.disponible) continue;
     // La chapita lleva el grabado en la opción ("Huesito · KALA"): se revisa aparte.
     let opcion = l.opcion;
@@ -87,6 +103,10 @@ export function resolverLineas(lineas: LineaCarrito[]): LineaResuelta[] {
       if (!limpia) continue;
       opcion = limpia;
       extra = extraPorElementos(elementosDe(limpia));
+      // La XXL sale distinto.
+      const precio = precioChapita(limpia);
+      if (precio === null) continue;
+      if (precio !== producto.precio) producto = { ...producto, precio };
     } else if (llevaChapita(producto)) {
       // Combo con chapita: talle + grabado ("M · Corazón · Coco").
       const limpia = normalizarOpcionComboChapita(producto, l.opcion);
@@ -101,8 +121,7 @@ export function resolverLineas(lineas: LineaCarrito[]): LineaResuelta[] {
     // Personalización que ya no es válida (ej. se sacó un estilo): mejor no vender algo distinto a lo pedido.
     const personalizacion = l.personalizacion ? normalizarPersonalizacion(producto, l.personalizacion) : undefined;
     if (personalizacion === null) continue;
-    const cantidad = Math.min(MAX_CANTIDAD, Math.max(1, Math.floor(l.cantidad) || 1));
-    const unitario = producto.precio + (personalizacion ? precioPersonalizacion(producto, personalizacion) : 0) + extra;
+    const unitario = producto.precio! + (personalizacion ? precioPersonalizacion(producto, personalizacion) : 0) + extra;
     out.push({ ...l, opcion, personalizacion, cantidad, producto, unitario, subtotal: unitario * cantidad });
   }
   return out;
@@ -226,7 +245,8 @@ export function ahorroChapitas(lineas: LineaResuelta[]) {
     if (i < deRegalo) {
       // Se muestra como suelta, tachada y a $0.
       r.sueltas++;
-      regaloKit += monto = u.precio;
+      // La de regalo es la común: si eligió la XXL, paga la diferencia.
+      regaloKit += monto = Math.min(u.precio, chapita.precio ?? u.precio);
       r.ahorroSueltas += monto;
     } else if (i < enTrios) {
       r.enManada++;
@@ -240,7 +260,7 @@ export function ahorroChapitas(lineas: LineaResuelta[]) {
     } else {
       r.sueltas++;
       if (conOtraCompra) {
-        conCompra += monto = Math.max(0, u.precio - ofertaChapita.precio);
+        conCompra += monto = Math.max(0, (chapita.precio ?? 0) - ofertaChapita.precio);
         r.ahorroSueltas += monto;
       }
     }
@@ -276,7 +296,7 @@ export function precioDeLinea(l: LineaResuelta, ch: AhorroChapitas) {
     const lista = l.unitario * r.sueltas;
     return { cantidad: r.sueltas, lista, paga: lista - r.ahorroSueltas };
   }
-  const separado = porSeparadoDe(l.producto);
+  const separado = l.separado ?? porSeparadoDe(l.producto);
   const extra = l.unitario - (l.producto.precio ?? 0);
   const lista = separado !== null ? (separado + extra) * l.cantidad : l.subtotal;
   return { cantidad: l.cantidad, lista, paga: l.subtotal - (ch.kitsPorLinea[l.key] ?? 0) };

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { marcaDe } from "@/data/inicio";
 
 /**
@@ -11,7 +11,15 @@ import { marcaDe } from "@/data/inicio";
  */
 export function Carga() {
   // La página por la que se entró: al pasar a otra no se vuelve a armar.
-  const [marca] = useState(marcaDe(usePathname()));
+  const ruta = usePathname();
+  const [marca] = useState(marcaDe(ruta));
+  // Si pasa a otra página mientras todavía se ve, se corta: ahí ya cambia la o del menú (components/Logo.tsx).
+  const entrada = useRef(ruta);
+  useLayoutEffect(() => {
+    if (ruta === entrada.current) return;
+    document.documentElement.classList.remove("cargando", "carga-lista");
+    for (const a of document.getAnimations?.() ?? []) if (a.id === "carga") a.cancel();
+  }, [ruta]);
   return (
     <div className="carga" aria-hidden="true">
       <div className="carga-telon" />

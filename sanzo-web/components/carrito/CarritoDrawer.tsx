@@ -118,9 +118,9 @@ export function CarritoDrawer() {
         {lineas.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-6 px-8 text-center">
             <p className="text-lg font-light">Todavía no agregaste nada.</p>
-            <a href="/mascotas#kit" onClick={cerrar} className="btn-borde">
+            <Link href="/mascotas#kit" onClick={cerrar} className="btn-borde">
               Ver el kit
-            </a>
+            </Link>
           </div>
         ) : (
           <>
@@ -139,7 +139,7 @@ export function CarritoDrawer() {
                 {precio.cantidad > 0 && (
                 <li className="py-5">
                   <div className="flex gap-4">
-                  <MiniaturaLinea producto={l.producto} opcion={l.opcion} />
+                  <MiniaturaLinea producto={l.producto} opcion={l.opcion} propia={l.miniatura} />
                   <div className="flex flex-1 flex-col">
                     <div className="flex justify-between gap-3">
                       <div>

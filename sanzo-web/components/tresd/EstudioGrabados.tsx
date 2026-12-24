@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { estudioGrabados as t, extraGrabado, coloresDe, precioPieza, precioSeparado, type PiezaGrabable } from "@/data/grabados";
 import { chapita, clientes, ofertaChapita, sitio } from "@/data/products";
+import { EMOJIS, idGrabado, nombreLado as ladoDe, textoGrabadoPieza, topeDe } from "@/lib/grabado";
 import { extraPorElementos, letrasChapita, textoGrabado, validarGrabado, type Grabado } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
 import { familia } from "@/lib/fuentes";
@@ -32,8 +33,6 @@ let proximoId = 1;
 const LADOS = ["adelante", "atras"] as const;
 /** ¿Hay dos cosas una arriba de la otra? */
 const encimados = (cajas: Caja[]) => cajas.some((a, i) => cajas.slice(i + 1).some((b) => Math.abs(a.x - b.x) < (a.ancho + b.ancho) * 0.46 && Math.abs(a.y - b.y) < (a.alto + b.alto) * 0.36));
-/** Los dibujitos del teclado: el láser no los graba. */
-const EMOJIS = /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200d\ufe0f\u20e3]/gu;
 /** Entre qué tamaños se puede elegir (1 = lo que mide un renglón solo). */
 const ESCALA = { min: 0.25, max: 1.9 };
 const lleno = (e: Item) => e.tipo === "imagen" || !!e.texto.trim();
@@ -275,7 +274,7 @@ export function EstudioGrabados({
       const img = document.createElement("img");
       img.src = grabado;
       await img.decode();
-      const nueva: Item = { id: proximoId++, tipo: "imagen", imagen: img, miniatura: grabado, subida: pieza.carrito ? subirOriginal(archivo) : undefined };
+      const nueva: Item = { id: proximoId++, tipo: "imagen", imagen: img, miniatura: grabado, subida: porCarrito ? subirOriginal(archivo) : undefined };
       // El renglón vacío del comienzo deja su lugar a la imagen.
       cambiar(l, (v) => [...(v.length === 1 && !lleno(v[0]) ? [] : v), nueva]);
       setFoto("");
@@ -292,12 +291,12 @@ export function EstudioGrabados({
   const base = precios.includes(null) ? null : precios.reduce<number>((a, b) => a + b!, 0) - (cuantas === 3 ? Math.min(...(precios as number[])) : 0);
   const extraTotal = disenos.reduce((n, d) => n + extraPorElementos(cuantos(d)), 0);
   const total = base === null ? null : base + extraTotal;
-  // Las formas con otro precio (XXL) todavía no se cobran en el carrito.
-  const porCarrito = !!pieza.carrito && base !== null && precios.every((p) => p === pieza.precio);
+  // Sin precio (en la web publicada, hasta tener los reales) se pide por WhatsApp.
+  const porCarrito = base !== null;
   const faltaGrabar = disenos.findIndex((d) => cuantos(d) === 0);
   const nombrePieza = [pieza.nombre, forma?.nombre].filter(Boolean).join(" ");
   const unRenglon = (l: Lado) => pieza.finita || !!pieza.carrito || (!!pieza.lados && l === "atras");
-  const nombreLado = (l: Lado) => (pieza.lados ?? t.pasos)[l];
+  const nombreLado = (l: Lado) => ladoDe(pieza, l);
   const describir = (d: Diseno) => {
     const lado = (l: Lado) =>
       d.caras[l]
@@ -347,6 +346,46 @@ export function EstudioGrabados({
     else window.location.href = link;
   }
 
+  /** La fotito del carrito: la pieza en 3D como la armó, sobre su fondo. */
+  async function fotito(n = actual) {
+    if (!escena.current || !puesta.current) return undefined;
+    try {
+      const pieza3d = puesta.current.foto(n, !pieza.lados && !disenos[n].caras.adelante.some(lleno));
+      const fondo = document.createElement("img");
+      fondo.src = pieza.apoyo ? "/inicio/piedra.webp" : "/inicio/pared.webp";
+      await fondo.decode();
+      const c = document.createElement("canvas");
+      [c.width, c.height] = [240, 300];
+      const x = c.getContext("2d")!;
+      for (const [de, w, h] of [[fondo, fondo.naturalWidth, fondo.naturalHeight], [pieza3d, pieza3d.width, pieza3d.height]] as const) {
+        const k = Math.max(c.width / w, c.height / h) * (pieza.carrito ? 1.45 : 1);
+        x.drawImage(de, (c.width - w * k) / 2, (c.height - h * k) / 2, w * k, h * k);
+      }
+      return c.toDataURL("image/jpeg", 0.82);
+    } catch {
+      return undefined; // Queda la foto de la pieza.
+    }
+  }
+
+  /** Termo, mates, tabla…: el diseño va escrito en la línea y dibujado en la guía "Así queda". */
+  async function comprarPieza() {
+    setGuardando(true);
+    const llenas = { adelante: caras.adelante.filter(lleno), atras: caras.atras.filter(lleno) };
+    const texto = (l: Lado) => llenas[l].map((e) => (e.tipo === "imagen" ? null : e.texto));
+    const subidas = [...llenas.adelante, ...llenas.atras].flatMap((e) => (e.tipo === "imagen" ? [e.subida] : []));
+    // Con mala señal no se queda esperando: dos intentos de 9 segundos y sigue sin la guía (el texto ya dice qué va).
+    const intento = () => Promise.race([subirGuia(actual).catch(() => undefined), new Promise<undefined>((listo) => setTimeout(() => listo(undefined), 9000))]);
+    const guia = async () => (await intento()) ?? intento();
+    const [asiQueda, miniatura, ...originales] = await Promise.all([guia(), fotito(), ...subidas]);
+    setGuardando(false);
+    agregar(idGrabado(pieza), textoGrabadoPieza(pieza, { ...diseno, color: color.id, caras: { adelante: texto("adelante"), atras: texto("atras") } }), {
+      guia: asiQueda,
+      originales: originales.map((u) => u ?? ""),
+      miniatura,
+    });
+    onListo();
+  }
+
   /** Suma la chapita (o las tres) al carrito; si falta grabar alguna, va a esa. */
   async function comprar() {
     const grabados = disenos.map(aGrabado);
@@ -360,8 +399,10 @@ export function EstudioGrabados({
     setGuardando(true);
     const subida = (d: Diseno, l: Lado) => d.caras[l].find((e) => e.tipo === "imagen")?.subida;
     const urls = await Promise.all(disenos.map((d) => Promise.all([subida(d, "adelante"), subida(d, "atras")])));
+    const fotitos: (string | undefined)[] = [];
+    for (const n of disenos.keys()) fotitos.push(await fotito(n)); // de a una: comparten la escena
     setGuardando(false);
-    grabados.forEach((g, i) => agregar(chapita.id, textoGrabado(g), { abrir: false, imagen: urls[i][0], imagenAtras: urls[i][1] }));
+    grabados.forEach((g, i) => agregar(chapita.id, textoGrabado(g), { abrir: false, imagen: urls[i][0], imagenAtras: urls[i][1], miniatura: fotitos[i] }));
     abrir();
     onListo();
   }
@@ -411,7 +452,7 @@ export function EstudioGrabados({
 
   const lado = (l: Lado) => {
     const lista = caras[l];
-    const tope = pieza.tope?.[l] ?? (pieza.finita ? t.largoMaximoCorto : t.largoMaximo);
+    const tope = topeDe(pieza, l);
     const imagenes = lista.filter((e) => e.tipo === "imagen").length;
     const entraTexto = lista.length < extraGrabado.maximoPorLado && (!pieza.carrito || lista.length - imagenes < 2);
     const entraImagen = lista.length < extraGrabado.maximoPorLado && (!pieza.carrito || imagenes < 1);
@@ -538,7 +579,7 @@ export function EstudioGrabados({
             </div>
           </div>
 
-          <div className="flex flex-col px-4 pt-4 md:px-0 md:pt-0">
+          <div data-no-tapar="" className="flex flex-col px-4 pt-4 md:px-0 md:pt-0">
             {pieza.carrito && ofertaChapita.tresPorDos.activa && pieza.precio !== null && (
               <div className="mb-3">
                 <div role="radiogroup" aria-label="Cuántas" className="grid grid-cols-2 gap-2.5">
@@ -601,6 +642,7 @@ export function EstudioGrabados({
                         <Image src={f.foto} alt="" fill sizes="140px" className="object-contain object-bottom" style={{ transform: `scale(${f.escala})`, transformOrigin: "50% 100%" }} />
                       </span>
                       <span className="mt-3 text-[15px] leading-tight">{f.nombre}</span>
+                      {f.medida && <span className="mt-0.5 text-[13px] text-tinta/65">{f.medida}</span>}
                       {!pieza.carrito && f.precio != null && <span className="mt-1 text-[14px] text-tinta/70">{formatearPrecio(f.precio)}</span>}
                     </button>
                   ))}
@@ -676,8 +718,8 @@ export function EstudioGrabados({
                   {t.siguiente} {faltaGrabar + 1}
                 </button>
               ) : porCarrito ? (
-                <button type="button" onClick={comprar} disabled={guardando} data-no-tapar className="btn-primario mt-4 w-full py-4 text-sm">
-                  {guardando ? t.subiendo : cuantas === 3 ? t.agregarTres : t.agregar}
+                <button type="button" onClick={pieza.carrito ? comprar : comprarPieza} disabled={guardando} data-no-tapar className="btn-primario mt-4 w-full py-4 text-sm">
+                  {guardando ? (pieza.carrito ? t.subiendo : t.guardando) : cuantas === 3 ? t.agregarTres : t.agregar}
                 </button>
               ) : (
                 <a href={wa} onClick={pieza.carrito ? undefined : pedirPorWhatsapp} aria-disabled={guardando} target="_blank" rel="noopener noreferrer" data-no-tapar className={`btn-primario mt-4 w-full py-4 text-sm ${guardando ? "pointer-events-none opacity-60" : ""}`}>

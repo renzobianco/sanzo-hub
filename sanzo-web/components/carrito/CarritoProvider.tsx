@@ -14,6 +14,7 @@ import {
   type Totales,
   type Ubicacion,
 } from "@/lib/carrito";
+import { esGrabado } from "@/lib/grabado";
 import type { Personalizacion } from "@/lib/personalizacion";
 import { trackMeta } from "@/lib/meta/cliente";
 import { datosDeContenidos } from "@/lib/meta/datos";
@@ -38,6 +39,9 @@ interface CarritoContexto {
       personalizacion?: Personalizacion;
       imagen?: string;
       imagenAtras?: string;
+      guia?: string;
+      originales?: string[];
+      miniatura?: string;
       /** Precio que se le avisa a Meta si no es el de lista (la chapita del cartel sale `ofertaChapita.precio`). */
       precioMeta?: number;
     },
@@ -138,13 +142,15 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
     const personalizacion = opts?.personalizacion;
     const imagen = opts?.imagen;
     const imagenAtras = opts?.imagenAtras;
-    const key = claveLinea(productoId, opcion, personalizacion, imagen, imagenAtras);
+    const { guia, originales, miniatura } = opts ?? {};
+    // Dos termos con el mismo texto pueden tenerlo en otro lugar: cada diseño es su línea.
+    const key = claveLinea(productoId, opcion, personalizacion, imagen, imagenAtras) + (esGrabado(productoId) ? `__${Date.now()}` : "");
     setLineas((prev) => {
       const existe = prev.find((l) => l.key === key);
       if (existe) {
         return prev.map((l) => (l.key === key ? { ...l, cantidad: Math.min(MAX_CANTIDAD, l.cantidad + 1) } : l));
       }
-      return [...prev, { key, productoId, opcion, personalizacion, imagen, imagenAtras, cantidad: 1 }];
+      return [...prev, { key, productoId, opcion, personalizacion, imagen, imagenAtras, guia, originales, miniatura, cantidad: 1 }];
     });
     // AddToCart para Meta, con el precio real de la unidad (personalización incluida).
     const [linea] = resolverLineas([{ key, productoId, opcion, personalizacion, imagen, cantidad: 1 }]);
@@ -195,7 +201,7 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
           .filter((l) => l.key !== key)
           .map((l) => (l.key === nueva ? { ...l, cantidad: Math.min(MAX_CANTIDAD, l.cantidad + linea.cantidad) } : l));
       }
-      return prev.map((l) => (l.key === key ? { ...l, key: nueva, opcion } : l));
+      return prev.map((l) => (l.key === key ? { ...l, key: nueva, opcion, miniatura: undefined } : l));
     });
   }, []);
 

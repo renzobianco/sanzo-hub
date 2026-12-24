@@ -19,6 +19,8 @@ export interface Escena {
   /** Acerca la cámara a una parte de la pieza (centro, ancho y alto). Con null, vuelve a verse entera. */
   acercar: (zona: { x: number; y: number; ancho: number; alto: number } | null) => void;
   /** Se llama antes de cada cuadro (el combo de tres: cada chapita gira sobre sí misma). */
+  /** Una fotito de la pieza entera, de frente (o de atrás), para el carrito. Sin fondo. */
+  foto: (deAtras?: boolean) => HTMLCanvasElement;
   antes?: () => void;
   /** Tocaron la pieza sin arrastrar: dónde, de -1 a 1. */
   alElegir?: (x: number, y: number, camara: THREE.Camera) => void;
@@ -332,6 +334,23 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
       metaCerca = z ? 1 : 0;
       ponerCamara();
       pedir();
+    },
+    foto(deAtras) {
+      const antes = { giro: grupo.rotation.y, cerca };
+      grupo.rotation.y = deAtras ? Math.PI : 0;
+      cerca = 0;
+      ponerCamara();
+      renderer.render(escena, camara);
+      const c = document.createElement("canvas");
+      c.width = lienzo.width;
+      c.height = lienzo.height;
+      // En el mismo momento: después, el navegador borra lo dibujado.
+      c.getContext("2d")!.drawImage(lienzo, 0, 0);
+      grupo.rotation.y = antes.giro;
+      cerca = antes.cerca;
+      ponerCamara();
+      pedir();
+      return c;
     },
     girarA(angulo) {
       const vuelta = Math.PI * 2;

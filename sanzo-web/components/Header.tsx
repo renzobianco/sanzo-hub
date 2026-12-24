@@ -67,7 +67,7 @@ export function Header() {
     >
       <BarraMarcas />
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 md:px-8">
-        <div className="-ml-2 flex md:hidden">
+        <div className="-ml-2 flex lg:hidden">
         <button
           type="button"
           className="p-2"
@@ -88,7 +88,7 @@ export function Header() {
           <Logo />
         </Link>
 
-        <nav aria-label="Principal" className="hidden md:block">
+        <nav aria-label="Principal" className="hidden lg:block">
           <ul className="flex items-center gap-4 lg:gap-9">
             {LINKS.map((l) => (
               <li key={l.href}>
@@ -106,7 +106,7 @@ export function Header() {
         </nav>
 
         <div className="-mr-2 flex items-center gap-1 md:gap-4">
-        <button type="button" onClick={() => setBusca(true)} className="hidden items-center gap-1.5 p-2 text-[12px] uppercase tracking-marca text-tinta/80 transition-colors hover:text-marron md:flex">
+        <button type="button" onClick={() => setBusca(true)} className="hidden items-center gap-1.5 p-2 text-[12px] uppercase tracking-marca text-tinta/80 transition-colors hover:text-marron lg:flex">
           <IconoLupa />
           <span className="max-lg:sr-only">Buscar</span>
         </button>
@@ -136,7 +136,7 @@ export function Header() {
       <nav
         id="menu-mobile"
         aria-label="Principal mobile"
-        className={`overflow-hidden border-tinta/10 bg-crema transition-[max-height] duration-500 md:hidden ${
+        className={`overflow-hidden border-tinta/10 bg-crema transition-[max-height] duration-500 lg:hidden ${
           menu ? "max-h-96 border-t" : "max-h-0"
         }`}
         inert={!menu}

@@ -218,7 +218,7 @@ export const sitio = {
   /** Redes que se muestran en el footer. Vacío → no se muestra. */
   redes: {
     instagram: "sanzo_pets", // usuario, sin @
-    facebook: "", // link completo de la página, ej. "https://www.facebook.com/sanzo.pets"
+    facebook: "https://www.facebook.com/1305322009339079", // página "Sanzo | Caba", la misma de los anuncios
     tiktok: "https://www.tiktok.com/@sanzo_pets",
     x: "https://x.com/sanzo_pets",
     /** Número de WhatsApp con código de área, sin 0 ni 15 (ej. "11 5969 4816"). */

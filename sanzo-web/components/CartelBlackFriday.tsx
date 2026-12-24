@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ofertaChapita, transferencia } from "@/data/products";
 import { cartelBlackFridayVigente } from "@/lib/chapita";
@@ -17,7 +18,7 @@ export function CartelBlackFriday() {
   const textos = [...(blackFriday ? ofertaChapita.regaloKit.cartel : []), ...(transferencia.activo ? [transferencia.cartel] : [])];
   if (!textos.length) return null;
   return (
-    <a href="/mascotas#kit" className="block overflow-hidden bg-tinta py-2.5 text-crema" aria-label={textos.join(" · ")}>
+    <Link href="/mascotas#kit" className="block overflow-hidden bg-tinta py-2.5 text-crema" aria-label={textos.join(" · ")}>
       <ul className="flex w-max animate-cinta" aria-hidden="true">
         {[0, 1, 2, 3].map((copia) =>
           textos.map((t, i) => (
@@ -28,6 +29,6 @@ export function CartelBlackFriday() {
           )),
         )}
       </ul>
-    </a>
+    </Link>
   );
 }

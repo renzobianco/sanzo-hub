@@ -28,12 +28,28 @@ export const menu: { href: string; label: string; soloEn?: string[] }[] = [
  * Inicio = la puerta de entrada (Santi, 2026-12-22): solo te lleva a cada Sanzo, sin productos sueltos.
  * `foto` es la de la compu (vertical) y `fotoCelu` la del celu (apaisada). `encuadre` = qué parte se cuida al recortar.
  */
+interface Puerta {
+  link: string;
+  apellido: string;
+  texto: string;
+  foto: string;
+  encuadre: string;
+  fotoCelu: string;
+  encuadreCelu: string;
+  cartel?: string;
+  /** Las que todavía no tienen página propia: su logo, su botón y el mensaje de WhatsApp. */
+  logo?: { src: string; ancho: number; alto: number };
+  boton?: string;
+  mensaje?: string;
+}
 export const puertas = {
   titulo: "Elegí tu Sanzo",
   boton: "Entrar",
-  marcas: [
+  marcas: <Puerta[]>[
     { link: "/mascotas", apellido: "Pets", texto: "Accesorios para perros y gatos.", foto: "/productos/hero/salchicha.jpg", encuadre: "50% 35%", fotoCelu: "/productos/hero/salchicha.jpg", encuadreCelu: "50% 32%" },
     { link: "/grabados", apellido: "Grabados", texto: "Tu frase, tu nombre o tu foto, con láser.", foto: "/inicio/grabados-puerta.jpg", encuadre: "50% 0%", fotoCelu: "/inicio/grabados-puerta-celu-2.jpg", encuadreCelu: "60% 40%" },
+    // Por ahora lleva a WhatsApp, con el mensaje ya escrito; después va a tener su página (Santi, 2026-12-24).
+    { link: "whatsapp", apellido: "Mayorista", texto: "Para revender o comprar en cantidad.", logo: { src: "/logo-sanzo-mayorista.png", ancho: 1160, alto: 288 }, boton: "Escribinos", mensaje: "Hola sanzo! Quiero comprar por mayor. ¿Me pasan la lista de precios?", foto: "/inicio/mayorista.jpg", encuadre: "50% 50%", fotoCelu: "/inicio/mayorista.jpg", encuadreCelu: "50% 60%" },
     { link: "/3d", apellido: "3D", texto: "Figuras impresas de tu perro y vos.", foto: "/inicio/figura.jpg", encuadre: "50% 8%", fotoCelu: "/inicio/figura-celu.jpg", encuadreCelu: "92% 40%", cartel: "Muy pronto" },
   ],
 };

@@ -52,7 +52,18 @@ export function textoOpcion(producto: Producto, opcion?: string) {
 }
 
 /** La opción como la ve el cliente. El tamaño de letra de entrada (120 %) no lo eligió nadie: confunde. En el pedido sigue estando, para grabar. */
-export const opcionParaVer = (texto: string) => texto.replace(/ · Tamaño 120 %/g, "");
+export function opcionParaVer(texto: string) {
+  const partes: string[] = [];
+  let antes = "";
+  // Dos textos del mismo lado de una pieza de Grabados: "Adelante: Abuelo Cacho, 2026" en vez de repetir "Adelante".
+  for (const x of texto.replace(/ · Tamaño 120 %/g, "").split(" · ")) {
+    const lado = /^(Adelante|Atrás|Mate|Bombilla): /.exec(x)?.[0] ?? "";
+    if (lado && lado === antes) partes[partes.length - 1] += `, ${x.slice(lado.length)}`;
+    else partes.push(x);
+    antes = lado;
+  }
+  return partes.join(" · ");
+}
 
 /** Todas las opciones válidas del producto (para revisar el carrito). Sin opciones → null. */
 export function opcionesValidas(producto: Producto): string[] | null {
