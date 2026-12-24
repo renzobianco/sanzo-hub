@@ -14,17 +14,17 @@ export const hayResenas = (id: string) => resenasDe(id).length + resenasWhatsapp
 
 /**
  * Cuántos se pidieron, si es un número real (`clientes.pedidos`): dice más que la nota de Google (Santi, 2026-12-23).
- * Sin ese número, las estrellas de sanzo en Google. Es la nota de la tienda, no del producto: por producto son pocas y parecía que había comprado uno solo.
- * `completa`: con la cantidad de reseñas (en la ficha y el kit, donde hay lugar).
+ * Sin ese número no va nada: la nota de Google es de la tienda y repetida en cada producto no decía nada. `completa` (el kit) sí la muestra.
  */
 export function ValoracionProducto({ id, completa = false, className = "" }: { id: string; completa?: boolean; className?: string }) {
   const pedidos = clientes.pedidos[id];
   if (pedidos) return <span className={`block text-[13px] text-marron ${className}`}>{pedidos}</span>;
+  if (!completa) return null;
   return (
     <span className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-tinta/65 ${className}`}>
       <Estrellas valor={resenasGoogle.respaldo.promedio} tamano={13} />
       <span className="whitespace-nowrap">
-        {puntajeGoogle} {completa ? `· ${resenasGoogle.respaldo.cantidad} reseñas de sanzo en Google` : "en Google"}
+        {puntajeGoogle} · {resenasGoogle.respaldo.cantidad} reseñas de sanzo en Google
       </span>
     </span>
   );

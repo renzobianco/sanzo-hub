@@ -91,7 +91,7 @@ const formasMate = (suma = 0) =>
     { id: "Torpedo", precio: 26000 },
     { id: "Imperial", precio: 28000 },
   ].map((f) => ({ id: f.id, nombre: f.id, precio: prueba(f.precio + suma), foto: `/grabados/mates/${f.id.toLowerCase().replace("á", "a")}.webp`, escala: 1 }));
-const madera: ColorPieza = { id: "madera", nombre: "Madera", hex: "#7d5540" };
+const madera: ColorPieza = { id: "madera", nombre: "Madera", hex: "#94674a" };
 
 export const piezasGrabables: PiezaGrabable[] = [
   {
@@ -110,10 +110,10 @@ export const piezasGrabables: PiezaGrabable[] = [
     demo: { lisa: "/grabados/lisas/termo.jpg", alto: 1, zoom: 1.2, foco: [0.54, 0.55], lugar: [0.5, 0.53], letra: 8.6, desde: [0.5, 0.64], tinta: "#b4b1ab" },
     nombre: "Termo", detalle: "Acero, 1 litro", colores: [verde, negro, arena, azul, acero], precio: prueba(45000), ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },
   { id: "mate", letra: "greatvibes", foto: "/grabados/mate-foto.jpg", formas: formasMate(),
-    demo: { lisa: "/grabados/lisas/mate.jpg", alto: 1, zoom: 1.3, foco: [0.5, 0.56], lugar: [0.502, 0.565], letra: 9, desde: [0.5, 0.63], tinta: "#1d0b05" },
+    demo: { lisa: "/grabados/lisas/mate.jpg", alto: 1, zoom: 1.3, foco: [0.5, 0.56], lugar: [0.502, 0.565], letra: 9, desde: [0.5, 0.63], tinta: "#1a0903" },
     nombre: "Mate", detalle: "Cuatro formas", colores: [verde, negro, arena, madera, acero], precio: prueba(22000), ejemplo: { adelante: "Abuelo\nCacho", atras: "Te queremos" } },
   { id: "mate-bombilla", letra: "greatvibes", foto: "/grabados/mate-bombilla-foto.jpg", formas: formasMate(9000), trae: ["mate", "bombilla"], lados: { adelante: "Mate", atras: "Bombilla" },
-    demo: { lisa: "/grabados/lisas/mate-bombilla.jpg", alto: 1, zoom: 1.1, foco: [0.52, 0.5], lugar: [0.5, 0.71], letra: 9.4, desde: [0.5, 0.79], tinta: "#b4b1ab", otro: { lugar: [0.6245, 0.2925], letra: 3.1, giro: -74, tinta: "#3a3836" } },
+    demo: { lisa: "/grabados/lisas/mate-bombilla.jpg", alto: 1, zoom: 1.1, foco: [0.52, 0.6], lugar: [0.5, 0.71], letra: 9.4, desde: [0.5, 0.62], tinta: "#b4b1ab", otro: { lugar: [0.6245, 0.2925], letra: 3.1, giro: -74, tinta: "#3a3836" } },
     nombre: "Mate y bombilla", detalle: "Combo, los dos grabados", colores: [negro, verde, arena, madera, acero], precio: prueba(31000), tope: { adelante: 60, atras: 18 }, ejemplo: { adelante: "Martina", atras: "Martina" } },
   { id: "bombilla", apoyo: "acostada", letra: "greatvibes", foto: "/grabados/bombilla-foto.jpg",
     demo: { lisa: "/grabados/lisas/bombilla.jpg", alto: 1.249, zoom: 1.75, foco: [0.5, 0.4], lugar: [0.497, 0.38], letra: 5.6, giro: -90, desde: [0.497, 0.41], tinta: "#3a3836" },

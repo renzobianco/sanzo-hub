@@ -71,7 +71,8 @@ void main(){
     float tinta = smoothstep(.3, .62, 1. - dot(c, vec3(.3, .59, .11)));
     c = mix(fondo, mix(mix(fondo, vec3(.3, .25, .21), tinta), c, pinta), linea);
   }
-  color = vec4(c, 1.);
+  // El papel de la ilustración es un tono más oscuro que el fondo de la web: sin esto se notaba el recuadro.
+  color = vec4(c + vec3(0., .0039, 0.), 1.);
 }`;
 
 /** `recorte`: de los píxeles de plaza.webp a los de esta foto (x menos `dx`, por `escala`, más `dy` de alto). Devuelve cómo frenarla, o null si el navegador no puede. */

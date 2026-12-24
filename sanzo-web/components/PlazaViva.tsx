@@ -69,7 +69,7 @@ export function PlazaViva({ alt }: { alt: string }) {
   }, []);
 
   return (
-    <div ref={caja} className="relative mt-4 overflow-hidden md:mt-2">
+    <div ref={caja} className="relative mt-4 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_5%,#000_95%,transparent)] md:mt-2">
       <Image src={FOTOS.celu.src} alt={alt} width={FOTOS.celu.ancho} height={FOTOS.celu.alto} sizes="100vw" className="h-auto w-full md:hidden" />
       <Image src={FOTOS.compu.src} alt={alt} width={FOTOS.compu.ancho} height={FOTOS.compu.alto} sizes="72rem" className="hidden h-auto w-full md:block" />
       <canvas ref={lienzo} aria-hidden="true" className={`absolute inset-0 h-full w-full ${viva ? "" : "invisible"}`} />

@@ -190,7 +190,7 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
               <div className="relative h-[82%] transition-transform duration-700 ease-suave [container-type:size] [transform-style:preserve-3d] md:h-[62%]" style={{ aspectRatio: `${chapa.recorte.ancho} / ${chapa.recorte.alto}`, transform: `rotateY(${daVuelta ? 180 : 0}deg)` }}>
                 {[false, true].map((detras) => (
                   <div key={String(detras)} className="absolute inset-0 [backface-visibility:hidden]" style={{ transform: detras ? "rotateY(180deg)" : undefined }}>
-                    <Image src={detras ? (chapa.recorteAtras ?? chapa.recorte.src) : chapa.recorte.src} alt="" fill sizes="480px" className="object-contain drop-shadow-[0_14px_16px_rgb(var(--tinta)/0.25)]" />
+                    <Image src={detras ? (chapa.recorteAtras ?? chapa.recorte.src) : chapa.recorte.src} alt="" fill sizes="480px" className="object-contain brightness-110 drop-shadow-[0_14px_16px_rgb(var(--tinta)/0.25)]" />
                     <div className="absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center" style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.ancho * 100}%`, height: `${z.alto * 100}%`, fontSize: detras ? "15cqw" : "23cqw" }}>
                       {detras ? grabado(atras.slice(0, Math.round(tramo(enLetra, 2.8, 3.8) * atras.length)), "jost", "#2b2623", false) : grabado(mostrado, s < inicios[1] ? "jost" : letra, "#2b2623", true)}
                     </div>
@@ -282,7 +282,8 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
           <button type="button" onClick={onArmar} data-no-tapar="" className="btn-primario mt-4 w-full py-4 text-sm md:mt-6">
             {boton}
           </button>
-          <CuandoLlega className="mt-3" />
+          {/* En la galería ya está en la tarjeta de la chapita, justo abajo. */}
+          {!onFin && <CuandoLlega className="mt-3" />}
         </div>
       </div>
     </section>

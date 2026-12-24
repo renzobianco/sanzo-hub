@@ -76,6 +76,8 @@ export function FichaProducto({
     if (abierta && !d.open) {
       verContenido(tocado.id);
       d.showModal();
+      // Que no arranque con la cruz recuadrada.
+      d.focus();
       liberar.current?.();
       liberar.current = trabarScroll();
       requestAnimationFrame(() => requestAnimationFrame(() => setArriba(true)));
@@ -254,7 +256,7 @@ export function FichaProducto({
                 <h2 className="text-2xl font-light uppercase tracking-marca">{producto.nombre}</h2>
                 {producto.incluyeExtra && <Rollito texto={producto.incluyeExtra} foto={producto.incluyeExtraFoto} />}
               </div>
-              <ValoracionProducto id={producto.id} completa className="mt-2" />
+              <ValoracionProducto id={producto.id} className="mt-2" />
               {producto.precio !== null && <p className="mt-1.5 text-xl font-light tracking-wide">{formatearPrecio(producto.precio)}</p>}
               {producto.descripcion && <p className="mt-3 text-[15px] text-tinta/75">{producto.descripcion}</p>}
               {producto.id === chapita.id && <GarantiaChapita className="mt-4" />}

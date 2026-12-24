@@ -130,7 +130,7 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
       )}
 
       {pieza?.carrito && <ComparacionSimple {...chapitaEnCorto} />}
-      {pieza && <VideosPieza id={pieza.id} nombre={pieza.nombre} foto={pieza.foto} enPrueba={enPrueba} />}
+      {pieza && <VideosPieza id={pieza.id} nombre={pieza.nombre} enPrueba={enPrueba} />}
       {/* Las demás piezas: también debajo del personalizador, para seguir bajando y verlas (como Rimowa; Santi, 2026-12-23). */}
       <section aria-labelledby="resto-titulo" className="mx-auto max-w-7xl px-4 pb-16 pt-14 md:px-8 md:pb-24 md:pt-20">
         <h2 id="resto-titulo" className="titulo-seccion mb-8 text-center md:mb-12">

@@ -655,3 +655,4 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
   - Cierre animado: la plaza se dibuja al llegar y después se mueve (colas, cabezas, parpadeos, palmeras, el pajarito y hojas que caen; `lib/plazaViva.ts`). También en Grabados.
   - Grabados: mates en cuatro formas y combo "Mate y bombilla" (se graban los dos). Precios INVENTADOS en todas las piezas (`prueba()` en `data/grabados.ts`): se ven solo en la versión de prueba, nunca en la web publicada. Sale el texto "antes de grabar te mandamos cómo queda".
   - Buscador: lleva a talles, promos y cambios; perdona letras cruzadas; botón "Borrar".
+  - Repaso general: la entrada ya no parpadea, el mate se lee, los productos sueltos no repiten "5,0 en Google", el menú no se encima en tablet, el WhatsApp flotante no tapa el precio y la Circular XXL muestra su precio (se pide por WhatsApp).

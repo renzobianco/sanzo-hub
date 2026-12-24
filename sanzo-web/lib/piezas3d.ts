@@ -226,7 +226,7 @@ const TINTAS: Record<Quemado, { color: string; borde: string; rugoso: number; me
   // Marca oscura del láser sobre el acero.
   acero: { color: "#2b2623", borde: "rgba(255,255,255,.55)", rugoso: 0.75, metal: 0.2 },
   // Donde el láser saca la pintura, aparece el acero.
-  pintado: { color: "#c4c1bb", borde: "rgba(0,0,0,.5)", rugoso: 0.38, metal: 0.5 },
+  pintado: { color: "#a5a4a2", borde: "rgba(0,0,0,.5)", rugoso: 0.4, metal: 0.45 },
   madera: { color: "#3a2010", borde: "rgba(255,226,186,.4)", rugoso: 0.95, metal: 0 },
 };
 
@@ -655,7 +655,7 @@ function mate(g: THREE.Group, color: ColorPieza, forma = "Clásico", conBombilla
   adentro.rotation.x = -Math.PI / 2;
   adentro.position.y = alto - (conBombilla ? 0.12 : 0.35);
   g.add(adentro);
-  const cara = (lado: number) => zonaTorneada(radio, zona[0], zona[1], 1.7, lado);
+  const cara = (lado: number) => zonaTorneada(radio, zona[0], zona[1], 1.5, lado);
   if (!conBombilla) return { medida: [3.6, alto, 0.05, 1.35], zonas: { adelante: cara(0), atras: cara(Math.PI) } };
   // La bombilla va adentro, apenas inclinada; se graba el tramo plano, del lado de atrás.
   const b = new THREE.Group();

@@ -371,7 +371,7 @@
   display: block;
 }
 .carga-lista .carga {
-  animation: carga-irse 0.01s linear calc(var(--carga-sube, 1.35s) + 1.25s) both;
+  animation: carga-irse 0.01s linear calc(var(--carga-sube, 1.15s) + 1.25s) both;
 }
 .carga-telon {
   position: absolute;
@@ -379,7 +379,7 @@
   background: rgb(var(--crema));
 }
 .carga-lista .carga-telon {
-  animation: carga-irse 0.5s ease calc(var(--carga-sube, 1.35s) + 0.7s) both;
+  animation: carga-irse 0.5s ease calc(var(--carga-sube, 1.15s) + 0.7s) both;
 }
 .carga-logo {
   position: absolute;
@@ -390,7 +390,7 @@
   translate: -50% -50%;
 }
 .carga-lista .carga-logo {
-  animation: carga-sube 0.85s cubic-bezier(0.72, 0, 0.16, 1) var(--carga-sube, 1.35s) both;
+  animation: carga-sube 0.85s cubic-bezier(0.72, 0, 0.16, 1) var(--carga-sube, 1.15s) both;
 }
 .carga-logo span {
   position: absolute;
@@ -421,7 +421,7 @@
   visibility: hidden;
 }
 .carga-lista header [data-logo] {
-  animation: carga-llego 0.01s linear calc(var(--carga-sube, 1.35s) + 1.2s) both;
+  animation: carga-llego 0.01s linear calc(var(--carga-sube, 1.15s) + 1.2s) both;
 }
 .logo-o {
   transform-origin: 89.2% 48%;

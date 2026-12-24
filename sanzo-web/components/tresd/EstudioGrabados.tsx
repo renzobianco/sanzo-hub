@@ -536,8 +536,8 @@ export function EstudioGrabados({
                     <button key={n} type="button" role="radio" aria-checked={cuantas === n} onClick={() => (onCuantas(n), setCual(0), setAviso(""))} className={`rounded-2xl border px-4 py-3 text-left transition-colors ${cuantas === n ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}>
                       <span className="block text-[15px] leading-tight">{n === 1 ? t.cuantas.una : t.cuantas.tres}</span>
                       <span className="mt-1 block text-[18px]">
-                        {formatearPrecio(pieza.precio! * (n === 1 ? 1 : 2))}
-                        {n === 3 && <s className="ml-2 inline-block text-[14px] text-tinta/70 max-[359px]:ml-0">{formatearPrecio(pieza.precio! * 3)}</s>}
+                        {formatearPrecio(n === cuantas && base !== null ? base : pieza.precio! * (n === 1 ? 1 : 2))}
+                        {n === 3 && <s className="ml-2 inline-block text-[14px] text-tinta/70 max-[359px]:ml-0">{formatearPrecio(n === cuantas && base !== null ? (precios as number[]).reduce((a, b) => a + b, 0) : pieza.precio! * 3)}</s>}
                       </span>
                       {n === 3 && <span className="mt-0.5 block text-[13px] leading-tight text-marron">{t.cuantas.tresDetalle}</span>}
                     </button>
@@ -636,7 +636,7 @@ export function EstudioGrabados({
               )}
             </div>
 
-            <div className="mt-auto border-t border-tinta/15 pt-5">
+            <div data-no-tapar="" className="mt-auto border-t border-tinta/15 pt-5">
               <p className="flex justify-between gap-4 text-[16px]">
                 <span>{cuantas === 3 ? t.cuantas.tres : pieza.colores.length > 1 ? `${nombrePieza} · ${color.nombre}` : nombrePieza}</span>
                 {total !== null && <span className="whitespace-nowrap">{formatearPrecio(total)}</span>}
