@@ -3,7 +3,7 @@ import { vaciar, type Escena } from "./escena3d";
 import type { ColorPieza, PiezaGrabable } from "@/data/grabados";
 
 /** Lo que se graba de un lado: textos e imágenes, de arriba para abajo (o de izquierda a derecha en las piezas finitas). */
-export type Elemento = ({ tipo: "texto"; texto: string } | { tipo: "imagen"; imagen: HTMLImageElement }) & {
+export type Elemento = ({ tipo: "texto"; texto: string } | { tipo: "imagen"; imagen: HTMLImageElement; /** Una cara: no tiene nada en las esquinas, así que entra más grande en las piezas redondas. */ redonda?: boolean }) & {
   id?: number;
   /** El tamaño elegido (1 = lo que mide un solo renglón o imagen). Sin esto, lo más grande que entre. */
   escala?: number;
@@ -127,7 +127,8 @@ function repartir(ctx: CanvasRenderingContext2D, w: number, h: number, cara: Car
     if (zona.ancho)
       for (let vuelta = 0; vuelta < 6; vuelta++) {
         for (const c of sueltos) {
-          const entra = 2 * mitadLibre(c.cy - alto(c) / 2, c.cy + alto(c) / 2);
+          const media = alto(c) * (c.e.tipo === "imagen" && c.e.redonda ? 0.25 : 0.5);
+          const entra = 2 * mitadLibre(c.cy - media, c.cy + media);
           if (ancho(c) > entra) (c.m *= Math.max(0.6, entra / ancho(c))), (c.tope ||= !!c.k);
         }
         ubicar();

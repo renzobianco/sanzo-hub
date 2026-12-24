@@ -2,7 +2,7 @@ import { efectivo, ofertaChapita } from "@/data/products";
 import { retiro } from "@/data/envios";
 import { IconoEscudo } from "./Iconos";
 
-/** Garantía de la chapita (1 año): recuadro fino marrón, como el 3x2 y el "Ahorrás" de los combos. */
+/** Garantía de la chapita (6 meses): recuadro fino marrón, como el 3x2 y el "Ahorrás" de los combos. */
 export function GarantiaChapita({ className = "" }: { className?: string }) {
   const g = ofertaChapita.garantia;
   if (!g) return null;

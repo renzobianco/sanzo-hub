@@ -77,6 +77,60 @@ export function leerLineaGrabado(productoId: string, opcion?: string): { product
   };
 }
 
+const pieza = (id: string) => piezasGrabables.find((p) => p.id === id)!;
+const MATES = ["mate", "mate-metal"].map((id) => idGrabado(pieza(id)));
+const BOMBILLA = idGrabado(pieza("bombilla"));
+export interface SugerenciaMate {
+  /** La línea del carrito debajo de la que va. */
+  key: string;
+  falta: "bombilla" | "mate";
+  /** Lo que sale sola y lo que pagás sumándola. */
+  precio: number;
+  paga: number;
+}
+
+/**
+ * Mate + bombilla (Santi, 2026-12-24): comprados por separado se cobran como el combo, y si falta uno el carrito lo recomienda.
+ * El ahorro sale de los precios: mate + bombilla sueltos − "Mate y bombilla". Lo que suman los elementos de más se paga igual.
+ */
+export function mateYBombilla(lineas: { key: string; productoId: string; opcion?: string; cantidad: number }[]) {
+  const combo = pieza("mate-bombilla");
+  const precio = precioPieza(pieza("bombilla"));
+  /** Cuánto se ahorra con cada mate, uno por unidad. */
+  const mates = lineas.flatMap((l) => {
+    if (!MATES.includes(l.productoId)) return [];
+    const forma = l.productoId === MATES[0] ? combo.formas?.find((f) => f.nombre === l.opcion?.split(SEP)[0]) : combo.formas?.find((f) => f.sola === "mate-metal");
+    const junto = precioPieza(combo, forma?.id);
+    const separado = precioSeparado(combo, forma?.id);
+    const ahorro = forma && junto !== null && separado !== null ? Math.max(0, separado - junto) : 0;
+    return Array.from({ length: l.cantidad }, () => ({ key: l.key, productoId: l.productoId, ahorro }));
+  }).sort((a, b) => b.ahorro - a.ahorro);
+  const bombillas = lineas.filter((l) => l.productoId === BOMBILLA);
+  const cuantas = bombillas.reduce((n, l) => n + l.cantidad, 0);
+  const pares = mates.slice(0, cuantas).filter((m) => m.ahorro > 0);
+  const suelto = mates[cuantas];
+  let sugerencia: SugerenciaMate | null = null;
+  if (precio !== null && suelto?.ahorro) sugerencia = { key: suelto.key, falta: "bombilla", precio, paga: precio - suelto.ahorro };
+  else if (precio !== null && cuantas > mates.length) {
+    const p = pieza("mate-metal");
+    const sola = precioPieza(p);
+    const forma = combo.formas?.find((f) => f.sola === p.id)?.id;
+    const [junto, separado] = [precioPieza(combo, forma), precioSeparado(combo, forma)];
+    if (sola !== null && junto !== null && separado !== null && separado > junto) sugerencia = { key: bombillas[bombillas.length - 1].key, falta: "mate", precio: sola, paga: sola - (separado - junto) };
+  }
+  return { ahorro: pares.reduce((n, m) => n + m.ahorro, 0), pares: pares.length, piezas: [...new Set([...pares.map((m) => m.productoId), BOMBILLA])], sugerencia };
+}
+
+/** El mismo grabado del mate, para la bombilla: el primer texto si entra en un renglón. null si no hay (o es una imagen). */
+export function bombillaIgual(opcion = "") {
+  const p = pieza("bombilla");
+  const partes = opcion.split(SEP);
+  const texto = partes.map((x) => LADOS.map((l) => `${estudioGrabados.pasos[l]}: `).find((m) => x.startsWith(m)) && x.slice(x.indexOf(": ") + 2)).find(Boolean);
+  if (!texto || texto === IMAGEN || texto.includes(RENGLON) || texto.length > topeDe(p, "adelante")) return null;
+  const letra = letrasChapita.find((f) => `${LETRA}${f.nombre}` === partes[partes.length - 1]) ?? letrasChapita[0];
+  return { texto, letra: letra.id, productoId: BOMBILLA, opcion: textoGrabadoPieza(p, { forma: "", color: p.colores[0].id, letra: letra.id, caras: { adelante: [texto], atras: [] } }) };
+}
+
 /** Cuántas imágenes propias lleva el grabado. */
 export const imagenesEn = (opcion = "") => opcion.split(SEP).filter((x) => x.endsWith(`: ${IMAGEN}`)).length;
 

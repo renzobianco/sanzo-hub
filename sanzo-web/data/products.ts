@@ -234,7 +234,7 @@ export const sitio = {
     titulo: "¿Dudas?",
     texto: "Escribinos y te respondemos por WhatsApp.",
     mensaje: "Hola sanzo! Tengo una consulta",
-    rapidas: ["¿Qué talle le va a mi perro?", "¿Cuánto tarda el envío?", "Quiero el kit completo"],
+    rapidas: ["¿Qué talle le va a mi perro?", "¿Cuánto tarda el envío?", "¿Cómo va mi pedido?"],
   },
 };
 
@@ -1114,9 +1114,9 @@ export const ofertaChapita = {
     /** Título del grabado: con el kit va directo a grabar la chapita, sin el cartel de antes. */
     tituloGrabado: "Chapita grabada gratis",
   },
-  /** Garantía (Santino, 2026-11-30): 1 año; si se gasta o se rompe, se la reemplazamos. En el cartel y en la ficha. */
+  /** Garantía: 6 meses (Santino, 2026-12-24; antes 1 año); si se gasta o se rompe, se la reemplazamos. En el cartel y en la ficha. */
   garantia: {
-    titulo: "Garantía de 1 año",
+    titulo: "Garantía de 6 meses",
     texto: "Si se gasta o se rompe, te la reemplazamos.",
   },
   /** Comparación de precio: una chapita grabada sale en promedio $40.000 en otros lados (Santino, 2026-10-30). */

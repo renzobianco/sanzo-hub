@@ -3,16 +3,19 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { estudioGrabados as t, extraGrabado, coloresDe, precioPieza, precioSeparado, type PiezaGrabable } from "@/data/grabados";
-import { chapita, clientes, ofertaChapita, sitio } from "@/data/products";
+import { chapita, clientes, ofertaChapita } from "@/data/products";
 import { EMOJIS, idGrabado, nombreLado as ladoDe, textoGrabadoPieza, topeDe } from "@/lib/grabado";
 import { extraPorElementos, letrasChapita, textoGrabado, validarGrabado, type Grabado } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
 import { familia } from "@/lib/fuentes";
+import { fuenteDeCanvas, subirImagen } from "@/lib/subirImagen";
+import type { Encuadre } from "@/lib/laser";
 import type { Caja, Elemento, ponerPieza } from "@/lib/piezas3d";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { CuandoLlega } from "../CuandoLlega";
 import { Pestanas } from "./Controles";
 import { DemoGrabado } from "./DemoGrabado";
+import { EncuadrarCara } from "./EncuadrarCara";
 import { useEscena } from "./useEscena";
 
 type Lado = "adelante" | "atras";
@@ -68,32 +71,14 @@ function aGrabado(d: Diseno): Grabado {
   };
 }
 
-async function subir(archivo: Blob) {
-  try {
-    const datos = new FormData();
-    datos.append("imagen", archivo);
-    const json = (await (await fetch("/api/imagen", { method: "POST", body: datos, signal: AbortSignal.timeout(20000) })).json()) as { ok: boolean; url?: string };
-    return json.ok ? json.url : undefined;
-  } catch {
-    // Sin imagen, /gracias la pide por WhatsApp.
-    return undefined;
-  }
-}
-
 /** La imagen original, para grabar: se sube mientras siguen armando. */
 const subirOriginal = (archivo: File) =>
   import("@/lib/laser")
     .then(({ imagenParaSubir }) => imagenParaSubir(archivo))
-    .then(subir)
+    .then(subirImagen)
     .catch(() => undefined);
 
-/** Lo que necesita el canvas para escribir con la letra elegida. */
-function fuenteDe(letra: string) {
-  const f = familia(letra);
-  // El canvas necesita el nombre de verdad de la fuente (Jost viene en una variable de CSS).
-  const nombre = f.familia.replace(/var\((--[\w-]+)\)/, (_, v) => getComputedStyle(document.body).getPropertyValue(v) || getComputedStyle(document.documentElement).getPropertyValue(v) || "sans-serif");
-  return { familia: nombre, peso: f.peso };
-}
+const fuenteDe = (letra: string) => fuenteDeCanvas(familia(letra));
 
 /** El personalizador de una pieza: se gira con el dedo y lleva textos e imágenes adelante y atrás (Santi, 2026-12-22). */
 export function EstudioGrabados({
@@ -136,7 +121,9 @@ export function EstudioGrabados({
   const [paso, setPaso] = useState<Paso>(tieneBase ? "base" : "adelante");
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState("");
-  const [foto, setFoto] = useState<"" | "cargando" | "error">("");
+  const [foto, setFoto] = useState<"" | "cargando" | "error" | "conFondo">("");
+  /** La foto recién elegida, mientras marcan la cara. */
+  const [encuadrando, setEncuadrando] = useState<{ lado: Lado; archivo: File } | null>(null);
   const campos = useRef<HTMLUListElement>(null);
   /** El texto o la imagen que están acomodando. */
   const [elegido, setElegido] = useState<number | null>(null);
@@ -265,19 +252,19 @@ export function EstudioGrabados({
   const agrandar = (l: Lado, id: number, escala: number) => (setElegido(id), cambiar(l, (v) => v.map((e) => (e.id === id ? { ...e, escala } : e))));
   const acomodarSolo = (l: Lado) => cambiar(l, (v) => v.map((e) => ({ ...e, x: undefined, y: undefined, escala: undefined })));
 
-  const elegirFoto = async (l: Lado, archivo?: File) => {
-    if (!archivo) return;
+  const elegirFoto = async (l: Lado, archivo: File, encuadre?: Encuadre) => {
+    setEncuadrando(null);
     setFoto("cargando");
     try {
       const [{ aGrabadoLaser }, { nivelEquipo }] = await Promise.all([import("@/lib/laser"), import("@/lib/equipo")]);
-      const { grabado } = await aGrabadoLaser(archivo, { lado: 720, sacarFondo: nivelEquipo() !== "bajo" });
+      const { grabado, conFondo } = await aGrabadoLaser(archivo, { lado: 720, sacarFondo: nivelEquipo() !== "bajo", encuadre });
       const img = document.createElement("img");
       img.src = grabado;
       await img.decode();
-      const nueva: Item = { id: proximoId++, tipo: "imagen", imagen: img, miniatura: grabado, subida: porCarrito ? subirOriginal(archivo) : undefined };
+      const nueva: Item = { id: proximoId++, tipo: "imagen", imagen: img, redonda: !!encuadre, miniatura: grabado, subida: porCarrito ? subirOriginal(archivo) : undefined };
       // El renglón vacío del comienzo deja su lugar a la imagen.
       cambiar(l, (v) => [...(v.length === 1 && !lleno(v[0]) ? [] : v), nueva]);
-      setFoto("");
+      setFoto(encuadre && conFondo ? "conFondo" : "");
     } catch {
       setFoto("error");
     }
@@ -291,27 +278,12 @@ export function EstudioGrabados({
   const base = precios.includes(null) ? null : precios.reduce<number>((a, b) => a + b!, 0) - (cuantas === 3 ? Math.min(...(precios as number[])) : 0);
   const extraTotal = disenos.reduce((n, d) => n + extraPorElementos(cuantos(d)), 0);
   const total = base === null ? null : base + extraTotal;
-  // Sin precio (en la web publicada, hasta tener los reales) se pide por WhatsApp.
+  // Todo se pide por la web, nada por WhatsApp (Santi, 2026-12-24). Sin precio cargado todavía no se puede pedir.
   const porCarrito = base !== null;
   const faltaGrabar = disenos.findIndex((d) => cuantos(d) === 0);
   const nombrePieza = [pieza.nombre, forma?.nombre].filter(Boolean).join(" ");
   const unRenglon = (l: Lado) => pieza.finita || !!pieza.carrito || (!!pieza.lados && l === "atras");
   const nombreLado = (l: Lado) => ladoDe(pieza, l);
-  const describir = (d: Diseno) => {
-    const lado = (l: Lado) =>
-      d.caras[l]
-        .filter(lleno)
-        .map((e) => (e.tipo === "imagen" ? "[imagen, te la mando por acá]" : `"${e.texto.trim().replace(/\s*\n\s*/g, " / ")}"`))
-        .join(pieza.finita ? " + " : ", abajo ") || "sin grabar";
-    return [
-      `Pieza: ${[pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre].filter(Boolean).join(" ")} (${(coloresDe(pieza, d.forma).find((c) => c.id === d.color) ?? coloresDe(pieza, d.forma)[0]).nombre})`,
-      `${nombreLado("adelante")}: ${lado("adelante")}`,
-      `${nombreLado("atras")}: ${lado("atras")}`,
-      `Letra: ${letrasChapita.find((f) => f.id === d.letra)?.nombre}`,
-    ].join("\n");
-  };
-  const mensaje = [cuantas === 3 ? "Hola sanzo! Quiero el combo de tres chapitas:" : "Hola sanzo! Quiero un grabado:", ...disenos.map(describir)].join("\n\n");
-  const wa = `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(mensaje)}`;
   // Lo que el láser no graba en una chapita no se puede escribir.
   const limpiar = (x: string, l: Lado) => {
     const y = unRenglon(l) ? x.replace(/\n/g, " ") : x;
@@ -323,27 +295,7 @@ export function EstudioGrabados({
     const d = disenos[n];
     const lienzo = puesta.current?.guia(n, d.caras, fuenteDe(d.letra), [pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre, `Letra ${letrasChapita.find((f) => f.id === d.letra)?.nombre}`].filter(Boolean).join(" · "));
     const png = lienzo && (await new Promise<Blob | null>((listo) => lienzo.toBlob(listo, "image/png")));
-    return png ? subir(png) : undefined;
-  }
-
-  /** Por WhatsApp, la guía va como link al final del mensaje. */
-  async function pedirPorWhatsapp(e: React.MouseEvent) {
-    e.preventDefault();
-    // La ventana se abre con el toque: después de esperar la subida, el navegador la bloquearía.
-    const ventana = window.open("", "_blank");
-    if (ventana?.document?.body) {
-      ventana.document.title = "sanzo";
-      ventana.document.body.style.cssText = "margin:0;min-height:100vh;display:grid;place-items:center;background:#f4ede3;color:#251d16;font:18px sans-serif";
-      ventana.document.body.textContent = t.armandoPedido;
-    }
-    setGuardando(true);
-    // Si la imagen no sube en unos segundos (mala señal), el pedido sale igual, sin ella.
-    const tope = new Promise<undefined>((listo) => setTimeout(() => listo(undefined), 8000));
-    const guias = (await Promise.all(disenos.map((_, n) => Promise.race([subirGuia(n).catch(() => undefined), tope])))).filter(Boolean);
-    setGuardando(false);
-    const link = `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent([mensaje, ...guias.map((g) => `Así queda: ${g}`)].join("\n\n"))}`;
-    if (ventana) ventana.location.href = link;
-    else window.location.href = link;
+    return png ? subirImagen(png) : undefined;
   }
 
   /** La fotito del carrito: la pieza en 3D como la armó, sobre su fondo. */
@@ -523,7 +475,7 @@ export function EstudioGrabados({
               </button>
               <label className={`btn-borde min-h-[48px] min-w-0 cursor-pointer px-3 text-center text-[13px] ${foto === "cargando" ? "pointer-events-none opacity-60" : !entraImagen ? "pointer-events-none opacity-35" : ""}`}>
                 {t.sumarImagen}
-                <input type="file" accept="image/*" disabled={!entraImagen} className="sr-only" onChange={(e) => (elegirFoto(l, e.target.files?.[0]), (e.target.value = ""))} />
+                <input type="file" accept="image/*" disabled={!entraImagen} className="sr-only" onChange={(e) => (e.target.files?.[0] && setEncuadrando({ lado: l, archivo: e.target.files[0] }), setFoto(""), (e.target.value = ""))} />
               </label>
             </div>
             <p aria-live="polite" className="mt-2.5 text-[14px] leading-snug text-tinta/70">
@@ -531,6 +483,8 @@ export function EstudioGrabados({
             </p>
           </div>
         )}
+        {foto !== "cargando" && lista.some((e) => e.tipo === "imagen") && <p className="rounded-xl bg-lino px-4 py-3 text-[14px] leading-snug text-tinta/80">{t.avisoFoto}</p>}
+        {foto === "conFondo" && <p role="status" className="text-[14px] leading-snug text-marron">{t.fotoConFondo}</p>}
         {foto === "error" && <p role="alert" className="text-[14px] text-marron">{t.fotoError}</p>}
       </>
     );
@@ -538,6 +492,14 @@ export function EstudioGrabados({
 
   return (
     <section ref={seccion} aria-label={`Personalizar: ${pieza.nombre}`} className="animate-entrada pb-16 md:px-8 md:pb-24">
+      {encuadrando && (
+        <EncuadrarCara
+          archivo={encuadrando.archivo}
+          onListo={(encuadre) => elegirFoto(encuadrando.lado, encuadrando.archivo, encuadre)}
+          onCerrar={() => setEncuadrando(null)}
+          onError={() => (setEncuadrando(null), setFoto("error"))}
+        />
+      )}
       <div className="mx-auto max-w-6xl">
         <div className="flex min-h-[64px] items-center justify-between gap-4 px-4 md:min-h-[88px] md:px-0">
           <button type="button" onClick={onVolver} className="-ml-2 flex min-h-[44px] items-center gap-2 px-2 text-[15px] text-tinta/75 hover:text-tinta">
@@ -722,11 +684,10 @@ export function EstudioGrabados({
                   {guardando ? (pieza.carrito ? t.subiendo : t.guardando) : cuantas === 3 ? t.agregarTres : t.agregar}
                 </button>
               ) : (
-                <a href={wa} onClick={pieza.carrito ? undefined : pedirPorWhatsapp} aria-disabled={guardando} target="_blank" rel="noopener noreferrer" data-no-tapar className={`btn-primario mt-4 w-full py-4 text-sm ${guardando ? "pointer-events-none opacity-60" : ""}`}>
-                  {guardando ? t.armandoPedido : t.boton}
-                </a>
+                <button type="button" disabled className="btn-primario mt-4 w-full py-4 text-sm">
+                  {t.sinPrecio}
+                </button>
               )}
-              {base === null && <p className="mt-3 text-[14px] leading-snug text-tinta/80">{t.plazoPendiente}</p>}
               <CuandoLlega className="mt-3" />
               <p className="mt-3 text-[13px] leading-snug text-tinta/65">{t.aviso}</p>
             </div>

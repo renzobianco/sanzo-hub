@@ -101,7 +101,11 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
   // Elegida la letra, se da vuelta, se escribe atrás y vuelve.
   const enOtro = paso === "letra" && enLetra > 2.2 && enLetra < 4.5;
   // En el combo no se da vuelta: lo segundo va en la bombilla, en la misma foto.
-  const daVuelta = enOtro && !pieza.lados;
+  // El aro del mate se ve entero desde arriba: gira, y los dos textos se siguen viendo (Santi, 2026-12-24).
+  const giraAro = !!pieza.demo?.curva && !pieza.lados;
+  const daVuelta = enOtro && !pieza.lados && !giraAro;
+  const vuelta = giraAro ? 180 * (suave(tramo(enLetra, 2, 2.9)) - suave(tramo(enLetra, 4.1, 5))) : 0;
+  const deAtras = atras.slice(0, Math.round(tramo(enLetra, 2.7, 3.7) * atras.length));
   const mueve = pieza.demo ? suave(tramo(en("lugar"), 0.4, 1.9)) : 1;
   const laser = tramo(en("ver"), 0.4, 3.2);
   /** Por dónde va el rayo, en % del texto: solo se ve arriba de las letras. */
@@ -177,7 +181,7 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
         <div aria-hidden="true" className="relative aspect-[5/4] overflow-hidden [container-type:size] md:aspect-auto md:min-h-[540px]">
           {d ? (
             // La foto, acercada a donde se graba. Atrás es la misma pieza espejada.
-            [false, true].map((detras) => (
+            (giraAro ? [false] : [false, true]).map((detras) => (
               <div key={String(detras)} className="absolute inset-0 transition-opacity duration-500" style={{ opacity: detras === daVuelta ? 1 : 0, zIndex: detras === daVuelta ? 1 : 0 }}>
                 <div
                   className="absolute [container-type:inline-size]"
@@ -193,15 +197,17 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
                   {(() => {
                     const [x, y] = detras ? [1 - d.lugar[0], d.lugar[1]] : [0, 1].map((i) => d.desde[i] + (d.lugar[i] - d.desde[i]) * mueve);
                     const giro = detras ? -(d.giro ?? 0) : (d.giro ?? 0);
-                    const achica = detras ? Math.min(0.85, (0.95 * largo(adelante)) / largo(atras)) : 0.72 + 0.28 * mueve;
+                    const achicaAtras = Math.min(0.85, (0.95 * largo(adelante)) / largo(atras));
+                    const achica = detras ? achicaAtras : 0.72 + 0.28 * mueve;
                     // En el aro del mate no cambia la caja: el texto se corre por la curva y crece.
-                    const enAro = aro && { medida: achica, corrido: detras ? 0 : 24 * (1 - mueve) };
+                    const enAro = aro && { medida: achica, corrido: vuelta + 24 * (1 - mueve) };
                     return (
                       <div
                         className="absolute"
                         style={{ left: `${x * 100}%`, top: `${(y + (aro?.centro ?? 0)) * 100}%`, fontSize: `${d.letra * (aro ? 1 : achica)}cqw`, transform: `translate(-50%, -50%) rotate(${giro}deg)` }}
                       >
-                        {detras ? grabado(atras.slice(0, Math.round(tramo(enLetra, 2.7, 3.7) * atras.length)), final, d.tinta, false, 0, enAro) : grabado(mostrado, s < inicios[1] ? "jost" : letra, d.tinta, true, giro, enAro)}
+                        {giraAro && <div className="absolute inset-0">{grabado(deAtras, final, d.tinta, false, 0, { medida: achicaAtras, corrido: vuelta + 180 })}</div>}
+                        {detras ? grabado(deAtras, final, d.tinta, false) : grabado(mostrado, s < inicios[1] ? "jost" : letra, d.tinta, true, giro, enAro)}
                         {!detras && paso === "lugar" && (
                           <>
                             {!aro && <span className="absolute -inset-x-3 -inset-y-1.5 rounded-md border border-dashed border-crema shadow-[0_0_0_1px_rgb(var(--tinta)/0.25)]" />}
@@ -213,7 +219,7 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
                   })()}
                   {d.otro && !detras && (
                     <div className="absolute" style={{ left: `${d.otro.lugar[0] * 100}%`, top: `${d.otro.lugar[1] * 100}%`, fontSize: `${d.otro.letra}cqw`, transform: `translate(-50%, -50%) rotate(${d.otro.giro}deg)` }}>
-                      {grabado(atras.slice(0, Math.round(tramo(enLetra, 2.7, 3.7) * atras.length)), final, d.otro.tinta, false)}
+                      {grabado(deAtras, final, d.otro.tinta, false)}
                     </div>
                   )}
                 </div>

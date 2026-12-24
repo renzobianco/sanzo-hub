@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { armarCompras, etapaDe } from '../lib/compras.js'
 import { fmtARS, fmtDate } from '../utils/format.js'
+import { irARubroDe, rubrosDe, rubrosDePedido } from '../lib/rubro.js'
+import { nombreProducto } from '../lib/nombreProducto.js'
 
 export const BUSCAR_VENTAS_KEY = 'sanzo_buscar_ventas'
 /** Cada palabra buscada tiene que estar, en cualquier orden: «yesica benitez» encuentra a «Benítez, Yésica Noemí». */
@@ -46,7 +48,7 @@ export default function Buscador({ nav, onNavigate }) {
     for (const p of state.products) if (sinTildes(p.name).includes(t)) out.push({ tipo: 'Producto', titulo: p.name, sub: `Stock ${p.stock ?? '—'} · ${fmtARS(p.priceARS)}`, ir: () => onNavigate('productos') })
     // Ventas: por cliente, @, celular, número de pedido o nota. Una por compra.
     // Muestra qué pidió y en qué anda, también las ya enviadas o entregadas (Santino, 2026-12-23).
-    const productName = (id) => state.products.find((p) => p.id === id)?.name || '—'
+    const productName = (id) => nombreProducto(state.products, id, '—')
     for (const g of armarCompras(state.sales, state.webOrders || [], productName)) {
       const lleva = g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : ''}${it.nombre}${it.opcion ? ` (${it.opcion})` : ''}`).join(' + ')
       const o = g.pedido
@@ -60,6 +62,7 @@ export default function Buscador({ nav, onNavigate }) {
         pide: lleva,
         ir: () => {
           sessionStorage.setItem(BUSCAR_VENTAS_KEY, buscar)
+          irARubroDe(rubrosDe(g.lineas))
           onNavigate('ventas')
         },
       })
@@ -74,7 +77,10 @@ export default function Buscador({ nav, onNavigate }) {
         titulo: `${o.cliente?.nombre || 'Sin nombre'}${o.numero ? ` · ${o.numero}` : ''}`,
         sub: o.estado === 'cancelado' ? 'Cancelado' : o.aplicado ? 'La venta ya no está cargada' : 'Sin confirmar la venta',
         pide: (o.items || []).map((it) => `${it.cantidad > 1 ? `${it.cantidad}× ` : ''}${it.nombre}${it.opcion ? ` (${it.opcion})` : ''}`).join(' + '),
-        ir: () => onNavigate('web'),
+        ir: () => {
+          irARubroDe(rubrosDePedido(o))
+          onNavigate('web')
+        },
       })
     }
     return out.slice(0, 30)

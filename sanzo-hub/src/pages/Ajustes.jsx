@@ -47,7 +47,7 @@ export default function Ajustes() {
 
   return (
     <div>
-      <PageHeader eyebrow="Ajustes" title="Ajustes" subtitle="Conexiones externas de Sanzo Hub." />
+      <PageHeader eyebrow="Ajustes" title="Ajustes" subtitle="Conexiones externas del búnker." />
 
       <div className="card mb-16">
         <div className="card-head">

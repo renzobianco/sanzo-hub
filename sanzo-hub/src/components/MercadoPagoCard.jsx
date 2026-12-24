@@ -3,6 +3,7 @@ import { fmtARS, fmtDate, fmtNum, fmtDecimal, todayISO, addDays } from '../utils
 import { useApp } from '../context/AppContext.jsx'
 import { saleTotal, expenseARS } from '../utils/calc.js'
 import { isPaid, isAdOrder } from '../lib/rinde.js'
+import { nombreProducto } from '../lib/nombreProducto.js'
 
 // Medio de pago legible a partir del id que da Mercado Pago (payment_method_id).
 const MARCAS = { visa: 'Visa', master: 'Mastercard', amex: 'Amex', naranja: 'Naranja', cabal: 'Cabal', maestro: 'Maestro', tarshop: 'Tarjeta Shopping', cencosud: 'Cencosud', argencard: 'Argencard', cmr: 'CMR', diners: 'Diners' }
@@ -126,7 +127,7 @@ export default function MercadoPagoCard({ tint }) {
         monto: Number(o.total) || Number(o.pago?.monto) || mp?.monto || 0,
       })
     }
-    const nombre = (id) => products.find((p) => p.id === id)?.name || 'Producto'
+    const nombre = (id) => nombreProducto(products, id, 'Producto')
     for (const sv of sales) {
       if (sv.webOrderId || sv.channel === 'Mercado Libre') continue
       out.push({

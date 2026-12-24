@@ -6,6 +6,7 @@ import { fmtARS, fmtDate, fmtNum } from '../utils/format.js'
 import { aggregateClients, normalizeHandle } from '../utils/calc.js'
 
 import ClientesVuelven from '../components/ClientesVuelven.jsx'
+import { nombreProducto } from '../lib/nombreProducto.js'
 
 const MapaLugares = lazy(() => import('../components/MapaLugares.jsx'))
 
@@ -32,7 +33,7 @@ export default function Clientes() {
   const buyers = all.filter((c) => c.purchases > 0)
   const repeat = all.filter((c) => c.purchases >= 2)
   const interested = all.filter((c) => c.purchases === 0)
-  const productName = (id) => products.find((p) => p.id === id)?.name || 'Producto'
+  const productName = (id) => nombreProducto(products, id, 'Producto')
 
   const onSave = (data, id) => {
     if (id) {

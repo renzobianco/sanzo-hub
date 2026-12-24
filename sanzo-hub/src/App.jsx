@@ -6,6 +6,7 @@ import { Toast } from './components/ui/Primitives.jsx'
 import { IconHome, IconTag, IconReceipt, IconBox, IconChart, IconShip, IconTarget, IconUsers, IconCalendar, IconSettings, IconNote, IconSend, IconTrendUp, IconInstagramGlyph, IconHeadphones, IconWhatsApp } from './components/ui/Icons.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import { applyMenuLayout } from './lib/menu.js'
+import { useRubro, elegirRubro, SECCIONES_GRABADOS } from './lib/rubro.js'
 import { MenuEditor } from './components/layout/MenuEditor.jsx'
 import Buscador from './components/Buscador.jsx'
 import AutoBuffer from './components/AutoBuffer.jsx'
@@ -66,7 +67,13 @@ export default function App() {
   const layout = state.settings.navLayout?.[user]
   const nav = useMemo(() => applyMenuLayout(NAV, layout), [layout])
   // En el menú van solo las que no ocultó; la sección actual se sigue pudiendo abrir por link.
-  const navVisible = useMemo(() => nav.filter((n) => !n.hidden), [nav])
+  // En Sanzo Grabados están solo sus secciones, aunque las tenga ocultas en Pets.
+  const rubro = useRubro()
+  const navVisible = useMemo(() => (rubro === 'grabados' ? nav.filter((n) => SECCIONES_GRABADOS.includes(n.key)) : nav.filter((n) => !n.hidden)), [nav, rubro])
+  // Las secciones compartidas (gastos, calendario…) se ven desde Pets.
+  useEffect(() => {
+    if (rubro === 'grabados' && !SECCIONES_GRABADOS.includes(current)) elegirRubro('pets')
+  }, [rubro, current])
 
   useEffect(() => {
     const onHash = () => setCurrent(readHash())
@@ -78,6 +85,11 @@ export default function App() {
     window.location.hash = key
     setCurrent(key)
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const cambiarRubro = (r) => {
+    if (r === 'grabados' && !SECCIONES_GRABADOS.includes(current)) navigate('ventas')
+    elegirRubro(r)
   }
 
   // Atajos: 1 = primera sección del menú, 2 = la segunda… (0 = la décima). No actúan mientras se escribe.
@@ -116,14 +128,14 @@ export default function App() {
   return (
     <div className="app-shell">
       <Globitos user={state.settings.currentUser} />
-      <Sidebar items={navVisible} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} />
+      <Sidebar items={navVisible} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} rubro={rubro} onRubro={cambiarRubro} />
       <div className="main">
         {/* Música y chat van en la barra de arriba: flotando abajo tapaban lo que había detrás (Santino, 2026-12-13). */}
         <TopBar title={item.label} accent={item.color}>
           <MusicaFlotante />
           <ChatFlotante enSala={current === 'llamada'} onAbrirSala={() => navigate('llamada')} />
         </TopBar>
-        <main className="page" key={current}>
+        <main className="page" key={`${current}-${rubro}`}>
           <BackupBanner />
           <Suspense fallback={<div className="muted small" style={{ padding: 24 }}>Cargando…</div>}>
             <Page navigate={navigate} />

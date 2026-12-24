@@ -1,6 +1,6 @@
 import { chapita, getProducto, kit, ofertaChapita, promoKits, transferencia, type Producto } from "@/data/products";
 import { elementosDe, esChapita, extraPorElementos, llevaChapita, regaloKitVigente, normalizarOpcionChapita, normalizarOpcionComboChapita, precioChapita } from "./chapita";
-import { leerLineaGrabado } from "./grabado";
+import { leerLineaGrabado, mateYBombilla, type SugerenciaMate } from "./grabado";
 import { envioInfo, puntoRetiro, retiro, zonaPorCP, zonaPorProvincia, type Entrega, type PuntoRetiro, type TipoEntrega, type ZonaEnvio } from "@/data/envios";
 import { clavePersonalizacion, normalizarPersonalizacion, precioPersonalizacion, type Personalizacion } from "./personalizacion";
 import { armables, calcularPromos, type DescuentoAplicado, type Sugerencia } from "./promos";
@@ -64,6 +64,8 @@ export interface Totales {
   ahorro: number;
   /** Combos a medio armar: qué piezas faltan. */
   sugerencias: Sugerencia[];
+  /** Mate sin bombilla, o al revés. */
+  sugerenciaMate: SugerenciaMate | null;
   envio: EstadoEnvio;
   /** Total con promos y envío; si el envío no tiene precio, no lo suma. */
   total: number;
@@ -145,6 +147,8 @@ export function calcularTotales(lineas: LineaCarrito[], ubicacion: Ubicacion): T
   const combosEnCarrito = resueltas.filter((l) => l.producto.tipo === "combo" || l.producto.tipo === "kit").map((l) => l.productoId);
   const { descuentos, sugerencias } = calcularPromos(porProducto, combosEnCarrito);
   descuentos.push(...descuentosChapitas(resueltas));
+  const mates = mateYBombilla(resueltas);
+  if (mates.ahorro) descuentos.push({ promoId: "mate-bombilla", texto: `Combo mate y bombilla${mates.pares > 1 ? ` × ${mates.pares}` : ""}`, monto: mates.ahorro, piezas: mates.piezas, envioGratis: false });
   const porKits = descuentoKits(resueltas);
   if (porKits) descuentos.push(porKits);
   const ahorro = descuentos.reduce((s, d) => s + d.monto, 0);
@@ -171,7 +175,7 @@ export function calcularTotales(lineas: LineaCarrito[], ubicacion: Ubicacion): T
   }
 
   const total = productos + (envio.tipo === "precio" ? envio.monto : 0);
-  return { lineas: resueltas, unidades, subtotal, descuentos, ahorro, sugerencias, envio, total, contieneKit, faltaParaGratis };
+  return { lineas: resueltas, unidades, subtotal, descuentos, ahorro, sugerencias, sugerenciaMate: mates.sugerencia, envio, total, contieneKit, faltaParaGratis };
 }
 
 /** `promoKits`: cada 3 Kits Completos en el carrito (cualquier talle), los 3 salen `promoKits.precio`. Sin la personalización, que va aparte. */

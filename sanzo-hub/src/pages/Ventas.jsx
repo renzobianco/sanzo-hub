@@ -10,6 +10,8 @@ import { fmtARS, fmtDate, fmtNum, todayISO, addDays, toISO, parseISO } from '../
 import { saleTotal, inRange, countPurchases, packagingPerLine } from '../utils/calc.js'
 import { desgloseCompra } from '../lib/rentabilidad.js'
 import { usePublicidadPorCompra } from '../lib/publicidadVenta.js'
+import { rubrosDe, useRubro } from '../lib/rubro.js'
+import MarcaMixta from '../components/MarcaMixta.jsx'
 import { BUSCAR_VENTAS_KEY, coincide } from '../components/Buscador.jsx'
 import ItemPedido, { piezaDeItem, formaDeItem, FORMAS } from '../components/ItemPedido.jsx'
 import GrabadoListo from '../components/GrabadoListo.jsx'
@@ -31,6 +33,7 @@ import Llegaron from '../components/Llegaron.jsx'
 import { useEstadosEnvio, enViaje } from '../lib/estadosEnvio.js'
 import { problemaDe } from '../lib/problemasEnvio.js'
 import { COMBOS, PREFIJO_COMBO, comboDe, piezasCombo, lineasCombo } from '../data/combos.js'
+import { nombreProducto } from '../lib/nombreProducto.js'
 
 const emptyForm = (products) => ({
   date: todayISO(),
@@ -166,8 +169,8 @@ function tablaFacil(compras) {
 
 export default function Ventas() {
   const { state, addSale, updateSale, removeSale, rehacerPedido, descontarPerdida, notify } = useApp()
-  const { sales, products } = state
-  const webOrders = state.webOrders
+  const { products, webOrders } = state
+  const rubro = useRubro()
   const [modal, setModal] = useState(null) // null | 'new' | sale
   const [toDelete, setToDelete] = useState(null)
   const [restoreStock, setRestoreStock] = useState(true)
@@ -194,7 +197,7 @@ export default function Ventas() {
   const [marcarTodas, setMarcarTodas] = useState(false)
   const [forma, setForma] = useState('') // en 1 y 2: ver solo las chapitas de una forma
 
-  const productName = (id) => products.find((p) => p.id === id)?.name || '—'
+  const productName = (id) => nombreProducto(products, id, '—')
   // Cuánto nos queda de cada compra (idea de Escalafy): cobrado − material − packaging − comisión MP/ML.
   const ctxNeto = useMemo(() => ({ products, rate: state.settings.exchangeRate, pack: packagingPerLine(state.settings), settings: state.settings }), [products, state.settings])
 
@@ -214,11 +217,14 @@ export default function Ventas() {
   }
   const hayFiltros = !!(filters.q.trim() || filters.payment || filters.entrega || filters.entregaTipo || filters.rotuloEstado)
 
+  // Todas las compras, de las dos marcas: para lo que corre solo (avisos, seguimiento) y para repartir los rótulos de un PDF.
+  const deLasDos = useMemo(() => armarCompras(state.sales, webOrders || [], productName), [state.sales, webOrders, products])
+  // Las de la marca elegida arriba del menú. Un pedido con cosas de las dos se ve entero en las dos: es un solo paquete.
+  const todasCompras = useMemo(() => deLasDos.filter((g) => rubrosDe(g.lineas)[rubro]), [deLasDos, rubro])
+  const sales = useMemo(() => todasCompras.flatMap((g) => g.lineas), [todasCompras])
   const delPeriodo = useMemo(() => sales.filter((s) => pasaFiltros(s) && inRange(s.date, desde, hasta)), [sales, filters, products, desde, hasta])
 
   const comprasPeriodo = useMemo(() => armarCompras(delPeriodo, webOrders || [], productName), [delPeriodo, webOrders, products])
-  // Para los rótulos: todos los despachados, sin importar el período elegido.
-  const todasCompras = useMemo(() => armarCompras(sales, webOrders || [], productName), [sales, webOrders, products])
   // Qué número de compra es para ese cliente (por celular, mail, @ o nombre): la 2ª en adelante se marca 🔁.
   const nroCompra = useMemo(() => {
     const quien = (g) => {
@@ -230,7 +236,7 @@ export default function Ventas() {
     }
     const vistas = new Map()
     const out = new Map()
-    const orden = [...todasCompras].sort((a, b) => (a.date + (a.createdAt || '')).localeCompare(b.date + (b.createdAt || '')))
+    const orden = [...deLasDos].sort((a, b) => (a.date + (a.createdAt || '')).localeCompare(b.date + (b.createdAt || '')))
     for (const g of orden) {
       const k = quien(g)
       if (!k) continue
@@ -239,9 +245,9 @@ export default function Ventas() {
       out.set(g.key, n)
     }
     return out
-  }, [todasCompras])
+  }, [deLasDos])
   // Lo que nos queda de cada compra, también sin la publicidad promedio si vino por un anuncio.
-  const publicidad = usePublicidadPorCompra(todasCompras, state.settings)
+  const publicidad = usePublicidadPorCompra(deLasDos, state.settings)
   const netoDe = (g) => {
     const n = desgloseCompra(g.lineas, g.pedido, ctxNeto)
     const ads = publicidad?.get(g.key) || 0
@@ -249,9 +255,9 @@ export default function Ventas() {
     return { ...n, publicidad: ads, sinPublicidad: !publicidad, neto, margen: n.cobrado > 0 ? (neto / n.cobrado) * 100 : 0 }
   }
   const sinAvisar = cuantosSinAvisar(todasCompras)
-  useAvisosAutomaticos(todasCompras, (g, patch) => updateSale(g.lineas[0].id, patch), notify)
+  useAvisosAutomaticos(deLasDos, (g, patch) => updateSale(g.lineas[0].id, patch), notify)
   // Seguimiento del Correo: marca solas las que llegaron y junta los envíos con problemas (de cualquier fecha).
-  const estadosEnvio = useEstadosEnvio(todasCompras, (llegaron) => {
+  const estadosEnvio = useEstadosEnvio(deLasDos, (llegaron) => {
     for (const { g, fecha } of llegaron) for (const s of g.lineas) updateSale(s.id, { status: 'Entregado', entregadoAt: fecha || todayISO() })
     const { g } = llegaron[0]
     notify(llegaron.length === 1 ? `El envío de ${g.nombre || 'un cliente'} ya llegó: quedó como Entregado` : `${llegaron.length} envíos ya llegaron: quedaron como Entregado`)
@@ -360,7 +366,7 @@ export default function Ventas() {
     if (await abrirRotulos(aImprimir, { marcar: true, onCambio: guardarEnPedido, notify })) setParaRotulo(new Set())
   }
   // Pedidos a los que se les puede poner un rótulo: los que van por correo y todavía no llegaron.
-  const paraAsignar = todasCompras.filter((g) => g.cliente && !g.destino?.retira && !g.destino?.ml && (!g.despachada || enListaFacil(g)))
+  const paraAsignar = deLasDos.filter((g) => g.cliente && !g.destino?.retira && !g.destino?.ml && (!g.despachada || enListaFacil(g)))
   // En «En proceso», si hay pedidos tildados, «Ya salieron» marca solo esos.
   // Las que retiran no "salen": en ese paso se marcan listas de a una.
   const aDespachar = despacho !== 'terminadas' ? compras : elegidas.length ? elegidas : compras.filter((g) => !g.destino?.retira)
@@ -379,10 +385,10 @@ export default function Ventas() {
   }
   // 3 Rótulos, abajo: todos los pedidos web por correo que todavía no salieron, para cargarlos en Fácil Uno de a uno.
   const pedidosEnvio = paraAsignar
-    .filter((g) => !g.despachada && !g.entregada && (todasFiltradas === todasCompras || todasFiltradas.includes(g)))
+    .filter((g) => !g.despachada && !g.entregada && todasFiltradas.includes(g))
     .sort((a, b) => (a.date + (a.createdAt || '')).localeCompare(b.date + (b.createdAt || '')))
   // Los envíos por correo que todavía no tienen rótulo (hechos o no), para cargarlos desde 3 Rótulos.
-  const sinRotuloEnvio = paraAsignar.filter((g) => !g.rotulo && !g.despachada && (todasFiltradas === todasCompras || todasFiltradas.includes(g)))
+  const sinRotuloEnvio = paraAsignar.filter((g) => !g.rotulo && !g.despachada && todasFiltradas.includes(g))
 
   // Agrupadas por día, para ver de un vistazo de cuándo es cada una.
   // Filtro por forma (1 Pendientes y 2 En proceso): las chapitas se graban por tanda de la misma forma.
@@ -541,10 +547,17 @@ export default function Ventas() {
 
   return (
     <div>
-      <PageHeader eyebrow="Ventas" title="Ventas" subtitle="Cada compra con su fecha, qué pidió, a dónde va y si ya salió. Las ventas que cargás descuentan el stock solas.">
-        <button className="btn btn-primary" onClick={() => setModal('new')}>
-          <IconPlus /> Nueva venta
-        </button>
+      <PageHeader
+        eyebrow={rubro === 'grabados' ? 'Sanzo Grabados' : 'Ventas'}
+        title="Ventas"
+        subtitle={rubro === 'grabados' ? 'Los pedidos de Grabados que ya están pagos: qué grabar, a dónde va y si ya salió.' : 'Cada compra con su fecha, qué pidió, a dónde va y si ya salió. Las ventas que cargás descuentan el stock solas.'}
+      >
+        {/* Las piezas de Grabados no están en la lista de productos: por ahora entran solo por la web. */}
+        {rubro === 'pets' && (
+          <button className="btn btn-primary" onClick={() => setModal('new')}>
+            <IconPlus /> Nueva venta
+          </button>
+        )}
       </PageHeader>
 
       <div className="ventas-periodo mb-16">
@@ -765,7 +778,9 @@ export default function Ventas() {
         )}
 
         {/* En 3 Rótulos alcanza con la lista de rótulos (nombre, qué pidió, envío y total): sin el detalle de cada venta. Santino, 2026-12-13. */}
-        {despacho === 'seguimiento' || despacho === 'listo' || despacho === 'llegaron' ? null : sales.length === 0 ? (
+        {despacho === 'seguimiento' || despacho === 'listo' || despacho === 'llegaron' ? null : sales.length === 0 && rubro === 'grabados' ? (
+          <EmptyState title="Todavía no hay ventas de Grabados" text="Cuando alguien compre un termo, un mate o una tabla en la web y pague, aparece acá solo." />
+        ) : sales.length === 0 ? (
           <EmptyState title="Todavía no hay ventas" text="Cuando llegue el lote y hagas la primera venta, cargala acá. El stock se descuenta solo." action={() => setModal('new')} actionLabel="Cargar la primera venta" />
         ) : compras.length === 0 && encontradas.length ? null : compras.length === 0 ? (
           <EmptyState
@@ -934,6 +949,7 @@ function Compra({ g, abierta, onToggle, onDespachar, onTerminar, onOrigen, onNot
       </div>
 
       <div className="venta-que">
+        <MarcaMixta rubros={rubrosDe(g.lineas)} />
         {g.items.map((it, i) => (forma && formaDeItem(it) !== forma ? null : (
           <ItemPedido
             key={i}

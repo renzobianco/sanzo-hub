@@ -32,6 +32,7 @@ import PostPerformance from '../components/ui/PostPerformance.jsx'
 import { armarCompras } from '../lib/compras.js'
 import { retirosPendientes, RetiroPill, RetirosSinFecha, RetiroModal } from '../components/RetirosCalendario.jsx'
 import { EventoPill, EventoModal, GrillaHoras, diasDeSemana, tituloRango, soltable } from '../components/CalendarioVistas.jsx'
+import { nombreProducto } from '../lib/nombreProducto.js'
 
 const FORMAT_ICONS = { Reel: IconReel, Historia: IconStory, Carrusel: IconCarousel, Foto: IconCamera }
 const networkLabel = (key) => NETWORKS.find((n) => n.key === key)?.label || key
@@ -168,7 +169,7 @@ export default function Calendario({ navigate }) {
   // Qué se ve en el calendario: ambos, solo clientes (retiros y eventos de clientes) o solo contenido.
   const [ver, setVer] = useState('ambos')
   const [retiroAbierto, setRetiroAbierto] = useState(null)
-  const productName = (id) => state.products.find((p) => p.id === id)?.name || id
+  const productName = (id) => nombreProducto(state.products, id, id)
   const retiros = useMemo(() => retirosPendientes(armarCompras(state.sales, state.webOrders || [], productName)), [state.sales, state.webOrders, state.products]) // eslint-disable-line react-hooks/exhaustive-deps
   const retirosConDia = retiros.filter((g) => g.retiroFecha)
   const retirosSinDia = retiros.filter((g) => !g.retiroFecha)

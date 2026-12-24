@@ -20,6 +20,7 @@ import MercadoPagoCard from '../components/MercadoPagoCard.jsx'
 import { RachasChips } from '../components/Rachas.jsx'
 import MetricasClave from '../components/MetricasClave.jsx'
 import RentableLineas, { adsDesdeMeta } from '../components/RentableLineas.jsx'
+import { nombreProducto } from '../lib/nombreProducto.js'
 
 // Compras de stock: ya están dentro del costo de cada producto vendido, así que no se
 // vuelven a restar en la ganancia neta (si no, se descontarían dos veces).
@@ -245,7 +246,7 @@ export default function Dashboard({ navigate }) {
   }, [sales, expenses, products, settings, pack, state.webOrders, per.from, hastaHoy, antesDesde, antesHasta, conAntes, adsPer.porDia, adsAntes.porDia, adsPer.porConjunto, adsAntes.porConjunto, conjuntoSel, conjuntos]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const movements = useMemo(() => {
-    const productName = (id) => products.find((p) => p.id === id)?.name || 'Producto'
+    const productName = (id) => nombreProducto(products, id, 'Producto')
     const all = [
       ...sales.map((s) => ({ id: `s${s.id}`, kind: 'sale', date: s.date, createdAt: s.createdAt, title: `${fmtNum(s.qty)} × ${productName(s.productId)}`, sub: [s.channel, s.clientName || (s.clientHandle ? `@${s.clientHandle.replace(/^@/, '')}` : null)].filter(Boolean).join(' · '), amount: saleTotal(s) })),
       ...expenses.map((e) => ({ id: `e${e.id}`, kind: 'expense', date: e.date, createdAt: e.createdAt, title: e.description || e.category, sub: e.category + (e.currency === 'USD' ? ` · USD ${fmtDecimal(e.amount)}` : ''), amount: expenseARS(e, settings.exchangeRate) })),
@@ -1013,7 +1014,7 @@ function UnidadesPorProducto({ sales, products, desde, hasta }) {
     for (const s of sales) if (s.date >= desde && s.date <= hasta) por.set(s.productId, (por.get(s.productId) || 0) + (Number(s.qty) || 0))
     return [...por.entries()]
       .filter(([, q]) => q > 0)
-      .map(([id, q]) => ({ id, q, nombre: products.find((p) => p.id === id)?.name || id }))
+      .map(([id, q]) => ({ id, q, nombre: nombreProducto(products, id, id) }))
       .sort((a, b) => b.q - a.q)
       .slice(0, 8)
   }, [sales, products, desde, hasta])

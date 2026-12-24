@@ -40,7 +40,7 @@ export const comparaciones = {
       { que: "Precio", nuestro: formatearPrecio(chapita.precio ?? ofertaChapita.precio), otro: "Unos $ 40.000 grabada" },
       { que: "Qué se graba", nuestro: "Nombre, teléfono, su carita o un dibujo", otro: "Casi siempre, solo texto" },
       { que: "Antes de comprar", nuestro: "La armás y ves cómo queda", otro: "La ves recién cuando la retirás" },
-      { que: "Si se gasta o se rompe", nuestro: "Te la reemplazamos durante 1 año", otro: "Hay que comprar otra" },
+      { que: "Si se gasta o se rompe", nuestro: "Te la reemplazamos durante 6 meses", otro: "Hay que comprar otra" },
     ],
   },
 } satisfies Record<string, DatosComparacion>;
@@ -51,7 +51,7 @@ export const chapitaEnCorto = {
   puntos: [
     { nuestro: formatearPrecio(chapita.precio ?? ofertaChapita.precio), otro: "En otros lados, unos $ 40.000" },
     { nuestro: "La ves antes de comprar", otro: "Las demás, recién al retirarlas" },
-    { nuestro: "1 año de garantía", otro: "Si se gasta o se rompe, te la reemplazamos" },
+    { nuestro: "6 meses de garantía", otro: "Si se gasta o se rompe, te la reemplazamos" },
   ],
 };
 

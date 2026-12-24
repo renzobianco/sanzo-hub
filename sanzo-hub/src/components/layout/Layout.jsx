@@ -8,13 +8,15 @@ import { supabase, MEDIA_BUCKET } from '../../lib/supabase.js'
 import { TEMAS, temaGuardado, elegirTema } from '../../lib/tema.js'
 import { MusicaSync, useEscuchandoSocio, OndasMusica } from '../Musica.jsx'
 import { LlamadaMini, useLlamada } from '../Llamada.jsx'
+import { RUBROS, grabadosPorHacer } from '../../lib/rubro.js'
 import NotasPegadas from '../NotasPegadas.jsx'
 import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, sonarCaja, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
 
 // ---------- Sidebar (desktop) ----------
-export function Sidebar({ items, current, onNavigate, onEditMenu }) {
+export function Sidebar({ items, current, onNavigate, onEditMenu, rubro, onRubro }) {
   const { state, updateSettings, exportBackup } = useApp()
   const noLeidos = useLlamada()?.noLeidos || 0
+  const porHacer = grabadosPorHacer(state.sales)
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -23,6 +25,14 @@ export function Sidebar({ items, current, onNavigate, onEditMenu }) {
           <div className="brand-name">Sanzo</div>
           <div className="brand-sub">EL BÚNKER</div>
         </div>
+      </div>
+      <div className="rubros" role="group" aria-label="Qué marca ver">
+        {RUBROS.map((r) => (
+          <button key={r.id} type="button" className={rubro === r.id ? 'on' : ''} aria-pressed={rubro === r.id} onClick={() => onRubro(r.id)}>
+            {r.nombre}
+            {r.id === 'grabados' && porHacer > 0 && <span title={`${porHacer} ${porHacer === 1 ? 'pedido' : 'pedidos'} de Grabados por hacer`}>{porHacer}</span>}
+          </button>
+        ))}
       </div>
       {items.map((it, i) => {
         const Icon = it.icon
@@ -36,9 +46,11 @@ export function Sidebar({ items, current, onNavigate, onEditMenu }) {
           </button>
         )
       })}
-      <button className="nav-edit-link" onClick={onEditMenu}>
-        <IconEdit /> Acomodar menú
-      </button>
+      {rubro === 'pets' && (
+        <button className="nav-edit-link" onClick={onEditMenu}>
+          <IconEdit /> Acomodar menú
+        </button>
+      )}
       <div className="sidebar-footer">
         <SyncStatus />
         <button className="btn btn-soft btn-sm btn-block" onClick={exportBackup}>
@@ -233,7 +245,7 @@ export function TopBar({ title, accent, children }) {
         <Avatar src={partner?.photo} name={partner?.name || '?'} onClick={() => setMenu(true)} />
       </div>
 
-      <Modal open={menu} onClose={() => setMenu(false)} title={partner ? `Hola, ${partner.name}` : 'Sanzo Hub'} subtitle="Tu perfil, backups y ajustes generales" size="narrow">
+      <Modal open={menu} onClose={() => setMenu(false)} title={partner ? `Hola, ${partner.name}` : 'El Búnker'} subtitle="Tu perfil, backups y ajustes generales" size="narrow">
         {partner && (
           <div className="row" style={{ gap: 16, marginBottom: 18 }}>
             <ImageUpload value={partner.photo} onChange={(v) => setPartnerPhoto(user, v)} shape="round" size={84} text="Tu foto" maxSize={400} canClear={false} />
@@ -360,7 +372,7 @@ export function UserPicker() {
         )}
         <h1>¿Quién está usando?</h1>
         <p className="muted" style={{ marginTop: 8 }}>
-          Elegí tu perfil para entrar a Sanzo Hub. Podés subir tu foto tocando el círculo.
+          Elegí tu perfil para entrar al búnker. Podés subir tu foto tocando el círculo.
         </p>
         <div className="options">
           {Object.entries(state.partners).map(([key, p]) => (
@@ -381,7 +393,7 @@ export function UserPicker() {
 
 export function useDocumentTitle(title) {
   useEffect(() => {
-    document.title = title ? `${title} · Sanzo Hub` : 'Sanzo Hub'
+    document.title = title ? `${title} · El Búnker` : 'El Búnker'
   }, [title])
 }
 
