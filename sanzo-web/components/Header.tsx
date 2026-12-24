@@ -11,7 +11,7 @@ import { usePathname } from "next/navigation";
 import { menu as MENU, registro } from "@/data/inicio";
 import { BarraMarcas } from "./BarraMarcas";
 
-export function Header({ hayLogo }: { hayLogo: boolean }) {
+export function Header() {
   const { totales, abrir, listo } = useCarrito();
   const [menu, setMenu] = useState(false);
   const [busca, setBusca] = useState(false);
@@ -85,7 +85,7 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
         </div>
 
         <Link href="/" aria-label="sanzo: inicio" className="absolute left-1/2 -translate-x-1/2">
-          <Logo hayLogo={hayLogo} />
+          <Logo />
         </Link>
 
         <nav aria-label="Principal" className="hidden md:block">
