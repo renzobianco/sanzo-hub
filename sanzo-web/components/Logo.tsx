@@ -21,6 +21,12 @@ export function Logo({ className = "" }: { className?: string }) {
     const t = setTimeout(() => setO((x) => ({ ...x, sale: null })), 1100);
     return () => clearTimeout(t);
   }, [sale, o]);
+  // Para saber cuál estaba si la próxima página se carga entera (lib/carga.ts).
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("sanzo-o", o);
+    } catch {}
+  }, [o]);
   // Las otras o quedan bajadas: si no, la primera vez aparecía vacía.
   useEffect(() => {
     for (const src of ["/logo/o.webp", ...marcas.map((m) => m.o)]) new window.Image().src = src;

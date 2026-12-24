@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { marcaDe } from "@/data/inicio";
 
 /**
@@ -15,8 +15,10 @@ export function Carga() {
   const [marca] = useState(marcaDe(ruta));
   // Si pasa a otra página mientras todavía se ve, se corta: ahí ya cambia la o del menú (components/Logo.tsx).
   const entrada = useRef(ruta);
-  useEffect(() => {
-    if (ruta !== entrada.current) document.documentElement.classList.remove("cargando", "carga-lista");
+  useLayoutEffect(() => {
+    if (ruta === entrada.current) return;
+    document.documentElement.classList.remove("cargando", "carga-lista");
+    for (const a of document.getAnimations?.() ?? []) if (a.id === "carga") a.cancel();
   }, [ruta]);
   return (
     <div className="carga" aria-hidden="true">

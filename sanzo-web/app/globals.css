@@ -432,6 +432,18 @@
 .logo-o-entra {
   animation: o-entra 0.75s cubic-bezier(0.2, 1.3, 0.4, 1) 0.32s both;
 }
+/* La página se recargó entera al cambiar de marca: la o de antes la pone el script (lib/carga.ts). */
+.o-cambia header [data-logo]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--o-antes) 0 0 / 100% 100% no-repeat;
+  transform-origin: 89.2% 48%;
+  animation: o-sale 0.5s cubic-bezier(0.6, 0, 0.8, 0.4) both;
+}
+.o-cambia header [data-o] {
+  animation: o-entra 0.75s cubic-bezier(0.2, 1.3, 0.4, 1) 0.32s both;
+}
 @keyframes carga-sube {
   to {
     transform: translate(var(--carga-x, 0), var(--carga-y, -40vh)) scale(var(--carga-s, 0.4));
