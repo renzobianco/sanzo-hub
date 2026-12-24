@@ -180,8 +180,8 @@ export async function aGrabadoLaser(archivo: File, { lado = 480, foto = true, sa
       if (y > y1) y1 = y;
     }
   }
-  // Sin nada oscuro (imagen en blanco): se usa entera.
-  if (x1 < 0) [x0, y0, x1, y1] = [0, 0, w - 1, h - 1];
+  // Sin nada para grabar (en blanco, o un dibujo blanco sin fondo): se avisa, así no compran una pieza vacía.
+  if (x1 < 0) throw new Error("imagen vacía");
   const cw = x1 - x0 + 1;
   const ch = y1 - y0 + 1;
 

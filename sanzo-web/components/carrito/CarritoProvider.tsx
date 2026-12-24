@@ -45,7 +45,12 @@ interface CarritoContexto {
   cambiarCantidad: (key: string, cantidad: number) => void;
   /** Pone, cambia o saca (undefined) la personalización de una línea. */
   personalizar: (key: string, personalizacion?: Personalizacion) => void;
-  quitar: (key: string) => void;
+  /** Corrige la opción de una línea (ej. el grabado de una chapita). Lo demás, imágenes incluidas, queda igual. */
+  cambiarOpcion: (key: string, opcion: string) => void;
+  /** Saca unidades de una o varias líneas a la vez; por unos segundos se puede deshacer. */
+  quitar: (unidades: Record<string, number>) => void;
+  /** Vuelve a poner lo último que se quitó. null = no hay nada para deshacer. */
+  deshacer: (() => void) | null;
   vaciar: () => void;
   setUbicacion: (u: Ubicacion) => void;
   abrir: () => void;
@@ -81,6 +86,8 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
   const dijoQueNo = useRef(false);
   // Black Friday: la chapita se ofrece de regalo porque acaba de sumar el kit.
   const [regaloEnCartel, setRegaloEnCartel] = useState(false);
+  // Lo último que se quitó: cómo estaba el carrito y cómo quedó (si después cambia otra cosa, ya no se ofrece).
+  const [quitado, setQuitado] = useState<{ antes: LineaCarrito[]; despues: LineaCarrito[] } | null>(null);
   const lineasRef = useRef(lineas);
   lineasRef.current = lineas;
 
@@ -176,7 +183,43 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const quitar = useCallback((key: string) => setLineas((prev) => prev.filter((l) => l.key !== key)), []);
+  const cambiarOpcion = useCallback((key: string, opcion: string) => {
+    setLineas((prev) => {
+      const linea = prev.find((l) => l.key === key);
+      if (!linea) return prev;
+      const nueva = claveLinea(linea.productoId, opcion, linea.personalizacion, linea.imagen, linea.imagenAtras);
+      if (nueva === key) return prev;
+      const igual = prev.find((l) => l.key === nueva);
+      if (igual) {
+        return prev
+          .filter((l) => l.key !== key)
+          .map((l) => (l.key === nueva ? { ...l, cantidad: Math.min(MAX_CANTIDAD, l.cantidad + linea.cantidad) } : l));
+      }
+      return prev.map((l) => (l.key === key ? { ...l, key: nueva, opcion } : l));
+    });
+  }, []);
+
+  const quitar = useCallback((unidades: Record<string, number>) => {
+    const antes = lineasRef.current;
+    const despues = antes.map((l) => ({ ...l, cantidad: l.cantidad - (unidades[l.key] ?? 0) })).filter((l) => l.cantidad > 0);
+    setLineas(despues);
+    setQuitado({ antes, despues });
+  }, []);
+  useEffect(() => {
+    if (!quitado) return;
+    const t = window.setTimeout(() => setQuitado(null), 8000);
+    return () => window.clearTimeout(t);
+  }, [quitado]);
+  const deshacer = useMemo(
+    () =>
+      quitado && quitado.despues === lineas
+        ? () => {
+            setLineas(quitado.antes);
+            setQuitado(null);
+          }
+        : null,
+    [quitado, lineas],
+  );
   const vaciar = useCallback(() => setLineas([]), []);
   const abrir = useCallback(() => setAbierto(true), []);
   const cerrar = useCallback(() => setAbierto(false), []);
@@ -221,7 +264,9 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
       agregar,
       cambiarCantidad,
       personalizar,
+      cambiarOpcion,
       quitar,
+      deshacer,
       vaciar,
       setUbicacion,
       abrir,
@@ -229,7 +274,7 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
       ofrecerChapita,
       pedirGrabado,
     }),
-    [lineas, ubicacion, totales, abierto, listo, armado, agregar, cambiarCantidad, personalizar, quitar, vaciar, abrir, cerrar, ofrecerChapita, pedirGrabado],
+    [lineas, ubicacion, totales, abierto, listo, armado, agregar, cambiarCantidad, personalizar, cambiarOpcion, quitar, deshacer, vaciar, abrir, cerrar, ofrecerChapita, pedirGrabado],
   );
 
   return (

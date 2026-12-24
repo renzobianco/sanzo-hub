@@ -14,8 +14,8 @@ export const pausa = {
   errorPedido: "La tienda está en pausa por actualizaciones y no estamos tomando pedidos. Volvemos pronto.",
 };
 
-/** Siguen abiertas para quien ya compró, para el Hub y por lo legal. opengraph-image es la imagen al compartir el link. */
-const ABIERTAS = ["/gracias", "/arrepentimiento", "/privacidad", "/vista-pedido", "/opengraph-image"];
+/** Siguen abiertas para quien ya compró, para el Hub y por lo legal. */
+const ABIERTAS = ["/gracias", "/arrepentimiento", "/privacidad", "/vista-pedido"];
 
 /** Pedidos y pagos cerrados: en la web publicada cuando está en pausa, y siempre en las vistas previas (son para mirar, no para comprar). */
 export const pedidosEnPausa = process.env.NODE_ENV === "production" && (pausa.activa || process.env.VERCEL_ENV === "preview");

@@ -102,7 +102,7 @@ export function ItemSugerencia({ sugerencia }: { sugerencia: Sugerencia }) {
         {piezas.map((p) => (
           <Mini key={p.id} producto={p} apagada={!tiene.includes(p)} />
         ))}
-        <span className="ml-auto shrink-0 whitespace-nowrap pl-1 text-[12px] tabular-nums text-tinta/60">
+        <span className="ml-auto shrink-0 whitespace-nowrap pl-1 text-[12px] tabular-nums text-tinta/70">
           {tiene.length} / {total}
         </span>
       </div>
@@ -139,7 +139,7 @@ function PiezaQueFalta({ producto }: { producto: Producto }) {
       <div className="flex items-center gap-3">
         <p className="min-w-0 flex-1 text-[15px]">
           {producto.nombre}
-          {producto.precio !== null && <span className="ml-2 text-sm text-tinta/60">{formatearPrecio(producto.precio)}</span>}
+          {producto.precio !== null && <span className="ml-2 text-sm text-tinta/70">{formatearPrecio(producto.precio)}</span>}
         </p>
         {!eligiendo && (
           <button
@@ -215,7 +215,7 @@ export function SugerenciaManada({ sueltas }: { sueltas: number }) {
         {Array.from({ length: total }, (_, i) => (
           <Mini key={i} producto={{ ...chapita, miniatura: ofertaChapita.tipos.filter((t) => !t.agotado)[i % ofertaChapita.tipos.filter((t) => !t.agotado).length]?.recorte.src ?? chapita.miniatura }} apagada={i >= sueltas} />
         ))}
-        <span className="ml-auto shrink-0 whitespace-nowrap pl-1 text-[12px] tabular-nums text-tinta/60">
+        <span className="ml-auto shrink-0 whitespace-nowrap pl-1 text-[12px] tabular-nums text-tinta/70">
           {sueltas} / {total}
         </span>
       </div>

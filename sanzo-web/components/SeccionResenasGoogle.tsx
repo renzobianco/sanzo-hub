@@ -53,7 +53,7 @@ export async function SeccionResenasGoogle() {
                   <Avatar nombre={r.autor} foto={r.foto} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px]">{r.autor}</span>
-                    <span className="flex items-center gap-2 text-[11px] text-tinta/60">
+                    <span className="flex items-center gap-2 text-[11px] text-tinta/70">
                       <Estrellas valor={r.estrellas} tamano={12} />
                       {r.cuando}
                     </span>

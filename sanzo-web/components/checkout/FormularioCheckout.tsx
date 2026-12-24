@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { PROVINCIAS, idRetiroVigente, provinciaPorCP, puntoRetiro, retiro } from "@/data/envios";
+import { CambiarGrabado } from "@/components/carrito/CambiarGrabado";
 import { LineaManada } from "@/components/carrito/LineaManada";
 import { MiniaturaLinea } from "@/components/carrito/MiniaturaLinea";
 import { PrecioLinea } from "@/components/carrito/PrecioLinea";
+import { textoDeError } from "@/lib/errores";
 import { detalleEnvio, formatearPrecio, textoEnvio } from "@/lib/formato";
 import { consultarEstadoPago } from "@/lib/estadoPago";
 import { CLAVE_DATOS_CHECKOUT, CLAVE_ULTIMO_PEDIDO, DIAS_PEDIDO_PENDIENTE, type PedidoEntrada, type PedidoRespuesta } from "@/lib/pedido";
@@ -20,7 +22,7 @@ import { chapitaConFoto, esChapita } from "@/lib/chapita";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { FaltaTercera, faltaTerceraChapita } from "../carrito/FaltaTercera";
 import { aplicarCupon, normalizarCupon, reglaCupon } from "@/lib/cupon";
-import { textoOpcion } from "@/lib/combos";
+import { opcionParaVer, textoOpcion } from "@/lib/combos";
 import { ahorroChapitas, ahorroTotal, precioDeLinea, zonaDeUbicacion } from "@/lib/carrito";
 import { trackMeta } from "@/lib/meta/cliente";
 import { datosDeContenidos, datosDeLineas } from "@/lib/meta/datos";
@@ -345,11 +347,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         router.push(`/gracias?pedido=${encodeURIComponent(data.numero)}&estado=recibido`);
       }
     } catch (err) {
-      setErrorEnvio(
-        err instanceof Error && err.message !== "Error"
-          ? err.message
-          : "No pudimos registrar el pedido. Probá de nuevo en un rato.",
-      );
+      setErrorEnvio(textoDeError(err, "No pudimos registrar el pedido. Probá de nuevo en un rato.", "No pudimos enviar el pedido. Fijate si tenés internet y probá de nuevo."));
       setEnviando(false);
     }
   }
@@ -472,7 +470,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                     </span>
                     {envioCobrable && <span className="text-right">
                       {valor === "transferencia" && descuentoTransf > 0 && (
-                        <span className="block text-[12px] text-tinta/50 line-through">{formatearPrecio(total)}</span>
+                        <span className="block text-[12px] text-tinta/70 line-through">{formatearPrecio(total)}</span>
                       )}
                       {formatearPrecio(monto)}
                     </span>}
@@ -742,7 +740,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
                 gps={gps}
                 textoPunto={origenPunto === "casa" ? "Cerca de tu casa" : undefined}
               />
-              <p className="mt-3 text-[13px] leading-snug text-tinta/60">
+              <p className="mt-3 text-[13px] leading-snug text-tinta/70">
                 Tu dirección la pide el Correo para el rótulo. El paquete va a la sucursal que elijas.
               </p>
             </div>
@@ -750,7 +748,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
           <fieldset className="sm:col-span-2">
             <legend className="etiqueta">
               {comoNosConociste.titulo}
-              <span className="ml-1 text-tinta/60">(opcional)</span>
+              <span className="ml-1 text-tinta/70">(opcional)</span>
             </legend>
             <div className="flex flex-wrap gap-2">
               {comoNosConociste.opciones.map((o) => (
@@ -807,9 +805,10 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
               <div className="flex-1 text-[15px]">
                 <p>{l.producto.nombre}</p>
                 <p className="text-sm text-tinta/70">
-                  {l.opcion ? `${textoOpcion(l.producto, l.opcion)} · ` : ""}
+                  {l.opcion ? `${opcionParaVer(textoOpcion(l.producto, l.opcion))} · ` : ""}
                   {precio.cantidad} u.
                 </p>
+                <CambiarGrabado linea={l} />
                 {chapitas.mitadKey === l.key && <p className="mt-1 text-[13px] text-marron">{ofertaChapita.extraManada.aviso}</p>}
                 {/* Personalizar también acá: si entraron directo al pedido, que no se lo pierdan. */}
                 {esPersonalizable(l.producto) ? (
@@ -880,7 +879,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
           {cupon && montoCupon === 0 && (
             <div className="text-sm text-tinta/80">
               El código {cupon} no aplica a lo que tenés en el carrito. {reglaCupon(cupon).aviso}
-              <button type="button" onClick={() => setCupon(null)} className="ml-2 text-xs underline text-tinta/60">
+              <button type="button" onClick={() => setCupon(null)} className="ml-2 text-xs underline text-tinta/70">
                 quitar
               </button>
             </div>
@@ -889,7 +888,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
             <div className="flex justify-between text-marron">
               <dt>
                 Código {cupon} ({Math.round(reglaCupon(cupon!).pct * 100)}% OFF)
-                <button type="button" onClick={() => setCupon(null)} className="ml-2 text-xs underline text-tinta/60">
+                <button type="button" onClick={() => setCupon(null)} className="ml-2 text-xs underline text-tinta/70">
                   quitar
                 </button>
               </dt>
@@ -913,12 +912,12 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
           </div>
         </dl>
 
-        <div id="falta-tercera" className="mt-8 empty:hidden">
+        <div id="falta-tercera" data-no-tapar="" className="mt-8 empty:hidden">
           <FaltaTercera lineas={lineas} />
         </div>
 
         {porTransferencia || porEfectivo ? (
-          <button type="submit" disabled={enviando} className="btn-primario mt-8 w-full py-4">
+          <button type="submit" data-no-tapar="" disabled={enviando} className="btn-primario mt-8 w-full py-4">
             {enviando ? "Enviando…" : "Confirmar pedido"}
           </button>
         ) : dosBotones ? (
@@ -930,7 +929,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
               </svg>
               Pago seguro
             </p>
-            <div className="mt-4 space-y-3">
+            <div data-no-tapar="" className="mt-4 space-y-3">
               <button type="submit" name="metodo" value="mp" disabled={enviando} className="btn-primario w-full py-4">
                 {enviando && metodo === "mp" ? "Yendo a Mercado Pago…" : "Pagar con Mercado Pago"}
               </button>
@@ -940,7 +939,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
             </div>
           </div>
         ) : (
-          <button type="submit" disabled={enviando} className="btn-primario mt-8 w-full py-4">
+          <button type="submit" data-no-tapar="" disabled={enviando} className="btn-primario mt-8 w-full py-4">
             {enviando ? (pagaAhora ? "Yendo a pagar…" : "Enviando…") : pagaAhora ? "Pago seguro" : "Confirmar pedido"}
           </button>
         )}
@@ -1005,7 +1004,7 @@ function Campo({
     <div className={className}>
       <label htmlFor={`f-${id}`} className="etiqueta">
         {label}
-        {opcional && <span className="ml-1 text-tinta/60">(opcional)</span>}
+        {opcional && <span className="ml-1 text-tinta/70">(opcional)</span>}
       </label>
       {children}
       {error && (

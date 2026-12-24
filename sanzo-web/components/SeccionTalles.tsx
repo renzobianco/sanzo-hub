@@ -59,11 +59,11 @@ export function SeccionTalles() {
           }}
           aria-describedby={`talle-${m}-ayuda`}
         />
-        <span aria-hidden="true" className="absolute inset-y-0 right-4 flex items-center text-[14px] text-tinta/50">
+        <span aria-hidden="true" className="absolute inset-y-0 right-4 flex items-center text-[14px] text-tinta/70">
           cm
         </span>
       </div>
-      <p id={`talle-${m}-ayuda`} className="mt-1.5 text-[13px] text-tinta/60">
+      <p id={`talle-${m}-ayuda`} className="mt-1.5 text-[13px] text-tinta/70">
         {ayuda}
       </p>
     </div>
@@ -106,7 +106,7 @@ export function SeccionTalles() {
                   )),
                 )}
               </div>
-              <p className="mt-3 text-[13px] text-tinta/60">{guiaTalles.porRaza.fuera}</p>
+              <p className="mt-3 text-[13px] text-tinta/70">{guiaTalles.porRaza.fuera}</p>
             </div>
           </div>
 
@@ -123,7 +123,7 @@ export function SeccionTalles() {
             ) : explica ? (
               <p className="max-w-xs text-[17px] leading-snug">{explica}</p>
             ) : (
-              <table className="w-full text-left text-[15px]">
+              <table className="w-full text-left text-[15px] md:text-[18px]">
                 <thead>
                   <tr className="text-[13px] text-crema/60">
                     <th scope="col" className="pb-3 font-normal">Talle</th>
@@ -134,7 +134,7 @@ export function SeccionTalles() {
                 <tbody>
                   {guiaTalles.filas.map((f) => (
                     <tr key={f.talle} className="border-t border-crema/15">
-                      <th scope="row" className="py-4 text-2xl font-light">{f.talle}</th>
+                      <th scope="row" className="py-4 text-2xl font-light md:py-7 md:text-4xl">{f.talle}</th>
                       <td className="py-4">{f.pecho}</td>
                       <td className="py-4">{f.cuello}</td>
                     </tr>

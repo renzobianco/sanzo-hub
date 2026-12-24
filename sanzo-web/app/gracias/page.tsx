@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ContenidoGracias } from "@/components/gracias/ContenidoGracias";
 
 export const metadata: Metadata = {
-  title: "Gracias — sanzo",
+  title: "Gracias por tu compra | Sanzo",
   robots: { index: false },
 };
 

@@ -1,6 +1,6 @@
 // -----------------------------------------------------------------------------
 // Personalizador 3D de grabados (Santi, 2026-12-22): qué piezas se pueden grabar, en qué colores y los textos.
-// A CONFIRMAR con Santi y Renzo: qué piezas se venden primero, materiales y precios. Mientras no haya `precio`, se pide por WhatsApp.
+// A CONFIRMAR con Santi y Renzo: qué piezas y formas de mate se venden primero, materiales y precios. Mientras no haya `precio`, se confirma por WhatsApp.
 // -----------------------------------------------------------------------------
 
 import { chapita } from "./products";
@@ -15,24 +15,56 @@ export interface ColorPieza {
 
 export interface PiezaGrabable {
   /** El dibujo 3D de cada una está en lib/piezas3d.ts, con el mismo id. */
-  id: "chapita" | "termo" | "vaso" | "pulsera" | "bombilla" | "tabla";
+  id: "chapita" | "termo" | "mate" | "mate-metal" | "mate-bombilla" | "vaso" | "pulsera" | "bombilla" | "tabla" | "cuchillo";
   nombre: string;
   detalle: string;
   colores: ColorPieza[];
   /** null = se confirma por WhatsApp. */
   precio: number | null;
   /** Lo que se ve de ejemplo hasta que escriben algo. */
-  ejemplo: { adelante: string; atras: string };
+  ejemplo: { adelante: string; atras: string; /** Un segundo renglón más chico, abajo del de adelante. */ abajo?: string };
   /** Largo máximo de cada texto. Sin esto, `largoMaximo`. */
   tope?: { adelante: number; atras: number };
   /** Se compra con el carrito (lib/chapita.ts) y tiene el combo 3x2. Entran hasta una imagen y dos textos por lado. */
   carrito?: boolean;
   /** Piezas finitas: cada texto va en un solo renglón y los elementos, uno al lado del otro. */
   finita?: boolean;
+  /**
+   * Cómo está en la foto, para que el 3D tenga el mismo fondo: `acostada` = sobre la piedra, vista de arriba; `mesa` = apoyada en la piedra, vista en diagonal.
+   * Sin esto, parada contra la pared.
+   */
+  apoyo?: "acostada" | "mesa";
+  /** Letra con la que arranca: la misma de la foto. */
+  letra?: string;
+  /** Cuando los dos lados son cosas distintas (combo de mate y bombilla): cómo se llama cada uno. El segundo va en un solo renglón. */
+  lados?: { adelante: string; atras: string };
+  /** Combo: qué piezas trae, para mostrar cuánto saldrían por separado. */
+  trae?: PiezaGrabable["id"][];
   /** Formas para elegir. `precio` reemplaza al de la pieza (null = se confirma por WhatsApp). */
-  formas?: { id: string; nombre: string; precio?: number | null; foto: string; /** Tamaño de la foto en el botón (1 = lo normal). */ escala: number }[];
-  /** Lo que se ve en la galería. Las de public/grabados/ son capturas del mismo 3D. */
+  formas?: { id: string; nombre: string; precio?: number | null; foto: string; /** Tamaño de la foto en el botón (1 = lo normal). */ escala: number; /** Colores de esa forma, si no son los de la pieza. */ colores?: ColorPieza[]; /** Combo: qué pieza suelta es, si no es la primera de `trae`. */ sola?: PiezaGrabable["id"] }[];
+  /** Lo que se ve en la galería. Tiene que coincidir con el fondo y la letra del 3D. */
   foto: string;
+  /** La demo de arriba del personalizador (components/tresd/DemoGrabado.tsx). La chapita usa la suya. */
+  demo?: {
+    /** La misma foto, sin grabar. */
+    lisa: string;
+    /** Alto / ancho de la foto. */
+    alto: number;
+    /** Cuánto se acerca y qué punto queda en el medio (partes de la foto, de 0 a 1). */
+    zoom: number;
+    foco: [number, number];
+    /** Dónde queda el grabado, cuánto mide la letra (% del ancho de la foto) y cómo está girado. */
+    lugar: [number, number];
+    letra: number;
+    giro?: number;
+    /** Desde dónde lo arrastra en el paso "Ponelo donde quieras". */
+    desde: [number, number];
+    tinta: string;
+    /** El texto va en el aro de metal del mate, siguiendo la curva: el centro es `lugar`, `radio` es el del renglón (parte del ancho de la foto) y `aplasta`, cuánto se achata por verlo en diagonal. */
+    curva?: { radio: number; aplasta: number };
+    /** Combo: dónde va lo del segundo lado, en la misma foto (la bombilla). */
+    otro?: { lugar: [number, number]; letra: number; giro: number; tinta: string };
+  };
 }
 
 const acero: ColorPieza = { id: "acero", nombre: "Acero", hex: "#c9c6c1", metal: true };
@@ -47,23 +79,66 @@ const azul: ColorPieza = { id: "azul", nombre: "Azul", hex: "#2f4257" };
  */
 export const extraGrabado = { incluidos: 2, precio: 2000, maximoPorLado: 4 };
 
+/**
+ * PRECIOS INVENTADOS, para ver cómo queda la web (Santi, 2026-12-23: "agregá precios ficticios de todo, después te los pasamos").
+ * En la web publicada no salen: ahí se sigue confirmando por WhatsApp. Con el precio real, se pone el número solo, sin `prueba()`.
+ */
+const prueba = (precio: number) => (process.env.PRECIOS_DE_PRUEBA ? precio : null);
+
+/**
+ * Los mates (Santi, 2026-12-23): los de calabaza llevan aro de metal arriba y se graban ahí; los de metal no tienen aro y se graban en el cuerpo.
+ * `suma` = lo que agrega la bombilla en el combo.
+ */
+const calabaza: ColorPieza = { id: "calabaza", nombre: "Natural", hex: "#96694a" };
+const DE_METAL = [verde, negro, arena, acero];
+const formasMate = (suma = 0) =>
+  [
+    { id: "Imperial", precio: 28000 },
+    { id: "Camionero", precio: 24000 },
+    { id: "Torpedo", precio: 26000 },
+  ].map((f) => ({ id: f.id, nombre: f.id, precio: prueba(f.precio + suma), foto: `/grabados/mates/calabaza-${f.id.toLowerCase()}.webp`, escala: 1 }));
+
 export const piezasGrabables: PiezaGrabable[] = [
   {
-    id: "chapita", carrito: true, tope: { adelante: 12, atras: 20 }, nombre: "Chapita", foto: "/productos/piezas/chapita-grabadas.jpg", detalle: "Acero, con argolla", colores: [acero], precio: chapita.precio, ejemplo: { adelante: "Kala", atras: "11 2345 6789" },
+    id: "chapita", carrito: true, apoyo: "acostada", tope: { adelante: 12, atras: 20 }, nombre: "Chapita", foto: "/grabados/chapitas-linea-3.jpg", detalle: "Acero, con argolla", colores: [acero], precio: chapita.precio, ejemplo: { adelante: "Kala", atras: "11 2345 6789" },
+    // `escala`: entre sí miden como las de verdad (la placa es tan alta como ancho el huesito; Santi, 2026-12-23).
     // Los nombres tienen que ser iguales a los del Hub (sanzo-hub/src/lib/chapitas.js). Falta el precio de la XXL.
     formas: [
-      { id: "Huesito", nombre: "Huesito", foto: "/productos/chapitas/recortes/huesito-frente.webp", escala: 0.85 },
-      { id: "Circular", nombre: "Circular", foto: "/productos/chapitas/recortes/circular-frente.webp", escala: 0.75 },
-      { id: "Circular XXL", nombre: "Circular XXL", precio: null, foto: "/productos/chapitas/recortes/circular-frente.webp", escala: 1 },
-      { id: "Corazón", nombre: "Corazón", foto: "/productos/chapitas/recortes/corazon-frente.webp", escala: 0.85 },
-      { id: "Placa", nombre: "Placa", foto: "/productos/chapitas/recortes/placa-frente.webp", escala: 0.9 },
+      { id: "Huesito", nombre: "Huesito", foto: "/productos/chapitas/recortes/huesito-frente-2.webp", escala: 0.64 },
+      { id: "Circular", nombre: "Circular", foto: "/productos/chapitas/recortes/circular-frente.webp", escala: 0.85 },
+      { id: "Circular XXL", nombre: "Circular XXL", precio: prueba(10000), foto: "/productos/chapitas/recortes/circular-frente.webp", escala: 1.12 },
+      { id: "Corazón", nombre: "Corazón", foto: "/productos/chapitas/recortes/corazon-frente-2.webp", escala: 0.85 },
+      { id: "Placa", nombre: "Placa", foto: "/productos/chapitas/recortes/placa-frente-2.webp", escala: 0.88 },
     ],
   },
-  { id: "termo", foto: "/grabados/termo-repisa.jpg", nombre: "Termo", detalle: "Acero, 1 litro", colores: [verde, negro, arena, azul, acero], precio: null, ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },
-  { id: "vaso", foto: "/grabados/vaso-repisa.jpg", nombre: "Vaso térmico", detalle: "Acero con tapa", colores: [arena, negro, verde, azul, acero], precio: null, ejemplo: { adelante: "Juli", atras: "Primero café" } },
-  { id: "tabla", foto: "/grabados/tabla-repisa.jpg", nombre: "Tabla", detalle: "Madera", colores: [{ id: "clara", nombre: "Clara", hex: "#d2a673" }, { id: "oscura", nombre: "Oscura", hex: "#8a5a35" }], precio: null, ejemplo: { adelante: "Los asados\nde papá", atras: "Feliz día" } },
-  { id: "bombilla", foto: "/grabados/bombilla-repisa.jpg", nombre: "Bombilla", detalle: "Acero inoxidable", colores: [acero], precio: null, ejemplo: { adelante: "Santiago", atras: "Mi viejo" }, finita: true },
-  { id: "pulsera", foto: "/grabados/pulsera-repisa.jpg", nombre: "Pulsera", detalle: "Placa de acero", colores: [acero, { ...negro, metal: true, hex: "#34322f" }], precio: null, ejemplo: { adelante: "Mora", atras: "12.04.2021" }, finita: true },
+  { id: "termo", letra: "greatvibes", foto: "/grabados/termo-foto.jpg",
+    demo: { lisa: "/grabados/lisas/termo.jpg", alto: 1, zoom: 1.2, foco: [0.54, 0.55], lugar: [0.5, 0.53], letra: 8.6, desde: [0.5, 0.64], tinta: "#b4b1ab" },
+    nombre: "Termo", detalle: "Acero, 1 litro", colores: [verde, negro, arena, azul, acero], precio: prueba(45000), ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },
+  { id: "mate", apoyo: "mesa", finita: true, letra: "greatvibes", foto: "/grabados/mate-calabaza.jpg", formas: formasMate(),
+    demo: { lisa: "/grabados/lisas/mate-calabaza.jpg", alto: 1, zoom: 1.35, foco: [0.5, 0.42], lugar: [0.5008, 0.3333], letra: 6.7, desde: [0.5008, 0.3333], tinta: "#26211e", curva: { radio: 0.226, aplasta: 0.62 } },
+    nombre: "Mate de calabaza", detalle: "Se graba en el aro de metal", colores: [calabaza], precio: prueba(24000), tope: { adelante: 30, atras: 30 }, ejemplo: { adelante: "Abuelo Cacho", atras: "Te queremos" } },
+  { id: "mate-metal", letra: "greatvibes", foto: "/grabados/mate-metal.jpg",
+    demo: { lisa: "/grabados/lisas/mate-metal.jpg", alto: 1, zoom: 1.35, foco: [0.5, 0.54], lugar: [0.5, 0.57], letra: 9, desde: [0.5, 0.65], tinta: "#b4b1ab" },
+    nombre: "Mate de metal", detalle: "Se graba en el cuerpo", colores: DE_METAL, precio: prueba(22000), ejemplo: { adelante: "Martina", atras: "Te queremos" } },
+  { id: "mate-bombilla", apoyo: "mesa", finita: true, letra: "greatvibes", foto: "/grabados/mate-calabaza-bombilla.jpg", trae: ["mate", "bombilla"], lados: { adelante: "Mate", atras: "Bombilla" },
+    formas: [...formasMate(9000), { id: "Metal", nombre: "De metal", precio: prueba(31000), foto: "/grabados/mates/metal.webp", escala: 1, colores: DE_METAL, sola: "mate-metal" }],
+    demo: { lisa: "/grabados/lisas/mate-calabaza-bombilla.jpg", alto: 1, zoom: 1.2, foco: [0.52, 0.45], lugar: [0.5, 0.461], letra: 7.2, desde: [0.5, 0.461], tinta: "#26211e", curva: { radio: 0.24, aplasta: 0.682 }, otro: { lugar: [0.599, 0.279], letra: 3.6, giro: -74.3, tinta: "#26211e" } },
+    nombre: "Mate y bombilla", detalle: "Combo, los dos grabados", colores: [calabaza], precio: prueba(31000), tope: { adelante: 30, atras: 18 }, ejemplo: { adelante: "Martina", atras: "Martina" } },
+  { id: "bombilla", apoyo: "acostada", letra: "greatvibes", foto: "/grabados/bombilla-foto.jpg",
+    demo: { lisa: "/grabados/lisas/bombilla.jpg", alto: 1.249, zoom: 1.75, foco: [0.5, 0.4], lugar: [0.497, 0.38], letra: 5.6, giro: -90, desde: [0.497, 0.41], tinta: "#3a3836" },
+    nombre: "Bombilla", detalle: "Acero inoxidable", colores: [acero], precio: prueba(14000), ejemplo: { adelante: "Santiago", atras: "Mi viejo" }, finita: true },
+  { id: "vaso", letra: "greatvibes", foto: "/grabados/vaso-foto.jpg",
+    demo: { lisa: "/grabados/lisas/vaso.jpg", alto: 1, zoom: 1.12, foco: [0.5, 0.53], lugar: [0.5, 0.46], letra: 20, desde: [0.5, 0.6], tinta: "#79746d" },
+    nombre: "Vaso térmico", detalle: "Acero con tapa", colores: [arena, negro, verde, azul, acero], precio: prueba(28000), ejemplo: { adelante: "Juli", abajo: "primero café", atras: "Desde siempre" } },
+  { id: "tabla", letra: "greatvibes", foto: "/grabados/tabla-foto.jpg",
+    demo: { lisa: "/grabados/lisas/tabla.jpg", alto: 1, zoom: 1.2, foco: [0.5, 0.58], lugar: [0.505, 0.55], letra: 9, desde: [0.5, 0.68], tinta: "#4a2813" },
+    nombre: "Tabla", detalle: "Madera", colores: [{ id: "clara", nombre: "Clara", hex: "#d9b485" }, { id: "oscura", nombre: "Oscura", hex: "#8a5a35" }], precio: prueba(32000), ejemplo: { adelante: "Los asados\nde papá", atras: "Feliz día" } },
+  { id: "cuchillo", apoyo: "acostada", letra: "greatvibes", foto: "/grabados/cuchillo-foto.jpg",
+    demo: { lisa: "/grabados/lisas/cuchillo.jpg", alto: 1.249, zoom: 1.5, foco: [0.47, 0.47], lugar: [0.465, 0.478], letra: 6, giro: 45, desde: [0.33, 0.37], tinta: "#3a3836" },
+    nombre: "Cuchillo", detalle: "Hoja de acero", colores: [{ id: "clara", nombre: "Mango claro", hex: "#a5764c" }, { id: "oscura", nombre: "Mango oscuro", hex: "#59351f" }, { id: "negro", nombre: "Mango negro", hex: "#2a2623" }], precio: prueba(38000), ejemplo: { adelante: "El asador", atras: "Martín" }, finita: true },
+  { id: "pulsera", apoyo: "mesa", letra: "greatvibes", foto: "/grabados/pulsera-foto.jpg",
+    demo: { lisa: "/grabados/lisas/pulsera.jpg", alto: 1.249, zoom: 1.25, foco: [0.5, 0.55], lugar: [0.41, 0.622], letra: 8, giro: 7, desde: [0.62, 0.635], tinta: "#3f3a35" },
+    nombre: "Pulsera", detalle: "Placa de acero", colores: [acero, { ...negro, metal: true, hex: "#34322f" }], precio: prueba(18000), ejemplo: { adelante: "Mora", atras: "12.04.2021" }, finita: true },
 ];
 
 export const estudioGrabados = {
@@ -74,6 +149,7 @@ export const estudioGrabados = {
     una: "Armar mi chapita",
     tres: "Llevar 3 y pagar 2",
     resto: "También grabamos",
+    otras: "Seguí viendo",
   },
   cuantas: { una: "Una chapita", tres: "Tres chapitas", tresDetalle: "La tercera va de regalo",
     /** Con qué forma y qué nombre de ejemplo arranca cada una del combo. */
@@ -82,7 +158,23 @@ export const estudioGrabados = {
   agregar: "Agregar al carrito",
   agregarTres: "Agregar las tres",
   subiendo: "Guardando tu imagen…",
-  plazoPendiente: "Te confirmamos el precio y cuándo te llega por WhatsApp.",
+  plazoPendiente: "El precio te lo confirmamos por WhatsApp.",
+  /** La demo de arriba del personalizador: cómo se arma, con cada pieza (Santi, 2026-12-23). `lugar` no va en la chapita, que se acomoda sola. */
+  demo: {
+    titulo: "Así se arma",
+    boton: "Armar el mío",
+    /** En la galería, donde todavía no eligieron: muestra estas, una atrás de la otra. */
+    elegir: "Elegir mi pieza",
+    galeria: ["chapita", "termo", "mate", "mate-metal", "tabla"],
+    otraVez: "Ver de nuevo",
+    foto: "+ Foto",
+    pasos: {
+      escribir: { titulo: "Escribí o subí una foto", texto: "Un nombre, una frase, un teléfono o la imagen que quieras." },
+      letra: { titulo: "Elegí la letra", texto: "Y grabá de los dos lados: adelante y atrás.", combo: "Y grabá los dos: el mate y la bombilla." },
+      lugar: { titulo: "Ponelo donde quieras", texto: "Lo arrastrás con el dedo y le cambiás el tamaño." },
+      ver: { titulo: "Mirá cómo queda", texto: "La girás en 3D y la pedís." },
+    },
+  },
   volver: "Todas las piezas",
   pasos: { forma: "Forma", color: "Color", adelante: "Adelante", atras: "Atrás", letra: "Letra" },
   textoPlaceholder: { adelante: "Un nombre, una frase…", atras: "Una fecha, un teléfono…" },
@@ -90,15 +182,35 @@ export const estudioGrabados = {
   largoMaximoCorto: 18,
   sumarTexto: "+ Texto",
   sumarImagen: "+ Imagen",
-  vacioLado: { adelante: "Sumá textos e imágenes, en el orden que quieras.", atras: "Si lo dejás vacío, atrás queda liso." },
+  vacioLado: { adelante: "Sumá textos e imágenes, en el orden que quieras.", atras: "Si lo dejás vacío, atrás queda liso.", bombilla: "Un nombre o una frase corta. Si lo dejás vacío, va lisa." },
+  porSeparado: "Por separado",
   fotoCargando: "Pasando tu foto a grabado…",
   fotoError: "No pudimos usar esa imagen. Probá con otra.",
   girar: "Girala con el dedo",
-  aviso: "La vista es ilustrativa: antes de grabar te mandamos cómo queda.",
+  aviso: "La vista es ilustrativa.",
   boton: "Pedir por WhatsApp",
-  tamanos: [
-    { id: 0.75, nombre: "Chica" },
-    { id: 1, nombre: "Mediana" },
-    { id: 1.25, nombre: "Grande" },
-  ],
+  armandoPedido: "Armando tu pedido…",
+  acomodo: {
+    tamano: "Tamaño",
+    lugar: "Lugar",
+    ayuda: "También podés arrastrarlo con el dedo sobre la pieza.",
+    solo: "Volver a centrar",
+    encimados: "Ojo: hay dos cosas encimadas. Movelas un poco para que se lean.",
+    tope: "Es lo más grande que entra ahí.",
+  },
 };
+
+/** Precio de una pieza con esa forma (null = se confirma por WhatsApp). */
+export const precioPieza = (p: PiezaGrabable, forma?: string) => {
+  const f = p.formas?.find((x) => x.id === forma)?.precio;
+  return f !== undefined ? f : p.precio;
+};
+/** Los colores para elegir: los de la forma, si tiene propios. */
+export const coloresDe = (p: PiezaGrabable, forma?: string) => p.formas?.find((f) => f.id === forma)?.colores ?? p.colores;
+/** Lo que saldría un combo comprando cada cosa sola. */
+export function precioSeparado(p: PiezaGrabable, forma?: string) {
+  if (!p.trae) return null;
+  const sola = p.formas?.find((f) => f.id === forma)?.sola;
+  const precios = p.trae.map((id, i) => precioPieza(piezasGrabables.find((x) => x.id === (i ? id : (sola ?? id)))!, forma));
+  return precios.includes(null) ? null : precios.reduce<number>((a, b) => a + b!, 0);
+}

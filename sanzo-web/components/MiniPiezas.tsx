@@ -17,7 +17,7 @@ export function MiniPiezas({ incluye, columnas = "grid-cols-3" }: { incluye: str
           <li key={`${pieza}-${i}`} className="pieza text-center" style={{ transitionDelay: `${250 + i * 80}ms` }}>
             <span className="relative mx-auto block w-full">
             {/* Lo que trae adentro (ej. "+ rollito"): etiqueta chiquita sobre el círculo. */}
-            {p?.incluyeExtra && <Rollito texto={p.incluyeExtra} foto={p.incluyeExtraFoto} className="absolute -right-1 -top-1 z-10" />}
+            {p?.incluyeExtra && <Rollito texto={p.incluyeExtra} foto={p.incluyeExtraFoto} className="absolute inset-x-0 -bottom-1.5 z-10 mx-auto w-max" />}
             {p ? (
               // Foto de la pieza; tocándola se ve en grande con sus detalles.
               <PiezaCirculo pieza={p} sizes="96px" className="relative aspect-square w-full" />

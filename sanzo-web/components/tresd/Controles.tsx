@@ -12,7 +12,7 @@ export function Pestanas<T extends string>({ opciones, valor, onCambio, label }:
           role="tab"
           aria-selected={valor === o.id}
           onClick={() => onCambio(o.id)}
-          className={`-mb-px min-h-[48px] flex-1 border-b-2 px-1 text-[14px] transition-colors md:text-[15px] ${valor === o.id ? "border-tinta" : "border-transparent text-tinta/60 hover:text-tinta"}`}
+          className={`-mb-px min-h-[48px] flex-1 border-b-2 px-1 text-[14px] transition-colors md:text-[15px] ${valor === o.id ? "border-tinta" : "border-transparent text-tinta/70 hover:text-tinta"}`}
         >
           {o.texto}
           {o.hecho && <span aria-label="listo" className="ml-1.5 inline-block h-1.5 w-1.5 -translate-y-0.5 rounded-full bg-marron" />}
@@ -61,7 +61,7 @@ export function Campo({ titulo, extra, children }: { titulo: string; extra?: str
     <div>
       <p className="mb-2 flex items-baseline justify-between text-[14px]">
         <span>{titulo}</span>
-        {extra && <span className="text-[13px] text-tinta/60">{extra}</span>}
+        {extra && <span className="text-[13px] text-tinta/70">{extra}</span>}
       </p>
       {children}
     </div>

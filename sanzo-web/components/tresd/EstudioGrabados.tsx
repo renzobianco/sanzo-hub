@@ -2,17 +2,16 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { estudioGrabados as t, extraGrabado, type PiezaGrabable } from "@/data/grabados";
-import { chapita, ofertaChapita, resenasGoogle, sitio } from "@/data/products";
+import { estudioGrabados as t, extraGrabado, coloresDe, precioPieza, precioSeparado, type PiezaGrabable } from "@/data/grabados";
+import { chapita, clientes, ofertaChapita, sitio } from "@/data/products";
 import { extraPorElementos, letrasChapita, textoGrabado, validarGrabado, type Grabado } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
 import { familia } from "@/lib/fuentes";
-import type { Elemento, ponerPieza } from "@/lib/piezas3d";
+import type { Caja, Elemento, ponerPieza } from "@/lib/piezas3d";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { CuandoLlega } from "../CuandoLlega";
-import { Estrellas } from "../Estrellas";
-import { ValoracionProducto } from "../Valoraciones";
-import { Campo, Opciones, Pestanas } from "./Controles";
+import { Pestanas } from "./Controles";
+import { DemoGrabado } from "./DemoGrabado";
 import { useEscena } from "./useEscena";
 
 type Lado = "adelante" | "atras";
@@ -25,13 +24,18 @@ export interface Diseno {
   forma: string;
   color: string;
   letra: string;
-  tamano: number;
   caras: Caras;
 }
 /** `n`: en el combo, cada chapita arranca con una forma distinta. */
-export const disenoVacio = (p: PiezaGrabable, n = 0): Diseno => ({ forma: p.formas?.find((f) => f.id === t.cuantas.formas[n])?.id ?? p.formas?.[0].id ?? "", color: p.colores[0].id, letra: letrasChapita[0].id, tamano: 1, caras: { adelante: [], atras: [] } });
+export const disenoVacio = (p: PiezaGrabable, n = 0): Diseno => ({ forma: p.formas?.find((f) => f.id === t.cuantas.formas[n])?.id ?? p.formas?.[0].id ?? "", color: p.colores[0].id, letra: p.letra ?? letrasChapita[0].id, caras: { adelante: [], atras: [] } });
 let proximoId = 1;
 const LADOS = ["adelante", "atras"] as const;
+/** ¿Hay dos cosas una arriba de la otra? */
+const encimados = (cajas: Caja[]) => cajas.some((a, i) => cajas.slice(i + 1).some((b) => Math.abs(a.x - b.x) < (a.ancho + b.ancho) * 0.46 && Math.abs(a.y - b.y) < (a.alto + b.alto) * 0.36));
+/** Los dibujitos del teclado: el láser no los graba. */
+const EMOJIS = /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200d\ufe0f\u20e3]/gu;
+/** Entre qué tamaños se puede elegir (1 = lo que mide un renglón solo). */
+const ESCALA = { min: 0.25, max: 1.9 };
 const lleno = (e: Item) => e.tipo === "imagen" || !!e.texto.trim();
 const cuantos = (d: Diseno) => LADOS.reduce((n, l) => n + d.caras[l].filter(lleno).length, 0);
 const esTelefono = (x: string) => /^[\d +-]+$/.test(x) && x.replace(/\D/g, "").length >= 8 && x.replace(/\D/g, "").length <= 13;
@@ -59,24 +63,37 @@ function aGrabado(d: Diseno): Grabado {
     atrasTexto2: at.textos[1],
     atrasTelefono: tel,
     letra: d.letra,
-    // La "mediana" es el 120 % de siempre.
-    tamLetra: d.tamano * 1.2,
+    // El 120 % de siempre.
+    tamLetra: 1.2,
     libre: true,
   };
 }
 
-/** La imagen original, para grabar: se sube mientras siguen armando. */
-async function subirOriginal(archivo: File) {
+async function subir(archivo: Blob) {
   try {
-    const { imagenParaSubir } = await import("@/lib/laser");
     const datos = new FormData();
-    datos.append("imagen", await imagenParaSubir(archivo));
-    const json = (await (await fetch("/api/imagen", { method: "POST", body: datos })).json()) as { ok: boolean; url?: string };
+    datos.append("imagen", archivo);
+    const json = (await (await fetch("/api/imagen", { method: "POST", body: datos, signal: AbortSignal.timeout(20000) })).json()) as { ok: boolean; url?: string };
     return json.ok ? json.url : undefined;
   } catch {
     // Sin imagen, /gracias la pide por WhatsApp.
     return undefined;
   }
+}
+
+/** La imagen original, para grabar: se sube mientras siguen armando. */
+const subirOriginal = (archivo: File) =>
+  import("@/lib/laser")
+    .then(({ imagenParaSubir }) => imagenParaSubir(archivo))
+    .then(subir)
+    .catch(() => undefined);
+
+/** Lo que necesita el canvas para escribir con la letra elegida. */
+function fuenteDe(letra: string) {
+  const f = familia(letra);
+  // El canvas necesita el nombre de verdad de la fuente (Jost viene en una variable de CSS).
+  const nombre = f.familia.replace(/var\((--[\w-]+)\)/, (_, v) => getComputedStyle(document.body).getPropertyValue(v) || getComputedStyle(document.documentElement).getPropertyValue(v) || "sans-serif");
+  return { familia: nombre, peso: f.peso };
 }
 
 /** El personalizador de una pieza: se gira con el dedo y lleva textos e imágenes adelante y atrás (Santi, 2026-12-22). */
@@ -100,7 +117,9 @@ export function EstudioGrabados({
   onVolver: () => void;
 }) {
   const seccion = useRef<HTMLElement>(null);
-  const { caja, escena, estado, tocada, fallo, prender } = useEscena(seccion, { giro: pieza.formas ? -0.14 : -0.18, tela: !!pieza.carrito });
+  const armar = useRef<HTMLDivElement>(null);
+  const pasos = useRef<HTMLDivElement>(null);
+  const { caja, escena, estado, tocada, fallo, prender } = useEscena(seccion, { giro: pieza.formas ? -0.14 : -0.18, tela: pieza.apoyo === "acostada" });
   const puesta = useRef<ReturnType<typeof ponerPieza> | null>(null);
   const [version, setVersion] = useState(0);
   const { agregar, abrir } = useCarrito();
@@ -108,10 +127,11 @@ export function EstudioGrabados({
   const [cual, setCual] = useState(0);
   const actual = Math.min(cual, cuantas - 1);
   const diseno = disenos[actual];
-  const { caras, letra, tamano } = diseno;
+  const { caras, letra } = diseno;
   const cambiarDiseno = (c: Partial<Diseno>) => onDiseno(actual, (d) => ({ ...d, ...c }));
-  const color = pieza.colores.find((c) => c.id === diseno.color) ?? pieza.colores[0];
   const forma = pieza.formas?.find((f) => f.id === diseno.forma);
+  const colores = coloresDe(pieza, diseno.forma);
+  const color = colores.find((c) => c.id === diseno.color) ?? colores[0];
   // El primer paso es la forma o el color; si no hay nada para elegir, directo a escribir.
   const tieneBase = !!pieza.formas || pieza.colores.length > 1;
   const [paso, setPaso] = useState<Paso>(tieneBase ? "base" : "adelante");
@@ -119,6 +139,12 @@ export function EstudioGrabados({
   const [aviso, setAviso] = useState("");
   const [foto, setFoto] = useState<"" | "cargando" | "error">("");
   const campos = useRef<HTMLUListElement>(null);
+  /** El texto o la imagen que están acomodando. */
+  const [elegido, setElegido] = useState<number | null>(null);
+  const [arrastra, setArrastra] = useState(false);
+  /** Dónde y de qué tamaño quedó cada elemento de la que se está armando. */
+  const [cajas, setCajas] = useState<Record<Lado, Caja[]>>({ adelante: [], atras: [] });
+  const cajasDe = useRef<Record<Lado, Caja[]>[]>([]);
 
   // Con el combo se ven las tres juntas, cada una con su forma y su grabado (Santi, 2026-12-22).
   const formas = disenos.map((d) => d.forma).join("|");
@@ -131,7 +157,7 @@ export function EstudioGrabados({
         puesta.current = ponerPieza(escena.current, pieza, color, formas.split("|"), (n) => {
           setCual(n);
           setAviso("");
-        });
+        }, pieza.carrito ? undefined : (...a) => moverEn.current?.(...a));
         setVersion((v) => v + 1);
       })
       .catch(() => vivo && fallo());
@@ -145,42 +171,60 @@ export function EstudioGrabados({
 
   const cantidad = cuantos(diseno);
   const vacio = cantidad === 0;
-  // El grabado de cada una: lo que escriben o, de entrada, el ejemplo. Solo se rehace la que cambió.
-  const pintadas = useRef<{ version: number; de: Diseno[] }>({ version: 0, de: [] });
+  // El grabado de cada una: lo que escriben o, de entrada, el ejemplo. 
+  const mostrada = useRef(-1);
   useEffect(() => {
     if (!version) return;
     let vivo = true;
+    const marcado = !pieza.carrito && elegido !== null && (paso === "adelante" || paso === "atras") ? { id: elegido, arrastra } : undefined;
     disenos.forEach((d, n) => {
-      if (pintadas.current.version === version && pintadas.current.de[n] === d) return;
-      const f = familia(d.letra);
-      // El canvas necesita el nombre de verdad de la fuente (Jost viene en una variable de CSS).
-      const familiaReal = f.familia.replace(/var\((--[\w-]+)\)/, (_, v) => getComputedStyle(document.body).getPropertyValue(v) || getComputedStyle(document.documentElement).getPropertyValue(v) || "sans-serif");
+      const fuente = fuenteDe(d.letra);
       const ejemplo = { ...pieza.ejemplo, ...(n ? { adelante: t.cuantas.ejemplos[n] } : {}) };
-      const ver = (l: Lado): Elemento[] => (cuantos(d) === 0 ? [{ tipo: "texto", texto: ejemplo[l] }] : d.caras[l]);
+      const ver = (l: Lado): Elemento[] => {
+        if (cuantos(d) > 0) return d.caras[l];
+        const abajo = l === "adelante" && ejemplo.abajo;
+        return [{ tipo: "texto", texto: ejemplo[l] }, ...(abajo ? [{ tipo: "texto" as const, texto: abajo, escala: 0.5 }] : [])];
+      };
       const pintar = () => {
         if (!vivo || !puesta.current) return;
-        puesta.current.grabar(n, { adelante: ver("adelante"), atras: ver("atras") }, { familia: familiaReal, peso: f.peso }, d.tamano);
-        const p = pintadas.current;
-        if (p.version !== version) pintadas.current = { version, de: [] };
-        pintadas.current.de[n] = d;
+        const nuevas = { ...puesta.current.grabar(n, { adelante: ver("adelante"), atras: ver("atras") }, fuente, n === actual ? marcado : undefined) };
+        const antes = cajasDe.current[n];
+        cajasDe.current[n] = nuevas;
+        if (n === actual && (!antes || antes.adelante !== nuevas.adelante || antes.atras !== nuevas.atras || n !== mostrada.current)) {
+          mostrada.current = n;
+          setCajas(nuevas);
+        }
       };
-      document.fonts.load(`${f.peso} 60px ${familiaReal}`, "Aá").then(pintar, pintar);
+      // Con la letra ya cargada se dibuja en el momento: al arrastrar no se puede esperar.
+      // Solo la primera familia: la de reemplazo ("... Fallback") falla en los celulares que no traen Times o Arial, y se dibujaba con otra letra.
+      const css = `${fuente.peso} 60px ${fuente.familia.split(",")[0]}`;
+      if (document.fonts.check(css, "Aá")) pintar();
+      else document.fonts.load(css, "Aá").then(pintar, pintar);
     });
     return () => {
       vivo = false;
     };
-  }, [version, disenos, pieza]);
+  }, [version, disenos, pieza, actual, elegido, arrastra, paso]);
 
   /** `sinTocar`: al cambiar de chapita no se le agrega nada. */
   const irA = (p: Paso, sinTocar?: number) => {
     setPaso(p);
     setFoto("");
+    if (p !== "letra") puesta.current?.mirar(p === "base" ? undefined : p);
     if (p === "adelante") escena.current?.girarA(0);
-    if (p === "atras") escena.current?.girarA(Math.PI);
+    if (p === "atras") escena.current?.girarA(pieza.lados ? 0 : Math.PI);
     // Al entrar a un lado vacío ya hay un renglón para escribir.
     if (sinTocar === undefined && (p === "adelante" || p === "atras")) cambiar(p, (v) => (v.length ? v : [{ id: proximoId++, tipo: "texto", texto: "" }]));
   };
 
+  /** Desde el botón de abajo: el paso puede haber quedado arriba, fuera de la pantalla. */
+  const llevarA = (p: Paso, sinTocar?: number) => {
+    irA(p, sinTocar);
+    window.setTimeout(() => {
+      if (p === "adelante") campos.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({ preventScroll: true });
+      pasos.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 40);
+  };
   function cambiar(l: Lado, f: (v: Item[]) => Item[]) {
     setAviso("");
     onDiseno(actual, (d) => ({ ...d, caras: { ...d.caras, [l]: f(d.caras[l]) } }));
@@ -189,12 +233,38 @@ export function EstudioGrabados({
     cambiar(l, (v) => [...v, { id: proximoId++, tipo: "texto", texto: "" }]);
     window.setTimeout(() => campos.current?.querySelector<HTMLTextAreaElement>("li:last-child textarea")?.focus(), 30);
   };
+  /** En la chapita, el orden de los textos. */
   const mover = (l: Lado, i: number, d: number) =>
     cambiar(l, (v) => {
       const n = [...v];
       [n[i], n[i + d]] = [n[i + d], n[i]];
       return n;
     });
+  /** Antes de mover una cosa, las demás de ese lado quedan fijas donde están. */
+  const fijar = (v: Item[], donde: Caja[]) =>
+    v.map((e) => {
+      const c = donde.find((x) => x.id === e.id);
+      return c && e.x === undefined ? { ...e, x: c.x, y: c.y, escala: c.escala } : e;
+    });
+  const moverEn = useRef<((n: number, l: Lado, id: number, x: number, y: number, fase: "empieza" | "sigue" | "termina") => void) | null>(null);
+  moverEn.current = (n, l, id, x, y, fase) => {
+    if (fase === "empieza") {
+      setCual(n);
+      setPaso(l);
+      setElegido(id);
+      setAviso("");
+    }
+    setArrastra(fase === "sigue");
+    if (fase === "sigue") onDiseno(n, (d) => ({ ...d, caras: { ...d.caras, [l]: fijar(d.caras[l], cajasDe.current[n]?.[l] ?? []).map((e) => (e.id === id ? { ...e, x, y } : e)) } }));
+  };
+  /** Las flechas: de a poquito, para dejarlo justo. */
+  const correr = (l: Lado, id: number, dx: number, dy: number) =>
+    cambiar(l, (v) => {
+      const c = cajas[l].find((x) => x.id === id);
+      return !c ? v : fijar(v, cajas[l]).map((e) => (e.id === id ? { ...e, x: Math.min(1, Math.max(0, c.x + dx)), y: Math.min(1, Math.max(0, c.y + dy)) } : e));
+    });
+  const agrandar = (l: Lado, id: number, escala: number) => (setElegido(id), cambiar(l, (v) => v.map((e) => (e.id === id ? { ...e, escala } : e))));
+  const acomodarSolo = (l: Lado) => cambiar(l, (v) => v.map((e) => ({ ...e, x: undefined, y: undefined, escala: undefined })));
 
   const elegirFoto = async (l: Lado, archivo?: File) => {
     if (!archivo) return;
@@ -216,17 +286,18 @@ export function EstudioGrabados({
 
   const deMas = Math.max(0, cantidad - extraGrabado.incluidos);
   const extra = extraPorElementos(cantidad);
-  const precioDe = (d: Diseno) => {
-    const p = pieza.formas?.find((f) => f.id === d.forma)?.precio;
-    return p !== undefined ? p : pieza.precio;
-  };
+  const precios = disenos.map((d) => precioPieza(pieza, d.forma));
+  const separado = precioSeparado(pieza, diseno.forma);
   // Con el combo, la tercera chapita va de regalo (los elementos de más se pagan siempre).
-  const base = disenos.some((d) => precioDe(d) === null) || pieza.precio === null ? null : pieza.precio * (cuantas === 3 ? 2 : 1);
+  const base = precios.includes(null) ? null : precios.reduce<number>((a, b) => a + b!, 0) - (cuantas === 3 ? Math.min(...(precios as number[])) : 0);
   const extraTotal = disenos.reduce((n, d) => n + extraPorElementos(cuantos(d)), 0);
   const total = base === null ? null : base + extraTotal;
-  const porCarrito = !!pieza.carrito && base !== null;
+  // Las formas con otro precio (XXL) todavía no se cobran en el carrito.
+  const porCarrito = !!pieza.carrito && base !== null && precios.every((p) => p === pieza.precio);
   const faltaGrabar = disenos.findIndex((d) => cuantos(d) === 0);
   const nombrePieza = [pieza.nombre, forma?.nombre].filter(Boolean).join(" ");
+  const unRenglon = (l: Lado) => pieza.finita || !!pieza.carrito || (!!pieza.lados && l === "atras");
+  const nombreLado = (l: Lado) => (pieza.lados ?? t.pasos)[l];
   const describir = (d: Diseno) => {
     const lado = (l: Lado) =>
       d.caras[l]
@@ -234,20 +305,47 @@ export function EstudioGrabados({
         .map((e) => (e.tipo === "imagen" ? "[imagen, te la mando por acá]" : `"${e.texto.trim().replace(/\s*\n\s*/g, " / ")}"`))
         .join(pieza.finita ? " + " : ", abajo ") || "sin grabar";
     return [
-      `Pieza: ${[pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre].filter(Boolean).join(" ")} (${pieza.colores.find((c) => c.id === d.color)?.nombre})`,
-      `Adelante: ${lado("adelante")}`,
-      `Atrás: ${lado("atras")}`,
-      `Letra: ${letrasChapita.find((f) => f.id === d.letra)?.nombre}, ${t.tamanos.find((x) => x.id === d.tamano)?.nombre.toLowerCase()}`,
+      `Pieza: ${[pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre].filter(Boolean).join(" ")} (${(coloresDe(pieza, d.forma).find((c) => c.id === d.color) ?? coloresDe(pieza, d.forma)[0]).nombre})`,
+      `${nombreLado("adelante")}: ${lado("adelante")}`,
+      `${nombreLado("atras")}: ${lado("atras")}`,
+      `Letra: ${letrasChapita.find((f) => f.id === d.letra)?.nombre}`,
     ].join("\n");
   };
   const mensaje = [cuantas === 3 ? "Hola sanzo! Quiero el combo de tres chapitas:" : "Hola sanzo! Quiero un grabado:", ...disenos.map(describir)].join("\n\n");
   const wa = `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(mensaje)}`;
-  const unRenglon = pieza.finita || !!pieza.carrito;
   // Lo que el láser no graba en una chapita no se puede escribir.
   const limpiar = (x: string, l: Lado) => {
-    const y = unRenglon ? x.replace(/\n/g, " ") : x;
-    return pieza.carrito ? y.replace(l === "adelante" ? /[^\p{L}\p{N} .'-]/gu : /[^\p{L}\p{N} .,:;'¿?¡!+-]/gu, "") : y;
+    const y = unRenglon(l) ? x.replace(/\n/g, " ") : x;
+    return pieza.carrito ? y.replace(l === "adelante" ? /[^\p{L}\p{N} .'-]/gu : /[^\p{L}\p{N} .,:;'¿?¡!+-]/gu, "") : y.replace(EMOJIS, "");
   };
+
+  /** La imagen "Así queda" de cada una, con el tamaño y el lugar que eligieron: es lo que se copia al grabar. */
+  async function subirGuia(n: number) {
+    const d = disenos[n];
+    const lienzo = puesta.current?.guia(n, d.caras, fuenteDe(d.letra), [pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre, `Letra ${letrasChapita.find((f) => f.id === d.letra)?.nombre}`].filter(Boolean).join(" · "));
+    const png = lienzo && (await new Promise<Blob | null>((listo) => lienzo.toBlob(listo, "image/png")));
+    return png ? subir(png) : undefined;
+  }
+
+  /** Por WhatsApp, la guía va como link al final del mensaje. */
+  async function pedirPorWhatsapp(e: React.MouseEvent) {
+    e.preventDefault();
+    // La ventana se abre con el toque: después de esperar la subida, el navegador la bloquearía.
+    const ventana = window.open("", "_blank");
+    if (ventana?.document?.body) {
+      ventana.document.title = "sanzo";
+      ventana.document.body.style.cssText = "margin:0;min-height:100vh;display:grid;place-items:center;background:#f4ede3;color:#251d16;font:18px sans-serif";
+      ventana.document.body.textContent = t.armandoPedido;
+    }
+    setGuardando(true);
+    // Si la imagen no sube en unos segundos (mala señal), el pedido sale igual, sin ella.
+    const tope = new Promise<undefined>((listo) => setTimeout(() => listo(undefined), 8000));
+    const guias = (await Promise.all(disenos.map((_, n) => Promise.race([subirGuia(n).catch(() => undefined), tope])))).filter(Boolean);
+    setGuardando(false);
+    const link = `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent([mensaje, ...guias.map((g) => `Así queda: ${g}`)].join("\n\n"))}`;
+    if (ventana) ventana.location.href = link;
+    else window.location.href = link;
+  }
 
   /** Suma la chapita (o las tres) al carrito; si falta grabar alguna, va a esa. */
   async function comprar() {
@@ -255,7 +353,7 @@ export function EstudioGrabados({
     const mal = grabados.findIndex((g, i) => cuantos(disenos[i]) === 0 || Object.keys(validarGrabado(g)).length > 0);
     if (mal >= 0) {
       setCual(mal);
-      setPaso("adelante");
+      llevarA("adelante", mal);
       const error = Object.values(validarGrabado(grabados[mal]))[0];
       return setAviso(cuantas === 3 ? `Chapita ${mal + 1}: ${error}` : (error ?? ""));
     }
@@ -269,6 +367,48 @@ export function EstudioGrabados({
   }
   const muestra = (LADOS.flatMap((l) => caras[l]).find((e) => e.tipo === "texto" && e.texto.trim()) as { texto: string } | undefined)?.texto.trim() ?? pieza.ejemplo.adelante;
 
+  /** Tamaño y lugar de un texto o una imagen. */
+  const acomodo = (l: Lado, e: Item) => {
+    // En la chapita se acomoda todo solo (Santi, 2026-12-23: "el sistema de las chapitas estaba perfecto").
+    const c = !pieza.carrito && cajas[l].find((x) => x.id === e.id);
+    if (!c) return null;
+    // La barra llega justo hasta lo más grande que entra.
+    const maximo = Math.max(ESCALA.min + 0.1, Math.min(ESCALA.max, c.maxima));
+    const valor = Math.min(maximo, Math.max(ESCALA.min, e.escala === undefined || c.tope ? Math.min(e.escala ?? Infinity, c.escala) : e.escala));
+    const boton = "flex h-11 w-11 flex-none items-center justify-center rounded-full border border-tinta/25 text-tinta hover:border-tinta/60 disabled:opacity-30";
+    const flechas = [
+      { nombre: "Izquierda", giro: "-rotate-90", d: [-0.03, 0] },
+      { nombre: "Arriba", giro: "", d: [0, -0.04] },
+      { nombre: "Abajo", giro: "rotate-180", d: [0, 0.04] },
+      { nombre: "Derecha", giro: "rotate-90", d: [0.03, 0] },
+    ];
+    return (
+      <div data-no-tapar className="mt-2.5 space-y-2.5 px-1">
+        <div className="flex items-center gap-3">
+          <span className="w-[56px] flex-none text-[14px] text-tinta/75">{t.acomodo.tamano}</span>
+          <button type="button" aria-label="Más chico" disabled={valor <= ESCALA.min} onClick={() => agrandar(l, e.id, Math.max(ESCALA.min, valor / 1.1))} className={boton}>
+            <span aria-hidden="true" className="text-[14px] leading-none">A</span>
+          </button>
+          <input type="range" aria-label={t.acomodo.tamano} min={ESCALA.min} max={maximo} step={0.01} value={valor} onChange={(ev) => agrandar(l, e.id, Number(ev.target.value))} className="h-11 min-w-0 flex-1 accent-tinta" />
+          <button type="button" aria-label="Más grande" disabled={c.tope || valor >= maximo} onClick={() => agrandar(l, e.id, Math.min(maximo, valor * 1.1))} className={boton}>
+            <span aria-hidden="true" className="text-[22px] leading-none">A</span>
+          </button>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="w-[56px] flex-none text-[14px] text-tinta/75">{t.acomodo.lugar}</span>
+          {flechas.map((f) => (
+            <button key={f.nombre} type="button" aria-label={f.nombre} onClick={() => (setElegido(e.id), correr(l, e.id, f.d[0], f.d[1]))} className={boton}>
+              <svg aria-hidden="true" viewBox="0 0 14 14" className={`h-4 w-4 fill-none stroke-current stroke-[1.4] ${f.giro}`}>
+                <path d="M7 13V1.500M2 6.500l5-5 5 5" />
+              </svg>
+            </button>
+          ))}
+        </div>
+        {c.tope && <p className="text-[13px] text-tinta/65">{t.acomodo.tope}</p>}
+      </div>
+    );
+  };
+
   const lado = (l: Lado) => {
     const lista = caras[l];
     const tope = pieza.tope?.[l] ?? (pieza.finita ? t.largoMaximoCorto : t.largoMaximo);
@@ -279,14 +419,15 @@ export function EstudioGrabados({
     const proximoPaga = cantidad >= extraGrabado.incluidos;
     return (
       <>
-        <p className="text-[15px] leading-snug text-tinta/75">{t.vacioLado[l]}</p>
+        <p className="text-[15px] leading-snug text-tinta/75">{t.vacioLado[pieza.lados && l === "atras" ? "bombilla" : l]}</p>
         <ul ref={campos} className="space-y-3">
           {lista.map((e, i) => (
-            <li key={e.id} className="flex items-center gap-1">
+            <li key={e.id} onFocus={() => setElegido(e.id)} className={lista.length > 1 && !pieza.carrito ? "rounded-2xl border border-tinta/15 p-2.5" : ""}>
+              <div className="flex items-center gap-1">
               {e.tipo === "texto" ? (
                 <textarea
-                  aria-label={`Texto ${i + 1}, ${t.pasos[l].toLowerCase()}`}
-                  rows={unRenglon ? 1 : Math.min(3, e.texto.split("\n").length)}
+                  aria-label={`Texto ${i + 1}, ${nombreLado(l).toLowerCase()}`}
+                  rows={unRenglon(l) ? 1 : Math.min(3, e.texto.split("\n").length)}
                   maxLength={tope}
                   value={e.texto}
                   placeholder={t.textoPlaceholder[l]}
@@ -294,7 +435,7 @@ export function EstudioGrabados({
                     const texto = limpiar(ev.target.value, l);
                     cambiar(l, (v) => v.map((x) => (x.id === e.id ? { ...x, tipo: "texto", texto } : x)));
                   }}
-                  className="block min-w-0 flex-1 resize-none rounded-xl border border-tinta/25 bg-transparent px-4 py-3 text-base outline-none placeholder:text-tinta/45 focus:border-tinta"
+                  className="block min-w-0 flex-1 resize-none rounded-xl border border-tinta/25 bg-transparent px-4 py-3 text-base outline-none placeholder:text-tinta/60 focus:border-tinta"
                 />
               ) : (
                 <span className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-tinta/25 p-1.5 text-[15px]">
@@ -305,7 +446,7 @@ export function EstudioGrabados({
                   Tu imagen
                 </span>
               )}
-              {lista.length > 1 && (
+              {pieza.carrito && lista.length > 1 && (
                 <button type="button" aria-label={i ? "Subir" : "Bajar"} onClick={() => (i ? mover(l, i, -1) : mover(l, 0, 1))} className="flex h-11 w-9 flex-none items-center justify-center text-tinta/70 hover:text-tinta">
                   <svg aria-hidden="true" viewBox="0 0 14 14" className={`h-4 w-4 fill-none stroke-current stroke-[1.4] ${i ? "" : "rotate-180"}`}>
                     <path d="M7 13V1.500M2 6.500l5-5 5 5" />
@@ -317,16 +458,29 @@ export function EstudioGrabados({
                   <path d="m1.500 1.500 11 11m0-11-11 11" />
                 </svg>
               </button>
+              </div>
+              {lleno(e) && acomodo(l, e)}
             </li>
           ))}
         </ul>
+        {!pieza.carrito && lista.some(lleno) && (
+          <p className="text-[14px] leading-snug text-tinta/70">
+            {t.acomodo.ayuda}
+            {lista.some((e) => e.x !== undefined || e.escala !== undefined) && (
+              <button type="button" onClick={() => acomodarSolo(l)} className="block min-h-[36px] text-marron underline underline-offset-4">
+                {t.acomodo.solo}
+              </button>
+            )}
+          </p>
+        )}
+        {!pieza.carrito && encimados(cajas[l]) && <p className="text-[14px] leading-snug text-marron">{t.acomodo.encimados}</p>}
         {(entraTexto || entraImagen) && (
           <div>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" disabled={!entraTexto} onClick={() => sumarTexto(l)} className="btn-borde min-h-[48px] px-3 text-[13px] disabled:pointer-events-none disabled:opacity-35">
                 {t.sumarTexto}
               </button>
-              <label className={`btn-borde min-h-[48px] cursor-pointer px-3 text-center text-[13px] ${foto === "cargando" ? "pointer-events-none opacity-60" : !entraImagen ? "pointer-events-none opacity-35" : ""}`}>
+              <label className={`btn-borde min-h-[48px] min-w-0 cursor-pointer px-3 text-center text-[13px] ${foto === "cargando" ? "pointer-events-none opacity-60" : !entraImagen ? "pointer-events-none opacity-35" : ""}`}>
                 {t.sumarImagen}
                 <input type="file" accept="image/*" disabled={!entraImagen} className="sr-only" onChange={(e) => (elegirFoto(l, e.target.files?.[0]), (e.target.value = ""))} />
               </label>
@@ -353,23 +507,18 @@ export function EstudioGrabados({
           </button>
           <div className="flex flex-col items-end gap-1">
             <h1 className="text-xl leading-none md:text-3xl">{pieza.nombre}</h1>
-            {pieza.carrito ? (
-              <a href="#opiniones" aria-label="Ver las opiniones">
-                <ValoracionProducto id={chapita.id} />
-              </a>
-            ) : (
-              <a href="#opiniones" className="flex items-center gap-2 text-[12px] text-tinta/65">
-                <Estrellas valor={resenasGoogle.respaldo.promedio} tamano={13} />
-                sanzo en Google
-              </a>
-            )}
+            {pieza.carrito && clientes.pedidos[chapita.id] && <span className="text-[13px] text-marron">{clientes.pedidos[chapita.id]}</span>}
           </div>
         </div>
-        <div className="grid md:grid-cols-[1.25fr_1fr] md:gap-12">
+        {/* Primero cómo se arma, con esta pieza; después, el personalizador (Santi, 2026-12-23). */}
+        <DemoGrabado className="md:px-0" pieza={pieza} onArmar={() => (irA(tieneBase ? "base" : "adelante"), armar.current?.scrollIntoView({ behavior: "smooth", block: "start" }))} />
+        <div ref={armar} id="armar" className="grid scroll-mt-0 grid-cols-[minmax(0,1fr)] md:scroll-mt-28 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12">
           {/* En el celu la pieza queda a la vista mientras se escribe. */}
-          <div className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.carrito ? "bg-[url(/inicio/sabana.jpg)] bg-center" : "bg-[url(/inicio/repisa.jpg)] bg-bottom"} md:top-20 md:h-[620px] md:rounded-[1.4rem]`}>
-            <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`h-full w-full transition-opacity duration-700 ${version && estado === "3d" ? "opacity-100" : "opacity-0"}`} />
-            {estado === "sin3d" && <p className="absolute inset-0 flex items-center justify-center px-8 text-center text-[15px] text-tinta/70">Tu navegador no puede mostrar la pieza en 3D, pero podés armar el pedido igual.</p>}
+          <div data-fija="" className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.apoyo ? "bg-[url(/inicio/piedra.webp)] bg-center" : "bg-[url(/inicio/pared.webp)] bg-bottom"} md:top-20 md:h-[min(620px,calc(100svh-6rem))] md:min-h-[280px] md:rounded-[1.4rem]`}>
+            {/* Mientras carga, o si el celu no puede con el 3D, se ve la foto. Detrás queda el mismo fondo, vacío. */}
+            <Image src={pieza.foto} alt="" fill priority sizes="(min-width: 768px) 640px, 100vw" className={`pointer-events-none object-cover transition-opacity duration-300 ${version && estado === "3d" ? "opacity-0" : "opacity-100"}`} />
+            <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`relative h-full w-full transition-opacity duration-500 ${version && estado === "3d" ? "opacity-100 delay-200" : "opacity-0"}`} />
+            {estado === "sin3d" && <p className="absolute inset-x-3 top-3 rounded-2xl bg-crema/90 px-4 py-2.5 text-center text-[14px] leading-snug text-tinta/80">Tu navegador no puede mostrar la pieza en 3D, pero podés armar el pedido igual.</p>}
             {estado === "boton" && (
               <div className="absolute inset-0 flex items-center justify-center pb-12">
                 <button type="button" onClick={prender} className="btn-primario px-7 py-3.5 text-[13px]">
@@ -383,7 +532,7 @@ export function EstudioGrabados({
             <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 rounded-full bg-crema/90 p-1 shadow-sm">
               {LADOS.map((l) => (
                 <button key={l} type="button" onClick={() => irA(l)} className={`min-h-[40px] rounded-full px-5 text-[14px] transition-colors ${paso === l ? "bg-tinta text-crema" : "text-tinta/80"}`}>
-                  {t.pasos[l]}
+                  {nombreLado(l)}
                 </button>
               ))}
             </div>
@@ -397,8 +546,8 @@ export function EstudioGrabados({
                     <button key={n} type="button" role="radio" aria-checked={cuantas === n} onClick={() => (onCuantas(n), setCual(0), setAviso(""))} className={`rounded-2xl border px-4 py-3 text-left transition-colors ${cuantas === n ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}>
                       <span className="block text-[15px] leading-tight">{n === 1 ? t.cuantas.una : t.cuantas.tres}</span>
                       <span className="mt-1 block text-[18px]">
-                        {formatearPrecio(pieza.precio! * (n === 1 ? 1 : 2))}
-                        {n === 3 && <s className="ml-2 text-[14px] text-tinta/55">{formatearPrecio(pieza.precio! * 3)}</s>}
+                        {formatearPrecio(n === cuantas && base !== null ? base : pieza.precio! * (n === 1 ? 1 : 2))}
+                        {n === 3 && <s className="ml-2 inline-block text-[14px] text-tinta/70 max-[359px]:ml-0">{formatearPrecio(n === cuantas && base !== null ? (precios as number[]).reduce((a, b) => a + b, 0) : pieza.precio! * 3)}</s>}
                       </span>
                       {n === 3 && <span className="mt-0.5 block text-[13px] leading-tight text-marron">{t.cuantas.tresDetalle}</span>}
                     </button>
@@ -424,20 +573,21 @@ export function EstudioGrabados({
                 )}
               </div>
             )}
+            <div ref={pasos} className="scroll-mt-[max(44svh,300px)] md:scroll-mt-28" />
             <Pestanas
               label="Pasos"
               valor={paso}
               onCambio={(p) => irA(p)}
               opciones={[
                 ...(tieneBase ? [{ id: "base" as const, texto: pieza.formas ? t.pasos.forma : t.pasos.color }] : []),
-                { id: "adelante", texto: t.pasos.adelante, hecho: caras.adelante.some(lleno) },
-                { id: "atras", texto: t.pasos.atras, hecho: caras.atras.some(lleno) },
+                { id: "adelante", texto: nombreLado("adelante"), hecho: caras.adelante.some(lleno) },
+                { id: "atras", texto: nombreLado("atras"), hecho: caras.atras.some(lleno) },
                 { id: "letra", texto: t.pasos.letra },
               ]}
             />
             <div className="min-h-[19rem] space-y-6 py-6">
               {paso === "base" && pieza.formas && (
-                <div role="radiogroup" aria-label="Forma" className="grid grid-cols-3 gap-2.5">
+                <div role="radiogroup" aria-label="Forma" className={`grid gap-2.5 ${pieza.formas.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
                   {pieza.formas.map((f) => (
                     <button
                       key={f.id}
@@ -451,13 +601,14 @@ export function EstudioGrabados({
                         <Image src={f.foto} alt="" fill sizes="140px" className="object-contain object-bottom" style={{ transform: `scale(${f.escala})`, transformOrigin: "50% 100%" }} />
                       </span>
                       <span className="mt-3 text-[15px] leading-tight">{f.nombre}</span>
+                      {!pieza.carrito && f.precio != null && <span className="mt-1 text-[14px] text-tinta/70">{formatearPrecio(f.precio)}</span>}
                     </button>
                   ))}
                 </div>
               )}
-              {paso === "base" && pieza.colores.length > 1 && (
+              {paso === "base" && colores.length > 1 && (
                 <div role="radiogroup" aria-label="Color" className="grid grid-cols-3 gap-2.5">
-                  {pieza.colores.map((c) => (
+                  {colores.map((c) => (
                     <button
                       key={c.id}
                       type="button"
@@ -492,18 +643,21 @@ export function EstudioGrabados({
                       </button>
                     ))}
                   </div>
-                  <Campo titulo="Tamaño">
-                    <Opciones label="Tamaño de la letra" opciones={t.tamanos} valor={tamano} onCambio={(x) => cambiarDiseno({ tamano: x })} />
-                  </Campo>
                 </>
               )}
             </div>
 
-            <div className="mt-auto border-t border-tinta/15 pt-5">
+            <div data-no-tapar="" className="mt-auto border-t border-tinta/15 pt-5">
               <p className="flex justify-between gap-4 text-[16px]">
-                <span>{cuantas === 3 ? t.cuantas.tres : pieza.colores.length > 1 ? `${nombrePieza} · ${color.nombre}` : nombrePieza}</span>
+                <span>{cuantas === 3 ? t.cuantas.tres : colores.length > 1 ? `${nombrePieza} · ${color.nombre}` : nombrePieza}</span>
                 {total !== null && <span className="whitespace-nowrap">{formatearPrecio(total)}</span>}
               </p>
+              {separado !== null && base !== null && (
+                <p className="mt-1 flex justify-between gap-4 text-[14px] text-tinta/70">
+                  <span>{t.porSeparado}</span>
+                  <s className="whitespace-nowrap">{formatearPrecio(separado)}</s>
+                </p>
+              )}
               {aviso && <p role="alert" className="mt-2 text-[14px] text-marron">{aviso}</p>}
               {deMas > 0 && (
                 <p className="mt-1 flex justify-between gap-4 text-[14px] text-tinta/70">
@@ -514,11 +668,11 @@ export function EstudioGrabados({
                 </p>
               )}
               {vacio ? (
-                <button type="button" onClick={() => irA("adelante")} className="btn-primario mt-4 w-full py-4 text-sm">
+                <button type="button" onClick={() => llevarA("adelante")} className="btn-primario mt-4 w-full py-4 text-sm">
                   {cuantas === 3 ? `Grabar la chapita ${actual + 1}` : "Armar mi grabado"}
                 </button>
               ) : faltaGrabar >= 0 ? (
-                <button type="button" onClick={() => (setCual(faltaGrabar), irA("base", faltaGrabar))} data-no-tapar className="btn-primario mt-4 w-full py-4 text-sm">
+                <button type="button" onClick={() => (setCual(faltaGrabar), llevarA("base", faltaGrabar))} data-no-tapar className="btn-primario mt-4 w-full py-4 text-sm">
                   {t.siguiente} {faltaGrabar + 1}
                 </button>
               ) : porCarrito ? (
@@ -526,11 +680,12 @@ export function EstudioGrabados({
                   {guardando ? t.subiendo : cuantas === 3 ? t.agregarTres : t.agregar}
                 </button>
               ) : (
-                <a href={wa} target="_blank" rel="noopener noreferrer" data-no-tapar className="btn-primario mt-4 w-full py-4 text-sm">
-                  {t.boton}
+                <a href={wa} onClick={pieza.carrito ? undefined : pedirPorWhatsapp} aria-disabled={guardando} target="_blank" rel="noopener noreferrer" data-no-tapar className={`btn-primario mt-4 w-full py-4 text-sm ${guardando ? "pointer-events-none opacity-60" : ""}`}>
+                  {guardando ? t.armandoPedido : t.boton}
                 </a>
               )}
-              {porCarrito ? <CuandoLlega className="mt-3" /> : <p className="mt-3 rounded-[0.8rem] border border-marron/35 px-4 py-3 text-[14px] leading-snug text-tinta/80">{t.plazoPendiente}</p>}
+              {base === null && <p className="mt-3 text-[14px] leading-snug text-tinta/80">{t.plazoPendiente}</p>}
+              <CuandoLlega className="mt-3" />
               <p className="mt-3 text-[13px] leading-snug text-tinta/65">{t.aviso}</p>
             </div>
           </div>

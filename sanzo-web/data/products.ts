@@ -425,7 +425,7 @@ export const guiaTalles = {
     justo: "Le queda bien con esas medidas.",
     distinto: "El pecho y el cuello le dan talles distintos. Escribinos y lo vemos juntos.",
     fuera: "Con esas medidas todavía no tenemos talle.",
-    collar: "Collar: talle M, regula de 33 a 51 cm.",
+    collar: "Collar: S de 28 a 44 cm aprox., M de 33 a 51 cm.",
     gorra: "Gorra: S 16 cm, M 18 cm de ancho.",
     piluso: "Piluso: S 21 cm, M 23 cm de ancho.",
     boton: "Ver el kit",
@@ -535,26 +535,26 @@ export const combos: Producto[] = [
     descripcion: "Su collar y su chapita grabada. Para que siempre vuelva a casa.",
     incluye: ["collar", "chapita"],
     precio: 14499,
-    imagenes: ["/productos/combo-identidad/1-v2.jpg"],
+    imagenes: ["/productos/combo-identidad/1-v3.jpg"],
     video: "/productos/videos/identidad.mp4",
     envioGratis: false,
     linkPago: "",
     disponible: true,
     // Mismos talles que el collar.
-    opcion: { nombre: "Talle", valores: ["M"], agotados: ["S", ...TALLES_AGOTADOS] },
+    opcion: { nombre: "Talle", valores: TALLES, agotados: TALLES_AGOTADOS },
   },
   {
     // 3 chapitas sueltas (8.000 c/u) con el 3x2 → 16.000. No entra al carrito como combo: se agregan las 3 chapitas.
     id: "combo-manada",
     nombre: "Combo Manada",
     tipo: "combo",
-    descripcion: "Tres chapitas grabadas y pagás dos. Cada una con la forma y el grabado que quieras: pueden ser las tres iguales o todas distintas.",
+    descripcion: "Tres chapitas grabadas y pagás dos. Iguales o todas distintas.",
     incluye: ["chapita", "chapita", "chapita"],
     precio: 16000,
     chapitas: 3,
     // Fotos hechas con el ChatGPT de Sanzo a partir de las chapitas reales, sobre el fondo sábana.
     // collares-lila.jpg sacada mientras tanto (Renzo, 2026-12-18): van a entrar la del ad de Meta (la que más vendió) y la de antes.
-    imagenes: ["/productos/combo-manada/sabana-juan.jpg"],
+    imagenes: ["/productos/chapitas/tres-linea-sabana-4.jpg"],
     envioGratis: false,
     linkPago: "",
     disponible: true,
@@ -634,12 +634,15 @@ export const individuales: Producto[] = [
     incluye: [],
     precio: 10499,
     imagenes: ["/productos/solo/collar/1.jpg", "/productos/solo/collar/atras.jpg"],
-    medidas: [{ talle: "M", texto: "Regula de 33 a 51 cm · Ancho 2 cm" }],
+    medidas: [
+      { talle: "S", texto: "Regula de 28 a 44 cm aprox. · Ancho 2 cm" },
+      { talle: "M", texto: "Regula de 33 a 51 cm · Ancho 2 cm" },
+    ],
     envioGratis: false,
     linkPago: "",
     disponible: true,
-    // Collar S: no quedan más (Santi, 2026-10-23).
-    opcion: { nombre: "Talle", valores: ["M"], agotados: ["S", ...TALLES_AGOTADOS] },
+    // Collar S disponible otra vez (Santi, 2026-12-23). Su medida es estimada (tope del cuello del arnés S, 44 cm, y el margen que regula el M): cambiarla cuando lo midan.
+    opcion: { nombre: "Talle", valores: TALLES, agotados: TALLES_AGOTADOS },
   },
   {
     id: "mono",
@@ -796,7 +799,7 @@ export const resenasGoogle = {
       { autor: "Matias Romero", foto: "https://lh3.googleusercontent.com/a-/ALV-UjXC2BXV1GPLpA7x8NVz44xYroWlvxb-olVbOyf8pavNO_ms20hfnw=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muchas gracias por la buena atención, y muy buena la calidad de los productos" },
       { autor: "Zoel zz", foto: "https://lh3.googleusercontent.com/a-/ALV-UjWZK3V427I1jeeLdlp7rL-tJO3IjYfiCPwfgIWLoFF0Qu4UBGqIMA=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muy buena calidad y atención, los precios adecuados." },
       { autor: "franco Paiva", foto: "https://lh3.googleusercontent.com/a/ACg8ocLWsgFtAvLWVeYj8uYoUqecbkzuTZ5RXcUn7LwbV5DzYaAZ_5E2=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Gracias Renzo y Santino, buena atención y servicio. Recomendable" },
-      { autor: "Ronsar Bianco", foto: "https://lh3.googleusercontent.com/a-/ALV-UjWgCU6bdyhFbu77DApoaQR5_KKCYEBEV931FJ6SdEuvezg2IdYA=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Gracias x las medallistas con los nombres de mis caniches, hermosas" },
+      { autor: "Ronsar Bianco", producto: "chapita", foto: "https://lh3.googleusercontent.com/a-/ALV-UjWgCU6bdyhFbu77DApoaQR5_KKCYEBEV931FJ6SdEuvezg2IdYA=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Gracias x las medallistas con los nombres de mis caniches, hermosas" },
       { autor: "Malena Maura", producto: "chapita", foto: "https://lh3.googleusercontent.com/a-/ALV-UjWz1N5IEakm1uIMPANdD341v5rgwJBXAimCEX8-58iti_et_x6QxQ=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Muy buenas las chapitas ! Todo llegó rapidísimo muchas gracias ! Súper recomendable" },
       { autor: "Andrea Zabala", producto: "chapita", foto: "https://lh3.googleusercontent.com/a-/ALV-UjXGVK1gv-IJsIej6CDwsWMGddzyCJkjsvjEaGdqV8XQJLzNF9JdFw=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "Rápida entrega. Hermosas chapitas!!!" },
       { autor: "Martin", producto: "chapita", foto: "https://lh3.googleusercontent.com/a/ACg8ocKGxlKv8IkKraVxk-YX4x7o_BruYvahShWqFLqHKkU4tau8=w72-h72-p-rp-mo-br100", estrellas: 5, fecha: "2026-12-12", texto: "La verdad, muy satisfecho con el producto, y los chicos unos genios, me equivoqué con una chapitas y la cambiaron al instante. Saben exactamente cómo tratar a los clientes, 10/10" },
@@ -813,6 +816,15 @@ export const resenasGoogle = {
     ],
   },
 };
+
+/**
+ * Comentarios que llegaron por WhatsApp, copiados tal cual del chat (Santi los pasa). Solo reales. `producto` = id del producto o de la pieza grabada.
+ * Se ven en ese ítem, antes que los de Google. Ej: { producto: "chapita", nombre: "Sofi", texto: "Llegó hoy, le quedó hermosa!" }
+ */
+export const resenasWhatsapp: { producto: string; nombre: string; texto: string }[] = [];
+
+/** Videos reales de cada producto o pieza grabada (id → rutas en /public, verticales 9:16, con su tapa .jpg del mismo nombre). Ej: chapita: ["/videos/chapita-1.mp4"]. */
+export const videosReales: Record<string, string[]> = {};
 
 // -----------------------------------------------------------------------------
 // Franja de confianza (garantías, envíos, pagos).
@@ -834,6 +846,8 @@ export const cinta: string[] = [];
 export const clientes = {
   numero: 150 as number | null,
   texto: "clientes satisfechos",
+  /** Pedidos por producto, sacados de las ventas del búnker (al 23 dic 2026: 304 chapitas; de las demás piezas son menos de 15 cada una, por eso no van). Solo números reales. */
+  pedidos: { chapita: "Más de 300 pedidas" } as Record<string, string>,
   /** Al lado del número, con un puntito que late. Vacío → no aparece. */
   sumando: "y sumando",
   bajada: "Perros que ya salen con sanzo. Mirá cómo les queda.",
@@ -944,7 +958,7 @@ export const chapita: Producto = {
   precio: 8000,
   miniatura: "/productos/piezas/chapita.jpg",
   circulo: "/productos/piezas-fondo/chapita-circ.jpg",
-  imagenes: ["/productos/piezas/chapita-grabadas.jpg"],
+  imagenes: ["/productos/chapitas/tres-linea-sabana-4.jpg"],
   envioGratis: false,
   linkPago: "",
   disponible: true,
@@ -952,6 +966,8 @@ export const chapita: Producto = {
 
 /** Lo que se ve en "Individuales", en orden: las piezas y, al final, la chapita (Santi, 2026-10-29). */
 export const vitrinaIndividuales: Producto[] = [...individuales, chapita];
+/** Al final de la ficha de cada pieza, arriba de las demás. */
+export const sigueViendo = "Seguí viendo";
 
 /**
  * Pago por transferencia bancaria (Santino, 2026-11-29): no cobra comisión, así que tiene descuento.
@@ -1030,8 +1046,8 @@ export const ofertaChapita = {
   /** Pieza del cartel (Renzo, 2026-10-30): ya trae título, texto y precio; abajo van los avisos y los botones. */
   cartelPieza: "/productos/chapitas/cartel-pieza.jpg",
   cartelPiezaTam: { ancho: 1672, alto: 941 },
-  /** Cartel armado en la web (antes de la pieza): foto de las 4 chapitas grabadas y textos de la marca. */
-  cartelFoto: "/productos/piezas/chapita-grabadas.jpg",
+  /** Cartel armado en la web (antes de la pieza): foto de las 3 chapitas grabadas y textos de la marca. */
+  cartelFoto: "/productos/chapitas/tres-linea-sabana-4.jpg",
   cartelPrevia: "Sumala a tu compra",
   cartelTitulo: "¿Le sumás su chapita grabada?",
   cartelTexto: "Su nombre, tu teléfono o su carita, grabados con láser en la forma que elijas.",
@@ -1088,7 +1104,7 @@ export const ofertaChapita = {
       titulo: "Chapita grabada",
       etiqueta: "Gratis",
       bajada: "",
-      foto: "/productos/piezas/chapita-grabadas.jpg",
+      foto: "/productos/piezas/chapita-aviso.webp",
     },
     /** Cartel de la chapita cuando se suma el kit. */
     cartelPrevia: "De regalo",
@@ -1151,14 +1167,14 @@ export const ofertaChapita = {
     {
       id: "Huesito", texto: "Huesito", imagen: "/productos/chapitas/huesito.jpg", zona: { x: 300, y: 380, ancho: 250, alto: 120 },
       linea: "/productos/chapitas/linea/huesito.jpg",
-      recorte: { src: "/productos/chapitas/recortes/huesito-frente.webp", ancho: 800, alto: 805 }, recorteAtras: "/productos/chapitas/recortes/huesito-atras.webp",
+      recorte: { src: "/productos/chapitas/recortes/huesito-frente-2.webp", ancho: 800, alto: 805 }, recorteAtras: "/productos/chapitas/recortes/huesito-atras.webp",
       zonaRecorte: { x: 0.505, y: 0.681, ancho: 0.62, alto: 0.255 },
     },
     {
       // Renzo lo había apagado el 2026-12-18 y Santi pidió todas las formas el 2026-12-22. Para apagar una forma: `agotado: true`.
       id: "Corazón", texto: "Corazón", imagen: "/productos/chapitas/corazon.jpg", zona: { x: 278, y: 350, ancho: 185, alto: 120 },
       linea: "/productos/chapitas/linea/corazon.jpg",
-      recorte: { src: "/productos/chapitas/recortes/corazon-frente.webp", ancho: 595, alto: 1008 }, recorteAtras: "/productos/chapitas/recortes/corazon-atras.webp",
+      recorte: { src: "/productos/chapitas/recortes/corazon-frente-2.webp", ancho: 595, alto: 1008 }, recorteAtras: "/productos/chapitas/recortes/corazon-atras.webp",
       zonaRecorte: { x: 0.5, y: 0.655, ancho: 0.62, alto: 0.251 },
     },
     {
@@ -1170,7 +1186,7 @@ export const ofertaChapita = {
     {
       id: "Placa", texto: "Placa", imagen: "/productos/chapitas/rectangular.jpg", zona: { x: 266, y: 365, ancho: 180, alto: 200 },
       linea: "/productos/chapitas/linea/placa.jpg",
-      recorte: { src: "/productos/chapitas/recortes/placa-frente.webp", ancho: 422, alto: 1012 }, recorteAtras: "/productos/chapitas/recortes/placa-atras.webp",
+      recorte: { src: "/productos/chapitas/recortes/placa-frente-2.webp", ancho: 422, alto: 1012 }, recorteAtras: "/productos/chapitas/recortes/placa-atras.webp",
       zonaRecorte: { x: 0.5, y: 0.648, ancho: 0.74, alto: 0.52 },
     },
   ] as {

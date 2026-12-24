@@ -1,11 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { marcaDe, marcas } from "@/data/inicio";
 
-/** Arriba de todo, menos en el inicio: el logo madre vuelve a Sanzo y al lado se pasa de una marca a otra (Santi, 2026-12-22). */
+/** Arriba de todo, menos en el inicio: "Inicio" vuelve a Sanzo (sin el logo madre: adentro de cada marca se ve solo el suyo, Santi, 2026-12-23) y al lado se pasa de una marca a otra (Santi, 2026-12-22). */
 export function BarraMarcas() {
   const ruta = usePathname();
   if (ruta === "/") return null;
@@ -17,7 +16,7 @@ export function BarraMarcas() {
           <svg aria-hidden="true" viewBox="0 0 8 14" className="h-3 w-2 fill-none stroke-current stroke-[1.4]">
             <path d="M7 1 1 7l6 6" />
           </svg>
-          <Image src="/logo-sanzo-general.png" alt="sanzo" width={1549} height={361} className="h-[15px] w-auto" />
+          <span className="text-[14px]">Inicio</span>
         </Link>
         <ul className="-mr-2.5 flex">
           {marcas.filter((m) => !m.cerrada).map((m) => (

@@ -25,7 +25,7 @@ function BarraPecho() {
   const franja = (desde: number, hasta: number) => ({ left: pos(desde), width: `calc(${pos(hasta)} - ${pos(desde)})` });
   return (
     <div className="mt-5" aria-hidden="true">
-      <p className="eyebrow text-[10px] text-tinta/60">Contorno de pecho</p>
+      <p className="eyebrow text-[10px] text-tinta/70">Contorno de pecho</p>
       <div className="relative mt-2 h-14">
         <div className="absolute top-0 h-5 rounded-full bg-marron/25" style={franja(41, 54)}>
           <span className="absolute inset-y-0 left-2 flex items-center text-[10px] uppercase tracking-[0.14em] text-tinta">S</span>
@@ -35,12 +35,12 @@ function BarraPecho() {
         </div>
         <div className="absolute top-0 h-11 border-x border-dashed border-tinta/30" style={franja(46, 54)} />
         {[41, 46, 54, 61].map((cm) => (
-          <span key={cm} className="absolute top-12 -translate-x-1/2 text-[10px] text-tinta/55" style={{ left: pos(cm) }}>
+          <span key={cm} className="absolute top-12 -translate-x-1/2 text-[10px] text-tinta/70" style={{ left: pos(cm) }}>
             {cm}
           </span>
         ))}
       </div>
-      <p className="mt-1 text-[11px] text-tinta/60">Entre 46 y 54 cm entran los dos: elegí el M.</p>
+      <p className="mt-1 text-[11px] text-tinta/70">Entre 46 y 54 cm entran los dos: elegí el M.</p>
     </div>
   );
 }
@@ -63,7 +63,7 @@ export function TallesPorRaza() {
                 {grupo.talle}
               </span>
             </div>
-            <p className="eyebrow mt-2 text-[10px] text-tinta/60">{grupo.texto}</p>
+            <p className="eyebrow mt-2 text-[10px] text-tinta/70">{grupo.texto}</p>
             <ul className="mt-1.5 space-y-1 text-[13px] leading-snug">
               {grupo.razas.map((r) => (
                 <li key={r}>{r}</li>
@@ -75,7 +75,7 @@ export function TallesPorRaza() {
       <BarraPecho />
       <p className="mt-3 text-[12px] leading-relaxed text-tinta/70">{g.entreDos}</p>
       <p className="mt-1 text-[12px] leading-relaxed text-tinta/70">{g.fuera}</p>
-      <p className="mt-1 text-[12px] leading-relaxed text-tinta/55">{g.aviso}</p>
+      <p className="mt-1 text-[12px] leading-relaxed text-tinta/70">{g.aviso}</p>
     </section>
   );
 }

@@ -103,7 +103,7 @@ export function PadEscritura({ onListo, hayDibujo }: { onListo: (archivo: File) 
           </p>
         )}
       </div>
-      <div className="mt-2 flex items-center justify-between text-[12px] text-tinta/60">
+      <div className="mt-2 flex items-center justify-between text-[12px] text-tinta/70">
         <span>Lo grabamos tal cual lo escribiste.</span>
         <button type="button" onClick={borrar} className="py-1 uppercase tracking-[0.12em] text-tinta underline underline-offset-4">
           Borrar

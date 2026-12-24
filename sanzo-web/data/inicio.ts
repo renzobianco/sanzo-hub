@@ -2,15 +2,15 @@
 // Nuevo inicio de Sanzo (Renzo, 2026-12-21): Sanzo general, que lleva a cada marca (Pets, Grabados, 3D).
 // Todo lo que se ve en el inicio y en los
 // apartados nuevos se edita acá.
-// Pendiente (Renzo): entrar / registrate y el buscador ("¿qué estás buscando?"), todavía no.
+// Pendiente (Renzo): entrar / registrate, todavía no. El buscador está en data/buscador.ts.
 // -----------------------------------------------------------------------------
 
 /** Las marcas de Sanzo: la barra finita de arriba (en todas las páginas menos el inicio). `rutas` = páginas que son de esa marca y llevan su logo.
  * `cerrada` = todavía no se puede entrar: en el inicio dice "Muy pronto" y su página manda al inicio (Santi, 2026-12-22: el 3D queda guardado para más adelante). Para abrirla, sacar `cerrada`. */
-export const marcas: { href: string; nombre: string; logo: { src: string; ancho: number; alto: number }; rutas: string[]; cerrada?: boolean }[] = [
-  { href: "/mascotas", nombre: "Pets", logo: { src: "/logo-sanzo.png", ancho: 929, alto: 230 }, rutas: ["/mascotas", "/promos", "/combos", "/kit"] },
-  { href: "/grabados", nombre: "Grabados", logo: { src: "/logo-sanzo-grabados.png", ancho: 1160, alto: 288 }, rutas: ["/grabados"] },
-  { href: "/3d", nombre: "3D", logo: { src: "/logo-sanzo-3d.png", ancho: 1160, alto: 288 }, rutas: ["/3d"], cerrada: true },
+export const marcas: { href: string; nombre: string; logo: { src: string; ancho: number; alto: number }; /** Su o, sola (public/logo/). */ o: string; rutas: string[]; cerrada?: boolean }[] = [
+  { href: "/mascotas", nombre: "Pets", logo: { src: "/logo-sanzo.png", ancho: 929, alto: 230 }, o: "/logo/o-pets.webp", rutas: ["/mascotas", "/promos", "/combos", "/kit"] },
+  { href: "/grabados", nombre: "Grabados", logo: { src: "/logo-sanzo-grabados.png", ancho: 1160, alto: 288 }, o: "/logo/o-grabados.webp", rutas: ["/grabados"] },
+  { href: "/3d", nombre: "3D", logo: { src: "/logo-sanzo-3d.png", ancho: 1160, alto: 288 }, o: "/logo/o-3d.webp", rutas: ["/3d"], cerrada: true },
 ];
 export const marcaDe = (ruta: string) => marcas.find((m) => m.rutas.some((r) => ruta === r || ruta.startsWith(`${r}/`)));
 
@@ -20,6 +20,7 @@ export const menu: { href: string; label: string; soloEn?: string[] }[] = [
   ...marcas.filter((m) => !m.cerrada).map((m) => ({ href: m.href, label: `Sanzo ${m.nombre}`, soloEn: ["/"] })),
   { href: "/mascotas", label: "Productos", soloEn: DE_PETS },
   { href: "/promos", label: "Promos", soloEn: DE_PETS },
+  { href: "/grabados", label: "Piezas", soloEn: ["/grabados"] },
   { href: "/nosotros", label: "Nosotros" },
 ];
 
@@ -32,7 +33,7 @@ export const puertas = {
   boton: "Entrar",
   marcas: [
     { link: "/mascotas", apellido: "Pets", texto: "Accesorios para perros y gatos.", foto: "/productos/hero/salchicha.jpg", encuadre: "50% 35%", fotoCelu: "/productos/hero/salchicha.jpg", encuadreCelu: "50% 32%" },
-    { link: "/grabados", apellido: "Grabados", texto: "Tu frase, tu nombre o tu foto, con láser.", foto: "/inicio/grabados.jpg", encuadre: "50% 0%", fotoCelu: "/inicio/grabados-celu.jpg", encuadreCelu: "100% 50%" },
+    { link: "/grabados", apellido: "Grabados", texto: "Tu frase, tu nombre o tu foto, con láser.", foto: "/inicio/grabados-puerta.jpg", encuadre: "50% 0%", fotoCelu: "/inicio/grabados-puerta-celu-2.jpg", encuadreCelu: "60% 40%" },
     { link: "/3d", apellido: "3D", texto: "Figuras impresas de tu perro y vos.", foto: "/inicio/figura.jpg", encuadre: "50% 8%", fotoCelu: "/inicio/figura-celu.jpg", encuadreCelu: "92% 40%", cartel: "Muy pronto" },
   ],
 };
@@ -42,22 +43,23 @@ export const grabados = {
   previa: "Sanzo Grabados",
   titulo: "¿Qué querés grabar?",
   bajada: "Elegí una pieza y armala con tus textos e imágenes.",
-  como: {
-    titulo: "Cómo sigue",
-    pasos: [
-      { titulo: "Lo armás", texto: "Elegís la pieza, ves cómo queda y lo pedís en el momento." },
-      { titulo: "Te lo mostramos", texto: "Pasamos tu diseño a grabado y te mandamos cómo queda. Si algo no te gusta, lo cambiamos." },
-      { titulo: "Lo grabamos", texto: "Con láser: no es una tinta ni un sticker, queda marcado en la pieza." },
-    ],
-  },
   resenas: "Lo que dicen de las chapitas",
   resenasTienda: "Lo que dicen de sanzo",
 };
 
+/** Lo que se ve si el link no existe. */
+export const noEncontrada = {
+  previa: "Error 404",
+  titulo: "Esta página no está",
+  texto: "Puede que el link haya cambiado o esté mal escrito. Seguí por acá:",
+};
+
 /** Apartado Promos: arriba la lista de promos vigentes (salen de products.ts) y abajo los combos. */
 export const promos = {
-  previa: "Promos",
+  previa: "Sanzo Pets",
   titulo: "Promos",
+  chapitas: { titulo: "Llevá 3 chapitas, pagá\u00a02", texto: "Las tres iguales o todas distintas.", boton: "Armar las tres" },
+  kits: { titulo: "3 Kits Completos", texto: "Pagando por transferencia. El descuento se hace solo en el carrito.", boton: "Ver el kit" },
   bajada: "Los combos salen menos que las piezas por separado y el descuento se arma solo en el carrito.",
 };
 
@@ -70,6 +72,12 @@ export const nosotros = {
     "Empezamos con Sanzo Pets, los accesorios para sacarlo como se merece. Ahora sumamos Sanzo Grabados y vamos por más: cada cosa que traigamos va a tener su propio apartado, con el mismo cuidado.",
     "Somos dos socios y armamos cada pedido nosotros. Si tenés una duda, escribinos por WhatsApp.",
   ],
+};
+
+/** El cierre de la portada y de Pets, arriba de la suscripción. */
+export const cierre = {
+  titulo: "Nos vemos en la plaza",
+  alt: "Ilustración de una plaza de Buenos Aires: una mujer toma mate al lado de su perro con arnés, un gato con moño y un frenchie con pañuelo",
 };
 
 /** "No te lo pierdas", abajo de todo del inicio (como miradaselementales.com). Los mails los guarda /api/suscribir. */

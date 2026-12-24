@@ -16,10 +16,16 @@ export interface Escena {
   girarA: (angulo: number) => void;
   /** Acomoda la cámara para que entre algo de ese ancho y alto, apoyado en el piso (y = 0). `alto` se puede ver un poco desde arriba. */
   encuadrar: (ancho: number, alto: number, picado?: number, apoyo?: number) => void;
+  /** Acerca la cámara a una parte de la pieza (centro, ancho y alto). Con null, vuelve a verse entera. */
+  acercar: (zona: { x: number; y: number; ancho: number; alto: number } | null) => void;
   /** Se llama antes de cada cuadro (el combo de tres: cada chapita gira sobre sí misma). */
   antes?: () => void;
   /** Tocaron la pieza sin arrastrar: dónde, de -1 a 1. */
   alElegir?: (x: number, y: number, camara: THREE.Camera) => void;
+  /** ¿Hay algo para mover en ese punto (-1 a 1)? Si sí, el dedo lo arrastra en vez de girar la pieza o mover la página. */
+  alAgarrar?: (x: number, y: number, camara: THREE.Camera) => boolean;
+  alArrastrar?: (x: number, y: number, camara: THREE.Camera) => void;
+  alSoltar?: () => void;
   destruir: () => void;
 }
 
@@ -91,7 +97,7 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
     escena.add(lampara);
   }
 
-  const piso = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: casa || !tela ? 0.3 : 0.2, color: 0x3a2616 }));
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: casa || !tela ? 0.3 : 0.2, color: 0x3a2616, depthWrite: false }));
   if (!tela) piso.rotation.x = -Math.PI / 2;
   piso.receiveShadow = true;
   escena.add(piso);
@@ -125,12 +131,13 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
   let anterior = 0;
   let lentos = 0;
   let escalon = 0;
+  let seguido = false;
   const vigilar = (t: number) => {
     const dt = t - anterior;
     anterior = t;
-    // Más de 400 ms no es lentitud: es que no había nada para dibujar.
-    if (dt > 400 || escalon > 2) return;
-    lentos = dt > 42 ? lentos + 1 : Math.max(0, lentos - 1);
+    // Si el cuadro anterior no pidió otro, la espera no es lentitud: es que no había nada para dibujar.
+    if (!seguido || dt > 4000 || escalon > 2) return;
+    lentos = dt > 42 ? lentos + (dt > 200 ? 3 : 1) : Math.max(0, lentos - 1);
     if (lentos < 8) return;
     lentos = 0;
     escalon++;
@@ -145,6 +152,26 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
       definicion = Math.min(definicion, escalon === 1 ? 1.25 : 0.85);
       renderer.setPixelRatio(definicion);
     }
+  };
+
+  // El acercamiento: `cerca` va de 0 (entera) a 1 (la zona que se graba).
+  let zona: { x: number; y: number; ancho: number; alto: number } | null = null;
+  let cerca = 0;
+  let metaCerca = 0;
+  const lejos = { posicion: new THREE.Vector3(), mira: new THREE.Vector3() };
+  const ponerCamara = () => {
+    const k = zona ? cerca : 0;
+    const [ancho, alto] = medida;
+    // Lo que se ve de alto a la distancia de la pieza.
+    const visto = 2 * Math.tan((camara.fov * Math.PI) / 360) * lejos.posicion.distanceTo(lejos.mira);
+    const aumento = zona ? THREE.MathUtils.clamp(Math.min(visto / (zona.alto * 1.5), (visto * camara.aspect) / (zona.ancho * 1.25)), 1, 2.4) : 1;
+    const dx = zona ? (zona.x * k * (aumento - 1)) / aumento : 0;
+    // Apenas por debajo del medio, para que los botones no tapen el grabado.
+    const dy = zona ? (zona.y - lejos.mira.y - alto * 0.02) * k * Math.min(1, (aumento - 1) * 2) : 0;
+    camara.zoom = 1 + (aumento - 1) * k;
+    camara.position.copy(lejos.posicion).add(new THREE.Vector3(ancho ? dx : 0, dy, 0));
+    camara.lookAt(lejos.mira.x + dx, lejos.mira.y + dy, 0);
+    camara.updateProjectionMatrix();
   };
 
   const dibujar = (t: number) => {
@@ -167,8 +194,22 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
         sigue = true;
       }
     }
+    if (cerca !== metaCerca) {
+      const falta = metaCerca - cerca;
+      cerca = Math.abs(falta) < 0.004 || quieto() ? metaCerca : cerca + falta * 0.11;
+      ponerCamara();
+      if (cerca !== metaCerca) sigue = true;
+      else if (!cerca) zona = null;
+    }
+    // Al girar, media chapita quedaba detrás del apoyo y se oscurecía: el apoyo se corre lo que haga falta.
+    if (tela) {
+      const mitad = esta.antes ? 1.9 : Math.min(medida[0] * 0.46, 4);
+      piso.position.z = -Math.max(medida[3], mitad * Math.abs(Math.sin(grupo.rotation.y)) + 0.1);
+      contacto.position.z = piso.position.z - 0.01;
+    }
     esta.antes?.();
     renderer.render(escena, camara);
+    seguido = sigue || arrastra;
     if (sigue) pedir();
   };
   const pedir = () => {
@@ -200,6 +241,9 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
       contacto.position.set(-ancho * 0.05, alto * 0.46, -apoyo - 0.01);
       contacto.scale.set(ancho * 1.15, alto * 1.3, 1);
     } else contacto.scale.set(ancho * 1.35, ancho * 1.35, 1);
+    lejos.posicion.copy(camara.position);
+    lejos.mira.set(0, alto * (tela ? 0.48 : 0.45), 0);
+    ponerCamara();
     pedir();
   };
 
@@ -217,7 +261,20 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
 
   let ultimo = 0;
   let recorrido = 0;
+  let lleva = false;
+  const punto = (e: { clientX: number; clientY: number }): [number, number, THREE.Camera] => {
+    const r = lienzo.getBoundingClientRect();
+    return [((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, camara];
+  };
   const baja = (e: PointerEvent) => {
+    if (esta.alAgarrar?.(...punto(e))) {
+      lleva = true;
+      meta = null;
+      inercia = 0;
+      lienzo.setPointerCapture(e.pointerId);
+      alTocar?.();
+      return;
+    }
     arrastra = true;
     meta = null;
     inercia = 0;
@@ -228,6 +285,7 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
     alTocar?.();
   };
   const mueve = (e: PointerEvent) => {
+    if (lleva) return esta.alArrastrar?.(...punto(e));
     if (!arrastra) return;
     recorrido += Math.abs(e.clientX - ultimo);
     inercia = (e.clientX - ultimo) * 0.0085;
@@ -236,14 +294,22 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
     pedir();
   };
   const suelta = (e: PointerEvent) => {
+    if (lleva) {
+      lleva = false;
+      return esta.alSoltar?.();
+    }
     arrastra = false;
     lienzo.style.cursor = "grab";
     if (e.type === "pointerup" && recorrido < 5) {
-      const r = lienzo.getBoundingClientRect();
-      esta.alElegir?.(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, camara);
+      esta.alElegir?.(...punto(e));
     }
     pedir();
   };
+  // Si el dedo cae sobre un texto, la página no se tiene que mover con él.
+  const tantea = (e: TouchEvent) => {
+    if (e.cancelable && e.touches.length === 1 && esta.alAgarrar?.(...punto(e.touches[0]))) e.preventDefault();
+  };
+  lienzo.addEventListener("touchstart", tantea, { passive: false });
   lienzo.addEventListener("pointerdown", baja);
   lienzo.addEventListener("pointermove", mueve);
   lienzo.addEventListener("pointerup", suelta);
@@ -261,6 +327,12 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
     nivel,
     pedir,
     encuadrar,
+    acercar(z) {
+      if (z) zona = z;
+      metaCerca = z ? 1 : 0;
+      ponerCamara();
+      pedir();
+    },
     girarA(angulo) {
       const vuelta = Math.PI * 2;
       const actual = grupo.rotation.y;

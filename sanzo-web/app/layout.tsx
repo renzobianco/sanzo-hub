@@ -7,6 +7,8 @@ import { CarritoProvider } from "@/components/carrito/CarritoProvider";
 import { CarritoDrawer } from "@/components/carrito/CarritoDrawer";
 import { BarraSuperior } from "@/components/BarraSuperior";
 import { CartelBlackFriday } from "@/components/CartelBlackFriday";
+import { Carga } from "@/components/Carga";
+import { decidirCarga } from "@/lib/carga";
 import { ReAnclar } from "@/components/ReAnclar";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -17,6 +19,7 @@ import { EventosMeta } from "@/components/meta/EventosMeta";
 import { Logo } from "@/components/Logo";
 import { tiendaEnPausa } from "@/data/pausa";
 import { META_PIXEL_ID } from "@/lib/meta/datos";
+import { metadatos, urlSitio } from "@/lib/metadatos";
 
 // Código base del Pixel de Meta. NO dispara ningún PageView: el único es el de EventosMeta, con event_id
 // (el mismo que va por el servidor, así Meta los junta).
@@ -35,27 +38,11 @@ fbq('init',${JSON.stringify(META_PIXEL_ID)},m?{external_id:decodeURIComponent(m[
 
 const jost = Jost({ subsets: ["latin"], variable: "--font-jost", display: "swap" });
 
-const urlSitio =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : "http://localhost:3000");
-
-const descripcion =
-  "Arnés, correa, collar, moño, bandana y porta bolsitas. Todo lo que necesita para salir. Combinado.";
-
 export const metadata: Metadata = {
   metadataBase: new URL(urlSitio),
-  title: "sanzo — accesorios para mascotas",
-  description: descripcion,
-  openGraph: {
-    title: "sanzo — accesorios para mascotas",
-    description: descripcion,
-    type: "website",
-    locale: "es_AR",
-    siteName: "sanzo",
-  },
-  twitter: { card: "summary_large_image" },
+  ...metadatos("Sanzo | Accesorios para mascotas y grabados láser", "Sanzo Pets, accesorios para perros y gatos, y Sanzo Grabados, piezas con tu nombre, tu frase o tu foto. Envíos a todo el país.", "/"),
+  // La dirección propia la pone cada página: acá valdría para todas.
+  alternates: undefined,
   // Verificación del dominio en Meta (va en el HTML inicial, no por JavaScript).
   other: { "facebook-domain-verification": "4o17gcmkl6350o6uku1fdiausajez6" },
 };
@@ -71,9 +58,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es-AR" className={jost.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js');" + (tiendaEnPausa ? "" : decidirCarga) }} />
       </head>
       <body className="font-sans">
+        {!tiendaEnPausa && <Carga />}
         <CarritoProvider>
           <a
             href="#contenido"
@@ -94,7 +82,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Header hayLogo={hayLogo} />
             </>
           )}
-          <main id="contenido">{children}</main>
+          <main id="contenido" className="overflow-x-clip">{children}</main>
           <Footer hayLogo={hayLogo} />
           {!tiendaEnPausa && (
             <>

@@ -2,6 +2,8 @@ import { Rollito } from "./Rollito";
 import { PiezaCirculo } from "./PiezaCirculo";
 import { CuandoLlega } from "./CuandoLlega";
 import { Palabras } from "./Palabras";
+import { ComparacionCorta } from "./Comparacion";
+import { comparaciones } from "@/data/comparaciones";
 import { ValoracionProducto } from "./Valoraciones";
 import { contadorKits, getProducto, kit, sitio } from "@/data/products";
 import { formatearPrecio } from "@/lib/formato";
@@ -26,7 +28,7 @@ export function SeccionKit() {
 
   return (
     // Lino (distinto del crema del hero), sin tarjeta superpuesta: más corto.
-    <section id="kit" aria-labelledby="kit-titulo" className="bg-lino pb-12 pt-8 md:py-16">
+    <section data-entra="" id="kit" aria-labelledby="kit-titulo" className="bg-lino pb-12 pt-8 md:py-16">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 md:grid-cols-[1.15fr_1fr] md:gap-16 md:px-8 lg:gap-24">
         <Reveal className="relative">
           {/* 4:5 como las fotos del kit (las polaroids con flechas no se cortan). */}
@@ -40,17 +42,17 @@ export function SeccionKit() {
           <h2 id="kit-titulo" className="mt-2 text-[2.1rem] font-medium uppercase leading-[1.05] tracking-[0.1em] md:text-5xl">
             <Palabras texto={kit.nombre} />
           </h2>
-          <ValoracionProducto id={kit.id} className="mt-4" />
+          <ValoracionProducto id={kit.id} completa className="mt-4" />
 
           {kit.precio !== null && (
             <div className="mt-6">
               {/* Arriba, tachado, lo que sale por separado; abajo, grande, lo que se paga. */}
               {porSeparado !== null && ahorro > 0 && (
-                <p className="mb-2 text-[13px] text-tinta/50">
+                <p className="mb-2 text-[13px] text-tinta/70">
                   {sitio.kit.porSeparado} <s className="decoration-tinta/60">{formatearPrecio(porSeparado)}</s>
                 </p>
               )}
-              <div className="flex items-center justify-between gap-3">
+              <div data-no-tapar="" className="flex items-center justify-between gap-3">
                 <p className="text-[2.75rem] font-medium leading-none tracking-tight">{formatearPrecio(kit.precio)}</p>
                 {ahorro > 0 && (
                   <span className="whitespace-nowrap rounded-full bg-marron px-3 py-1.5 text-[12px] tracking-wide text-crema">
@@ -67,11 +69,11 @@ export function SeccionKit() {
             {piezas.map((p) => (
               <li key={p.id} className="relative aspect-square flex-1">
                 <PiezaCirculo pieza={p} sizes="64px" className="absolute inset-0" />
-                {p?.incluyeExtra && <Rollito texto={p.incluyeExtra} foto={p.incluyeExtraFoto} className="absolute -right-1 -top-1 z-10" />}
+                {p?.incluyeExtra && <Rollito texto={p.incluyeExtra} foto={p.incluyeExtraFoto} className="absolute inset-x-0 -bottom-1.5 z-10 mx-auto w-max" />}
               </li>
             ))}
           </ul>
-          <p className="mt-2.5 select-none text-[13px] text-tinta/65">{listaPiezas}.</p>
+          <p className="mt-4 select-none text-[13px] text-tinta/65">{listaPiezas}.</p>
 
           {restantes !== null && (
             <div className="mt-8">
@@ -101,6 +103,7 @@ export function SeccionKit() {
               extraOpcion={kit.opcion?.nombre === "Talle" ? <GuiaTalles /> : null}
             />
             <CuandoLlega className="mt-4" />
+            <ComparacionCorta datos={comparaciones.arnes} className="mt-5" />
           </div>
         </Reveal>
       </div>

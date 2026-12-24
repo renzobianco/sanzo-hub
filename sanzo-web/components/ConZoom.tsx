@@ -113,7 +113,7 @@ export function ConZoom({
             )}
           </ul>
 
-          <p className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 text-center text-[11px] uppercase tracking-amplio text-tinta/55">
+          <p className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 text-center text-[11px] uppercase tracking-amplio text-tinta/70">
             {video && activa === fotos.length
               ? "Así te llega"
               : acercada

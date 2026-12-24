@@ -25,7 +25,7 @@ export function Hero({ google }: { google?: { promedio: number; cantidad: number
   }, [fotos.length]);
 
   return (
-    <section aria-labelledby="hero-titulo" className="px-4 pb-12 md:px-8 md:pt-12">
+    <section data-entra="" aria-labelledby="hero-titulo" className="px-4 pb-12 md:px-8 md:pt-12">
       {/* En PC: la frase a la izquierda y la foto cuadrada a la derecha, a su tamaño real (estirada a lo ancho se veía borrosa). */}
       <div className="relative -mx-4 md:mx-auto md:grid md:max-w-6xl md:grid-cols-2 md:items-center md:gap-16">
       <a href={link} className="relative block aspect-[1/1] overflow-hidden bg-lino md:order-2 md:rounded-[1.25rem]">
@@ -48,7 +48,7 @@ export function Hero({ google }: { google?: { promedio: number; cantidad: number
           );
         })}
         {/* Sombra suave abajo para que la frase se lea sobre cualquier foto. */}
-        <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-tinta/55 via-transparent to-transparent md:hidden" />
+        <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-tinta/80 via-tinta/35 via-45% to-transparent to-75% md:hidden" />
         <span className={`btn-claro absolute left-4 px-5 py-2.5 text-[11px] md:hidden ${estrellas ? (google ? "bottom-[3.75rem]" : "bottom-10") : "bottom-4"}`}>{boton}</span>
         {estrellas > 0 && <Valoracion estrellas={estrellas} google={!!google} className="absolute bottom-4 left-4 text-crema md:hidden" />}
       </a>

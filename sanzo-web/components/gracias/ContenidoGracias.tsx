@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ofertaChapita, sitio, transferencia } from "@/data/products";
+import { textoDeError } from "@/lib/errores";
 import { formatearPrecio } from "@/lib/formato";
 import { retiro } from "@/data/envios";
 import { consultarEstadoPago, type EstadoPago } from "@/lib/estadoPago";
@@ -71,12 +72,21 @@ const TEXTOS: Record<string, { eyebrow: string; titulo: string; texto: string }>
     titulo: "Ya lo tenemos",
     texto: "Pagás en efectivo cuando lo retirás. Coordinamos el día por WhatsApp.",
   },
+  // Entraron sin pedido (un link viejo o el historial): nunca decir que recibimos un pago.
+  sin_pedido: {
+    eyebrow: "Sin pedido",
+    titulo: "No encontramos ese pedido",
+    texto: "Si compraste y no te llegó el mail de confirmación, escribinos y lo buscamos.",
+  },
   recibido: {
     eyebrow: "Pedido recibido",
     titulo: "Ya lo tenemos",
     texto: "Te escribimos en minutos para coordinar el envío y el pago.",
   },
 };
+
+/** Los que puede traer el link al volver del checkout o de Mercado Pago. */
+const ESTADOS_URL = ["aprobado", "pendiente", "rechazado", "transferencia", "efectivo", "recibido"];
 
 export function ContenidoGracias() {
   const params = useSearchParams();
@@ -87,7 +97,8 @@ export function ContenidoGracias() {
   const [montoTransf, setMontoTransf] = useState(0);
   const [claveComprobante, setClaveComprobante] = useState("");
   const [comprobanteSubido, setComprobanteSubido] = useState(false);
-  const estadoUrl = params.get("estado") ?? "aprobado";
+  const enUrl = params.get("estado") ?? "";
+  const estadoUrl = params.get("pedido") && ESTADOS_URL.includes(enUrl) ? enUrl : "sin_pedido";
   // Lo que dice el Hub manda sobre el link con el que volvió de Mercado Pago.
   const [real, setReal] = useState<EstadoPago | null>(null);
   const [consultando, setConsultando] = useState(true);
@@ -107,7 +118,8 @@ export function ContenidoGracias() {
               ? "rechazado"
               : "sin_pago";
   const sinPago = estado === "rechazado" || estado === "sin_pago" || estado === "confirmando";
-  const t = TEXTOS[estado] ?? TEXTOS.aprobado;
+  const sinPedido = estado === "sin_pedido";
+  const t = TEXTOS[estado];
   const { listo, vaciar } = useCarrito();
 
   // Volvió sin el pago aprobado: se consulta el estado real hasta que figure, y otra vez al volver a esta pestaña.
@@ -157,6 +169,7 @@ export function ContenidoGracias() {
   }, [listo, estado, vaciar]);
 
   useEffect(() => {
+    if (sinPedido) return;
     try {
       const raw = window.localStorage.getItem(CLAVE_ULTIMO_PEDIDO);
       if (!raw) return;
@@ -183,19 +196,19 @@ export function ContenidoGracias() {
     } catch {
       // sin almacenamiento
     }
-  }, [numero, estado, real, params]);
+  }, [numero, estado, real, params, sinPedido]);
 
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center text-center" aria-live="polite">
       <p className="eyebrow">{t.eyebrow}</p>
       <h1 className="mt-4 text-3xl font-light uppercase leading-tight tracking-marca md:text-5xl">{t.titulo}</h1>
-      {numero && (
+      {numero && !sinPedido && (
         <p className="mt-8 border border-tinta/20 px-6 py-3 text-sm uppercase tracking-marca">
           Pedido <span className="text-marron">{numero}</span>
         </p>
       )}
       <p className="mt-8 text-lg font-light leading-relaxed text-tinta/85">{t.texto}</p>
-      <p className="mt-3 text-[15px] text-tinta/75">Gracias por elegir sanzo para sus paseos.</p>
+      {!sinPedido && <p className="mt-3 text-[15px] text-tinta/75">Gracias por elegir sanzo.</p>}
       {estado === "transferencia" && <DatosTransferencia numero={numero} monto={montoTransf} clave={claveComprobante} subido={comprobanteSubido} onAprobado={() => setReal("aprobado")} />}
       {/* Muchos preguntan dónde les mandamos el link y estaba en spam (2026-12-17). */}
       {(estado === "aprobado" || estado === "pendiente" || estado === "transferencia") && !retiraEn && (
@@ -261,9 +274,17 @@ export function ContenidoGracias() {
           )}
         </div>
       ) : (
-        <Link href="/" className="btn-borde mt-12">
-          Volver a la tienda
-        </Link>
+        <div className="mt-12 flex flex-col items-center gap-4">
+          {sinPedido && sitio.whatsapp.numero && (
+            <a href={`https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent("¡Hola! Quiero saber cómo está mi pedido.")}`} target="_blank" rel="noopener noreferrer" className="btn-primario inline-flex items-center gap-2">
+              <IconoWhatsapp width={18} height={18} />
+              Escribinos
+            </a>
+          )}
+          <Link href="/" className="btn-borde">
+            Volver a la tienda
+          </Link>
+        </div>
       )}
     </div>
   );
@@ -290,7 +311,7 @@ function DatosTransferencia({ numero, monto, clave, subido, onAprobado }: { nume
           .map(([k, v, copiable]) => (
             <div key={k} className="flex items-center justify-between gap-3 py-3">
               <div className="min-w-0">
-                <dt className="text-[13px] uppercase tracking-marca text-tinta/60">{k}</dt>
+                <dt className="text-[13px] uppercase tracking-marca text-tinta/70">{k}</dt>
                 <dd className={`break-all ${k === "Monto" ? "text-xl" : "text-[16px]"}`}>{v}</dd>
               </div>
               {(copiable || k === "Monto") && <Copiar texto={k === "Monto" ? String(monto) : v} />}
@@ -384,7 +405,7 @@ function SubirComprobante({ numero, clave, subidoAntes, linkWhatsapp, onAprobado
         // sin almacenamiento
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No pudimos guardarlo.");
+      setError(textoDeError(e, "No pudimos guardarlo. Probá de nuevo o mandalo por WhatsApp.", "No pudimos subirlo. Fijate si tenés internet y probá de nuevo."));
       setEstado("nada");
     }
   }
@@ -406,7 +427,7 @@ function SubirComprobante({ numero, clave, subidoAntes, linkWhatsapp, onAprobado
       {estado === "listo" ? (
         <>
           <p className="text-[15px] leading-relaxed text-tinta/85">{textos.listo}</p>
-          <label className="mt-3 inline-block cursor-pointer text-[13px] uppercase tracking-marca text-tinta/60 underline underline-offset-4">
+          <label className="mt-3 inline-block cursor-pointer text-[13px] uppercase tracking-marca text-tinta/70 underline underline-offset-4">
             {textos.otro}
             {input}
           </label>
@@ -420,7 +441,7 @@ function SubirComprobante({ numero, clave, subidoAntes, linkWhatsapp, onAprobado
           <p className="mt-3 text-[14px] text-tinta/70">{estado === "subiendo" && nombre ? nombre : textos.ayuda}</p>
           {error && <p className="mt-2 text-[14px] text-marron">{error}</p>}
           {linkWhatsapp && (
-            <a href={linkWhatsapp} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 text-[13px] uppercase tracking-marca text-tinta/60 underline underline-offset-4">
+            <a href={linkWhatsapp} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 text-[13px] uppercase tracking-marca text-tinta/70 underline underline-offset-4">
               <IconoWhatsapp width={14} height={14} />
               {textos.whatsapp}
             </a>

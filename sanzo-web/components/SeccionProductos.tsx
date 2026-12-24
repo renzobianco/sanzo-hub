@@ -14,10 +14,11 @@ export function SeccionProductos() {
           </h2>
         </Reveal>
 
-        <ul className="grid grid-cols-2 gap-x-3 gap-y-10 md:grid-cols-4 md:gap-x-6 md:gap-y-14">
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-10 md:grid-cols-3 md:gap-x-6 md:gap-y-14">
           {vitrinaIndividuales.map((p, i) => (
-            <li key={p.id}>
-              <Reveal delay={(i % 4) * 80} className="group flex h-full flex-col">
+            // En el celu son dos por fila: la última, sola, va centrada.
+            <li key={p.id} className="last:odd:col-span-2 last:odd:mx-auto last:odd:w-[calc(50%-0.375rem)] md:last:odd:col-span-1 md:last:odd:w-full">
+              <Reveal delay={(i % 3) * 80} className="group flex h-full flex-col">
                 <TarjetaProducto producto={p} />
               </Reveal>
             </li>

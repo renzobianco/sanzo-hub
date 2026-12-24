@@ -1,0 +1,27 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { marcaDe } from "@/data/inicio";
+
+/**
+ * Entrada: aparece "sanzo" en el medio, ahí mismo la o se transforma en la de la marca (perro y gato en Pets, buril en Grabados), el logo sube
+ * hasta el centro del menú y queda en su lugar mientras aparece el resto (Santi, 2026-12-23). En la portada, "sanzo" solo.
+ * Cuándo sale y los tiempos: lib/carga.ts.
+ */
+export function Carga() {
+  // La página por la que se entró: al pasar a otra no se vuelve a armar.
+  const [marca] = useState(marcaDe(usePathname()));
+  return (
+    <div className="carga" aria-hidden="true">
+      <div className="carga-telon" />
+      <div className="carga-logo">
+        <span className="carga-sanz" />
+        <span className={`carga-o ${marca ? "carga-o-sale" : ""}`}>
+          <span />
+        </span>
+        {marca && <span className="carga-o-marca" style={{ backgroundImage: `url(${marca.o})` }} />}
+      </div>
+    </div>
+  );
+}

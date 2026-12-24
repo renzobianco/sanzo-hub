@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import { CabezaApartado } from "@/components/CabezaApartado";
 import { nosotros } from "@/data/inicio";
+import { metadatos } from "@/lib/metadatos";
 
-export const metadata: Metadata = { title: "Nosotros — sanzo" };
+export const metadata = metadatos("Quiénes somos | Sanzo", nosotros.parrafos[0], "/nosotros");
 
 export default function Nosotros() {
   return (

@@ -6,6 +6,7 @@ import type * as Leaflet from "leaflet";
 import {
   cargarSucursales,
   centroAproximado,
+  centroPorCpCercano,
   direccionLinda,
   distanciaKm,
   masCercanas,
@@ -53,6 +54,7 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
   const [casa, setCasa] = useState<Punto | null>(null);
   const [exacta, setExacta] = useState(false);
   const [verMas, setVerMas] = useState(false);
+  const [intento, setIntento] = useState(0);
 
   // 1. Sucursales de su provincia.
   useEffect(() => {
@@ -63,13 +65,13 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
     return () => {
       vivo = false;
     };
-  }, [provincia]);
+  }, [provincia, intento]);
 
   const centroCp = useMemo(() => (lista ? centroAproximado(lista, codigoPostal, localidad) : null), [lista, codigoPostal, localidad]);
 
   // 2. Dónde vive: la dirección exacta (Georef) o, si no aparece, el centro de su código postal.
   useEffect(() => {
-    setCasa(centroCp);
+    setCasa(centroCp ?? (lista ? centroPorCpCercano(lista, codigoPostal) : null));
     setExacta(false);
     if (!provincia || calle.trim().length < 3 || !altura.trim()) return;
     const ctrl = new AbortController();
@@ -90,9 +92,11 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
       clearTimeout(t);
       ctrl.abort();
     };
-  }, [provincia, localidad, calle, altura, centroCp]);
+  }, [provincia, localidad, calle, altura, centroCp, lista, codigoPostal]);
 
   const desde = gps || casa;
+  // Solo sabemos un código postal parecido: sirve para ordenar, no para decir a cuántos metros quedan.
+  const aOjo = !gps && !exacta && !centroCp;
   const cercanas = useMemo<ConDistancia[]>(() => (lista && desde ? masCercanas(lista, desde, MAXIMO) : []), [lista, desde]);
   // La elegida siempre a la vista, aunque al cambiar la dirección quede más lejos.
   const visibles = useMemo(() => {
@@ -114,10 +118,22 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
     );
   }
 
+  // Todas las provincias tienen sucursales: una lista vacía es que no se pudo bajar.
+  if (lista?.length === 0) {
+    return (
+      <div id="f-sucursalNombre" tabIndex={-1} role="alert" className="rounded-lg border border-marron px-4 py-5 text-[14px] leading-relaxed">
+        No pudimos cargar las sucursales. Fijate si tenés internet.
+        <button type="button" onClick={() => setIntento((n) => n + 1)} className="mt-1 block min-h-[44px] text-marron underline underline-offset-4">
+          Probar de nuevo
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div id="f-sucursalNombre" tabIndex={-1} className="grid gap-3">
       <p className="text-[14px] leading-snug text-tinta/75">
-        {desde ? (gps ? textoPunto || "Cerca de donde estás ahora" : exacta ? "Cerca de tu casa" : `Cerca del CP ${codigoPostal.toUpperCase() || localidad}`) : "Buscando sucursales…"}
+        {desde ? (gps ? textoPunto || "Cerca de donde estás ahora" : exacta ? "Cerca de tu casa" : aOjo ? "No encontramos tu dirección exacta. Fijate cuál te queda mejor:" : `Cerca del CP ${codigoPostal.toUpperCase() || localidad}`) : "Buscando sucursales…"}
       </p>
 
       {error && !elegida && (
@@ -169,9 +185,9 @@ export function ElegirSucursal({ provincia, localidad, codigoPostal, calle, altu
                   <span className="block text-[13.5px] leading-snug text-tinta/75">
                     {direccionLinda(s.direccion)}, {nombreLindo(s.localidad)}
                   </span>
-                  {s.horario && <span className="mt-0.5 block text-[12.5px] leading-snug text-tinta/60">{horarioLindo(s.horario)}</span>}
+                  {s.horario && <span className="mt-0.5 block text-[12.5px] leading-snug text-tinta/70">{horarioLindo(s.horario)}</span>}
                 </span>
-                <span className="shrink-0 pt-0.5 text-[13px] text-tinta/70">{textoDistancia(s.km)}</span>
+                <span className="shrink-0 pt-0.5 text-[13px] text-tinta/70">{aOjo ? "" : textoDistancia(s.km)}</span>
               </button>
             </li>
           );

@@ -31,7 +31,9 @@ function useAnchoTexto(texto: string, fam: string, peso: number, espaciado: numb
   useEffect(() => {
     if (!resuelta || !document.fonts) return;
     let vivo = true;
-    document.fonts.load(`${peso} 100px ${resuelta}`, texto).then(() => vivo && setCargada((x) => x + 1));
+    const lista = () => vivo && setCargada((x) => x + 1);
+    // Solo la primera familia: la de reemplazo falla en los celulares que no traen Times o Arial, y no se volvía a medir.
+    document.fonts.load(`${peso} 100px ${resuelta.split(",")[0]}`, texto).then(lista, lista);
     return () => {
       vivo = false;
     };
@@ -61,7 +63,7 @@ function useResolverFamilia(fam: string) {
 }
 
 /** Nombre (y teléfono) grabados, achicados para que entren en la zona. */
-function TextoGrabado({ ancho, alto, dy, nombre, telefono, fuente, color, escala = 1 }: { ancho: number; alto: number; dy: number; nombre: string; telefono: string; fuente: string; color: string; escala?: number }) {
+function TextoGrabado({ ancho, alto, dy, nombre, telefono, fuente, color, oscuro = false, escala = 1 }: { ancho: number; alto: number; dy: number; nombre: string; telefono: string; fuente: string; color: string; oscuro?: boolean; escala?: number }) {
   const f = fuentePorId(fuente);
   const { familia: fam, peso } = familia(fuente);
   const vacio = !nombre.trim();
@@ -94,8 +96,8 @@ function TextoGrabado({ ancho, alto, dy, nombre, telefono, fuente, color, escala
 
   return (
     <g textAnchor="middle" dominantBaseline="central" style={{ fontFamily: fam, fontWeight: peso }}>
-      {/* Luz en el borde de abajo: el láser hunde apenas la cuerina. */}
-      {!vacio && capa(Math.max(0.4, tamNombre * 0.03), "#fff", 0.16)}
+      {/* Luz en el borde de abajo: el láser hunde apenas la cuerina. En la negra es más marcada: negro sobre negro no se leía. */}
+      {!vacio && capa(Math.max(0.4, tamNombre * (oscuro ? 0.045 : 0.03)), "#fff", oscuro ? 0.5 : 0.16)}
       {capa(0, color, vacio ? 0.3 : 0.92)}
     </g>
   );
@@ -163,7 +165,7 @@ export function Parche({ forma, w, h, color, pxCm, contenido }: { forma: string;
           {img(0)}
           {img(luz)}
         </defs>
-        <rect {...caja} fill="#fff" fillOpacity={0.14} mask={`url(#${uid}imgl)`} />
+        <rect {...caja} fill="#fff" fillOpacity={oscuro ? 0.42 : 0.14} mask={`url(#${uid}imgl)`} />
         <rect {...caja} fill={color.grabado} mask={`url(#${uid}img)`} style={{ transition: "fill 0.4s" }} />
       </>
     );
@@ -189,6 +191,7 @@ export function Parche({ forma, w, h, color, pxCm, contenido }: { forma: string;
         telefono={contenido.telefono}
         fuente={contenido.fuente}
         color={color.grabado}
+        oscuro={oscuro}
         escala={contenido.tamLetra ?? 1}
       />
     );
@@ -476,7 +479,7 @@ export function VistaPieza({
           {sl > 0 && (
             <Escena pieza={pieza} diseno={diseno} lugar={lugar} s={sl} ox={l0.x} oy={l0.y} arrastrando={arrastrando} capaParche={capaParcheLupa} capaFoto={capaFotoLupa} oculto={oculto} />
           )}
-          <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-crema/90 px-2 py-0.5 text-[9px] uppercase tracking-[0.14em] text-tinta/60">{fija ? "De cerca" : "De cerca · arrastralo acá"}</span>
+          <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-crema/90 px-2 py-0.5 text-[9px] uppercase tracking-[0.14em] text-tinta/70">{fija ? "De cerca" : "De cerca · arrastralo acá"}</span>
         </div>
       )}
       <div
@@ -488,12 +491,12 @@ export function VistaPieza({
         {s > 0 && <Escena pieza={pieza} diseno={diseno} lugar={lugar} s={s} ox={vista[0]} oy={vista[1]} arrastrando={arrastrando} capaParche={capaParche} oculto={oculto} />}
       </div>
       {lugar.k < 0.99 && (
-        <p className="pointer-events-none mt-3 text-center text-[10px] uppercase tracking-[0.12em] text-tinta/60">
+        <p className="pointer-events-none mt-3 text-center text-[10px] uppercase tracking-[0.12em] text-tinta/70">
           Acá va a {String(Math.round(ancho * lugar.k * 10) / 10).replace(".", ",")} cm: lo máximo que entra
         </p>
       )}
       {!fija && !movio && lugar.k >= 0.99 && (
-        <p className="pointer-events-none mt-3 text-center text-[10px] uppercase tracking-[0.12em] text-tinta/50">También podés arrastrarlo</p>
+        <p className="pointer-events-none mt-3 text-center text-[10px] uppercase tracking-[0.12em] text-tinta/70">También podés arrastrarlo</p>
       )}
     </div>
   );

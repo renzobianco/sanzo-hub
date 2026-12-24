@@ -243,7 +243,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
           <p className="mb-3 text-[13px] text-tinta/65">{c.imagenTipo ? "Si querés, sumale un texto debajo." : "Grabá un texto, otro más abajo o los dos: nombre, teléfono, lo que quieras."}</p>
           <label htmlFor={`${id}-${campo("nombre")}`} className="etiqueta flex justify-between">
             <span>Texto</span>
-            <span className="text-tinta/50">
+            <span className="text-tinta/70">
               {c.nombre.length}/{maxNombre}
             </span>
           </label>
@@ -281,7 +281,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
           <div>
             <label htmlFor={`${id}-${campo("telefono")}`} className="etiqueta flex justify-between">
               <span>{lado === "adelante" ? "Otro texto (opcional)" : "Tu teléfono (opcional)"}</span>
-              <span className="text-tinta/50">
+              <span className="text-tinta/70">
                 {c.telefono.length}/{maxNombre}
               </span>
             </label>
@@ -342,7 +342,6 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
               fill
               sizes="(min-width: 640px) 448px, 100vw"
               className="object-cover object-[50%_55%]"
-              priority
             />
             <button type="button" onClick={onNo} aria-label="Cerrar" className="absolute right-3 top-3 z-10 rounded-full bg-crema/85 p-2 backdrop-blur-sm">
               <IconoCerrar />
@@ -359,7 +358,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
               <p className="flex shrink-0 items-baseline gap-2">
                 <span className="text-[26px] font-normal leading-none tracking-wide text-tinta">{bf ? "Gratis" : formatearPrecio(precioCartel)}</span>
                 {chapita.precio !== null && chapita.precio > precioCartel && (
-                  <s className="text-[14px] text-tinta/45">{formatearPrecio(chapita.precio)}</s>
+                  <s className="text-[14px] text-tinta/70">{formatearPrecio(chapita.precio)}</s>
                 )}
               </p>
               {oferta.tresPorDos.activa && !bf && (
@@ -373,12 +372,12 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
             </div>
             <GarantiaChapita className="mt-3" />
             <EfectivoChapita className="mt-2" />
-            {oferta.comparacion && <p className="mt-3 text-center text-[12px] text-tinta/55">{oferta.comparacion}</p>}
+            {oferta.comparacion && <p className="mt-3 text-center text-[12px] text-tinta/70">{oferta.comparacion}</p>}
 
             <button type="button" onClick={() => setPaso("personalizar")} className="btn-primario mt-5 w-full py-4 text-sm">
               {oferta.agregar}
             </button>
-            <button type="button" onClick={onNo} className="mx-auto mt-1 block px-4 py-3 text-[12px] uppercase tracking-[0.16em] text-tinta/55">
+            <button type="button" onClick={onNo} className="mx-auto mt-1 block px-4 py-3 text-[12px] uppercase tracking-[0.16em] text-tinta/70">
               {oferta.no}
             </button>
           </div>
@@ -404,7 +403,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                   {(["adelante", "atras"] as const).map((l) => (
                     <div key={l} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
                       <VistaChapita atras={l === "atras"} tipo={tipo} imagenTipo={caras[l].imagenTipo} nombre={caras[l].nombre} telefono={caras[l].telefono} letra={letra} tamLetra={tamLetra} />
-                      <span className="text-[9px] uppercase tracking-[0.16em] text-tinta/55">{l === "adelante" ? "Adelante" : "Atrás"}</span>
+                      <span className="text-[9px] uppercase tracking-[0.16em] text-tinta/70">{l === "adelante" ? "Adelante" : "Atrás"}</span>
                     </div>
                   ))}
                 </div>
@@ -428,14 +427,14 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                     aria-pressed={caraVista === v}
                     // Adelante / Atrás llevan a ese paso (con su formulario); "Las dos" solo muestra las dos caras.
                     onClick={() => (v === "ambas" ? setCaraVista(v) : cambiarPaso(PASOS.indexOf(v === "adelante" ? "Adelante" : "Atrás")))}
-                    className={`rounded-full px-3.5 py-1 text-[10px] uppercase tracking-[0.14em] transition-colors ${caraVista === v ? "bg-tinta text-crema" : "text-tinta/60"}`}
+                    className={`rounded-full px-3.5 py-1 text-[10px] uppercase tracking-[0.14em] transition-colors ${caraVista === v ? "bg-tinta text-crema" : "text-tinta/70"}`}
                   >
                     {texto}
                   </button>
                 ))}
               </div>
             </div>
-            <p className="pb-3 pt-2 text-center text-[11px] text-tinta/60">
+            <p className="pb-3 pt-2 text-center text-[11px] text-tinta/70">
               {elegido.texto} · grabado láser · {oferta.argolla}
             </p>
           </div>
@@ -453,7 +452,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                   className="flex flex-col gap-1.5 text-left"
                 >
                   <span className={`h-[3px] w-full rounded-full transition-colors duration-500 ${i <= pasoGrabado ? "bg-tinta" : "bg-tinta/15"}`} />
-                  <span className={`text-[9px] uppercase leading-tight tracking-[0.1em] ${pasoGrabado === i ? "text-tinta" : "text-tinta/50"}`}>
+                  <span className={`text-[9px] uppercase leading-tight tracking-[0.1em] ${pasoGrabado === i ? "text-tinta" : "text-tinta/70"}`}>
                     {i + 1} · {p}
                   </span>
                 </button>
@@ -466,7 +465,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                   {/* Combo Manada ("Chapita 1 de 3"…): cada una arranca eligiendo su forma. */}
                   {titulo && <p className="mb-4 text-[13px] leading-relaxed text-marron">Elegí la forma de esta chapita. Pueden ser las tres iguales o todas distintas.</p>}
                   <legend className="eyebrow mb-3">
-                    Forma <span className="ml-1 normal-case tracking-normal text-tinta/60">{elegido.texto}</span>
+                    Forma <span className="ml-1 normal-case tracking-normal text-tinta/70">{elegido.texto}</span>
                   </legend>
                   <div className="grid grid-cols-4 gap-2">
                     {oferta.tipos.map((t, i) => (
@@ -505,7 +504,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
               {PASOS[pasoGrabado] === "Letra" && (
                 <fieldset>
                   <legend className="eyebrow mb-3">
-                    Letra <span className="ml-1 normal-case tracking-normal text-tinta/60">{letrasChapita.find((f) => f.id === letra)?.nombre}</span>
+                    Letra <span className="ml-1 normal-case tracking-normal text-tinta/70">{letrasChapita.find((f) => f.id === letra)?.nombre}</span>
                   </legend>
                   {/* Cada letra muestra su nombre escrito con ella: se elige viendo. */}
                   <div className="grid grid-cols-3 gap-2">
@@ -522,7 +521,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
                             >
                               {f.mayusculas ? muestra.toUpperCase() : muestra}
                             </span>
-                            <span className="text-[9px] uppercase tracking-[0.14em] text-tinta/60">{f.nombre}</span>
+                            <span className="text-[9px] uppercase tracking-[0.14em] text-tinta/70">{f.nombre}</span>
                           </span>
                         </label>
                       );
@@ -538,7 +537,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
               // Solo si hay precio especial con la compra: el de la oferta, con el suelto tachado al lado (lo pidió Renzo).
               <p className="mb-2.5 flex items-baseline justify-center gap-2 text-[12px] uppercase tracking-[0.14em] text-marron">
                 {bf ? bf.cartelPrevia : oferta.soloAhora}
-                <s className="normal-case tracking-normal text-tinta/50">{formatearPrecio(chapita.precio)}</s>
+                <s className="normal-case tracking-normal text-tinta/70">{formatearPrecio(chapita.precio)}</s>
               </p>
             )}
             {extra > 0 && (
@@ -714,7 +713,7 @@ export function VistaChapita({
             // Grabado láser sobre acero: gris casi negro, mate y nítido (como las chapitas reales).
             color: "rgba(30, 28, 27, 0.88)",
             textShadow: "0 0 0.4px rgba(30,28,27,0.6)",
-            opacity: vacio ? (atras ? 0.3 : 0.45) : 1,
+            opacity: vacio ? (atras ? 0.3 : 0.7) : 1,
           }}
         >
           {foto && (

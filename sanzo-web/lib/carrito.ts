@@ -376,11 +376,13 @@ export function armarCombos(lineas: LineaCarrito[]): { lineas: LineaCarrito[]; a
       const pers = ls[0].personalizacion ? normalizarPersonalizacion(combo, ls[0].personalizacion) : undefined;
       if (pers === null) continue;
 
-      for (const l of ls) l.cantidad -= 1;
-      out = out.filter((l) => l.cantidad > 0);
       const key = claveLinea(combo.id, opcion, pers);
       const existe = out.find((l) => l.key === key);
-      if (existe) existe.cantidad = Math.min(MAX_CANTIDAD, existe.cantidad + 1);
+      // Ese combo ya está en el máximo: las piezas quedan sueltas (si no, desaparecían del carrito).
+      if (existe && existe.cantidad >= MAX_CANTIDAD) continue;
+      for (const l of ls) l.cantidad -= 1;
+      out = out.filter((l) => l.cantidad > 0);
+      if (existe) existe.cantidad += 1;
       else out.push({ key, productoId: combo.id, opcion, personalizacion: pers, cantidad: 1 });
       armados.push(combo.id);
       armo = true;
