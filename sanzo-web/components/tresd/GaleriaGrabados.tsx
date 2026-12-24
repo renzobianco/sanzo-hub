@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { chapitaEnCorto } from "@/data/comparaciones";
-import { estudioGrabados as t, piezasGrabables, type PiezaGrabable } from "@/data/grabados";
+import { estudioGrabados as t, piezasGrabables, precioSeparado, type PiezaGrabable } from "@/data/grabados";
 import { grabados } from "@/data/inicio";
 import { chapita, ofertaChapita } from "@/data/products";
 import { formatearPrecio } from "@/lib/formato";
@@ -13,7 +13,7 @@ import { CuandoLlega } from "../CuandoLlega";
 import { hayResenas, ResenasProducto, ValoracionProducto } from "../Valoraciones";
 import { VideosPieza } from "../VideosPieza";
 import { EstudioGrabados, disenoVacio, type Diseno } from "./EstudioGrabados";
-import { GrabadoEnVivo } from "./GrabadoEnVivo";
+import { DemoGrabado } from "./DemoGrabado";
 
 const vistaDe = (pieza?: string | null, cuantas?: string | null) => ({ pieza: piezasGrabables.find((p) => p.id === pieza) ?? null, cuantas: (cuantas === "3" ? 3 : 1) as 1 | 3 });
 const deUrl = () => {
@@ -32,6 +32,9 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
   // Cada pieza guarda lo suyo aunque se vuelva a la galería.
   const [disenos, setDisenos] = useState<Record<string, Diseno[]>>({});
   const arriba = useRef<HTMLDivElement>(null);
+  const piezas = useRef<HTMLElement>(null);
+  const [demoN, setDemoN] = useState(0);
+  const demo = piezasGrabables.find((p) => p.id === t.demo.galeria[demoN % t.demo.galeria.length]) ?? piezasGrabables[0];
 
   useEffect(() => {
     const leer = () => setVista(deUrl());
@@ -77,8 +80,10 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
       ) : (
         <>
           <CabezaApartado previa={grabados.previa} titulo={grabados.titulo} bajada={grabados.bajada} />
+          {/* Primero cómo se arma, después las piezas (Santi, 2026-12-23). */}
+          <DemoGrabado key={demo.id} pieza={demo} boton={t.demo.elegir} onFin={() => setDemoN((n) => n + 1)} onArmar={() => piezas.current?.scrollIntoView({ behavior: "smooth", block: "start" })} className="md:px-8" />
           {primera && (
-            <section aria-labelledby="chapita-titulo" className="mx-auto max-w-7xl px-4 md:px-8">
+            <section ref={piezas} aria-labelledby="chapita-titulo" className="mx-auto max-w-7xl scroll-mt-28 px-4 md:px-8">
               <div className="overflow-hidden rounded-[1.4rem] bg-lino md:grid md:grid-cols-2 xl:grid-cols-[5fr_7fr]">
                 <button type="button" onClick={() => ir(primera)} aria-hidden="true" tabIndex={-1} className="group relative block aspect-[5/6] w-full overflow-hidden md:m-5 md:w-auto md:self-center md:rounded-[1.1rem] xl:m-0 xl:aspect-auto xl:min-h-[620px] xl:self-stretch xl:rounded-none">
                   <Image src={primera.foto} alt="" fill priority sizes="(min-width: 768px) 540px, 100vw" className="object-cover object-[50%_55%]" />
@@ -131,23 +136,28 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
         <h2 id="resto-titulo" className="titulo-seccion mb-8 text-center md:mb-12">
           {pieza ? t.galeria.otras : t.galeria.resto}
         </h2>
-        <ul className="grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 lg:grid-cols-6">
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-4 md:gap-x-5 md:gap-y-10">
           {resto.map((p, i) => (
             <li key={p.id} className={i === resto.length - 1 && resto.length % 2 ? "col-span-2 md:col-span-1" : ""}>
               <button type="button" onClick={() => ir(p)} aria-label={`${t.galeria.boton}: ${p.nombre}`} className="group block w-full text-left">
                 <span className={`relative block w-full overflow-hidden rounded-[1.1rem] bg-lino ${i === resto.length - 1 && resto.length % 2 ? "aspect-[7/4] md:aspect-[4/5]" : "aspect-[4/5]"}`}>
-                  <Image src={p.foto} alt="" fill sizes="(min-width: 768px) 250px, 50vw" className="object-cover transition-transform duration-[1200ms] ease-suave md:group-hover:scale-[1.04]" />
+                  <Image src={p.foto} alt="" fill sizes="(min-width: 768px) 320px, 50vw" className="object-cover transition-transform duration-[1200ms] ease-suave md:group-hover:scale-[1.04]" />
                 </span>
                 <span className="mt-3 block text-[19px] leading-tight md:text-[21px]">{p.nombre}</span>
                 <span className="mt-0.5 block text-[14px] text-tinta/65">{p.detalle}</span>
+                {p.precio !== null && (
+                  <span className="mt-1.5 block text-[16px]">
+                    {p.formas?.some((f) => f.precio !== undefined && f.precio !== p.precio) && <span className="text-[14px] text-tinta/65">Desde </span>}
+                    {formatearPrecio(p.precio)}
+                    {p.trae && <s className="ml-2 text-[14px] text-tinta/60">{formatearPrecio(precioSeparado(p, p.formas?.[0].id) ?? 0)}</s>}
+                  </span>
+                )}
                 <span className="mt-2 inline-block text-[14px] text-marron underline underline-offset-4">{t.galeria.boton}</span>
               </button>
             </li>
           ))}
         </ul>
       </section>
-      {/* Dentro de cada pieza está su propia demo, arriba del personalizador. */}
-      {!pieza && <GrabadoEnVivo />}
       {/* Las opiniones: de la chapita en la galería y en la chapita; en las piezas que todavía no tienen, las de la tienda. */}
       <section id="opiniones" className="mx-auto max-w-5xl scroll-mt-28 px-4 py-16 md:px-8 md:py-24">
         {!pieza || pieza.carrito ? <ResenasProducto key="chapita" id={chapita.id} titulo={grabados.resenas} grilla /> : <ResenasProducto key={pieza.id} id={pieza.id} titulo={hayResenas(pieza.id) ? `Lo que dicen: ${pieza.nombre.toLowerCase()}` : grabados.resenasTienda} minimo={hayResenas(pieza.id) ? 0 : 6} grilla />}

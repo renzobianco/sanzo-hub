@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // Se mete en el código al compilar (navegador, servidor y middleware), así que después de cambiarlo hay que hacer Redeploy.
   env: {
     NEXT_PUBLIC_META_PIXEL_ID: (process.env.NEXT_PUBLIC_META_PIXEL_ID || process.env.META_PIXEL_ID || "").trim(),
+    // Los precios inventados de data/grabados.ts se ven en la compu y en las vistas previas, nunca en la web publicada.
+    PRECIOS_DE_PRUEBA: process.env.VERCEL_ENV === "production" ? "" : "1",
   },
   images: {
     formats: ["image/avif", "image/webp"],

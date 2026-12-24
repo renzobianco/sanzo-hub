@@ -80,12 +80,12 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
         </button>
         </div>
 
-        <Link href="/" aria-label="sanzo: inicio" className="absolute left-1/2 -translate-x-1/2 md:static md:translate-x-0">
+        <Link href="/" aria-label="sanzo: inicio" className="absolute left-1/2 -translate-x-1/2">
           <Logo hayLogo={hayLogo} />
         </Link>
 
         <nav aria-label="Principal" className="hidden md:block">
-          <ul className="flex items-center gap-6 lg:gap-9">
+          <ul className="flex items-center gap-5 lg:gap-9">
             {LINKS.map((l) => (
               <li key={l.href}>
                 <Link
@@ -104,12 +104,12 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
         <div className="-mr-2 flex items-center gap-1 md:gap-4">
         <button type="button" onClick={() => setBusca(true)} className="hidden items-center gap-1.5 p-2 text-[12px] uppercase tracking-marca text-tinta/80 transition-colors hover:text-marron md:flex">
           <IconoLupa />
-          Buscar
+          <span className="max-lg:sr-only">Buscar</span>
         </button>
         {/* Registrate (Renzo, 2026-12-22): todavía sin cuentas, lleva a /registrate que lo avisa. */}
         <Link href="/registrate" aria-label={registro.boton} className="flex items-center gap-1.5 p-2 text-[12px] uppercase tracking-marca text-tinta/80 transition-colors hover:text-marron" >
           <IconoPersona />
-          <span className="hidden md:inline">{registro.boton}</span>
+          <span className="hidden lg:inline">{registro.boton}</span>
         </Link>
         <button
           type="button"

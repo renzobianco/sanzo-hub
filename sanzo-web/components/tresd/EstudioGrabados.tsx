@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { estudioGrabados as t, extraGrabado, type PiezaGrabable } from "@/data/grabados";
+import { estudioGrabados as t, extraGrabado, precioPieza, precioSeparado, type PiezaGrabable } from "@/data/grabados";
 import { chapita, clientes, ofertaChapita, sitio } from "@/data/products";
 import { extraPorElementos, letrasChapita, textoGrabado, validarGrabado, type Grabado } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
@@ -276,17 +276,18 @@ export function EstudioGrabados({
 
   const deMas = Math.max(0, cantidad - extraGrabado.incluidos);
   const extra = extraPorElementos(cantidad);
-  const precioDe = (d: Diseno) => {
-    const p = pieza.formas?.find((f) => f.id === d.forma)?.precio;
-    return p !== undefined ? p : pieza.precio;
-  };
+  const precios = disenos.map((d) => precioPieza(pieza, d.forma));
+  const separado = precioSeparado(pieza, diseno.forma);
   // Con el combo, la tercera chapita va de regalo (los elementos de más se pagan siempre).
-  const base = disenos.some((d) => precioDe(d) === null) || pieza.precio === null ? null : pieza.precio * (cuantas === 3 ? 2 : 1);
+  const base = precios.includes(null) ? null : precios.reduce<number>((a, b) => a + b!, 0) - (cuantas === 3 ? Math.min(...(precios as number[])) : 0);
   const extraTotal = disenos.reduce((n, d) => n + extraPorElementos(cuantos(d)), 0);
   const total = base === null ? null : base + extraTotal;
-  const porCarrito = !!pieza.carrito && base !== null;
+  // Las formas con otro precio (XXL) todavía no se cobran en el carrito.
+  const porCarrito = !!pieza.carrito && base !== null && precios.every((p) => p === pieza.precio);
   const faltaGrabar = disenos.findIndex((d) => cuantos(d) === 0);
   const nombrePieza = [pieza.nombre, forma?.nombre].filter(Boolean).join(" ");
+  const unRenglon = (l: Lado) => pieza.finita || !!pieza.carrito || (!!pieza.lados && l === "atras");
+  const nombreLado = (l: Lado) => (pieza.lados ?? t.pasos)[l];
   const describir = (d: Diseno) => {
     const lado = (l: Lado) =>
       d.caras[l]
@@ -295,17 +296,16 @@ export function EstudioGrabados({
         .join(pieza.finita ? " + " : ", abajo ") || "sin grabar";
     return [
       `Pieza: ${[pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre].filter(Boolean).join(" ")} (${pieza.colores.find((c) => c.id === d.color)?.nombre})`,
-      `Adelante: ${lado("adelante")}`,
-      `Atrás: ${lado("atras")}`,
+      `${nombreLado("adelante")}: ${lado("adelante")}`,
+      `${nombreLado("atras")}: ${lado("atras")}`,
       `Letra: ${letrasChapita.find((f) => f.id === d.letra)?.nombre}`,
     ].join("\n");
   };
   const mensaje = [cuantas === 3 ? "Hola sanzo! Quiero el combo de tres chapitas:" : "Hola sanzo! Quiero un grabado:", ...disenos.map(describir)].join("\n\n");
   const wa = `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(mensaje)}`;
-  const unRenglon = pieza.finita || !!pieza.carrito;
   // Lo que el láser no graba en una chapita no se puede escribir.
   const limpiar = (x: string, l: Lado) => {
-    const y = unRenglon ? x.replace(/\n/g, " ") : x;
+    const y = unRenglon(l) ? x.replace(/\n/g, " ") : x;
     return pieza.carrito ? y.replace(l === "adelante" ? /[^\p{L}\p{N} .'-]/gu : /[^\p{L}\p{N} .,:;'¿?¡!+-]/gu, "") : y.replace(EMOJIS, "");
   };
 
@@ -409,15 +409,15 @@ export function EstudioGrabados({
     const proximoPaga = cantidad >= extraGrabado.incluidos;
     return (
       <>
-        <p className="text-[15px] leading-snug text-tinta/75">{t.vacioLado[l]}</p>
+        <p className="text-[15px] leading-snug text-tinta/75">{t.vacioLado[pieza.lados && l === "atras" ? "bombilla" : l]}</p>
         <ul ref={campos} className="space-y-3">
           {lista.map((e, i) => (
             <li key={e.id} onFocus={() => setElegido(e.id)} className={lista.length > 1 && !pieza.carrito ? "rounded-2xl border border-tinta/15 p-2.5" : ""}>
               <div className="flex items-center gap-1">
               {e.tipo === "texto" ? (
                 <textarea
-                  aria-label={`Texto ${i + 1}, ${t.pasos[l].toLowerCase()}`}
-                  rows={unRenglon ? 1 : Math.min(3, e.texto.split("\n").length)}
+                  aria-label={`Texto ${i + 1}, ${nombreLado(l).toLowerCase()}`}
+                  rows={unRenglon(l) ? 1 : Math.min(3, e.texto.split("\n").length)}
                   maxLength={tope}
                   value={e.texto}
                   placeholder={t.textoPlaceholder[l]}
@@ -501,7 +501,7 @@ export function EstudioGrabados({
           </div>
         </div>
         {/* Primero cómo se arma, con esta pieza; después, el personalizador (Santi, 2026-12-23). */}
-        <DemoGrabado pieza={pieza} onArmar={() => (irA(tieneBase ? "base" : "adelante"), armar.current?.scrollIntoView({ behavior: "smooth", block: "start" }))} />
+        <DemoGrabado className="md:px-0" pieza={pieza} onArmar={() => (irA(tieneBase ? "base" : "adelante"), armar.current?.scrollIntoView({ behavior: "smooth", block: "start" }))} />
         <div ref={armar} id="armar" className="grid scroll-mt-0 grid-cols-[minmax(0,1fr)] md:scroll-mt-28 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12">
           {/* En el celu la pieza queda a la vista mientras se escribe. */}
           <div className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.apoyo ? "bg-[url(/inicio/piedra.webp)] bg-center" : "bg-[url(/inicio/pared.webp)] bg-bottom"} md:top-20 md:h-[min(620px,calc(100svh-6rem))] md:min-h-[280px] md:rounded-[1.4rem]`}>
@@ -522,7 +522,7 @@ export function EstudioGrabados({
             <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 rounded-full bg-crema/90 p-1 shadow-sm">
               {LADOS.map((l) => (
                 <button key={l} type="button" onClick={() => irA(l)} className={`min-h-[40px] rounded-full px-5 text-[14px] transition-colors ${paso === l ? "bg-tinta text-crema" : "text-tinta/80"}`}>
-                  {t.pasos[l]}
+                  {nombreLado(l)}
                 </button>
               ))}
             </div>
@@ -569,14 +569,14 @@ export function EstudioGrabados({
               onCambio={(p) => irA(p)}
               opciones={[
                 ...(tieneBase ? [{ id: "base" as const, texto: pieza.formas ? t.pasos.forma : t.pasos.color }] : []),
-                { id: "adelante", texto: t.pasos.adelante, hecho: caras.adelante.some(lleno) },
-                { id: "atras", texto: t.pasos.atras, hecho: caras.atras.some(lleno) },
+                { id: "adelante", texto: nombreLado("adelante"), hecho: caras.adelante.some(lleno) },
+                { id: "atras", texto: nombreLado("atras"), hecho: caras.atras.some(lleno) },
                 { id: "letra", texto: t.pasos.letra },
               ]}
             />
             <div className="min-h-[19rem] space-y-6 py-6">
               {paso === "base" && pieza.formas && (
-                <div role="radiogroup" aria-label="Forma" className="grid grid-cols-3 gap-2.5">
+                <div role="radiogroup" aria-label="Forma" className={`grid gap-2.5 ${pieza.formas.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
                   {pieza.formas.map((f) => (
                     <button
                       key={f.id}
@@ -590,6 +590,7 @@ export function EstudioGrabados({
                         <Image src={f.foto} alt="" fill sizes="140px" className="object-contain object-bottom" style={{ transform: `scale(${f.escala})`, transformOrigin: "50% 100%" }} />
                       </span>
                       <span className="mt-3 text-[15px] leading-tight">{f.nombre}</span>
+                      {!pieza.carrito && f.precio != null && <span className="mt-1 text-[14px] text-tinta/70">{formatearPrecio(f.precio)}</span>}
                     </button>
                   ))}
                 </div>
@@ -640,6 +641,12 @@ export function EstudioGrabados({
                 <span>{cuantas === 3 ? t.cuantas.tres : pieza.colores.length > 1 ? `${nombrePieza} · ${color.nombre}` : nombrePieza}</span>
                 {total !== null && <span className="whitespace-nowrap">{formatearPrecio(total)}</span>}
               </p>
+              {separado !== null && base !== null && (
+                <p className="mt-1 flex justify-between gap-4 text-[14px] text-tinta/70">
+                  <span>{t.porSeparado}</span>
+                  <s className="whitespace-nowrap">{formatearPrecio(separado)}</s>
+                </p>
+              )}
               {aviso && <p role="alert" className="mt-2 text-[14px] text-marron">{aviso}</p>}
               {deMas > 0 && (
                 <p className="mt-1 flex justify-between gap-4 text-[14px] text-tinta/70">
@@ -666,7 +673,7 @@ export function EstudioGrabados({
                   {guardando ? t.armandoPedido : t.boton}
                 </a>
               )}
-              {!porCarrito && <p className="mt-3 text-[14px] leading-snug text-tinta/80">{t.plazoPendiente}</p>}
+              {base === null && <p className="mt-3 text-[14px] leading-snug text-tinta/80">{t.plazoPendiente}</p>}
               <CuandoLlega className="mt-3" />
               <p className="mt-3 text-[13px] leading-snug text-tinta/65">{t.aviso}</p>
             </div>

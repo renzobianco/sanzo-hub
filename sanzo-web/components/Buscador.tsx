@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
-import { buscador as t, buscar, buscarPreguntas, populares, type Hallazgo } from "@/data/buscador";
+import { buscador as t, buscar, buscarPaginas, buscarPreguntas, populares, type Hallazgo } from "@/data/buscador";
 import { sitio } from "@/data/products";
 import { trabarScroll } from "@/lib/scroll";
 import { IconoCerrar, IconoLupa } from "./Iconos";
@@ -29,7 +29,8 @@ export function Buscador({ abierto, onCerrar }: { abierto: boolean; onCerrar: ()
 
   const hallados = buscar(pedido);
   const dudas = buscarPreguntas(pedido);
-  const nada = !!pedido && !hallados.length && !dudas.length;
+  const paginas = buscarPaginas(pedido);
+  const nada = !!pedido && !hallados.length && !paginas.length && !dudas.length;
   const lista = (cosas: Hallazgo[]) => (
     <ul className="grid gap-1 md:grid-cols-2 md:gap-x-6">
       {cosas.map((h) => (
@@ -67,7 +68,7 @@ export function Buscador({ abierto, onCerrar }: { abierto: boolean; onCerrar: ()
             onSubmit={(e) => {
               e.preventDefault();
               // Enter: va al primero.
-              const primero = buscar(texto)[0];
+              const primero = buscar(texto)[0] ?? buscarPaginas(texto)[0];
               if (primero) {
                 onCerrar();
                 location.href = primero.link;
@@ -87,6 +88,18 @@ export function Buscador({ abierto, onCerrar }: { abierto: boolean; onCerrar: ()
               onChange={(e) => setTexto(e.target.value)}
               className="h-11 min-w-0 flex-1 appearance-none bg-transparent text-[19px] font-light outline-none placeholder:text-tinta/55 md:text-[24px] [&::-webkit-search-cancel-button]:hidden"
             />
+            {texto && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  setTexto("");
+                  e.currentTarget.form?.querySelector("input")?.focus();
+                }}
+                className="min-h-[44px] px-1 text-[14px] text-marron underline underline-offset-4"
+              >
+                {t.borrar}
+              </button>
+            )}
             <button type="button" onClick={onCerrar} aria-label="Cerrar" className="-mr-2 p-2.5">
               <IconoCerrar />
             </button>
@@ -98,6 +111,14 @@ export function Buscador({ abierto, onCerrar }: { abierto: boolean; onCerrar: ()
                 {lista(populares)}
               </>
             )}
+            {paginas.map((p) => (
+              <a key={p.link} href={p.link} onClick={onCerrar} className="mb-2 flex min-h-[52px] items-center justify-between gap-4 rounded-2xl bg-lino px-4 text-[17px]">
+                {p.nombre}
+                <svg aria-hidden="true" viewBox="0 0 8 14" className="h-3 w-2 fill-none stroke-current stroke-[1.4]">
+                  <path d="m1 1 6 6-6 6" />
+                </svg>
+              </a>
+            ))}
             {hallados.length > 0 && lista(hallados)}
             {dudas.length > 0 && (
               <div className={hallados.length ? "mt-6" : ""}>

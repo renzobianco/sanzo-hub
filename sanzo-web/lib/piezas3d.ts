@@ -226,7 +226,7 @@ const TINTAS: Record<Quemado, { color: string; borde: string; rugoso: number; me
   // Marca oscura del láser sobre el acero.
   acero: { color: "#2b2623", borde: "rgba(255,255,255,.55)", rugoso: 0.75, metal: 0.2 },
   // Donde el láser saca la pintura, aparece el acero.
-  pintado: { color: "#f2efe9", borde: "rgba(0,0,0,.5)", rugoso: 0.42, metal: 0.35 },
+  pintado: { color: "#c4c1bb", borde: "rgba(0,0,0,.5)", rugoso: 0.38, metal: 0.5 },
   madera: { color: "#3a2010", borde: "rgba(255,226,186,.4)", rugoso: 0.95, metal: 0 },
 };
 
@@ -279,7 +279,7 @@ function texturaCara(zona: Zona, cara: Cara, tipo: Quemado, fuente: Fuente, marc
 }
 
 /** Los dos lados en negro sobre blanco, con el borde de la pieza: lo que ve quien graba, con el tamaño y el lugar que eligió el cliente. */
-function hacerGuia(zonas: PiezaArmada["zonas"], caras: { adelante: Cara; atras: Cara }, fuente: Fuente, titulo: string) {
+function hacerGuia(zonas: PiezaArmada["zonas"], caras: { adelante: Cara; atras: Cara }, fuente: Fuente, titulo: string, nombres = { adelante: "Adelante", atras: "Atrás" }) {
   const lados = (["adelante", "atras"] as const).filter((l) => caras[l].length);
   const [PANEL, AIRE, ARRIBA] = [900, 60, 150];
   const g = lienzoDe(PANEL * Math.max(1, lados.length), PANEL + ARRIBA);
@@ -301,7 +301,7 @@ function hacerGuia(zonas: PiezaArmada["zonas"], caras: { adelante: Cara; atras: 
     const oy = ARRIBA + PANEL / 2 - ((y0 + y1) / 2) * k;
     g.x.font = "30px sans-serif";
     g.x.fillStyle = "#555";
-    g.x.fillText(l === "adelante" ? "Adelante" : "Atrás", PANEL * (i + 0.5), 112);
+    g.x.fillText(nombres[l], PANEL * (i + 0.5), 112);
     g.x.strokeStyle = "#999";
     g.x.lineWidth = 3;
     g.x.beginPath();
@@ -411,6 +411,20 @@ function zonaCurva(rArriba: number, rAbajo: number, y0: number, y1: number, angu
   const g = new THREE.CylinderGeometry(rArriba + 0.006, rAbajo + 0.006, y1 - y0, 48, 1, true, lado - angulo / 2, angulo);
   g.translate(0, (y0 + y1) / 2, 0);
   return { geometria: g, proporcion: (angulo * (rArriba + rAbajo)) / 2 / (y1 - y0) };
+}
+
+/** Zona de grabado sobre un cuerpo torneado con panza: sigue el radio que tiene a cada altura. */
+function zonaTorneada(radio: (y: number) => number, y0: number, y1: number, angulo: number, lado: number): Zona {
+  const g = new THREE.CylinderGeometry(1, 1, y1 - y0, 48, 24, true, lado - angulo / 2, angulo);
+  g.translate(0, (y0 + y1) / 2, 0);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const r = radio(p.getY(i)) + 0.008;
+    p.setX(i, p.getX(i) * r);
+    p.setZ(i, p.getZ(i) * r);
+  }
+  g.computeVertexNormals();
+  return { geometria: g, proporcion: (angulo * radio((y0 + y1) / 2)) / (y1 - y0) };
 }
 
 function zonaPlana(w: number, h: number, y: number, z: number, atras: boolean): Zona {
@@ -564,6 +578,98 @@ function chapita(g: THREE.Group, forma: string): PiezaArmada {
   return { medida: [4.1, 5.2, 0.02, 0.4], zonas: { adelante: cara(false), atras: cara(true) } };
 }
 
+/** Bombilla parada: pico chato, caño y coco, con un tramo plano en el medio donde se graba. */
+function dibujarBombilla(g: THREE.Group, hex: string) {
+  const metal = acero(hex, true);
+  g.add(malla(torno([[0, 0], [0.26, 0.02], [0.44, 0.25], [0.46, 0.6], [0.36, 0.98], [0.2, 1.2], [0.17, 1.3], [0, 1.3]], 0.12), pulido()));
+  g.add(malla(torno([[0, 1.2], [0.17, 1.2], [0.17, 3.3], [0, 3.3]], 0.03), metal));
+  g.add(malla(torno([[0, 6.1], [0.18, 6.1], [0.18, 6.6], [0, 6.6]], 0.03), metal));
+  // Tramo plano del medio: ahí se graba.
+  g.add(malla(chapa(rectangulo(0.74, 3.3, 0.2, 4.7), 0.42, 0.12), metal));
+  for (const y of [3.0, 6.42]) g.add(malla(torno([[0.15, y - 0.09], [0.25, y - 0.05], [0.25, y + 0.05], [0.15, y + 0.09]], 0.04), pulido("#c79a55")));
+  const pico = torno([[0, 6.55], [0.17, 6.55], [0.14, 7.2], [0.16, 8], [0.1, 8.05], [0, 8.05]], 0.05);
+  const pos = pico.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.max(0, (pos.getY(i) - 6.9) / 1);
+    pos.setZ(i, pos.getZ(i) * (1 - 0.55 * t));
+    pos.setX(i, pos.getX(i) * (1 + 0.55 * t));
+  }
+  pico.computeVertexNormals();
+  g.add(malla(pico, pulido()));
+  // Agujeritos del coco.
+  const negro = new THREE.MeshStandardMaterial({ color: "#1b1816", roughness: 1 });
+  for (let f = 0; f < 3; f++)
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + f * 0.22;
+      const h = new THREE.Mesh(new THREE.CircleGeometry(0.028, 10), negro);
+      const r = [0.452, 0.466, 0.442][f];
+      h.position.set(Math.sin(a) * r, 0.36 + f * 0.17, Math.cos(a) * r);
+      h.rotation.y = a;
+      g.add(h);
+    }
+}
+
+// --- Mates -------------------------------------------------------------------
+
+/** El costado de cada forma, de abajo para arriba: [radio, alto]. `boca` = dónde termina el cuerpo; `zona` = entre qué alturas se graba. */
+const MATES: Record<string, { cuerpo: [number, number][]; zona: [number, number]; virola: number; base: number }> = {
+  Clásico: { cuerpo: [[0.72, 0.12], [1.02, 0.42], [1.2, 1.05], [1.2, 1.7], [1.08, 2.35], [1.0, 2.75]], zona: [0.62, 2.2], virola: 0.12, base: 0.74 },
+  Camionero: { cuerpo: [[0.92, 0.12], [1.3, 0.5], [1.44, 1.05], [1.4, 1.6], [1.3, 2.05], [1.26, 2.25]], zona: [0.5, 1.9], virola: 0.16, base: 0.94 },
+  Torpedo: { cuerpo: [[0.56, 0.12], [0.94, 0.55], [1.16, 1.2], [1.14, 1.9], [0.98, 2.7], [0.92, 3.3]], zona: [0.72, 2.5], virola: 0.14, base: 0.6 },
+  Imperial: { cuerpo: [[0.66, 0.3], [1.08, 0.6], [1.3, 1.2], [1.22, 1.8], [1.0, 2.3], [0.94, 2.5]], zona: [0.72, 2.1], virola: 0.62, base: 0.9 },
+};
+
+function mate(g: THREE.Group, color: ColorPieza, forma = "Clásico", conBombilla = false): PiezaArmada {
+  const { cuerpo, zona, virola, base } = MATES[forma] ?? MATES["Clásico"];
+  const curva = new THREE.SplineCurve(cuerpo.map(([r, y]) => new THREE.Vector2(r, y)));
+  const puntos = curva.getPoints(80);
+  const radio = (y: number) => {
+    const i = Math.max(1, puntos.findIndex((p) => p.y >= y));
+    const [a, b] = [puntos[i - 1], puntos[i]];
+    return a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y || 1);
+  };
+  let material: THREE.Material;
+  if (color.id === "madera") {
+    const veta = vetas(color.hex);
+    veta.repeat.set(2, 0.35);
+    material = new THREE.MeshStandardMaterial({ map: veta, roughness: 0.6 });
+  } else material = color.metal ? acero(color.hex) : pintura(color.hex);
+  g.add(malla(new THREE.LatheGeometry([new THREE.Vector2(0, puntos[0].y), ...puntos], 96), material));
+  const metal = pulido();
+  const [rBoca, yBoca] = cuerpo[cuerpo.length - 1];
+  const alto = yBoca + virola;
+  // Base: en el imperial, un pie; en los demás, un arito.
+  const pie = cuerpo[0][1];
+  g.add(malla(torno([[0, 0], [base, 0], [base, 0.07], [cuerpo[0][0] + 0.05, pie + 0.04], [0, pie + 0.06]], 0.04), metal));
+  // Virola: en el imperial es ancha y se abre arriba.
+  const abre = forma === "Imperial" ? 0.16 : 0.03;
+  g.add(malla(torno([[rBoca - 0.02, yBoca - 0.05], [rBoca + 0.05, yBoca - 0.03], [rBoca + 0.05 + abre * 0.4, yBoca + virola * 0.55], [rBoca + 0.05 + abre, alto], [rBoca - 0.03 + abre, alto + 0.03], [rBoca - 0.08, yBoca], [rBoca - 0.1, yBoca - 0.4]], 0.04), metal));
+  if (forma === "Imperial") for (const y of [yBoca + 0.03, alto - 0.08]) {
+    const aro = malla(new THREE.TorusGeometry(rBoca + (y > yBoca + 0.1 ? 0.05 + abre * 0.86 : 0.06), 0.035, 12, 96), metal);
+    aro.rotation.x = Math.PI / 2;
+    aro.position.y = y;
+    g.add(aro);
+  }
+  // Adentro: yerba en el combo, vacío si va solo.
+  const adentro = malla(new THREE.CircleGeometry(rBoca - 0.04, 48), new THREE.MeshStandardMaterial({ color: conBombilla ? "#7d8450" : "#57514a", roughness: 1 }));
+  adentro.rotation.x = -Math.PI / 2;
+  adentro.position.y = alto - (conBombilla ? 0.12 : 0.35);
+  g.add(adentro);
+  const cara = (lado: number) => zonaTorneada(radio, zona[0], zona[1], 1.7, lado);
+  if (!conBombilla) return { medida: [3.6, alto, 0.05, 1.35], zonas: { adelante: cara(0), atras: cara(Math.PI) } };
+  // La bombilla va adentro, apenas inclinada; se graba el tramo plano, del lado de atrás.
+  const b = new THREE.Group();
+  dibujarBombilla(b, "#c9c6c1");
+  b.scale.setScalar(0.52);
+  b.rotation.z = -0.1;
+  b.position.set(0.12, alto - 1.62, -0.1);
+  b.updateMatrix();
+  g.add(b);
+  const tramo = zonaPlana(0.66, 2.9, 4.7, 0.215, true);
+  tramo.geometria.applyMatrix4(b.matrix);
+  return { medida: [3.8, alto + 2.6, 0.05, 1.35], zonas: { adelante: cara(0), atras: { ...tramo, vertical: true, fila: true } } };
+}
+
 // --- Piezas ----------------------------------------------------------------
 
 const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, forma?: string) => PiezaArmada> = {
@@ -582,6 +688,8 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
     g.add(manija);
     return { medida: [4.2, 6.8, 0.02, 1.25], zonas: { adelante: zonaCurva(1.15, 1.15, 1.05, 4.35, 1.5, 0), atras: zonaCurva(1.15, 1.15, 1.05, 4.35, 1.5, Math.PI) } };
   },
+  mate: (g, color, forma) => mate(g, color, forma),
+  "mate-bombilla": (g, color, forma) => mate(g, color, forma, true),
   vaso(g, color) {
     const cuerpo = color.metal ? acero(color.hex) : pintura(color.hex);
     g.add(malla(torno([[0, 0], [0.98, 0], [1.02, 0.1], [1.34, 3.55], [1.34, 3.7], [0, 3.7]], 0.08), cuerpo));
@@ -715,36 +823,9 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
     return { medida: [7.3, 4.4, 0.02, 0.26], zonas: { adelante: zona(false), atras: zona(true) } };
   },
   bombilla(g, color) {
-    const metal = acero(color.hex, true);
-    // Pico chato, caño y coco. Va acostada sobre la piedra, vista de arriba.
-    g.add(malla(torno([[0, 0], [0.26, 0.02], [0.44, 0.25], [0.46, 0.6], [0.36, 0.98], [0.2, 1.2], [0.17, 1.3], [0, 1.3]], 0.12), pulido()));
-    g.add(malla(torno([[0, 1.2], [0.17, 1.2], [0.17, 3.3], [0, 3.3]], 0.03), metal));
-    g.add(malla(torno([[0, 6.1], [0.18, 6.1], [0.18, 6.6], [0, 6.6]], 0.03), metal));
-    // Tramo plano del medio: ahí se graba.
-    g.add(malla(chapa(rectangulo(0.74, 3.3, 0.2, 4.7), 0.42, 0.12), metal));
-    for (const y of [3.0, 6.42]) g.add(malla(torno([[0.15, y - 0.09], [0.25, y - 0.05], [0.25, y + 0.05], [0.15, y + 0.09]], 0.04), pulido("#c79a55")));
-    const pico = torno([[0, 6.55], [0.17, 6.55], [0.14, 7.2], [0.16, 8], [0.1, 8.05], [0, 8.05]], 0.05);
-    const pos = pico.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const t = Math.max(0, (pos.getY(i) - 6.9) / 1);
-      pos.setZ(i, pos.getZ(i) * (1 - 0.55 * t));
-      pos.setX(i, pos.getX(i) * (1 + 0.55 * t));
-    }
-    pico.computeVertexNormals();
-    g.add(malla(pico, pulido()));
+    dibujarBombilla(g, color.hex);
     // Un poco más arriba, para que los botones no la tapen.
     g.position.y = 0.75;
-    // Agujeritos del coco.
-    const negro = new THREE.MeshStandardMaterial({ color: "#1b1816", roughness: 1 });
-    for (let f = 0; f < 3; f++)
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2 + f * 0.22;
-        const h = new THREE.Mesh(new THREE.CircleGeometry(0.028, 10), negro);
-        const r = [0.452, 0.466, 0.442][f];
-        h.position.set(Math.sin(a) * r, 0.36 + f * 0.17, Math.cos(a) * r);
-        h.rotation.y = a;
-        g.add(h);
-      }
     return { medida: [2, 9, 0.02, 0.47], zonas: { adelante: { ...zonaPlana(0.66, 2.9, 4.7, 0.215, false), vertical: true, fila: true }, atras: { ...zonaPlana(0.66, 2.9, 4.7, 0.215, true), vertical: true, fila: true } } };
   },
 };
@@ -772,9 +853,12 @@ export function ponerPieza(
 ) {
   vaciar(e.grupo);
   const combo = formas.length > 1;
-  const tipo: Quemado = pieza.id === "tabla" ? "madera" : pieza.id === "cuchillo" ? "acero" : color.metal && color.id !== "negro" ? "acero" : "pintado";
-  const tinta = TINTAS[tipo];
-  const clara = tipo === "pintado" && new THREE.Color(color.hex).getHSL({ h: 0, s: 0, l: 0 }).l > 0.4;
+  /** Cómo queda marcado cada lado: en el combo, la bombilla es de acero aunque el mate sea pintado o de madera. */
+  const quemado = (lado: "adelante" | "atras") => {
+    const tipo: Quemado =
+      pieza.lados && lado === "atras" ? "acero" : pieza.id === "tabla" || color.id === "madera" ? "madera" : pieza.id === "cuchillo" ? "acero" : color.metal && color.id !== "negro" ? "acero" : "pintado";
+    return { tipo, tinta: TINTAS[tipo], clara: tipo === "pintado" && new THREE.Color(color.hex).getHSL({ h: 0, s: 0, l: 0 }).l > 0.4 };
+  };
   // El grupo gira entero: con el combo, este lo compensa y gira cada una en su lugar.
   const quieto = new THREE.Group();
   e.grupo.add(quieto);
@@ -785,6 +869,7 @@ export function ponerPieza(
     const armada = PIEZAS[pieza.id](g, color, forma);
     if (!pieza.carrito) for (const z of Object.values(armada.zonas)) z.arranque = 0.88;
     const calcos = (["adelante", "atras"] as const).map((lado) => {
+      const { tinta, clara } = quemado(lado);
       const m = new THREE.Mesh(
         armada.zonas[lado].geometria,
         new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: tinta.rugoso, metalness: tinta.metal, color: clara ? "#8d877f" : "#ffffff" }),
@@ -894,7 +979,7 @@ export function ponerPieza(
         u.cajas[lado] = [];
         u.calcos[i].visible = cara.length > 0;
         if (cara.length) {
-          const { t, cajas } = texturaCara(u.armada.zonas[lado], cara, tipo, fuente, marcado);
+          const { t, cajas } = texturaCara(u.armada.zonas[lado], cara, quemado(lado).tipo, fuente, marcado);
           mat.map = t;
           u.cajas[lado] = cajas;
         }
@@ -904,7 +989,7 @@ export function ponerPieza(
       return u.cajas;
     },
     guia: (cual: number, caras: { adelante: Cara; atras: Cara }, fuente: Fuente, titulo: string) =>
-      hacerGuia(unidades[cual].armada.zonas, { adelante: llenos(caras.adelante), atras: llenos(caras.atras) }, fuente, titulo),
+      hacerGuia(unidades[cual].armada.zonas, { adelante: llenos(caras.adelante), atras: llenos(caras.atras) }, fuente, titulo, pieza.lados),
     /** Se acerca al grabado de ese lado; sin lado, se ve la pieza entera. */
     mirar(lado?: "adelante" | "atras") {
       if (combo || pieza.carrito) return; // la chapita ya llena la vista

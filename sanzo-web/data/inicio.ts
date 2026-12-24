@@ -42,16 +42,6 @@ export const grabados = {
   previa: "Sanzo Grabados",
   titulo: "¿Qué querés grabar?",
   bajada: "Elegí una pieza y armala con tus textos e imágenes.",
-  como: {
-    titulo: "Cómo sigue",
-    /** El nombre que se graba en la animación. */
-    ejemplo: "Kala",
-    pasos: [
-      { titulo: "Lo armás", texto: "Elegís la pieza, ves cómo queda y lo pedís en el momento." },
-      { titulo: "Te lo mostramos", texto: "Pasamos tu diseño a grabado y te mandamos cómo queda. Si algo no te gusta, lo cambiamos." },
-      { titulo: "Lo grabamos", texto: "Con láser: no es una tinta ni un sticker, queda marcado en la pieza." },
-    ],
-  },
   resenas: "Lo que dicen de las chapitas",
   resenasTienda: "Lo que dicen de sanzo",
 };
