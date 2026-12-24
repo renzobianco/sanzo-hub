@@ -18,6 +18,7 @@ import { PagoTarjeta } from "./PagoTarjeta";
 import { ElegirSucursal } from "./ElegirSucursal";
 import { DireccionRapida, type DatosDireccion } from "./DireccionRapida";
 import { datosVacios, validarCheckout, type DatosCheckout } from "@/lib/validacion";
+import { faltaImagen } from "@/lib/grabado";
 import { chapitaConFoto, esChapita } from "@/lib/chapita";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { FaltaTercera, faltaTerceraChapita } from "../carrito/FaltaTercera";
@@ -289,6 +290,8 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         personalizacion: sinImagen(l.personalizacion),
         imagen: l.imagen,
         imagenAtras: l.imagenAtras,
+        guia: l.guia,
+        originales: l.originales,
         cantidad: l.cantidad,
       })),
       medioPago: conTransferencia ? "transferencia" : conEfectivo ? "efectivo" : "mp",
@@ -311,7 +314,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
         const retiraEn = d.entrega === "retiro" ? puntoRetiro(d.puntoRetiro).direccion : undefined;
         // meta: lo que calculó el servidor, para el Purchase del Pixel en /gracias (mismo event_id que el del servidor).
         // transferencia: en /gracias le mostramos los datos de la cuenta y el monto a transferir.
-        window.localStorage.setItem(CLAVE_ULTIMO_PEDIDO, JSON.stringify({ numero: data.numero, nombre: d.nombre, pago: data.redirigirA, fotoPerro, retiraEn, transferencia: data.transferencia, meta: data.meta, fecha: Date.now() }));
+        window.localStorage.setItem(CLAVE_ULTIMO_PEDIDO, JSON.stringify({ numero: data.numero, nombre: d.nombre, pago: data.redirigirA, fotoPerro, faltaImagen: totales.lineas.some(faltaImagen), retiraEn, transferencia: data.transferencia, meta: data.meta, fecha: Date.now() }));
       } catch {
         // sin almacenamiento: /gracias igual recibe el número por la URL
       }
@@ -801,7 +804,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
             )}
             {precio.cantidad > 0 && (
             <li className="flex gap-4 py-4">
-              <MiniaturaLinea producto={l.producto} opcion={l.opcion} chica />
+              <MiniaturaLinea producto={l.producto} opcion={l.opcion} propia={l.miniatura} chica />
               <div className="flex-1 text-[15px]">
                 <p>{l.producto.nombre}</p>
                 <p className="text-sm text-tinta/70">

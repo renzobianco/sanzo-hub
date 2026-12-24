@@ -11,6 +11,13 @@ Hoja de ruta de la web de clientes. La lee `/web` antes de tocar nada. Anotar ac
 
 ## Hecho
 
+- 2026-12-24 · **Grabados desde el carrito, Mayorista y correcciones** (Santi), en la rama sin publicar:
+  - Todas las piezas de Grabados se compran desde el carrito (`lib/grabado.ts`): la línea guarda color o forma, qué va en cada lado y la letra; el servidor vuelve a calcular el precio. Viaja la imagen "Así queda" y las que subió el cliente. Una pieza sin precio sigue yendo por WhatsApp.
+  - Sanzo Mayorista en el inicio, con su logo (cajas en la o). Abre WhatsApp; la página propia se hace después.
+  - Opiniones de Grabados de a una, en letra grande y con la cara de quien escribió (`OpinionesGrandes.tsx`); la grilla de tarjetas no gustó.
+  - La o del logo cambia siempre al pasar de una sección a otra, y la entrada aparece solo en la primera página de la visita. Los links internos van con `Link`, nunca `<a>`: recargan la página y cortan la animación.
+  - El logo es siempre la imagen (`Logo.tsx`): en Vercel, preguntar si el archivo existe daba que no y salía escrito.
+  - Tablet: menú de tres rayas hasta 1024px (el texto chocaba con el logo).
 - 2026-12-23 · **Repaso general de la web** (Santi: "seguí con todo lo que falta"), en la rama sin publicar:
   - Página de error propia en español (`app/not-found.tsx`, texto en `noEncontrada` de data/inicio.ts); antes salía la de fábrica, en inglés.
   - Título, descripción y foto al compartir de cada página (`lib/metadatos.ts`, fotos en `public/compartir/`), más `sitemap` y `robots`. Una página nueva para clientes usa `metadatos()` y se suma a `app/sitemap.ts`.

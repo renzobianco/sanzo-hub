@@ -1,4 +1,5 @@
 import { clientes, resenasGoogle, resenasWhatsapp } from "@/data/products";
+import { OpinionesGrandes } from "./OpinionesGrandes";
 import { Estrellas, LogoGoogle } from "./Estrellas";
 
 /** Reseñas reales de Google que nombran a este producto (`producto` en data/products.ts → resenasGoogle). */
@@ -30,8 +31,8 @@ export function ValoracionProducto({ id, completa = false, className = "" }: { i
   );
 }
 
-/** Lo que escribieron, con link a la ficha de Google. `grilla`: en columnas en la compu. Sin `id`, las más nuevas de la tienda. `minimo`: si las del producto son menos, se completa con las de la tienda. */
-export function ResenasProducto({ id, titulo = "Lo que dicen de sanzo", grilla = false, minimo = 0, className = "" }: { id?: string; titulo?: string; minimo?: number; grilla?: boolean; className?: string }) {
+/** Lo que escribieron, con link a la ficha de Google. `grande`: de a una, en letra grande (Grabados). Sin `id`, las más nuevas de la tienda. `minimo`: si las del producto son menos, se completa con las de la tienda. */
+export function ResenasProducto({ id, titulo = "Lo que dicen de sanzo", grande = false, minimo = 0, className = "" }: { id?: string; titulo?: string; minimo?: number; grande?: boolean; className?: string }) {
   const tienda = resenasGoogle.respaldo.resenas.filter((r) => r.texto && !resenasGoogle.ocultarAutores.includes(r.autor));
   const suyas = id ? resenasDe(id) : tienda.slice(0, 6);
   const lista = [...suyas, ...tienda.filter((r) => !suyas.includes(r) && !("producto" in r)).slice(0, Math.max(0, minimo - suyas.length))];
@@ -39,33 +40,37 @@ export function ResenasProducto({ id, titulo = "Lo que dicen de sanzo", grilla =
   if (lista.length + chats.length === 0) return null;
   return (
     <div className={className}>
-      <h3 className={grilla ? "titulo-seccion mb-8 text-center md:mb-12" : "eyebrow mb-3"}>{titulo}</h3>
-      <ul className={grilla ? "flex flex-wrap justify-center gap-3 md:gap-4" : "space-y-3"}>
-        {chats.map((r) => (
-          <li key={r.nombre + r.texto} className={`rounded-2xl bg-lino p-5 ${grilla ? "w-full md:w-[calc(33.33%-0.75rem)]" : ""}`}>
-            <span className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-[14px]">{r.nombre}</span>
-              <span className="text-[12px] text-tinta/65">por WhatsApp</span>
-            </span>
-            <p className="mt-2 text-[15px] leading-relaxed text-tinta/85">“{r.texto}”</p>
-          </li>
-        ))}
-        {lista.map((r) => (
-          <li key={r.autor} className={`rounded-2xl bg-lino p-5 ${grilla ? "w-full md:w-[calc(33.33%-0.75rem)]" : ""}`}>
-            <span className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-[14px]">{r.autor}</span>
-              <Estrellas valor={r.estrellas} tamano={12} />
-              <LogoGoogle className="h-4 w-4 shrink-0" />
-            </span>
-            <p className="mt-2 text-[15px] leading-relaxed text-tinta/85">“{r.texto}”</p>
-          </li>
-        ))}
-      </ul>
+      <h3 className={grande ? "titulo-seccion mb-8 text-center md:mb-12" : "eyebrow mb-3"}>{titulo}</h3>
+      {grande ? (
+        <OpinionesGrandes lista={[...chats, ...lista.map((r) => ({ nombre: r.autor, texto: r.texto, foto: r.foto, estrellas: r.estrellas }))]} />
+      ) : (
+        <ul className="space-y-3">
+          {chats.map((r) => (
+            <li key={r.nombre + r.texto} className="rounded-2xl bg-lino p-5">
+              <span className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-[14px]">{r.nombre}</span>
+                <span className="text-[12px] text-tinta/65">por WhatsApp</span>
+              </span>
+              <p className="mt-2 text-[15px] leading-relaxed text-tinta/85">“{r.texto}”</p>
+            </li>
+          ))}
+          {lista.map((r) => (
+            <li key={r.autor} className="rounded-2xl bg-lino p-5">
+              <span className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-[14px]">{r.autor}</span>
+                <Estrellas valor={r.estrellas} tamano={12} />
+                <LogoGoogle className="h-4 w-4 shrink-0" />
+              </span>
+              <p className="mt-2 text-[15px] leading-relaxed text-tinta/85">“{r.texto}”</p>
+            </li>
+          ))}
+        </ul>
+      )}
       <a
         href={`https://search.google.com/local/reviews?placeid=${resenasGoogle.placeId}`}
         target="_blank"
         rel="noopener noreferrer"
-        className={`mt-4 block py-2 text-[13px] text-marron underline underline-offset-4 ${grilla ? "text-center" : ""}`}
+        className={`mt-4 block py-2 text-[13px] text-marron underline underline-offset-4 ${grande ? "text-center" : ""}`}
       >
         {resenasGoogle.verTodas}
       </a>

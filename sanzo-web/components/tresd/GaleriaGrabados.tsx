@@ -163,7 +163,7 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
       </section>
       {/* Las opiniones: de la chapita en la galería y en la chapita; en las piezas que todavía no tienen, las de la tienda. */}
       <section id="opiniones" className="mx-auto max-w-5xl scroll-mt-28 px-4 py-16 md:px-8 md:py-24">
-        {!pieza || pieza.carrito ? <ResenasProducto key="chapita" id={chapita.id} titulo={grabados.resenas} grilla /> : <ResenasProducto key={pieza.id} id={pieza.id} titulo={hayResenas(pieza.id) ? `Lo que dicen: ${pieza.nombre.toLowerCase()}` : grabados.resenasTienda} minimo={hayResenas(pieza.id) ? 0 : 6} grilla />}
+        {!pieza || pieza.carrito ? <ResenasProducto key="chapita" id={chapita.id} titulo={grabados.resenas} grande /> : <ResenasProducto key={pieza.id} id={pieza.id} titulo={hayResenas(pieza.id) ? `Lo que dicen: ${pieza.nombre.toLowerCase()}` : grabados.resenasTienda} minimo={hayResenas(pieza.id) ? 0 : 6} grande />}
       </section>
     </div>
   );

@@ -93,6 +93,8 @@ export function ContenidoGracias() {
   const [numero, setNumero] = useState(params.get("pedido") ?? "");
   const [linkPago, setLinkPago] = useState("");
   const [fotoPerro, setFotoPerro] = useState(false);
+  /** No se pudo guardar la imagen de una pieza de Grabados. */
+  const [faltaImagen, setFaltaImagen] = useState(false);
   const [retiraEn, setRetiraEn] = useState("");
   const [montoTransf, setMontoTransf] = useState(0);
   const [claveComprobante, setClaveComprobante] = useState("");
@@ -178,6 +180,7 @@ export function ContenidoGracias() {
       // El link de pago es de ese pedido: no ofrecer el de otro.
       if ((!numero || guardado?.numero === numero) && typeof guardado?.pago === "string" && guardado.pago.startsWith("https://")) setLinkPago(guardado.pago);
       setFotoPerro(guardado?.fotoPerro === true);
+      setFaltaImagen(guardado?.faltaImagen === true);
       setRetiraEn(typeof guardado?.retiraEn === "string" ? guardado.retiraEn : "");
       if (typeof guardado?.transferencia?.monto === "number") setMontoTransf(guardado.transferencia.monto);
       // La clave para subir el comprobante es de ese pedido: solo si es el mismo que se está mostrando.
@@ -237,20 +240,20 @@ export function ContenidoGracias() {
         </div>
       )}
       {/* Chapita con la foto de su perro: la pedimos acá, con el número de pedido ya escrito. */}
-      {fotoPerro && !sinPago && sitio.whatsapp.numero && (
+      {(fotoPerro || faltaImagen) && !sinPago && sitio.whatsapp.numero && (
         <div className="mt-10 w-full border border-tinta/20 px-5 py-6">
           <p className="eyebrow">Falta un paso</p>
           <p className="mt-3 text-[15px] leading-relaxed text-tinta/85">
-            Mandanos la foto de tu perro para grabar en la chapita. Que se le vea bien la cara, de frente y con buena luz.
+            {fotoPerro ? "Mandanos la foto de tu perro para grabar en la chapita. Que se le vea bien la cara, de frente y con buena luz." : "Mandanos la imagen que querés grabar, en la mejor calidad que tengas."}
           </p>
           <a
-            href={`https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(ofertaChapita.foto.mensajeWhatsapp.replace("{numero}", numero || ""))}`}
+            href={`https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(fotoPerro ? ofertaChapita.foto.mensajeWhatsapp.replace("{numero}", numero || "") : `Hola sanzo! Te mando la imagen para grabar del pedido ${numero || ""}`)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="btn-primario mt-5 inline-flex items-center gap-2"
           >
             <IconoWhatsapp width={18} height={18} />
-            Mandar la foto
+            {fotoPerro ? "Mandar la foto" : "Mandar la imagen"}
           </a>
         </div>
       )}

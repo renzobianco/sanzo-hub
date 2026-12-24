@@ -6,6 +6,7 @@ import { IconPlus, IconEdit, IconTrash, IconShip, IconCheck, IconX, IconInfo, Ic
 import { ORDER_STATUSES } from '../data/defaults.js'
 import { fmtARS, fmtUSD, fmtDate, fmtNum, todayISO, daysBetween, fmtDecimal } from '../utils/format.js'
 import { orderTotals } from '../utils/calc.js'
+import { nombreProducto } from '../lib/nombreProducto.js'
 
 export default function Pedidos() {
   const { state, addItem, updateItem, removeItem, receiveOrder, notify } = useApp()
@@ -115,7 +116,7 @@ function Stat({ label, value, sub }) {
 function OrderCard({ order: o, products, rate, today, onEdit, onDelete, onStatus, onReceive }) {
   const t = orderTotals(o)
   const [showUnits, setShowUnits] = useState(false)
-  const pname = (id) => products.find((p) => p.id === id)?.name || 'Producto'
+  const pname = (id) => nombreProducto(products, id, 'Producto')
   const eta = o.eta ? daysBetween(today, o.eta) : null
   const received = o.status === 'Recibido'
   const histRate = o.rate || rate
@@ -261,7 +262,7 @@ function ReceiveDialog({ order, products, rate, onClose, onConfirm }) {
   const t = orderTotals(order)
   const [addStock, setAddStock] = useState(!order.stockApplied)
   const [addExpense, setAddExpense] = useState(!order.expenseApplied)
-  const pname = (id) => products.find((p) => p.id === id)?.name || 'Producto'
+  const pname = (id) => nombreProducto(products, id, 'Producto')
   return (
     <Modal open onClose={onClose} title="¡Llegó el pedido!" subtitle="Elegí qué querés que hagamos automáticamente." size="narrow">
       <div className="stack" style={{ gap: 12 }}>

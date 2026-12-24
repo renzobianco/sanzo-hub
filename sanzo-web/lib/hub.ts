@@ -1,3 +1,4 @@
+import { imagenesDeLinea } from "./grabado";
 import { claveSupabase } from "./claveSupabase";
 import { getProducto, personalizacion, type Producto } from "@/data/products";
 import type { Totales } from "./carrito";
@@ -270,14 +271,11 @@ export async function guardarPedidoEnHub(numero: string, c: DatosCheckout, t: To
       opcion: l.opcion ? textoOpcion(l.producto, l.opcion) : "",
       personalizacion: l.personalizacion ? textoPersonalizacion(l.personalizacion) : "",
       // Imagen original para grabar (link público). Vacío si no se pudo subir: la manda por WhatsApp.
-      imagen: l.personalizacion ? imagenesPersonalizacion(l.personalizacion).find((i) => i.url)?.url ?? "" : l.imagen ?? "",
+      imagen: l.personalizacion ? imagenesPersonalizacion(l.personalizacion).find((i) => i.url)?.url ?? "" : l.imagen ?? l.guia ?? "",
       // Todas las imágenes a grabar (en kits con un diseño por pieza puede haber varias).
       imagenes: l.personalizacion
         ? imagenesPersonalizacion(l.personalizacion)
-        : [
-            ...(l.imagen ? [{ pieza: l.imagenAtras ? "Chapita adelante" : "Chapita", url: l.imagen }] : []),
-            ...(l.imagenAtras ? [{ pieza: "Chapita atrás", url: l.imagenAtras }] : []),
-          ],
+        : imagenesDeLinea(l),
       // Dónde va el parche en cada pieza: foto de la pieza + punto (x, y en % de la foto).
       ubicacion: Object.entries(l.personalizacion?.posiciones ?? {}).filter(([pieza]) => l.personalizacion?.piezas?.[pieza] !== null).map(([pieza, [x, y]]) => ({
         pieza: getProducto(pieza)?.nombre ?? pieza,

@@ -1,6 +1,7 @@
 // Clientes que vuelven (cohortes) y productos que se compran juntos. Ideas de Escalafy, código propio.
 import { addDays, todayISO } from '../utils/format.js'
 import { saleRevenue, normalizeHandle } from '../utils/calc.js'
+import { nombreProducto } from './nombreProducto.js'
 
 const num = (v) => Number(v) || 0
 
@@ -98,7 +99,7 @@ export function cohortes(sales, webOrders, gastoPorMes = {}, today = todayISO())
 /** Pares de productos que se compran juntos (en la misma compra), de más a menos veces. */
 export function seCompranJuntos(sales, webOrders, products) {
   const pedidos = new Map((webOrders || []).map((o) => [o.id, o]))
-  const nombre = (id) => products.find((p) => p.id === id)?.name || id
+  const nombre = (id) => nombreProducto(products, id, id)
   const porCompra = new Map()
   for (const s of sales) {
     const k = s.webOrderId ? `o:${s.webOrderId}` : `${quien(s, s.webOrderId ? pedidos.get(s.webOrderId) : null) || s.id}|${s.date}`

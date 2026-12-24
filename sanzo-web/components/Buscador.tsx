@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { buscador as t, buscar, buscarPaginas, buscarPreguntas, populares, type Hallazgo } from "@/data/buscador";
 import { sitio } from "@/data/products";
@@ -12,6 +14,7 @@ import { IconoCerrar, IconoLupa } from "./Iconos";
  * Las palabras con las que se encuentra cada cosa están en data/buscador.ts.
  */
 export function Buscador({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
+  const router = useRouter();
   const dialogo = useRef<HTMLDialogElement>(null);
   const [texto, setTexto] = useState("");
   const pedido = useDeferredValue(texto.trim());
@@ -36,7 +39,7 @@ export function Buscador({ abierto, onCerrar }: { abierto: boolean; onCerrar: ()
       {cosas.map((h) => (
         <li key={h.id}>
           {/* Link común: así abre bien la ficha, el combo o la pieza aunque ya estén en esa página. */}
-          <a href={h.link} onClick={onCerrar} className="-mx-2 flex items-center gap-4 rounded-2xl p-2 transition-colors hover:bg-lino focus-visible:bg-lino">
+          <Link href={h.link} onClick={onCerrar} className="-mx-2 flex items-center gap-4 rounded-2xl p-2 transition-colors hover:bg-lino focus-visible:bg-lino">
             <span className="relative block h-[72px] w-[72px] shrink-0 overflow-hidden rounded-[0.8rem] bg-lino">
               <Image src={h.foto} alt="" fill sizes="72px" className="object-cover" />
             </span>
@@ -44,7 +47,7 @@ export function Buscador({ abierto, onCerrar }: { abierto: boolean; onCerrar: ()
               <span className="block text-[17px] leading-tight">{h.nombre}</span>
               <span className="mt-0.5 block text-[14px] text-tinta/70">{h.detalle}</span>
             </span>
-          </a>
+          </Link>
         </li>
       ))}
     </ul>
@@ -71,7 +74,7 @@ export function Buscador({ abierto, onCerrar }: { abierto: boolean; onCerrar: ()
               const primero = buscar(texto)[0] ?? buscarPaginas(texto)[0];
               if (primero) {
                 onCerrar();
-                location.href = primero.link;
+                router.push(primero.link);
               }
             }}
             className="sticky top-0 z-10 flex items-center gap-3 border-b border-tinta bg-crema py-3 md:py-5"
@@ -112,12 +115,12 @@ export function Buscador({ abierto, onCerrar }: { abierto: boolean; onCerrar: ()
               </>
             )}
             {paginas.map((p) => (
-              <a key={p.link} href={p.link} onClick={onCerrar} className="mb-2 flex min-h-[52px] items-center justify-between gap-4 rounded-2xl bg-lino px-4 text-[17px]">
+              <Link key={p.link} href={p.link} onClick={onCerrar} className="mb-2 flex min-h-[52px] items-center justify-between gap-4 rounded-2xl bg-lino px-4 text-[17px]">
                 {p.nombre}
                 <svg aria-hidden="true" viewBox="0 0 8 14" className="h-3 w-2 fill-none stroke-current stroke-[1.4]">
                   <path d="m1 1 6 6-6 6" />
                 </svg>
-              </a>
+              </Link>
             ))}
             {hallados.length > 0 && lista(hallados)}
             {dudas.length > 0 && (

@@ -6,7 +6,7 @@ import { SubirGrabado } from './GrabadoListo.jsx'
 import { conLetraLightburn, letraLightburn } from '../lib/letrasLaser.js'
 import { COMBOS } from '../data/combos.js'
 
-export const FORMAS = ['Circular', 'Huesito', 'Corazón', 'Placa']
+export const FORMAS = ['Circular', 'Circular XXL', 'Huesito', 'Corazón', 'Placa']
 
 // Cómo se llama cada pieza que acompaña a la chapita en un combo ("+ Collar talle M").
 const NOMBRE_PIEZA = { collar: 'Collar', arnes: 'Arnés', correa: 'Correa', mono: 'Moño', bandana: 'Bandana', portabolsa: 'Porta bolsitas', gorra: 'Gorra', piluso: 'Piluso' }
@@ -52,6 +52,7 @@ const RECORTES = {
   Circular: { src: '/chapitas/circular.webp', ancho: 481, alto: 716, z: { x: 0.5, y: 0.665, ancho: 0.68, alto: 0.4 } },
   Placa: { src: '/chapitas/placa.webp', ancho: 448, alto: 900, z: { x: 0.5, y: 0.58, ancho: 0.74, alto: 0.62 } },
 }
+RECORTES['Circular XXL'] = RECORTES.Circular // la misma chapita, más grande
 
 // Letras de la web (sanzo-web/lib/fuentes.ts), por el nombre que aparece en el pedido ("Letra Máquina").
 export const LETRAS = {
@@ -305,6 +306,7 @@ export default function ItemPedido({
   const talleSuelto = partes.find((x) => /^(Talle )?(XS|S|M|L|XL|XXL)$/.test(x))
   const piezas = talleSuelto ? piezasCombo(nombre, talleSuelto.startsWith('Talle') ? talleSuelto : `Talle ${talleSuelto}`) : []
   const resto = piezas.length ? partes.filter((x) => x !== talleSuelto) : partes
+  const grabado = / con grabado$/.test(nombre || '')
   return (
     <div className="item-pedido">
       <div style={{ minWidth: 0, flex: 1 }}>
@@ -321,6 +323,28 @@ export default function ItemPedido({
           </div>
         )}
         {personalizacion && <ParchePedido texto={personalizacion} vista={vista} ubicacion={ubicacion} />}
+        {/* Termos, mates, tablas… de Grabados: cómo lo armó el cliente y las imágenes que subió, una por una. */}
+        {grabado &&
+          imagenes.filter((m) => m && (m.url || m.pieza !== 'Así queda')).map((m, j) =>
+            m.url ? (
+              <a key={j} href={m.url} target="_blank" rel="noreferrer" className="small item-imagen-cliente">
+                <img src={m.url} alt={m.pieza || 'Imagen para grabar'} />
+                <span>{m.pieza === 'Así queda' ? 'Ver cómo queda' : `Ver / descargar ${m.pieza ? m.pieza.toLowerCase() : 'imagen para grabar'}`}</span>
+              </a>
+            ) : (
+              <div key={j} className="small muted">Falta la {String(m.pieza || 'imagen').toLowerCase()}: la manda por WhatsApp</div>
+            ),
+          )}
+        {grabado && onCambioGrabados && (
+          <SubirGrabado
+            items={grabados}
+            pieza={pieza}
+            quien={quien}
+            pedido={pedido}
+            onAgregar={(nuevos) => onCambioGrabados([...(grabados || []), ...nuevos])}
+            onQuitar={(g) => onCambioGrabados((grabados || []).filter((x) => x.url !== g.url))}
+          />
+        )}
       </div>
     </div>
   )

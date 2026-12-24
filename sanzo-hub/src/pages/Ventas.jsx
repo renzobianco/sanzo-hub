@@ -31,6 +31,7 @@ import Llegaron from '../components/Llegaron.jsx'
 import { useEstadosEnvio, enViaje } from '../lib/estadosEnvio.js'
 import { problemaDe } from '../lib/problemasEnvio.js'
 import { COMBOS, PREFIJO_COMBO, comboDe, piezasCombo, lineasCombo } from '../data/combos.js'
+import { nombreProducto } from '../lib/nombreProducto.js'
 
 const emptyForm = (products) => ({
   date: todayISO(),
@@ -194,7 +195,7 @@ export default function Ventas() {
   const [marcarTodas, setMarcarTodas] = useState(false)
   const [forma, setForma] = useState('') // en 1 y 2: ver solo las chapitas de una forma
 
-  const productName = (id) => products.find((p) => p.id === id)?.name || '—'
+  const productName = (id) => nombreProducto(products, id, '—')
   // Cuánto nos queda de cada compra (idea de Escalafy): cobrado − material − packaging − comisión MP/ML.
   const ctxNeto = useMemo(() => ({ products, rate: state.settings.exchangeRate, pack: packagingPerLine(state.settings), settings: state.settings }), [products, state.settings])
 

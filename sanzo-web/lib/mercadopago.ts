@@ -28,7 +28,8 @@ export async function crearPreferencia(numero: string, c: DatosCheckout, t: Tota
       l.personalizacion ? `Personalizado: ${textoPersonalizacion(l.personalizacion)}` : "",
     ]
       .filter(Boolean)
-      .join(" · "),
+      .join(" · ")
+      .slice(0, 250),
     quantity: l.cantidad,
     unit_price: l.unitario,
     currency_id: "ARS",

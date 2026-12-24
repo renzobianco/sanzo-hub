@@ -158,6 +158,7 @@ export const estudioGrabados = {
   agregar: "Agregar al carrito",
   agregarTres: "Agregar las tres",
   subiendo: "Guardando tu imagen…",
+  guardando: "Guardando tu diseño…",
   plazoPendiente: "El precio te lo confirmamos por WhatsApp.",
   /** La demo de arriba del personalizador: cómo se arma, con cada pieza (Santi, 2026-12-23). `lugar` no va en la chapita, que se acomoda sola. */
   demo: {
