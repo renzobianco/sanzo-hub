@@ -38,6 +38,27 @@ const LADOS = ["adelante", "atras"] as const;
 const encimados = (cajas: Caja[]) => cajas.some((a, i) => cajas.slice(i + 1).some((b) => Math.abs(a.x - b.x) < (a.ancho + b.ancho) * 0.46 && Math.abs(a.y - b.y) < (a.alto + b.alto) * 0.36));
 /** Entre qué tamaños se puede elegir (1 = lo que mide un renglón solo). */
 const ESCALA = { min: 0.25, max: 1.9 };
+/** El círculo que dice "Tu imagen", en blanco como cualquier grabado: para cuando la foto no da para mostrar un buen dibujo. */
+async function marcaTuImagen(texto: string) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 480;
+  const x = c.getContext("2d");
+  if (!x) throw new Error("Sin canvas");
+  const jost = getComputedStyle(document.documentElement).getPropertyValue("--font-jost") || getComputedStyle(document.body).fontFamily;
+  const letra = `500 82px ${jost.split(",")[0]}`;
+  await document.fonts.load(letra, texto).catch(() => {});
+  x.strokeStyle = x.fillStyle = "#fff";
+  x.lineWidth = 12;
+  x.beginPath();
+  x.arc(240, 240, 226, 0, Math.PI * 2);
+  x.stroke();
+  x.font = letra;
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  texto.split(" ").forEach((p, i, todas) => x.fillText(p, 240, 240 + (i - (todas.length - 1) / 2) * 92));
+  return c.toDataURL("image/png");
+}
+
 const lleno = (e: Item) => e.tipo === "imagen" || !!e.texto.trim();
 const cuantos = (d: Diseno) => LADOS.reduce((n, l) => n + d.caras[l].filter(lleno).length, 0);
 const esTelefono = (x: string) => /^[\d +-]+$/.test(x) && x.replace(/\D/g, "").length >= 8 && x.replace(/\D/g, "").length <= 13;
@@ -121,7 +142,7 @@ export function EstudioGrabados({
   const [paso, setPaso] = useState<Paso>(tieneBase ? "base" : "adelante");
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState("");
-  const [foto, setFoto] = useState<"" | "cargando" | "error" | "conFondo">("");
+  const [foto, setFoto] = useState<"" | "cargando" | "error" | "tuImagen">("");
   /** La foto recién elegida, mientras marcan la cara. */
   const [encuadrando, setEncuadrando] = useState<{ lado: Lado; archivo: File } | null>(null);
   const campos = useRef<HTMLUListElement>(null);
@@ -257,14 +278,15 @@ export function EstudioGrabados({
     setFoto("cargando");
     try {
       const [{ aGrabadoLaser }, { nivelEquipo }] = await Promise.all([import("@/lib/laser"), import("@/lib/equipo")]);
-      const { grabado, conFondo } = await aGrabadoLaser(archivo, { lado: 720, sacarFondo: nivelEquipo() !== "bajo", encuadre });
+      const { grabado, flojo } = await aGrabadoLaser(archivo, { lado: 720, sacarFondo: nivelEquipo() !== "bajo", encuadre });
+      const vista = flojo ? await marcaTuImagen(t.tuImagen) : grabado;
       const img = document.createElement("img");
-      img.src = grabado;
+      img.src = vista;
       await img.decode();
-      const nueva: Item = { id: proximoId++, tipo: "imagen", imagen: img, redonda: !!encuadre, miniatura: grabado, subida: porCarrito ? subirOriginal(archivo) : undefined };
+      const nueva: Item = { id: proximoId++, tipo: "imagen", imagen: img, redonda: !!encuadre, miniatura: vista, subida: porCarrito ? subirOriginal(archivo) : undefined };
       // El renglón vacío del comienzo deja su lugar a la imagen.
       cambiar(l, (v) => [...(v.length === 1 && !lleno(v[0]) ? [] : v), nueva]);
-      setFoto(encuadre && conFondo ? "conFondo" : "");
+      setFoto(flojo ? "tuImagen" : "");
     } catch {
       setFoto("error");
     }
@@ -436,7 +458,7 @@ export function EstudioGrabados({
                     {/* eslint-disable-next-line @next/next/no-img-element -- es la imagen del cliente, local */}
                     <img src={e.miniatura} alt="" className="max-h-full max-w-full" />
                   </span>
-                  Tu imagen
+                  {t.tuImagen}
                 </span>
               )}
               {pieza.carrito && lista.length > 1 && (
@@ -483,8 +505,8 @@ export function EstudioGrabados({
             </p>
           </div>
         )}
-        {foto !== "cargando" && lista.some((e) => e.tipo === "imagen") && <p className="rounded-xl bg-lino px-4 py-3 text-[14px] leading-snug text-tinta/80">{t.avisoFoto}</p>}
-        {foto === "conFondo" && <p role="status" className="text-[14px] leading-snug text-marron">{t.fotoConFondo}</p>}
+        {foto === "" && lista.some((e) => e.tipo === "imagen") && <p className="rounded-xl bg-lino px-4 py-3 text-[14px] leading-snug text-tinta/80">{t.avisoFoto}</p>}
+        {foto === "tuImagen" && <p role="status" className="text-[14px] leading-snug text-marron">{t.fotoTuImagen}</p>}
         {foto === "error" && <p role="alert" className="text-[14px] text-marron">{t.fotoError}</p>}
       </>
     );
