@@ -671,7 +671,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
             <div className="flex items-center gap-1 sm:gap-3">
               {/* Como ahora el modal se puede abrir solo (abrirAlElegir), dejamos explícito que no
                   hace falta personalizar nada: no todos van a leer la X como "seguir sin esto". */}
-              {!valor && (
+              {!valor && (activa || siguientePieza) && (
                 <button type="button" onClick={seguirSin} className="hidden text-xs text-tinta/70 underline underline-offset-4 sm:inline">
                   {textoSin}
                 </button>
@@ -681,7 +681,7 @@ export function Personalizar({ producto, valor, onCambio, grande, comoLink, enCa
               </button>
             </div>
           </div>
-          {!valor && (
+          {!valor && (activa || siguientePieza) && (
             <button
               type="button"
               onClick={seguirSin}

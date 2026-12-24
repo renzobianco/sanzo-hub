@@ -186,7 +186,7 @@ export function SeccionCombos() {
       <div className="mx-auto max-w-md px-4">
         <Reveal className="mb-6 text-center">
           <p className="eyebrow">Armados para combinar</p>
-          <h2 id="combos-titulo" className="mt-2 text-lg font-light uppercase tracking-marca">
+          <h2 id="combos-titulo" className="titulo-seccion mt-3">
             <Palabras texto="Combos" />
           </h2>
         </Reveal>

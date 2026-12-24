@@ -25,7 +25,11 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
     const onScroll = () => {
       const y = window.scrollY;
       setMovido(y > 8);
-      if (Math.abs(y - ultimo) > 6) setOculto(y > ultimo && y > 320);
+      if (Math.abs(y - ultimo) > 6) {
+        // En el celu, mientras la pieza en 3D está fija arriba (`data-fija`), no vuelve: la tapaba.
+        const caja = window.innerWidth < 768 ? document.querySelector("[data-fija]")?.parentElement?.getBoundingClientRect() : undefined;
+        setOculto(y > 320 && (y > ultimo || (!!caja && caja.top < 100 && caja.bottom > window.innerHeight * 0.44)));
+      }
       ultimo = y;
     };
     window.addEventListener("scroll", onScroll, { passive: true });

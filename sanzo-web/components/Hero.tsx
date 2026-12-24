@@ -48,7 +48,7 @@ export function Hero({ google }: { google?: { promedio: number; cantidad: number
           );
         })}
         {/* Sombra suave abajo para que la frase se lea sobre cualquier foto. */}
-        <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-tinta/55 via-transparent to-transparent md:hidden" />
+        <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-tinta/80 via-tinta/35 via-45% to-transparent to-75% md:hidden" />
         <span className={`btn-claro absolute left-4 px-5 py-2.5 text-[11px] md:hidden ${estrellas ? (google ? "bottom-[3.75rem]" : "bottom-10") : "bottom-4"}`}>{boton}</span>
         {estrellas > 0 && <Valoracion estrellas={estrellas} google={!!google} className="absolute bottom-4 left-4 text-crema md:hidden" />}
       </a>

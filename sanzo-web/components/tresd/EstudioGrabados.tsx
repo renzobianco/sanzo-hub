@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { estudioGrabados as t, extraGrabado, precioPieza, precioSeparado, type PiezaGrabable } from "@/data/grabados";
+import { estudioGrabados as t, extraGrabado, coloresDe, precioPieza, precioSeparado, type PiezaGrabable } from "@/data/grabados";
 import { chapita, clientes, ofertaChapita, sitio } from "@/data/products";
 import { extraPorElementos, letrasChapita, textoGrabado, validarGrabado, type Grabado } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
@@ -118,6 +118,7 @@ export function EstudioGrabados({
 }) {
   const seccion = useRef<HTMLElement>(null);
   const armar = useRef<HTMLDivElement>(null);
+  const pasos = useRef<HTMLDivElement>(null);
   const { caja, escena, estado, tocada, fallo, prender } = useEscena(seccion, { giro: pieza.formas ? -0.14 : -0.18, tela: pieza.apoyo === "acostada" });
   const puesta = useRef<ReturnType<typeof ponerPieza> | null>(null);
   const [version, setVersion] = useState(0);
@@ -128,8 +129,9 @@ export function EstudioGrabados({
   const diseno = disenos[actual];
   const { caras, letra } = diseno;
   const cambiarDiseno = (c: Partial<Diseno>) => onDiseno(actual, (d) => ({ ...d, ...c }));
-  const color = pieza.colores.find((c) => c.id === diseno.color) ?? pieza.colores[0];
   const forma = pieza.formas?.find((f) => f.id === diseno.forma);
+  const colores = coloresDe(pieza, diseno.forma);
+  const color = colores.find((c) => c.id === diseno.color) ?? colores[0];
   // El primer paso es la forma o el color; si no hay nada para elegir, directo a escribir.
   const tieneBase = !!pieza.formas || pieza.colores.length > 1;
   const [paso, setPaso] = useState<Paso>(tieneBase ? "base" : "adelante");
@@ -215,6 +217,14 @@ export function EstudioGrabados({
     if (sinTocar === undefined && (p === "adelante" || p === "atras")) cambiar(p, (v) => (v.length ? v : [{ id: proximoId++, tipo: "texto", texto: "" }]));
   };
 
+  /** Desde el botón de abajo: el paso puede haber quedado arriba, fuera de la pantalla. */
+  const llevarA = (p: Paso, sinTocar?: number) => {
+    irA(p, sinTocar);
+    window.setTimeout(() => {
+      if (p === "adelante") campos.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({ preventScroll: true });
+      pasos.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 40);
+  };
   function cambiar(l: Lado, f: (v: Item[]) => Item[]) {
     setAviso("");
     onDiseno(actual, (d) => ({ ...d, caras: { ...d.caras, [l]: f(d.caras[l]) } }));
@@ -295,7 +305,7 @@ export function EstudioGrabados({
         .map((e) => (e.tipo === "imagen" ? "[imagen, te la mando por acá]" : `"${e.texto.trim().replace(/\s*\n\s*/g, " / ")}"`))
         .join(pieza.finita ? " + " : ", abajo ") || "sin grabar";
     return [
-      `Pieza: ${[pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre].filter(Boolean).join(" ")} (${pieza.colores.find((c) => c.id === d.color)?.nombre})`,
+      `Pieza: ${[pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre].filter(Boolean).join(" ")} (${(coloresDe(pieza, d.forma).find((c) => c.id === d.color) ?? coloresDe(pieza, d.forma)[0]).nombre})`,
       `${nombreLado("adelante")}: ${lado("adelante")}`,
       `${nombreLado("atras")}: ${lado("atras")}`,
       `Letra: ${letrasChapita.find((f) => f.id === d.letra)?.nombre}`,
@@ -343,7 +353,7 @@ export function EstudioGrabados({
     const mal = grabados.findIndex((g, i) => cuantos(disenos[i]) === 0 || Object.keys(validarGrabado(g)).length > 0);
     if (mal >= 0) {
       setCual(mal);
-      setPaso("adelante");
+      llevarA("adelante", mal);
       const error = Object.values(validarGrabado(grabados[mal]))[0];
       return setAviso(cuantas === 3 ? `Chapita ${mal + 1}: ${error}` : (error ?? ""));
     }
@@ -504,7 +514,7 @@ export function EstudioGrabados({
         <DemoGrabado className="md:px-0" pieza={pieza} onArmar={() => (irA(tieneBase ? "base" : "adelante"), armar.current?.scrollIntoView({ behavior: "smooth", block: "start" }))} />
         <div ref={armar} id="armar" className="grid scroll-mt-0 grid-cols-[minmax(0,1fr)] md:scroll-mt-28 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12">
           {/* En el celu la pieza queda a la vista mientras se escribe. */}
-          <div className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.apoyo ? "bg-[url(/inicio/piedra.webp)] bg-center" : "bg-[url(/inicio/pared.webp)] bg-bottom"} md:top-20 md:h-[min(620px,calc(100svh-6rem))] md:min-h-[280px] md:rounded-[1.4rem]`}>
+          <div data-fija="" className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.apoyo ? "bg-[url(/inicio/piedra.webp)] bg-center" : "bg-[url(/inicio/pared.webp)] bg-bottom"} md:top-20 md:h-[min(620px,calc(100svh-6rem))] md:min-h-[280px] md:rounded-[1.4rem]`}>
             {/* Mientras carga, o si el celu no puede con el 3D, se ve la foto. Detrás queda el mismo fondo, vacío. */}
             <Image src={pieza.foto} alt="" fill priority sizes="(min-width: 768px) 640px, 100vw" className={`pointer-events-none object-cover transition-opacity duration-300 ${version && estado === "3d" ? "opacity-0" : "opacity-100"}`} />
             <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`relative h-full w-full transition-opacity duration-500 ${version && estado === "3d" ? "opacity-100 delay-200" : "opacity-0"}`} />
@@ -563,6 +573,7 @@ export function EstudioGrabados({
                 )}
               </div>
             )}
+            <div ref={pasos} className="scroll-mt-[max(44svh,300px)] md:scroll-mt-28" />
             <Pestanas
               label="Pasos"
               valor={paso}
@@ -595,9 +606,9 @@ export function EstudioGrabados({
                   ))}
                 </div>
               )}
-              {paso === "base" && pieza.colores.length > 1 && (
+              {paso === "base" && colores.length > 1 && (
                 <div role="radiogroup" aria-label="Color" className="grid grid-cols-3 gap-2.5">
-                  {pieza.colores.map((c) => (
+                  {colores.map((c) => (
                     <button
                       key={c.id}
                       type="button"
@@ -638,7 +649,7 @@ export function EstudioGrabados({
 
             <div data-no-tapar="" className="mt-auto border-t border-tinta/15 pt-5">
               <p className="flex justify-between gap-4 text-[16px]">
-                <span>{cuantas === 3 ? t.cuantas.tres : pieza.colores.length > 1 ? `${nombrePieza} · ${color.nombre}` : nombrePieza}</span>
+                <span>{cuantas === 3 ? t.cuantas.tres : colores.length > 1 ? `${nombrePieza} · ${color.nombre}` : nombrePieza}</span>
                 {total !== null && <span className="whitespace-nowrap">{formatearPrecio(total)}</span>}
               </p>
               {separado !== null && base !== null && (
@@ -657,11 +668,11 @@ export function EstudioGrabados({
                 </p>
               )}
               {vacio ? (
-                <button type="button" onClick={() => irA("adelante")} className="btn-primario mt-4 w-full py-4 text-sm">
+                <button type="button" onClick={() => llevarA("adelante")} className="btn-primario mt-4 w-full py-4 text-sm">
                   {cuantas === 3 ? `Grabar la chapita ${actual + 1}` : "Armar mi grabado"}
                 </button>
               ) : faltaGrabar >= 0 ? (
-                <button type="button" onClick={() => (setCual(faltaGrabar), irA("base", faltaGrabar))} data-no-tapar className="btn-primario mt-4 w-full py-4 text-sm">
+                <button type="button" onClick={() => (setCual(faltaGrabar), llevarA("base", faltaGrabar))} data-no-tapar className="btn-primario mt-4 w-full py-4 text-sm">
                   {t.siguiente} {faltaGrabar + 1}
                 </button>
               ) : porCarrito ? (

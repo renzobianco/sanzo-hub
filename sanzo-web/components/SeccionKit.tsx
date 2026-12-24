@@ -52,7 +52,7 @@ export function SeccionKit() {
                   {sitio.kit.porSeparado} <s className="decoration-tinta/60">{formatearPrecio(porSeparado)}</s>
                 </p>
               )}
-              <div className="flex items-center justify-between gap-3">
+              <div data-no-tapar="" className="flex items-center justify-between gap-3">
                 <p className="text-[2.75rem] font-medium leading-none tracking-tight">{formatearPrecio(kit.precio)}</p>
                 {ahorro > 0 && (
                   <span className="whitespace-nowrap rounded-full bg-marron px-3 py-1.5 text-[12px] tracking-wide text-crema">

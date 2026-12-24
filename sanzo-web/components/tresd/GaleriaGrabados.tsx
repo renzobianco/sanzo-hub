@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { chapitaEnCorto } from "@/data/comparaciones";
 import { estudioGrabados as t, piezasGrabables, precioSeparado, type PiezaGrabable } from "@/data/grabados";
@@ -31,6 +32,8 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
   const [{ pieza, cuantas }, setVista] = useState(() => vistaDe(inicial?.pieza, inicial?.cuantas));
   // Cada pieza guarda lo suyo aunque se vuelva a la galería.
   const [disenos, setDisenos] = useState<Record<string, Diseno[]>>({});
+  // Cambia también al tocar "Grabados" en el menú estando adentro de una pieza.
+  const busqueda = useSearchParams();
   const arriba = useRef<HTMLDivElement>(null);
   const piezas = useRef<HTMLElement>(null);
   const [demoN, setDemoN] = useState(0);
@@ -41,7 +44,7 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
     leer();
     window.addEventListener("popstate", leer);
     return () => window.removeEventListener("popstate", leer);
-  }, []);
+  }, [busqueda]);
 
   const direccion = (p: PiezaGrabable | null, n: 1 | 3) => {
     const url = new URL(location.href);
@@ -136,7 +139,7 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
         <h2 id="resto-titulo" className="titulo-seccion mb-8 text-center md:mb-12">
           {pieza ? t.galeria.otras : t.galeria.resto}
         </h2>
-        <ul className="grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-4 md:gap-x-5 md:gap-y-10">
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 md:gap-y-10 xl:grid-cols-5">
           {resto.map((p, i) => (
             <li key={p.id} className={i === resto.length - 1 && resto.length % 2 ? "col-span-2 md:col-span-1" : ""}>
               <button type="button" onClick={() => ir(p)} aria-label={`${t.galeria.boton}: ${p.nombre}`} className="group block w-full text-left">
@@ -149,7 +152,7 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
                   <span className="mt-1.5 block text-[16px]">
                     {p.formas?.some((f) => f.precio !== undefined && f.precio !== p.precio) && <span className="text-[14px] text-tinta/65">Desde </span>}
                     {formatearPrecio(p.precio)}
-                    {p.trae && <s className="ml-2 text-[14px] text-tinta/60">{formatearPrecio(precioSeparado(p, p.formas?.[0].id) ?? 0)}</s>}
+                    {p.trae && <s className="ml-2 text-[14px] text-tinta/60">{formatearPrecio(precioSeparado(p, p.formas?.find((f) => f.precio === p.precio)?.id) ?? 0)}</s>}
                   </span>
                 )}
                 <span className="mt-2 inline-block text-[14px] text-marron underline underline-offset-4">{t.galeria.boton}</span>

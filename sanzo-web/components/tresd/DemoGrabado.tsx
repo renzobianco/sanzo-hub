@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import { estudioGrabados, type PiezaGrabable } from "@/data/grabados";
 import { ofertaChapita, personalizacion } from "@/data/products";
 import { familia } from "@/lib/fuentes";
@@ -39,6 +39,7 @@ function Laser({ x, y, giro }: { x: number; y: number; giro: number }) {
  */
 export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className = "" }: { pieza: PiezaGrabable; onArmar: () => void; boton?: string; /** Al terminar (la galería pasa a otra pieza). */ onFin?: () => void; className?: string }) {
   const seccion = useRef<HTMLElement>(null);
+  const idAro = useId();
   const pasos = useMemo(() => (Object.keys(t.pasos) as Paso[]).filter((p) => p !== "lugar" || !!pieza.demo), [pieza]);
   const inicios = useMemo(() => pasos.map((_, i) => pasos.slice(0, i).reduce((n, p) => n + DURA[p], 0)), [pasos]);
   const total = pasos.reduce((n, p) => n + DURA[p], 0);
@@ -108,34 +109,63 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
   // Mientras graba, baja un poco la luz: así se nota el láser.
   const quema = laser > 0 && laser < 1 ? "brightness-[0.62]" : "";
 
-  const renglones = (texto: string) => texto.split("\n").map((l, i) => <span key={i} className="block">{l || "\u00a0"}</span>);
-  /** El texto: apenas marcado hasta que pasa el láser. */
-  const grabado = (texto: string, id: string, tinta: string, conLaser: boolean, giro = 0) => {
+  const d = pieza.demo;
+  // El aro del mate, en tamaños de letra: el renglón es un arco de círculo achatado y la caja abarca lo que ocupa el texto.
+  const aro = d?.curva && (() => {
+    const r = (d.curva.radio * 100) / d.letra;
+    const { aplasta: k } = d.curva;
+    const abre = 0.85;
+    const [ancho, arriba, abajo] = [2 * r * Math.sin(abre), r * Math.cos(abre) * k - 0.75, r * k + 0.35];
+    /** A qué altura del arco está un punto, en % de la caja. */
+    const alto = (x: number) => ((k * Math.sqrt(r * r - ((x / 100 - 0.5) * ancho) ** 2) - 0.2 - arriba) / (abajo - arriba)) * 100;
+    return { r, k, ancho, arriba, alto: abajo - arriba, en: alto, centro: (((arriba + abajo) / 2) * d.letra) / 100 / d.alto };
+  })();
+
+  const planos = (texto: string) => texto.split("\n").map((l, i) => <span key={i} className="block">{l || "\u00a0"}</span>);
+  const renglones = (texto: string, id: string, medida: number, corrido: number) =>
+    aro && (
+      <svg viewBox={`${-aro.ancho / 2} ${aro.arriba} ${aro.ancho} ${aro.alto}`} className="block h-full w-full overflow-visible">
+        <g transform={`scale(1 ${aro.k}) rotate(${corrido})`}>
+          <path id={`${idAro}-${id}`} d={`M ${-aro.r} 0 A ${aro.r} ${aro.r} 0 0 0 ${aro.r} 0`} fill="none" />
+          <text fill="currentColor" fontSize={medida} textAnchor="middle">
+            <textPath href={`#${idAro}-${id}`} startOffset="50%">
+              {texto.replace("\n", " ")}
+            </textPath>
+          </text>
+        </g>
+      </svg>
+    );
+  /** El texto: apenas marcado hasta que pasa el láser. `medida` y `corrido` (grados) son para el aro del mate. */
+  const grabado = (texto: string, id: string, tinta: string, conLaser: boolean, giro = 0, enAro?: { medida: number; corrido: number }) => {
     const f = familia(id);
     // Cada letra tiene su tamaño: así las tres ocupan parecido.
-    const estilo = { fontFamily: f.familia, fontWeight: f.peso, fontSize: id === "greatvibes" ? "1em" : id === "playfair" ? "0.74em" : "0.72em", color: tinta };
+    const mide = id === "greatvibes" ? 1 : id === "playfair" ? 0.74 : 0.72;
+    const enCurva = !!aro && !!enAro;
+    const estilo = { fontFamily: f.familia, fontWeight: f.peso, color: tinta, ...(enCurva ? { width: `${aro.ancho}em`, height: `${aro.alto}em` } : { fontSize: `${mide}em` }) };
+    const escrito = enCurva ? renglones(texto, id, mide * enAro.medida, enAro.corrido) : planos(texto);
     return (
       <span className="relative block whitespace-nowrap text-center leading-[1.05]" style={estilo}>
-        <span className="block" style={{ opacity: !conLaser ? 0.8 : laser > 0 && laser < 1 ? 0.32 : 0.62, clipPath: conLaser && laser > 0 ? `inset(-40% -20% -40% ${laser * 140 - 20}%)` : undefined }}>{renglones(texto)}</span>
+        <span className="block h-full" style={{ opacity: !conLaser ? 0.8 : laser > 0 && laser < 1 ? 0.32 : 0.85, clipPath: conLaser && laser > 0 ? `inset(-40% -20% -40% ${punto}%)` : undefined }}>{escrito}</span>
         {conLaser && laser > 0 && (
-          <span className="absolute inset-0 block" style={{ clipPath: `inset(-40% ${120 - laser * 140}% -40% -20%)` }}>
-            {renglones(texto)}
+          <span className="absolute inset-0 block" style={{ clipPath: `inset(-40% ${100 - punto}% -40% -20%)` }}>
+            {escrito}
           </span>
         )}
         {conLaser && laser > 0 && laser < 1 && (
           <>
             {/* Lo recién grabado, todavía al rojo. */}
-            <span className="absolute inset-0 block" style={{ clipPath: `inset(-40% ${120 - laser * 140}% -40% ${laser * 140 - 44}%)`, color: "#ff7a2f", textShadow: "0 0 0.12em #ff9a4a, 0 0 0.35em rgb(255 110 40 / 0.8)", maskImage: `linear-gradient(90deg, transparent ${laser * 140 - 44}%, #000 ${laser * 140 - 20}%)` }}>
-              {renglones(texto)}
+            <span className="absolute inset-0 block" style={{ clipPath: `inset(-40% ${100 - punto}% -40% ${punto - 24}%)`, color: "#ff7a2f", textShadow: "0 0 0.12em #ff9a4a, 0 0 0.35em rgb(255 110 40 / 0.8)", maskImage: `linear-gradient(90deg, transparent ${punto - 24}%, #000 ${punto}%)` }}>
+              {escrito}
             </span>
-            {punto >= 0 && punto <= 100 && <Laser x={punto} y={50 + 46 * Math.sin(s * 34)} giro={giro} />}
+            {punto >= 0 && punto <= 100 && <Laser x={punto} y={enCurva ? aro.en(punto) + 14 * Math.sin(s * 34) : 50 + 46 * Math.sin(s * 34)} giro={giro} />}
           </>
         )}
       </span>
     );
   };
 
-  const d = pieza.demo;
+  /** El ancho de la foto: cubre siempre la caja. */
+  const ancho = d ? `max(${d.zoom * 100}cqw, ${(d.zoom * 100) / d.alto}cqh)` : "";
   const explica = (p: Paso) => (pieza.lados && p === "letra" ? t.pasos.letra.combo : t.pasos[p].texto);
   const chapa = ofertaChapita.tipos[0];
   const z = chapa.zonaRecorte;
@@ -152,27 +182,30 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
                 <div
                   className="absolute [container-type:inline-size]"
                   style={{
-                    width: `max(${d.zoom * 100}cqw, ${(d.zoom * 100) / d.alto}cqh)`,
+                    width: ancho,
                     aspectRatio: `1 / ${d.alto}`,
-                    left: "50%",
-                    top: "50%",
-                    transform: `translate(${-(detras ? 1 - d.foco[0] : d.foco[0]) * 100}%, ${-d.foco[1] * 100}%)`,
+                    // Centrada en el foco, pero sin que se vea nunca el borde de la foto.
+                    left: `clamp(100cqw - ${ancho}, 50cqw - ${detras ? 1 - d.foco[0] : d.foco[0]} * ${ancho}, 0px)`,
+                    top: `clamp(100cqh - ${d.alto} * ${ancho}, 50cqh - ${d.foco[1] * d.alto} * ${ancho}, 0px)`,
                   }}
                 >
                   <Image src={d.lisa} alt="" fill sizes="(min-width: 768px) 700px, 110vw" className={`object-cover transition-[filter] duration-500 ${detras ? "-scale-x-100" : ""} ${quema}`} />
                   {(() => {
                     const [x, y] = detras ? [1 - d.lugar[0], d.lugar[1]] : [0, 1].map((i) => d.desde[i] + (d.lugar[i] - d.desde[i]) * mueve);
                     const giro = detras ? -(d.giro ?? 0) : (d.giro ?? 0);
+                    const achica = detras ? Math.min(0.85, (0.95 * largo(adelante)) / largo(atras)) : 0.72 + 0.28 * mueve;
+                    // En el aro del mate no cambia la caja: el texto se corre por la curva y crece.
+                    const enAro = aro && { medida: achica, corrido: detras ? 0 : 24 * (1 - mueve) };
                     return (
                       <div
                         className="absolute"
-                        style={{ left: `${x * 100}%`, top: `${y * 100}%`, fontSize: `${d.letra * (detras ? Math.min(0.85, (0.95 * largo(adelante)) / largo(atras)) : 0.72 + 0.28 * mueve)}cqw`, transform: `translate(-50%, -50%) rotate(${giro}deg)` }}
+                        style={{ left: `${x * 100}%`, top: `${(y + (aro?.centro ?? 0)) * 100}%`, fontSize: `${d.letra * (aro ? 1 : achica)}cqw`, transform: `translate(-50%, -50%) rotate(${giro}deg)` }}
                       >
-                        {detras ? grabado(atras.slice(0, Math.round(tramo(enLetra, 2.7, 3.7) * atras.length)), final, d.tinta, false) : grabado(mostrado, s < inicios[1] ? "jost" : letra, d.tinta, true, giro)}
+                        {detras ? grabado(atras.slice(0, Math.round(tramo(enLetra, 2.7, 3.7) * atras.length)), final, d.tinta, false, 0, enAro) : grabado(mostrado, s < inicios[1] ? "jost" : letra, d.tinta, true, giro, enAro)}
                         {!detras && paso === "lugar" && (
                           <>
-                            <span className="absolute -inset-x-3 -inset-y-1.5 rounded-md border border-dashed border-crema shadow-[0_0_0_1px_rgb(var(--tinta)/0.25)]" />
-                            <span className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-crema bg-crema/40 shadow-md" />
+                            {!aro && <span className="absolute -inset-x-3 -inset-y-1.5 rounded-md border border-dashed border-crema shadow-[0_0_0_1px_rgb(var(--tinta)/0.25)]" />}
+                            <span style={aro && { left: `${50 - 38 * (1 - mueve)}%`, top: `${aro.en(50 - 38 * (1 - mueve))}%` }} className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-crema bg-crema/40 shadow-md" />
                           </>
                         )}
                       </div>

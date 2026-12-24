@@ -92,9 +92,6 @@ export function KitGaleria({
         </ul>
         <FlechasGaleria activa={activa} total={total} ir={ir} />
       </div>
-      <p className="pointer-events-none absolute right-3 top-3 rounded-full bg-crema/85 px-2.5 py-1 text-[10px] tracking-[0.2em] backdrop-blur-sm">
-        {activa + 1} / {total}
-      </p>
       <div className="mt-1 flex justify-center">
         {Array.from({ length: total }, (_, i) => (
           <button

@@ -20,6 +20,7 @@ export const menu: { href: string; label: string; soloEn?: string[] }[] = [
   ...marcas.filter((m) => !m.cerrada).map((m) => ({ href: m.href, label: `Sanzo ${m.nombre}`, soloEn: ["/"] })),
   { href: "/mascotas", label: "Productos", soloEn: DE_PETS },
   { href: "/promos", label: "Promos", soloEn: DE_PETS },
+  { href: "/grabados", label: "Piezas", soloEn: ["/grabados"] },
   { href: "/nosotros", label: "Nosotros" },
 ];
 

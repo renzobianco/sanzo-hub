@@ -15,7 +15,7 @@ export interface ColorPieza {
 
 export interface PiezaGrabable {
   /** El dibujo 3D de cada una está en lib/piezas3d.ts, con el mismo id. */
-  id: "chapita" | "termo" | "mate" | "mate-bombilla" | "vaso" | "pulsera" | "bombilla" | "tabla" | "cuchillo";
+  id: "chapita" | "termo" | "mate" | "mate-metal" | "mate-bombilla" | "vaso" | "pulsera" | "bombilla" | "tabla" | "cuchillo";
   nombre: string;
   detalle: string;
   colores: ColorPieza[];
@@ -41,7 +41,7 @@ export interface PiezaGrabable {
   /** Combo: qué piezas trae, para mostrar cuánto saldrían por separado. */
   trae?: PiezaGrabable["id"][];
   /** Formas para elegir. `precio` reemplaza al de la pieza (null = se confirma por WhatsApp). */
-  formas?: { id: string; nombre: string; precio?: number | null; foto: string; /** Tamaño de la foto en el botón (1 = lo normal). */ escala: number }[];
+  formas?: { id: string; nombre: string; precio?: number | null; foto: string; /** Tamaño de la foto en el botón (1 = lo normal). */ escala: number; /** Colores de esa forma, si no son los de la pieza. */ colores?: ColorPieza[]; /** Combo: qué pieza suelta es, si no es la primera de `trae`. */ sola?: PiezaGrabable["id"] }[];
   /** Lo que se ve en la galería. Tiene que coincidir con el fondo y la letra del 3D. */
   foto: string;
   /** La demo de arriba del personalizador (components/tresd/DemoGrabado.tsx). La chapita usa la suya. */
@@ -60,6 +60,8 @@ export interface PiezaGrabable {
     /** Desde dónde lo arrastra en el paso "Ponelo donde quieras". */
     desde: [number, number];
     tinta: string;
+    /** El texto va en el aro de metal del mate, siguiendo la curva: el centro es `lugar`, `radio` es el del renglón (parte del ancho de la foto) y `aplasta`, cuánto se achata por verlo en diagonal. */
+    curva?: { radio: number; aplasta: number };
     /** Combo: dónde va lo del segundo lado, en la misma foto (la bombilla). */
     otro?: { lugar: [number, number]; letra: number; giro: number; tinta: string };
   };
@@ -83,15 +85,18 @@ export const extraGrabado = { incluidos: 2, precio: 2000, maximoPorLado: 4 };
  */
 const prueba = (precio: number) => (process.env.PRECIOS_DE_PRUEBA ? precio : null);
 
-/** Las formas de mate, con el precio de cada una. `suma` = lo que agrega la bombilla en el combo. */
+/**
+ * Los mates (Santi, 2026-12-23): los de calabaza llevan aro de metal arriba y se graban ahí; los de metal no tienen aro y se graban en el cuerpo.
+ * `suma` = lo que agrega la bombilla en el combo.
+ */
+const calabaza: ColorPieza = { id: "calabaza", nombre: "Natural", hex: "#96694a" };
+const DE_METAL = [verde, negro, arena, acero];
 const formasMate = (suma = 0) =>
   [
-    { id: "Clásico", precio: 22000 },
+    { id: "Imperial", precio: 28000 },
     { id: "Camionero", precio: 24000 },
     { id: "Torpedo", precio: 26000 },
-    { id: "Imperial", precio: 28000 },
-  ].map((f) => ({ id: f.id, nombre: f.id, precio: prueba(f.precio + suma), foto: `/grabados/mates/${f.id.toLowerCase().replace("á", "a")}.webp`, escala: 1 }));
-const madera: ColorPieza = { id: "madera", nombre: "Madera", hex: "#94674a" };
+  ].map((f) => ({ id: f.id, nombre: f.id, precio: prueba(f.precio + suma), foto: `/grabados/mates/calabaza-${f.id.toLowerCase()}.webp`, escala: 1 }));
 
 export const piezasGrabables: PiezaGrabable[] = [
   {
@@ -109,12 +114,16 @@ export const piezasGrabables: PiezaGrabable[] = [
   { id: "termo", letra: "greatvibes", foto: "/grabados/termo-foto.jpg",
     demo: { lisa: "/grabados/lisas/termo.jpg", alto: 1, zoom: 1.2, foco: [0.54, 0.55], lugar: [0.5, 0.53], letra: 8.6, desde: [0.5, 0.64], tinta: "#b4b1ab" },
     nombre: "Termo", detalle: "Acero, 1 litro", colores: [verde, negro, arena, azul, acero], precio: prueba(45000), ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },
-  { id: "mate", letra: "greatvibes", foto: "/grabados/mate-foto.jpg", formas: formasMate().reverse(),
-    demo: { lisa: "/grabados/lisas/mate.jpg", alto: 1, zoom: 1.3, foco: [0.5, 0.56], lugar: [0.502, 0.565], letra: 9, desde: [0.5, 0.63], tinta: "#1a0903" },
-    nombre: "Mate", detalle: "Cuatro formas", colores: [madera, verde, negro, arena, acero], precio: prueba(22000), ejemplo: { adelante: "Abuelo\nCacho", atras: "Te queremos" } },
-  { id: "mate-bombilla", letra: "greatvibes", foto: "/grabados/mate-bombilla-foto.jpg", formas: formasMate(9000), trae: ["mate", "bombilla"], lados: { adelante: "Mate", atras: "Bombilla" },
-    demo: { lisa: "/grabados/lisas/mate-bombilla.jpg", alto: 1, zoom: 1.1, foco: [0.52, 0.6], lugar: [0.5, 0.71], letra: 9.4, desde: [0.5, 0.62], tinta: "#b4b1ab", otro: { lugar: [0.6245, 0.2925], letra: 3.1, giro: -74, tinta: "#3a3836" } },
-    nombre: "Mate y bombilla", detalle: "Combo, los dos grabados", colores: [negro, verde, arena, madera, acero], precio: prueba(31000), tope: { adelante: 60, atras: 18 }, ejemplo: { adelante: "Martina", atras: "Martina" } },
+  { id: "mate", apoyo: "mesa", finita: true, letra: "greatvibes", foto: "/grabados/mate-calabaza.jpg", formas: formasMate(),
+    demo: { lisa: "/grabados/lisas/mate-calabaza.jpg", alto: 1, zoom: 1.35, foco: [0.5, 0.42], lugar: [0.5008, 0.3333], letra: 6.7, desde: [0.5008, 0.3333], tinta: "#26211e", curva: { radio: 0.226, aplasta: 0.62 } },
+    nombre: "Mate de calabaza", detalle: "Se graba en el aro de metal", colores: [calabaza], precio: prueba(24000), tope: { adelante: 30, atras: 30 }, ejemplo: { adelante: "Abuelo Cacho", atras: "Te queremos" } },
+  { id: "mate-metal", letra: "greatvibes", foto: "/grabados/mate-metal.jpg",
+    demo: { lisa: "/grabados/lisas/mate-metal.jpg", alto: 1, zoom: 1.35, foco: [0.5, 0.54], lugar: [0.5, 0.57], letra: 9, desde: [0.5, 0.65], tinta: "#b4b1ab" },
+    nombre: "Mate de metal", detalle: "Se graba en el cuerpo", colores: DE_METAL, precio: prueba(22000), ejemplo: { adelante: "Martina", atras: "Te queremos" } },
+  { id: "mate-bombilla", apoyo: "mesa", finita: true, letra: "greatvibes", foto: "/grabados/mate-calabaza-bombilla.jpg", trae: ["mate", "bombilla"], lados: { adelante: "Mate", atras: "Bombilla" },
+    formas: [...formasMate(9000), { id: "Metal", nombre: "De metal", precio: prueba(31000), foto: "/grabados/mates/metal.webp", escala: 1, colores: DE_METAL, sola: "mate-metal" }],
+    demo: { lisa: "/grabados/lisas/mate-calabaza-bombilla.jpg", alto: 1, zoom: 1.2, foco: [0.52, 0.45], lugar: [0.5, 0.461], letra: 7.2, desde: [0.5, 0.461], tinta: "#26211e", curva: { radio: 0.24, aplasta: 0.682 }, otro: { lugar: [0.599, 0.279], letra: 3.6, giro: -74.3, tinta: "#26211e" } },
+    nombre: "Mate y bombilla", detalle: "Combo, los dos grabados", colores: [calabaza], precio: prueba(31000), tope: { adelante: 30, atras: 18 }, ejemplo: { adelante: "Martina", atras: "Martina" } },
   { id: "bombilla", apoyo: "acostada", letra: "greatvibes", foto: "/grabados/bombilla-foto.jpg",
     demo: { lisa: "/grabados/lisas/bombilla.jpg", alto: 1.249, zoom: 1.75, foco: [0.5, 0.4], lugar: [0.497, 0.38], letra: 5.6, giro: -90, desde: [0.497, 0.41], tinta: "#3a3836" },
     nombre: "Bombilla", detalle: "Acero inoxidable", colores: [acero], precio: prueba(14000), ejemplo: { adelante: "Santiago", atras: "Mi viejo" }, finita: true },
@@ -156,7 +165,7 @@ export const estudioGrabados = {
     boton: "Armar el mío",
     /** En la galería, donde todavía no eligieron: muestra estas, una atrás de la otra. */
     elegir: "Elegir mi pieza",
-    galeria: ["chapita", "termo", "mate", "tabla"],
+    galeria: ["chapita", "termo", "mate", "mate-metal", "tabla"],
     otraVez: "Ver de nuevo",
     foto: "+ Foto",
     pasos: {
@@ -196,9 +205,12 @@ export const precioPieza = (p: PiezaGrabable, forma?: string) => {
   const f = p.formas?.find((x) => x.id === forma)?.precio;
   return f !== undefined ? f : p.precio;
 };
+/** Los colores para elegir: los de la forma, si tiene propios. */
+export const coloresDe = (p: PiezaGrabable, forma?: string) => p.formas?.find((f) => f.id === forma)?.colores ?? p.colores;
 /** Lo que saldría un combo comprando cada cosa sola. */
 export function precioSeparado(p: PiezaGrabable, forma?: string) {
   if (!p.trae) return null;
-  const precios = p.trae.map((id) => precioPieza(piezasGrabables.find((x) => x.id === id)!, forma));
+  const sola = p.formas?.find((f) => f.id === forma)?.sola;
+  const precios = p.trae.map((id, i) => precioPieza(piezasGrabables.find((x) => x.id === (i ? id : (sola ?? id)))!, forma));
   return precios.includes(null) ? null : precios.reduce<number>((a, b) => a + b!, 0);
 }

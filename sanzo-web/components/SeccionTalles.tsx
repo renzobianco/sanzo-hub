@@ -123,7 +123,7 @@ export function SeccionTalles() {
             ) : explica ? (
               <p className="max-w-xs text-[17px] leading-snug">{explica}</p>
             ) : (
-              <table className="w-full text-left text-[15px]">
+              <table className="w-full text-left text-[15px] md:text-[18px]">
                 <thead>
                   <tr className="text-[13px] text-crema/60">
                     <th scope="col" className="pb-3 font-normal">Talle</th>
@@ -134,7 +134,7 @@ export function SeccionTalles() {
                 <tbody>
                   {guiaTalles.filas.map((f) => (
                     <tr key={f.talle} className="border-t border-crema/15">
-                      <th scope="row" className="py-4 text-2xl font-light">{f.talle}</th>
+                      <th scope="row" className="py-4 text-2xl font-light md:py-7 md:text-4xl">{f.talle}</th>
                       <td className="py-4">{f.pecho}</td>
                       <td className="py-4">{f.cuello}</td>
                     </tr>

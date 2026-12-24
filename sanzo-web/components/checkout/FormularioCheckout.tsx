@@ -912,12 +912,12 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
           </div>
         </dl>
 
-        <div id="falta-tercera" className="mt-8 empty:hidden">
+        <div id="falta-tercera" data-no-tapar="" className="mt-8 empty:hidden">
           <FaltaTercera lineas={lineas} />
         </div>
 
         {porTransferencia || porEfectivo ? (
-          <button type="submit" disabled={enviando} className="btn-primario mt-8 w-full py-4">
+          <button type="submit" data-no-tapar="" disabled={enviando} className="btn-primario mt-8 w-full py-4">
             {enviando ? "Enviando…" : "Confirmar pedido"}
           </button>
         ) : dosBotones ? (
@@ -929,7 +929,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
               </svg>
               Pago seguro
             </p>
-            <div className="mt-4 space-y-3">
+            <div data-no-tapar="" className="mt-4 space-y-3">
               <button type="submit" name="metodo" value="mp" disabled={enviando} className="btn-primario w-full py-4">
                 {enviando && metodo === "mp" ? "Yendo a Mercado Pago…" : "Pagar con Mercado Pago"}
               </button>
@@ -939,7 +939,7 @@ export function FormularioCheckout({ pagoOnline, clavePublica }: { pagoOnline: b
             </div>
           </div>
         ) : (
-          <button type="submit" disabled={enviando} className="btn-primario mt-8 w-full py-4">
+          <button type="submit" data-no-tapar="" disabled={enviando} className="btn-primario mt-8 w-full py-4">
             {enviando ? (pagaAhora ? "Yendo a pagar…" : "Enviando…") : pagaAhora ? "Pago seguro" : "Confirmar pedido"}
           </button>
         )}

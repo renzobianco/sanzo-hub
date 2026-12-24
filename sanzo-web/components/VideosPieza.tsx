@@ -15,7 +15,7 @@ export function VideosPieza({ id, nombre, enPrueba = false }: { id: string; nomb
   const videos = videosReales[id] ?? [];
   if (!videos.length && !enPrueba) return null;
   return (
-    <section ref={seccion} aria-labelledby="videos-titulo" className="mx-auto max-w-5xl px-4 pt-14 md:px-8 md:pt-20">
+    <section ref={seccion} aria-labelledby="videos-titulo" className="mx-auto max-w-5xl px-4 md:max-w-3xl pt-14 md:px-8 md:pt-20">
       <h2 id="videos-titulo" className="titulo-seccion mb-6 text-center md:mb-10">
         {nombre} en video
       </h2>

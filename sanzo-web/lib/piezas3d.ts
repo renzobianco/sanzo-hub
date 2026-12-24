@@ -34,6 +34,8 @@ interface Zona {
   proporcion: number;
   /** El texto va a lo largo (bombilla). */
   vertical?: boolean;
+  /** Está acostada, en la cara de arriba de la pieza (la virola del mate). */
+  arriba?: boolean;
   /** Pieza finita: los elementos van uno al lado del otro. */
   fila?: boolean;
   /** Pieza ancha (huesito): una imagen con textos van lado a lado, la imagen a la izquierda (como la vista del carrito). */
@@ -238,12 +240,14 @@ export interface Marcado {
 
 function texturaCara(zona: Zona, cara: Cara, tipo: Quemado, fuente: Fuente, marcado?: Marcado) {
   const p = zona.vertical ? 1 / zona.proporcion : zona.proporcion;
-  const w = p >= 1 ? LADO : Math.round(LADO * p);
-  const h = p >= 1 ? Math.round(LADO / p) : LADO;
+  // Las zonas largas y finitas necesitan más detalle para que la letra no se vea borrosa.
+  const lado = zona.arriba ? LADO * 2 : LADO;
+  const w = p >= 1 ? lado : Math.round(lado * p);
+  const h = p >= 1 ? Math.round(lado / p) : lado;
   const base = lienzoDe(w, h);
   const puestas = acomodar(base.x, w, h, cara, fuente, zona);
   // Sobre lo pintado, el láser come un poco más que la letra: sin esto, las cursivas finas casi no se leían en el celu.
-  dibujarCara(base.x, puestas, fuente, tipo === "pintado" ? 0.02 : 0);
+  dibujarCara(base.x, puestas, fuente, zona.arriba || zona.vertical ? 0.03 : tipo === "pintado" ? 0.02 : 0);
   const tinta = TINTAS[tipo];
   // Bajo relieve: el filo de abajo agarra la luz.
   const final = zona.vertical ? lienzoDe(h, w) : lienzoDe(w, h);
@@ -611,63 +615,155 @@ function dibujarBombilla(g: THREE.Group, hex: string) {
 
 // --- Mates -------------------------------------------------------------------
 
-/** El costado de cada forma, de abajo para arriba: [radio, alto]. `boca` = dónde termina el cuerpo; `zona` = entre qué alturas se graba. */
-const MATES: Record<string, { cuerpo: [number, number][]; zona: [number, number]; virola: number; base: number }> = {
-  Clásico: { cuerpo: [[0.72, 0.12], [1.02, 0.42], [1.2, 1.05], [1.2, 1.7], [1.08, 2.35], [1.0, 2.75]], zona: [0.62, 2.2], virola: 0.12, base: 0.74 },
-  Camionero: { cuerpo: [[0.92, 0.12], [1.3, 0.5], [1.44, 1.05], [1.4, 1.6], [1.3, 2.05], [1.26, 2.25]], zona: [0.5, 1.9], virola: 0.16, base: 0.94 },
-  Torpedo: { cuerpo: [[0.56, 0.12], [0.94, 0.55], [1.16, 1.2], [1.14, 1.9], [0.98, 2.7], [0.92, 3.3]], zona: [0.72, 2.5], virola: 0.14, base: 0.6 },
-  Imperial: { cuerpo: [[0.66, 0.3], [1.08, 0.6], [1.3, 1.2], [1.22, 1.8], [1.0, 2.3], [0.94, 2.5]], zona: [0.72, 2.1], virola: 0.62, base: 0.9 },
+/**
+ * El costado de cada forma, de abajo para arriba: [radio, alto]. `base` = radio del pie; `virola` = [radio de afuera, radio de la boca, alto]:
+ * el aro de metal de arriba, que es donde se graba (Santi, 2026-12-23).
+ */
+const MATES: Record<string, { cuerpo: [number, number][]; base: number; virola: [number, number, number] }> = {
+  Camionero: { cuerpo: [[0.92, 0.12], [1.3, 0.5], [1.44, 1.05], [1.4, 1.6], [1.3, 2.05], [1.26, 2.25]], base: 0.94, virola: [1.56, 0.94, 0.3] },
+  Torpedo: { cuerpo: [[0.56, 0.12], [0.94, 0.55], [1.16, 1.2], [1.14, 1.9], [0.98, 2.7], [0.92, 3.3]], base: 0.6, virola: [1.2, 0.62, 0.46] },
+  Imperial: { cuerpo: [[0.86, 0.28], [1.24, 0.6], [1.5, 1.2], [1.46, 1.8], [1.24, 2.3], [1.16, 2.45]], base: 0.98, virola: [1.3, 0.68, 0.5] },
 };
 
-function mate(g: THREE.Group, color: ColorPieza, forma = "Clásico", conBombilla = false): PiezaArmada {
-  const { cuerpo, zona, virola, base } = MATES[forma] ?? MATES["Clásico"];
+/** Zona de grabado sobre la cara de arriba de un aro, visto desde arriba: el texto sigue la curva y se lee desde `lado` (0 = adelante, π = atrás). */
+function zonaAro(rAfuera: number, rAdentro: number, yAfuera: number, yAdentro: number, angulo: number, lado: number): Zona {
+  const g = new THREE.PlaneGeometry(1, 1, 96, 6);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const a = lado + p.getX(i) * angulo;
+    // El renglón apoya en el borde de afuera, que es el más cercano al que mira.
+    const k = p.getY(i) + 0.5;
+    const r = rAfuera + (rAdentro - rAfuera) * k;
+    p.setXYZ(i, Math.sin(a) * r, yAfuera + (yAdentro - yAfuera) * k + 0.008, Math.cos(a) * r);
+  }
+  g.computeVertexNormals();
+  return { geometria: g, proporcion: (angulo * (rAfuera + rAdentro)) / 2 / (rAfuera - rAdentro), fila: true, arriba: true, arranque: 1 };
+}
+
+function mateCalabaza(g: THREE.Group, color: ColorPieza, forma = "Imperial", conBombilla = false): PiezaArmada {
+  const { cuerpo, base, virola } = MATES[forma] ?? MATES.Imperial;
+  const [rAfuera, rBoca, altoVirola] = virola;
   const curva = new THREE.SplineCurve(cuerpo.map(([r, y]) => new THREE.Vector2(r, y)));
+  const puntos = curva.getPoints(80);
+  const material = new THREE.MeshPhysicalMaterial({ map: cascara(color.hex), roughness: 0.5, clearcoat: 0.25, clearcoatRoughness: 0.5 });
+  g.add(malla(new THREE.LatheGeometry([new THREE.Vector2(0, puntos[0].y), ...puntos], 96), material));
+  const [rCuello, yCuello] = cuerpo[cuerpo.length - 1];
+  const alto = yCuello + altoVirola;
+  // Base: en el imperial, un pie; en los demás, un arito.
+  const pie = cuerpo[0][1];
+  g.add(malla(torno([[0, 0], [base, 0], [base, 0.07], [cuerpo[0][0] + 0.05, pie + 0.04], [0, pie + 0.06]], 0.04), pulido()));
+  // Satinado y claro: con el reflejo oscuro del acero, el nombre no se leía.
+  const aroMetal = acero("#e6e3de");
+  aroMetal.metalness = 0.72;
+  aroMetal.roughness = 0.62;
+  // La virola: sube desde el cuello, se abre y arriba queda un aro ancho, apenas hundido hacia la boca.
+  const hundido = 0.05;
+  const [rArriba, rAbajo] = [rAfuera - 0.05, rBoca + 0.04];
+  g.add(malla(torno([[rCuello - 0.02, yCuello - 0.08], [rAfuera - 0.07, yCuello + 0.02], [rAfuera, yCuello + altoVirola * 0.3], [rAfuera, alto], [rArriba, alto + 0.01], [rAbajo, alto - hundido], [rBoca, alto - hundido - 0.03], [rBoca - 0.02, alto - 0.2]], 0.03), aroMetal));
+  // Adentro: yerba en el combo, vacío si va solo.
+  const hueco = new THREE.MeshStandardMaterial({ map: vetas("#4a3324"), roughness: 0.9, side: THREE.BackSide });
+  hueco.map!.repeat.set(3, 0.4);
+  const pared = malla(new THREE.CylinderGeometry(rBoca - 0.01, rBoca * 0.86, 1.1, 64, 1, true), hueco);
+  pared.position.y = alto - 0.72;
+  g.add(pared);
+  const adentro = malla(new THREE.CircleGeometry(rBoca, 48), new THREE.MeshStandardMaterial({ map: conBombilla ? yerba() : null, color: conBombilla ? "#ffffff" : "#2c2019", roughness: 1 }));
+  adentro.rotation.x = -Math.PI / 2;
+  adentro.position.y = alto - (conBombilla ? 0.24 : 1.2);
+  g.add(adentro);
+  const cara = (lado: number) => zonaAro(rArriba - 0.03, rAbajo + 0.03, alto + 0.01, alto - hundido, 2.7, lado);
+  if (!conBombilla) return { medida: [3.9, alto + 0.9, 0.8, 1.35], zonas: { adelante: cara(0), atras: cara(Math.PI) } };
+  const tramo = ponerBombilla(g, alto, rBoca);
+  return { medida: [3.4, alto + 1.6, 0.68, 1.35], zonas: { adelante: cara(0), atras: tramo } };
+}
+
+/** La bombilla va adentro, contra el fondo y apenas inclinada; se graba el tramo plano, del mismo lado que el mate: así se ven los dos nombres juntos. */
+function ponerBombilla(g: THREE.Group, alto: number, rBoca: number): Zona {
+  const b = new THREE.Group();
+  dibujarBombilla(b, "#e6e3de");
+  // Más clara y satinada que suelta: vista de arriba reflejaba oscuro y no se leía el nombre.
+  b.traverse((x) => {
+    const m = (x as THREE.Mesh).material;
+    if (m instanceof THREE.MeshPhysicalMaterial) (m.metalness = 0.72), (m.roughness = 0.62);
+  });
+  b.scale.setScalar(0.52);
+  b.rotation.set(-0.16, 0, -0.1);
+  b.position.set(0.08, alto - 1.62, -rBoca * 0.3);
+  b.updateMatrix();
+  g.add(b);
+  const tramo = zonaPlana(0.66, 2.9, 4.7, 0.215, false);
+  tramo.geometria.applyMatrix4(b.matrix);
+  return { ...tramo, vertical: true, fila: true };
+}
+
+/** El mate de metal: sin aro, con el borde finito de acero. Se graba en el cuerpo. */
+function mateMetal(g: THREE.Group, color: ColorPieza, conBombilla = false): PiezaArmada {
+  const curva = new THREE.SplineCurve(([[0.72, 0.1], [1.02, 0.42], [1.2, 1.05], [1.2, 1.7], [1.08, 2.35], [1.0, 2.75]] as const).map(([r, y]) => new THREE.Vector2(r, y)));
   const puntos = curva.getPoints(80);
   const radio = (y: number) => {
     const i = Math.max(1, puntos.findIndex((p) => p.y >= y));
     const [a, b] = [puntos[i - 1], puntos[i]];
     return a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y || 1);
   };
-  let material: THREE.Material;
-  if (color.id === "madera") {
-    const veta = vetas(color.hex);
-    veta.repeat.set(2, 0.35);
-    material = new THREE.MeshStandardMaterial({ map: veta, roughness: 0.6 });
-  } else material = color.metal ? acero(color.hex) : pintura(color.hex);
-  g.add(malla(new THREE.LatheGeometry([new THREE.Vector2(0, puntos[0].y), ...puntos], 96), material));
-  const metal = pulido();
-  const [rBoca, yBoca] = cuerpo[cuerpo.length - 1];
-  const alto = yBoca + virola;
-  // Base: en el imperial, un pie; en los demás, un arito.
-  const pie = cuerpo[0][1];
-  g.add(malla(torno([[0, 0], [base, 0], [base, 0.07], [cuerpo[0][0] + 0.05, pie + 0.04], [0, pie + 0.06]], 0.04), metal));
-  // Virola: en el imperial es ancha y se abre arriba.
-  const abre = forma === "Imperial" ? 0.16 : 0.03;
-  g.add(malla(torno([[rBoca - 0.02, yBoca - 0.05], [rBoca + 0.05, yBoca - 0.03], [rBoca + 0.05 + abre * 0.4, yBoca + virola * 0.55], [rBoca + 0.05 + abre, alto], [rBoca - 0.03 + abre, alto + 0.03], [rBoca - 0.08, yBoca], [rBoca - 0.1, yBoca - 0.4]], 0.04), metal));
-  if (forma === "Imperial") for (const y of [yBoca + 0.03, alto - 0.08]) {
-    const aro = malla(new THREE.TorusGeometry(rBoca + (y > yBoca + 0.1 ? 0.05 + abre * 0.86 : 0.06), 0.035, 12, 96), metal);
-    aro.rotation.x = Math.PI / 2;
-    aro.position.y = y;
-    g.add(aro);
-  }
-  // Adentro: yerba en el combo, vacío si va solo.
-  const adentro = malla(new THREE.CircleGeometry(rBoca - 0.04, 48), new THREE.MeshStandardMaterial({ color: conBombilla ? "#7d8450" : "#57514a", roughness: 1 }));
-  adentro.rotation.x = -Math.PI / 2;
-  adentro.position.y = alto - (conBombilla ? 0.12 : 0.35);
-  g.add(adentro);
-  const cara = (lado: number) => zonaTorneada(radio, zona[0], zona[1], 1.5, lado);
+  g.add(malla(new THREE.LatheGeometry([new THREE.Vector2(0, 0.1), ...puntos], 96), color.metal ? acero(color.hex) : pintura(color.hex)));
+  g.add(malla(torno([[0, 0], [0.68, 0], [0.72, 0.06], [0.72, 0.12], [0, 0.12]], 0.03), pulido()));
+  const alto = 2.87;
+  g.add(malla(torno([[0.98, 2.7], [1.01, 2.74], [1.0, alto - 0.02], [0.96, alto], [0.92, alto - 0.03], [0.93, 1.5], [0, 1.4]], 0.02), pulido()));
+  const cara = (lado: number) => zonaTorneada(radio, 0.62, 2.2, 1.5, lado);
   if (!conBombilla) return { medida: [3.6, alto, 0.05, 1.35], zonas: { adelante: cara(0), atras: cara(Math.PI) } };
-  // La bombilla va adentro, apenas inclinada; se graba el tramo plano, del mismo lado que el mate: así se ven los dos nombres juntos.
-  const b = new THREE.Group();
-  dibujarBombilla(b, "#c9c6c1");
-  b.scale.setScalar(0.52);
-  b.rotation.z = -0.1;
-  b.position.set(0.12, alto - 1.62, -0.1);
-  b.updateMatrix();
-  g.add(b);
-  const tramo = zonaPlana(0.66, 2.9, 4.7, 0.215, false);
-  tramo.geometria.applyMatrix4(b.matrix);
-  return { medida: [3.8, alto + 2.6, 0.05, 1.35], zonas: { adelante: cara(0), atras: { ...tramo, vertical: true, fila: true } } };
+  const hojas = malla(new THREE.CircleGeometry(0.93, 48), new THREE.MeshStandardMaterial({ map: yerba(), roughness: 1 }));
+  hojas.rotation.x = -Math.PI / 2;
+  hojas.position.y = alto - 0.24;
+  g.add(hojas);
+  // Un poco menos desde arriba que los de calabaza: acá se graba el costado.
+  return { medida: [3.4, alto + 2, 0.36, 1.35], zonas: { adelante: cara(0), atras: ponerBombilla(g, alto, 0.93) } };
+}
+
+/** La cáscara de la calabaza: lisa, con manchas suaves y puntitos. */
+function cascara(hex: string) {
+  const { c, x } = lienzoDe(1024, 512);
+  x.fillStyle = hex;
+  x.fillRect(0, 0, 1024, 512);
+  let s = 9;
+  const azar = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const mancha = (px: number, py: number, r: number, tono: string) => {
+    // Repetida en los costados, para que no se vea la costura.
+    for (const corre of [-1024, 0, 1024]) {
+      const d = x.createRadialGradient(px + corre, py, 0, px + corre, py, r);
+      d.addColorStop(0, tono);
+      d.addColorStop(1, tono.replace(/[\d.]+\)$/, "0)"));
+      x.fillStyle = d;
+      x.fillRect(px + corre - r, py - r, r * 2, r * 2);
+    }
+  };
+  for (let i = 0; i < 70; i++) mancha(azar() * 1024, azar() * 512, 40 + azar() * 120, azar() > 0.5 ? "rgba(214,160,100,.2)" : "rgba(96,54,24,.24)");
+  for (let i = 0; i < 320; i++) mancha(azar() * 1024, azar() * 512, 2 + azar() * 4, "rgba(92,52,20,.13)");
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** La yerba, vista de arriba: hojitas y palitos. */
+function yerba() {
+  const { c, x } = lienzoDe(512, 512);
+  x.fillStyle = "#6d7440";
+  x.fillRect(0, 0, 512, 512);
+  let s = 5;
+  const azar = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const tonos = ["#565d31", "#7f874d", "#8f9560", "#646b39", "#a19c6a", "#4c532b"];
+  for (let i = 0; i < 5200; i++) {
+    x.save();
+    x.translate(azar() * 512, azar() * 512);
+    x.rotate(azar() * Math.PI);
+    x.fillStyle = i % 23 ? tonos[Math.floor(azar() * tonos.length)] : "#b8ab7c";
+    x.fillRect(0, 0, i % 23 ? 4 + azar() * 9 : 22 + azar() * 16, 2 + azar() * 3);
+    x.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
 }
 
 // --- Piezas ----------------------------------------------------------------
@@ -688,8 +784,9 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
     g.add(manija);
     return { medida: [4.2, 6.8, 0.02, 1.25], zonas: { adelante: zonaCurva(1.15, 1.15, 1.05, 4.35, 1.5, 0), atras: zonaCurva(1.15, 1.15, 1.05, 4.35, 1.5, Math.PI) } };
   },
-  mate: (g, color, forma) => mate(g, color, forma),
-  "mate-bombilla": (g, color, forma) => mate(g, color, forma, true),
+  mate: (g, color, forma) => mateCalabaza(g, color, forma),
+  "mate-metal": (g, color) => mateMetal(g, color),
+  "mate-bombilla": (g, color, forma) => (forma === "Metal" ? mateMetal(g, color, true) : mateCalabaza(g, color, forma, true)),
   vaso(g, color) {
     const cuerpo = color.metal ? acero(color.hex) : pintura(color.hex);
     g.add(malla(torno([[0, 0], [0.98, 0], [1.02, 0.1], [1.34, 3.55], [1.34, 3.7], [0, 3.7]], 0.08), cuerpo));
@@ -853,10 +950,10 @@ export function ponerPieza(
 ) {
   vaciar(e.grupo);
   const combo = formas.length > 1;
-  /** Cómo queda marcado cada lado: en el combo, la bombilla es de acero aunque el mate sea pintado o de madera. */
+  /** Cómo queda marcado cada lado: el aro del mate de calabaza y la bombilla son de acero, aunque el cuerpo no. */
   const quemado = (lado: "adelante" | "atras") => {
     const tipo: Quemado =
-      pieza.lados && lado === "atras" ? "acero" : pieza.id === "tabla" || color.id === "madera" ? "madera" : pieza.id === "cuchillo" ? "acero" : color.metal && color.id !== "negro" ? "acero" : "pintado";
+      color.id === "calabaza" || (pieza.lados && lado === "atras") ? "acero" : pieza.id === "tabla" || color.id === "madera" ? "madera" : pieza.id === "cuchillo" ? "acero" : color.metal && color.id !== "negro" ? "acero" : "pintado";
     return { tipo, tinta: TINTAS[tipo], clara: tipo === "pintado" && new THREE.Color(color.hex).getHSL({ h: 0, s: 0, l: 0 }).l > 0.4 };
   };
   // El grupo gira entero: con el combo, este lo compensa y gira cada una en su lugar.
@@ -867,7 +964,7 @@ export function ponerPieza(
     if (combo) g.position.set(...LUGARES_COMBO[n], 0);
     quieto.add(g);
     const armada = PIEZAS[pieza.id](g, color, forma);
-    if (!pieza.carrito) for (const z of Object.values(armada.zonas)) z.arranque = 0.88;
+    if (!pieza.carrito) for (const z of Object.values(armada.zonas)) z.arranque ??= 0.88;
     const calcos = (["adelante", "atras"] as const).map((lado) => {
       const { tinta, clara } = quemado(lado);
       const m = new THREE.Mesh(
@@ -950,10 +1047,14 @@ export function ponerPieza(
   e.acercar(null);
   e.grupo.updateMatrixWorld(true);
   const alGrupo = e.grupo.matrixWorld.clone().invert();
-  const zonas = unidades[0].calcos.map((c) => {
+  const zonas = unidades[0].calcos.map((c, i) => {
     c.geometry.computeBoundingBox();
     const b = c.geometry.boundingBox!.clone().applyMatrix4(alGrupo.clone().multiply(c.matrixWorld));
     // Mirando desde arriba, lo que está más adelante se ve más abajo (la placa de la pulsera).
+    if (unidades[0].armada.zonas[ladoDe(i as 0 | 1)].arriba) {
+      const [cerca, fondo] = [Math.max(Math.abs(b.min.z), Math.abs(b.max.z)), Math.min(Math.abs(b.min.z), Math.abs(b.max.z))];
+      return { x: 0, y: b.max.y - ((cerca + fondo) / 2) * Math.tan(desdeArriba), ancho: b.max.x - b.min.x, alto: (cerca - fondo) * Math.sin(desdeArriba) };
+    }
     const adelante = Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) * Math.tan(desdeArriba);
     return { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 - adelante, ancho: b.max.x - b.min.x, alto: b.max.y - b.min.y };
   });

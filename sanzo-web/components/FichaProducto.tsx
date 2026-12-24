@@ -298,10 +298,13 @@ export function FichaProducto({
                         )}
                         {/* Cada medida entera en su renglón ("Tira de 2 cm" no se corta). */}
                         <span>
-                          {m.texto.split(" · ").map((parte, j) => (
+                          {m.texto.split(" · ").map((parte, j, todas) => (
                             <Fragment key={parte}>
-                              {j > 0 && <span className="text-tinta/35"> · </span>}
-                              <span className="whitespace-nowrap">{parte}</span>
+                              {j > 0 && " "}
+                              <span className="whitespace-nowrap">
+                                {parte}
+                                {j < todas.length - 1 && <span className="text-tinta/35"> ·</span>}
+                              </span>
                             </Fragment>
                           ))}
                         </span>
