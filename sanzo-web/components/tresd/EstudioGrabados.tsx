@@ -347,10 +347,10 @@ export function EstudioGrabados({
   }
 
   /** La fotito del carrito: la pieza en 3D como la armó, sobre su fondo. */
-  async function fotito() {
+  async function fotito(n = actual) {
     if (!escena.current || !puesta.current) return undefined;
     try {
-      const pieza3d = escena.current.foto(!pieza.lados && !caras.adelante.some(lleno));
+      const pieza3d = puesta.current.foto(n, !pieza.lados && !disenos[n].caras.adelante.some(lleno));
       const fondo = document.createElement("img");
       fondo.src = pieza.apoyo ? "/inicio/piedra.webp" : "/inicio/pared.webp";
       await fondo.decode();
@@ -358,7 +358,7 @@ export function EstudioGrabados({
       [c.width, c.height] = [240, 300];
       const x = c.getContext("2d")!;
       for (const [de, w, h] of [[fondo, fondo.naturalWidth, fondo.naturalHeight], [pieza3d, pieza3d.width, pieza3d.height]] as const) {
-        const k = Math.max(c.width / w, c.height / h);
+        const k = Math.max(c.width / w, c.height / h) * (pieza.carrito ? 1.45 : 1);
         x.drawImage(de, (c.width - w * k) / 2, (c.height - h * k) / 2, w * k, h * k);
       }
       return c.toDataURL("image/jpeg", 0.82);
@@ -399,8 +399,10 @@ export function EstudioGrabados({
     setGuardando(true);
     const subida = (d: Diseno, l: Lado) => d.caras[l].find((e) => e.tipo === "imagen")?.subida;
     const urls = await Promise.all(disenos.map((d) => Promise.all([subida(d, "adelante"), subida(d, "atras")])));
+    const fotitos: (string | undefined)[] = [];
+    for (const n of disenos.keys()) fotitos.push(await fotito(n)); // de a una: comparten la escena
     setGuardando(false);
-    grabados.forEach((g, i) => agregar(chapita.id, textoGrabado(g), { abrir: false, imagen: urls[i][0], imagenAtras: urls[i][1] }));
+    grabados.forEach((g, i) => agregar(chapita.id, textoGrabado(g), { abrir: false, imagen: urls[i][0], imagenAtras: urls[i][1], miniatura: fotitos[i] }));
     abrir();
     onListo();
   }
@@ -577,7 +579,7 @@ export function EstudioGrabados({
             </div>
           </div>
 
-          <div className="flex flex-col px-4 pt-4 md:px-0 md:pt-0">
+          <div data-no-tapar="" className="flex flex-col px-4 pt-4 md:px-0 md:pt-0">
             {pieza.carrito && ofertaChapita.tresPorDos.activa && pieza.precio !== null && (
               <div className="mb-3">
                 <div role="radiogroup" aria-label="Cuántas" className="grid grid-cols-2 gap-2.5">

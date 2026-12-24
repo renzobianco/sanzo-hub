@@ -18,6 +18,7 @@ Hoja de ruta de la web de clientes. La lee `/web` antes de tocar nada. Anotar ac
   - La o del logo cambia siempre al pasar de una sección a otra, y la entrada aparece solo en la primera página de la visita. Los links internos van con `Link`, nunca `<a>`: recargan la página y cortan la animación.
   - El logo es siempre la imagen (`Logo.tsx`): en Vercel, preguntar si el archivo existe daba que no y salía escrito.
   - Chapitas a escala: el huesito mide 4,5 × 2 cm (Santi) y las demás se calcularon con las fotos reales, que tienen todas la misma argolla (`medida` en data/grabados.ts). La medida se ve en cada forma.
+  - Reflejo en todas las chapitas del 3D, que corre al girarlas; grabado gris acero en las piezas claras; el botón de WhatsApp no tapa el personalizador; en el carrito cada chapita se ve con su grabado.
   - Facebook en el pie de página.
   - Tablet: menú de tres rayas hasta 1024px (el texto chocaba con el logo).
 - 2026-12-23 · **Repaso general de la web** (Santi: "seguí con todo lo que falta"), en la rama sin publicar:

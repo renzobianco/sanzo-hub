@@ -201,7 +201,7 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
           .filter((l) => l.key !== key)
           .map((l) => (l.key === nueva ? { ...l, cantidad: Math.min(MAX_CANTIDAD, l.cantidad + linea.cantidad) } : l));
       }
-      return prev.map((l) => (l.key === key ? { ...l, key: nueva, opcion } : l));
+      return prev.map((l) => (l.key === key ? { ...l, key: nueva, opcion, miniatura: undefined } : l));
     });
   }, []);
 

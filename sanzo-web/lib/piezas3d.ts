@@ -480,6 +480,22 @@ function argolla(r: number, tubo: number) {
 
 // --- Chapitas ---------------------------------------------------------------
 
+/** El reflejo del acero pulido: una franja clara que corre al girar la chapita (Santi, 2026-12-23: "tipo reflejo"). */
+function reflejo() {
+  const { c, x } = lienzoDe(512, 32);
+  const g = x.createLinearGradient(0, 0, 512, 0);
+  for (const [d, tono] of [[0, "#b9b5b1"], [0.18, "#a19d99"], [0.3, "#a5a19d"], [0.36, "#dcd8d3"], [0.5, "#ebe7e2"], [0.64, "#ffffff"], [0.8, "#dedad5"], [1, "#c4c0bc"]] as const) g.addColorStop(d, tono);
+  x.fillStyle = g;
+  x.fillRect(0, 0, 512, 32);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  t.repeat.set(0.2, 0.2);
+  t.offset.set(0.5, 0.5);
+  t.rotation = -0.12;
+  return t;
+}
+
 /** Las formas de las chapitas reales, con el pasador y la argolla doble. Todas en la misma escala, para que se note cuál es más grande:
  * 1 cm = 0,8. El huesito mide 4,5 cm de ancho (Santi, 2026-12-24); las demás salen de las fotos reales, que tienen todas la misma argolla. */
 function chapita(g: THREE.Group, forma: string): PiezaArmada {
@@ -534,6 +550,15 @@ function chapita(g: THREE.Group, forma: string): PiezaArmada {
   }
   if (forma === "Placa") agujero(s, arriba, 0.13);
   cuerpo.add(malla(chapa(s, 0.15, 0.04), metal));
+  const brillo = reflejo();
+  const frente = malla(new THREE.ShapeGeometry(s, 32).translate(0, 0, 0.0768), new THREE.MeshPhysicalMaterial({ color: "#f1eeea", map: brillo, metalness: 1, roughness: 0.14, envMapIntensity: 1.4 }));
+  const [normal, ojo, lugar] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  frente.onBeforeRender = (_r, _e, camara) => {
+    normal.set(0, 0, 1).transformDirection(frente.matrixWorld);
+    ojo.setFromMatrixPosition(camara.matrixWorld).sub(frente.getWorldPosition(lugar)).normalize();
+    brillo.offset.x = 0.5 + THREE.MathUtils.clamp(normal.x - ojo.x, -0.6, 0.6) * 0.55;
+  };
+  cuerpo.add(frente);
   // El frente es brilloso y la parte de atrás, opaca, como las de verdad (Santi, 2026-12-22).
   const dorso = new THREE.ShapeGeometry(s, 32);
   dorso.rotateY(Math.PI);
@@ -970,7 +995,7 @@ export function ponerPieza(
       const { tinta, clara } = quemado(lado);
       const m = new THREE.Mesh(
         armada.zonas[lado].geometria,
-        new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: tinta.rugoso, metalness: tinta.metal, color: clara ? "#8d877f" : "#ffffff" }),
+        new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: tinta.rugoso, metalness: tinta.metal, color: clara ? "#c3bdb5" : "#ffffff" }),
       );
       m.receiveShadow = true;
       m.visible = false;
@@ -1092,6 +1117,24 @@ export function ponerPieza(
     },
     guia: (cual: number, caras: { adelante: Cara; atras: Cara }, fuente: Fuente, titulo: string) =>
       hacerGuia(unidades[cual].armada.zonas, { adelante: llenos(caras.adelante), atras: llenos(caras.atras) }, fuente, titulo, pieza.lados),
+    /** La foto de una pieza sola, también cuando hay tres en la vista. */
+    foto(cual: number, deAtras?: boolean) {
+      if (!combo) return e.foto(deAtras);
+      const u = unidades[cual];
+      const [lugar, escala] = [u.g.position.clone(), u.g.scale.x];
+      const [w, h, desde, apoyada] = u.armada.medida;
+      for (const x of unidades) x.g.visible = x === u;
+      u.g.position.set(0, h * 0.04, 0);
+      u.g.scale.setScalar(1);
+      u.g.rotation.y = quieto.rotation.y = 0;
+      e.encuadrar(w, h, desde, apoyada);
+      const c = e.foto(deAtras);
+      for (const x of unidades) x.g.visible = true;
+      u.g.position.copy(lugar);
+      u.g.scale.setScalar(escala);
+      e.encuadrar(ancho, alto, desdeArriba, apoyo);
+      return c;
+    },
     /** Se acerca al grabado de ese lado; sin lado, se ve la pieza entera. */
     mirar(lado?: "adelante" | "atras") {
       if (combo || pieza.carrito) return; // la chapita ya llena la vista
