@@ -17,7 +17,7 @@ function redes() {
   ].filter((r) => !!r);
 }
 
-export function Footer({ hayLogo }: { hayLogo: boolean }) {
+export function Footer() {
   const lista = redes();
   // Redes: solo el logo. WhatsApp: logo y número, para que se pueda leer y agendar.
   const iconos = lista.filter((r) => r.Icono !== IconoWhatsapp);
@@ -25,7 +25,7 @@ export function Footer({ hayLogo }: { hayLogo: boolean }) {
   return (
     <footer className="bg-crema">
       <div className="mx-auto flex max-w-7xl flex-col items-center gap-8 px-4 py-16 text-center md:flex-row md:justify-between md:px-8 md:text-left">
-        <Logo hayLogo={hayLogo} />
+        <Logo />
         <ul className="flex items-center gap-3">
           {iconos.map(({ href, label, Icono }) => (
             <li key={href}>

@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import type { Metadata, Viewport } from "next";
 import { Jost } from "next/font/google";
 import "./globals.css";
@@ -51,9 +49,6 @@ export const viewport: Viewport = {
   themeColor: "#F4EDE3",
 };
 
-// El logo se muestra como imagen apenas exista /public/logo-sanzo.png; si no, texto.
-const hayLogo = fs.existsSync(path.join(process.cwd(), "public", "logo-sanzo.png"));
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es-AR" className={jost.variable} suppressHydrationWarning>
@@ -73,17 +68,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {tiendaEnPausa ? (
             // En pausa: solo el logo, sin menú, carrito ni promos.
             <header className="flex h-16 items-center justify-center border-b border-tinta px-4">
-              <Logo hayLogo={hayLogo} />
+              <Logo />
             </header>
           ) : (
             <>
               <CartelBlackFriday />
               <BarraSuperior />
-              <Header hayLogo={hayLogo} />
+              <Header />
             </>
           )}
           <main id="contenido" className="overflow-x-clip">{children}</main>
-          <Footer hayLogo={hayLogo} />
+          <Footer />
           {!tiendaEnPausa && (
             <>
               <BotonWhatsapp />

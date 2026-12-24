@@ -10,7 +10,7 @@ import { marcaDe } from "@/data/inicio";
  * Pets (perro y gato), Grabados (buril) y 3D (persona y perro). Son los logos reales, separados en dos imágenes (public/logo/).
  * Al pasar de una marca a otra, la o gira y se transforma. La entrada (components/Carga.tsx) usa las mismas imágenes.
  */
-export function Logo({ hayLogo, className = "" }: { hayLogo: boolean; className?: string }) {
+export function Logo({ className = "" }: { className?: string }) {
   const marca = marcaDe(usePathname());
   const o = marca?.o ?? "/logo/o.webp";
   const previa = useRef(o);
@@ -23,7 +23,6 @@ export function Logo({ hayLogo, className = "" }: { hayLogo: boolean; className?
     return () => clearTimeout(t);
   }, [o]);
 
-  if (!hayLogo) return <span className={`text-[26px] font-light lowercase leading-none tracking-[0.12em] ${className}`}>sanzo</span>;
   return (
     <span data-logo="" role="img" aria-label={marca ? `sanzo ${marca.nombre}` : "sanzo"} className={`relative block aspect-[1160/288] h-8 md:h-9 ${className}`}>
       <img src="/logo/sanz.webp" alt="" className="absolute inset-0 h-full w-full" />
