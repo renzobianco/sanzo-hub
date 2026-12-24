@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Logo } from "./Logo";
-import { IconoBolsa, IconoCerrar, IconoMenu, IconoPersona } from "./Iconos";
+import { Buscador } from "./Buscador";
+import { IconoBolsa, IconoCerrar, IconoLupa, IconoMenu, IconoPersona } from "./Iconos";
 import { useCarrito } from "./carrito/CarritoProvider";
 
 import { usePathname } from "next/navigation";
@@ -13,6 +14,7 @@ import { BarraMarcas } from "./BarraMarcas";
 export function Header({ hayLogo }: { hayLogo: boolean }) {
   const { totales, abrir, listo } = useCarrito();
   const [menu, setMenu] = useState(false);
+  const [busca, setBusca] = useState(false);
   const ruta = usePathname();
   const LINKS = MENU.filter((l) => !l.soloEn || l.soloEn.includes(ruta));
   // Se esconde al bajar y vuelve al subir (como en las apps); con sombra apenas te movés.
@@ -61,9 +63,10 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
     >
       <BarraMarcas />
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 md:px-8">
+        <div className="-ml-2 flex md:hidden">
         <button
           type="button"
-          className="-ml-2 p-2 md:hidden"
+          className="p-2"
           aria-label={menu ? "Cerrar menú" : "Abrir menú"}
           aria-expanded={menu}
           aria-controls="menu-mobile"
@@ -71,6 +74,11 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
         >
           {menu ? <IconoCerrar /> : <IconoMenu />}
         </button>
+        {/* En el celu, la lupa va del lado del menú: del otro ya están la cuenta y la bolsa. */}
+        <button type="button" className="p-2" aria-label="Buscar" onClick={() => setBusca(true)}>
+          <IconoLupa />
+        </button>
+        </div>
 
         <Link href="/" aria-label="sanzo: inicio" className="absolute left-1/2 -translate-x-1/2 md:static md:translate-x-0">
           <Logo hayLogo={hayLogo} />
@@ -94,6 +102,10 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
         </nav>
 
         <div className="-mr-2 flex items-center gap-1 md:gap-4">
+        <button type="button" onClick={() => setBusca(true)} className="hidden items-center gap-1.5 p-2 text-[12px] uppercase tracking-marca text-tinta/80 transition-colors hover:text-marron md:flex">
+          <IconoLupa />
+          Buscar
+        </button>
         {/* Registrate (Renzo, 2026-12-22): todavía sin cuentas, lleva a /registrate que lo avisa. */}
         <Link href="/registrate" aria-label={registro.boton} className="flex items-center gap-1.5 p-2 text-[12px] uppercase tracking-marca text-tinta/80 transition-colors hover:text-marron" >
           <IconoPersona />
@@ -115,6 +127,7 @@ export function Header({ hayLogo }: { hayLogo: boolean }) {
         </div>
       </div>
       <div aria-hidden="true" className="h-px bg-tinta" />
+      <Buscador abierto={busca} onCerrar={() => setBusca(false)} />
 
       <nav
         id="menu-mobile"

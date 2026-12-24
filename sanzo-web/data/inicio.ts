@@ -2,15 +2,15 @@
 // Nuevo inicio de Sanzo (Renzo, 2026-12-21): Sanzo general, que lleva a cada marca (Pets, Grabados, 3D).
 // Todo lo que se ve en el inicio y en los
 // apartados nuevos se edita acá.
-// Pendiente (Renzo): entrar / registrate y el buscador ("¿qué estás buscando?"), todavía no.
+// Pendiente (Renzo): entrar / registrate, todavía no. El buscador está en data/buscador.ts.
 // -----------------------------------------------------------------------------
 
 /** Las marcas de Sanzo: la barra finita de arriba (en todas las páginas menos el inicio). `rutas` = páginas que son de esa marca y llevan su logo.
  * `cerrada` = todavía no se puede entrar: en el inicio dice "Muy pronto" y su página manda al inicio (Santi, 2026-12-22: el 3D queda guardado para más adelante). Para abrirla, sacar `cerrada`. */
-export const marcas: { href: string; nombre: string; logo: { src: string; ancho: number; alto: number }; rutas: string[]; cerrada?: boolean }[] = [
-  { href: "/mascotas", nombre: "Pets", logo: { src: "/logo-sanzo.png", ancho: 929, alto: 230 }, rutas: ["/mascotas", "/promos", "/combos", "/kit"] },
-  { href: "/grabados", nombre: "Grabados", logo: { src: "/logo-sanzo-grabados.png", ancho: 1160, alto: 288 }, rutas: ["/grabados"] },
-  { href: "/3d", nombre: "3D", logo: { src: "/logo-sanzo-3d.png", ancho: 1160, alto: 288 }, rutas: ["/3d"], cerrada: true },
+export const marcas: { href: string; nombre: string; logo: { src: string; ancho: number; alto: number }; /** Su o, sola (public/logo/). */ o: string; rutas: string[]; cerrada?: boolean }[] = [
+  { href: "/mascotas", nombre: "Pets", logo: { src: "/logo-sanzo.png", ancho: 929, alto: 230 }, o: "/logo/o-pets.webp", rutas: ["/mascotas", "/promos", "/combos", "/kit"] },
+  { href: "/grabados", nombre: "Grabados", logo: { src: "/logo-sanzo-grabados.png", ancho: 1160, alto: 288 }, o: "/logo/o-grabados.webp", rutas: ["/grabados"] },
+  { href: "/3d", nombre: "3D", logo: { src: "/logo-sanzo-3d.png", ancho: 1160, alto: 288 }, o: "/logo/o-3d.webp", rutas: ["/3d"], cerrada: true },
 ];
 export const marcaDe = (ruta: string) => marcas.find((m) => m.rutas.some((r) => ruta === r || ruta.startsWith(`${r}/`)));
 

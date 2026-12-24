@@ -358,27 +358,21 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Carga (components/Carga.tsx): un telón crema con el logo, que se abre entre la "a" y la "n".
-   Por la abertura se ve la tienda, que crece hasta ocupar la pantalla. Corte del logo: 39,4 % del ancho.
+   Carga (components/Carga.tsx): "sanzo" aparece en el medio y sube hasta su lugar en el menú, levantando el telón.
+   Las medidas (--carga-*) las calcula el script al abrir. Al llegar, la o se transforma en la de la marca.
    --------------------------------------------------------------------------- */
-@property --carga-n {
-  syntax: "<integer>";
-  initial-value: 0;
-  inherits: false;
-}
 .carga {
   display: none;
 }
 .cargando .carga {
-  --w: min(66vw, 34rem);
-  --g: calc(var(--w) * 0.3);
+  --suben: cubic-bezier(0.72, 0, 0.16, 1);
   position: fixed;
   inset: 0;
   z-index: 90;
   display: block;
 }
 .carga-lista .carga {
-  animation: carga-irse 0.01s linear 1.45s both;
+  animation: carga-irse 0.25s linear 1.22s both;
 }
 .carga-telon {
   position: absolute;
@@ -386,122 +380,115 @@
   background: rgb(var(--crema));
 }
 .carga-lista .carga-telon {
-  animation:
-    carga-abrir 0.6s var(--suave) both,
-    carga-llenar 0.85s cubic-bezier(0.76, 0, 0.24, 1) 0.6s forwards;
-}
-/* La tienda llega apenas más cerca y se acomoda mientras se abre. */
-.carga-lista main {
-  transform-origin: 50% 50svh;
-  animation: carga-acercar 1.5s cubic-bezier(0.5, 0, 0.1, 1) backwards;
+  animation: carga-telon 1s var(--suben) 0.22s both;
 }
 .carga-logo {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: var(--w);
-  aspect-ratio: 1549 / 361;
-  transform: translate(-50%, -50%);
-  animation: carga-aparecer 0.5s var(--suave) both;
+  width: min(68vw, 34rem);
+  aspect-ratio: 1160 / 288;
+  translate: -50% -50%;
+}
+.carga-lista .carga-logo {
+  animation: carga-sube 0.95s var(--suben) both;
 }
 .carga-logo > span {
   position: absolute;
-  inset-block: 0;
-  background-image: url("/logo-sanzo-general.png");
-  background-size: var(--w) auto;
-  background-repeat: no-repeat;
+  inset: 0;
+  background: url("/logo/sanz.webp") 0 0 / 100% 100% no-repeat;
 }
-.carga-izq {
-  left: 0;
-  width: 39.4%;
-  background-position: 0 0;
-  --lado: -1;
+.carga-sanz {
+  animation: carga-aparecer 0.6s var(--suave) both;
 }
-.carga-der {
-  right: 0;
-  width: 60.6%;
-  background-position: 100% 0;
-  --lado: 1;
+.carga-logo > .carga-o {
+  background-image: url("/logo/o.webp");
+  transform-origin: 89.2% 48%;
+  animation: o-entra 0.8s var(--suave) 0.15s both;
 }
-.carga-lista .carga-logo > span {
-  animation:
-    carga-separar 0.6s var(--suave) both,
-    carga-salir 0.85s cubic-bezier(0.76, 0, 0.24, 1) 0.6s forwards;
+/* La tienda sube con el telón. El logo del menú espera a que llegue el grande. */
+.carga-lista main {
+  animation: carga-tienda 1.15s cubic-bezier(0.72, 0, 0.16, 1) 0.22s backwards;
 }
-.carga-pie {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  display: flex;
-  justify-content: space-between;
-  padding: 1.25rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
-  font-size: 13px;
+.cargando header [data-logo] {
+  visibility: hidden;
 }
-.carga-lista .carga-pie {
-  animation: carga-irse 0.3s ease 0.55s both;
+.carga-lista header [data-logo] {
+  animation: carga-llego 0.01s linear 1.22s both;
 }
-.carga-numero {
-  counter-reset: n var(--carga-n);
-  animation: carga-contar 1.4s cubic-bezier(0.2, 0.6, 0.4, 1) both;
+.logo-o {
+  transform-origin: 89.2% 48%;
 }
-.carga-lista .carga-numero {
-  animation:
-    carga-contar 1.4s cubic-bezier(0.2, 0.6, 0.4, 1) both,
-    carga-cien 0.35s ease forwards;
+.logo-o-madre {
+  opacity: 0;
 }
-.carga-numero::after {
-  content: counter(n) " %";
+.logo-o-sale,
+.carga-lista header .logo-o-madre {
+  animation: o-sale 0.5s cubic-bezier(0.6, 0, 0.8, 0.4) both;
 }
-@keyframes carga-contar {
+.logo-o-entra,
+.carga-lista header .logo-o-marca {
+  animation: o-entra 0.75s cubic-bezier(0.2, 1.3, 0.4, 1) 0.32s both;
+}
+.carga-lista header .logo-o-madre {
+  animation-delay: 1.45s;
+}
+.carga-lista header .logo-o-marca {
+  animation-delay: 1.77s;
+}
+@keyframes carga-telon {
+  to {
+    clip-path: inset(0 0 var(--carga-piso, 100%) 0);
+  }
+}
+@keyframes carga-sube {
+  to {
+    transform: translate(var(--carga-x, 0), var(--carga-y, -40vh)) scale(var(--carga-s, 0.4));
+  }
+}
+@keyframes carga-tienda {
   from {
-    --carga-n: 0;
-  }
-  to {
-    --carga-n: 92;
+    transform: translateY(9vh);
   }
 }
-@keyframes carga-cien {
+@keyframes carga-llego {
   to {
-    --carga-n: 100;
+    visibility: visible;
   }
 }
 @keyframes carga-aparecer {
   from {
     opacity: 0;
-  }
-}
-@keyframes carga-abrir {
-  from {
-    clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, calc(50% - var(--w) * 0.106) 50%, calc(50% - var(--w) * 0.106) 50%, calc(50% - var(--w) * 0.106) 50%, calc(50% - var(--w) * 0.106) 50%, calc(50% - var(--w) * 0.106) 50%);
-  }
-  to {
-    clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, calc(50% - var(--w) * 0.106 - var(--g) * 0.43) calc(50% - var(--w) * 0.24), calc(50% - var(--w) * 0.106 + var(--g) * 0.43) calc(50% - var(--w) * 0.24), calc(50% - var(--w) * 0.106 + var(--g) * 0.43) calc(50% + var(--w) * 0.24), calc(50% - var(--w) * 0.106 - var(--g) * 0.43) calc(50% + var(--w) * 0.24), calc(50% - var(--w) * 0.106 - var(--g) * 0.43) calc(50% - var(--w) * 0.24));
-  }
-}
-@keyframes carga-llenar {
-  to {
-    clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%);
-  }
-}
-@keyframes carga-acercar {
-  from {
-    transform: scale(1.14);
-  }
-}
-@keyframes carga-separar {
-  to {
-    transform: translateX(calc(var(--lado) * var(--g) / 2));
-  }
-}
-@keyframes carga-salir {
-  to {
-    transform: translateX(calc(var(--lado) * 70vw));
+    transform: translateY(12%);
   }
 }
 @keyframes carga-irse {
   to {
     opacity: 0;
     visibility: hidden;
+  }
+}
+@keyframes o-sale {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotate(140deg) scale(0.2);
+  }
+}
+@keyframes o-entra {
+  from {
+    opacity: 0;
+    transform: rotate(-150deg) scale(0.2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-o-sale {
+    display: none;
+  }
+  .logo-o-entra {
+    animation: none;
   }
 }
 

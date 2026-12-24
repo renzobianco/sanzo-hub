@@ -10,7 +10,8 @@ import { formatearPrecio } from "@/lib/formato";
 import { CabezaApartado } from "../CabezaApartado";
 import { ComparacionSimple } from "../Comparacion";
 import { CuandoLlega } from "../CuandoLlega";
-import { ResenasProducto, ValoracionProducto } from "../Valoraciones";
+import { hayResenas, ResenasProducto, ValoracionProducto } from "../Valoraciones";
+import { VideosPieza } from "../VideosPieza";
 import { EstudioGrabados, disenoVacio, type Diseno } from "./EstudioGrabados";
 import { GrabadoEnVivo } from "./GrabadoEnVivo";
 
@@ -25,7 +26,7 @@ const tresVacios = (p: PiezaGrabable) => [0, 1, 2].map((n) => disenoVacio(p, n))
  * Grabados: primero la chapita (la que más se vende, con el combo de tres), después las demás piezas y, al tocar una, su personalizador (Santi, 2026-12-22).
  * La pieza queda en la dirección (?pieza=termo): se puede compartir y el "atrás" del celu vuelve a la galería.
  */
-export function GaleriaGrabados({ inicial }: { inicial?: { pieza?: string; cuantas?: string } }) {
+export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: string; cuantas?: string }; /** En la versión de prueba se ven los lugares de los videos que faltan. */ enPrueba?: boolean }) {
   // La pieza del link llega del servidor: así se abre directo en ella, sin mostrar antes la galería.
   const [{ pieza, cuantas }, setVista] = useState(() => vistaDe(inicial?.pieza, inicial?.cuantas));
   // Cada pieza guarda lo suyo aunque se vuelva a la galería.
@@ -88,7 +89,7 @@ export function GaleriaGrabados({ inicial }: { inicial?: { pieza?: string; cuant
                     {primera.nombre}
                   </h2>
                   <a href="#opiniones" className="mt-3 w-fit">
-                    <ValoracionProducto id={chapita.id} className="!text-[14px]" />
+                    <ValoracionProducto id={chapita.id} className="!text-[15px]" />
                   </a>
                   <p className="mt-4 text-[16px] leading-relaxed text-tinta/80 md:text-[17px]">{t.galeria.texto}</p>
                   <ul aria-label="Formas" className="mt-4 flex gap-3 md:gap-4">
@@ -124,6 +125,7 @@ export function GaleriaGrabados({ inicial }: { inicial?: { pieza?: string; cuant
       )}
 
       {pieza?.carrito && <ComparacionSimple {...chapitaEnCorto} />}
+      {pieza && <VideosPieza id={pieza.id} nombre={pieza.nombre} foto={pieza.foto} enPrueba={enPrueba} />}
       {/* Las demás piezas: también debajo del personalizador, para seguir bajando y verlas (como Rimowa; Santi, 2026-12-23). */}
       <section aria-labelledby="resto-titulo" className="mx-auto max-w-7xl px-4 pb-16 pt-14 md:px-8 md:pb-24 md:pt-20">
         <h2 id="resto-titulo" className="titulo-seccion mb-8 text-center md:mb-12">
@@ -144,10 +146,11 @@ export function GaleriaGrabados({ inicial }: { inicial?: { pieza?: string; cuant
           ))}
         </ul>
       </section>
-      <GrabadoEnVivo />
+      {/* Dentro de cada pieza está su propia demo, arriba del personalizador. */}
+      {!pieza && <GrabadoEnVivo />}
       {/* Las opiniones: de la chapita en la galería y en la chapita; en las piezas que todavía no tienen, las de la tienda. */}
       <section id="opiniones" className="mx-auto max-w-5xl scroll-mt-28 px-4 py-16 md:px-8 md:py-24">
-        {!pieza || pieza.carrito ? <ResenasProducto key="chapita" id={chapita.id} titulo={grabados.resenas} grilla /> : <ResenasProducto key="tienda" titulo={grabados.resenasTienda} grilla />}
+        {!pieza || pieza.carrito ? <ResenasProducto key="chapita" id={chapita.id} titulo={grabados.resenas} grilla /> : <ResenasProducto key={pieza.id} id={pieza.id} titulo={hayResenas(pieza.id) ? `Lo que dicen: ${pieza.nombre.toLowerCase()}` : grabados.resenasTienda} minimo={hayResenas(pieza.id) ? 0 : 6} grilla />}
       </section>
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { Rollito } from "./Rollito";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Producto } from "@/data/products";
 import { formatearPrecio } from "@/lib/formato";
 import { fondoDe, viajar } from "@/lib/transicion";
@@ -22,6 +22,20 @@ export function TarjetaProducto({ producto }: { producto: Producto }) {
   const foto = useRef<HTMLButtonElement>(null);
   const hoja = useRef<HTMLDivElement>(null);
   const fija = valor ? producto.opcion?.fotos?.[valor] : undefined;
+
+  // Desde el buscador (/mascotas#ver-arnes) se abre directo la ficha.
+  useEffect(() => {
+    const leer = () => {
+      if (location.hash !== `#ver-${producto.id}`) return;
+      history.replaceState(history.state, "", location.pathname + location.search);
+      foto.current?.scrollIntoView({ behavior: "instant", block: "center" });
+      setEnViaje(false);
+      setFicha(true);
+    };
+    leer();
+    window.addEventListener("hashchange", leer);
+    return () => window.removeEventListener("hashchange", leer);
+  }, [producto.id]);
 
   function abrir() {
     const fondo = fondoDe(foto.current);

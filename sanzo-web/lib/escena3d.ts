@@ -97,7 +97,7 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
     escena.add(lampara);
   }
 
-  const piso = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: casa || !tela ? 0.3 : 0.2, color: 0x3a2616 }));
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: casa || !tela ? 0.3 : 0.2, color: 0x3a2616, depthWrite: false }));
   if (!tela) piso.rotation.x = -Math.PI / 2;
   piso.receiveShadow = true;
   escena.add(piso);
@@ -200,6 +200,12 @@ export function crearEscena(caja: HTMLElement, { nivel = "alto", luz = 1, casa =
       ponerCamara();
       if (cerca !== metaCerca) sigue = true;
       else if (!cerca) zona = null;
+    }
+    // Al girar, media chapita quedaba detrás del apoyo y se oscurecía: el apoyo se corre lo que haga falta.
+    if (tela) {
+      const mitad = esta.antes ? 1.9 : Math.min(medida[0] * 0.46, 4);
+      piso.position.z = -Math.max(medida[3], mitad * Math.abs(Math.sin(grupo.rotation.y)) + 0.1);
+      contacto.position.z = piso.position.z - 0.01;
     }
     esta.antes?.();
     renderer.render(escena, camara);

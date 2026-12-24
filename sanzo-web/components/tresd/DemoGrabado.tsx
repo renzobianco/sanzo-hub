@@ -1,0 +1,247 @@
+"use client";
+
+import Image from "next/image";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { estudioGrabados, type PiezaGrabable } from "@/data/grabados";
+import { ofertaChapita, personalizacion } from "@/data/products";
+import { familia } from "@/lib/fuentes";
+import { CuandoLlega } from "../CuandoLlega";
+
+const t = estudioGrabados.demo;
+type Paso = keyof typeof t.pasos;
+/** Cuánto dura cada paso, en segundos. */
+const DURA: Record<Paso, number> = { escribir: 2.8, letra: 5, lugar: 2.8, ver: 2.6 };
+const tramo = (v: number, desde: number, hasta: number) => Math.min(1, Math.max(0, (v - desde) / (hasta - desde)));
+const suave = (v: number) => v * v * (3 - 2 * v);
+const largo = (texto: string) => Math.max(...texto.split("\n").map((l) => l.length));
+const nombreLetra = (id: string) => personalizacion.fuentes.find((f) => f.id === id)?.nombre ?? id;
+
+function Numero({ n, hecho }: { n: number; hecho: boolean }) {
+  return <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-[16px] leading-none transition-colors duration-500 md:h-10 md:w-10 md:text-[18px] ${hecho ? "border-tinta bg-tinta text-crema" : "border-tinta/40 text-tinta/70"}`}>{n}</span>;
+}
+
+/**
+ * Cómo se arma, antes del personalizador y con la pieza elegida: se escribe, se elige la letra adelante y atrás, se ubica y se graba
+ * (Santi, 2026-12-23). Corre una sola vez al verse; tocando un paso se repite desde ahí. Con "menos movimiento" queda en el final.
+ */
+export function DemoGrabado({ pieza, onArmar }: { pieza: PiezaGrabable; onArmar: () => void }) {
+  const seccion = useRef<HTMLElement>(null);
+  const pasos = useMemo(() => (Object.keys(t.pasos) as Paso[]).filter((p) => p !== "lugar" || !!pieza.demo), [pieza]);
+  const inicios = useMemo(() => pasos.map((_, i) => pasos.slice(0, i).reduce((n, p) => n + DURA[p], 0)), [pasos]);
+  const total = pasos.reduce((n, p) => n + DURA[p], 0);
+  const [s, setS] = useState(0);
+  const [corre, setCorre] = useState(false);
+  const reloj = useRef(0);
+
+  // Arranca cuando se ve y se frena si se va de la pantalla.
+  useEffect(() => {
+    const el = seccion.current;
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setS(total);
+    const o = new IntersectionObserver(([e]) => setCorre(e.isIntersecting && reloj.current < total), { threshold: 0.35 });
+    o.observe(el);
+    return () => o.disconnect();
+  }, [total]);
+  useEffect(() => {
+    if (!corre) return;
+    let cuadro = 0;
+    let antes = performance.now();
+    const paso = (ahora: number) => {
+      reloj.current = Math.min(total, reloj.current + Math.min(0.1, (ahora - antes) / 1000));
+      antes = ahora;
+      setS(reloj.current);
+      if (reloj.current < total) cuadro = requestAnimationFrame(paso);
+      else setCorre(false);
+    };
+    cuadro = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(cuadro);
+  }, [corre, total]);
+  const desde = (i: number) => {
+    reloj.current = inicios[i];
+    setS(inicios[i]);
+    setCorre(true);
+  };
+
+  const n = Math.max(0, inicios.findLastIndex((x) => s >= x));
+  const paso = pasos[n];
+  /** Qué tan avanzado va un paso, en segundos (0 = no empezó). */
+  const en = (p: Paso) => Math.max(0, s - (inicios[pasos.indexOf(p)] ?? 0));
+
+  const { adelante, atras } = pieza.ejemplo;
+  const final = pieza.letra ?? "greatvibes";
+  const letras = Math.round(tramo(en("escribir"), 0.5, 2) * adelante.length);
+  const enLetra = en("letra");
+  const pruebas = ["jost", "playfair", final];
+  const letra = pruebas[enLetra < 0.7 ? 0 : enLetra < 1.4 ? 1 : 2];
+  // Elegida la letra, se da vuelta, se escribe atrás y vuelve.
+  const daVuelta = paso === "letra" && enLetra > 2.2 && enLetra < 4.5;
+  const mueve = pieza.demo ? suave(tramo(en("lugar"), 0.4, 1.9)) : 1;
+  const laser = tramo(en("ver"), 0.3, 2);
+
+  const renglones = (texto: string) => texto.split("\n").map((l, i) => <span key={i} className="block">{l || "\u00a0"}</span>);
+  /** El texto: apenas marcado hasta que pasa el láser. */
+  const grabado = (texto: string, id: string, tinta: string, conLaser: boolean) => {
+    const f = familia(id);
+    // Cada letra tiene su tamaño: así las tres ocupan parecido.
+    const estilo = { fontFamily: f.familia, fontWeight: f.peso, fontSize: id === "greatvibes" ? "1em" : id === "playfair" ? "0.74em" : "0.72em", color: tinta };
+    return (
+      <span className="relative block whitespace-nowrap text-center leading-[1.05]" style={estilo}>
+        <span className="block" style={{ opacity: conLaser ? 0.62 : 0.8, clipPath: conLaser && laser > 0 ? `inset(-40% -20% -40% ${laser * 140 - 20}%)` : undefined }}>{renglones(texto)}</span>
+        {conLaser && laser > 0 && (
+          <span className="absolute inset-0 block" style={{ clipPath: `inset(-40% ${120 - laser * 140}% -40% -20%)` }}>
+            {renglones(texto)}
+          </span>
+        )}
+        {conLaser && laser > 0 && laser < 1 && <span className="absolute -inset-y-[15%] w-[2px] -translate-x-1/2 bg-crema shadow-[0_0_14px_4px_rgb(var(--crema)/0.9),0_0_34px_12px_rgb(var(--marron)/0.55)]" style={{ left: `${laser * 140 - 20}%` }} />}
+      </span>
+    );
+  };
+
+  const d = pieza.demo;
+  const chapa = ofertaChapita.tipos[0];
+  const z = chapa.zonaRecorte;
+  const mostrado = adelante.slice(0, letras);
+
+  return (
+    <section ref={seccion} aria-labelledby="demo-titulo" className="mx-auto mb-10 max-w-6xl px-4 md:mb-16 md:px-0">
+      <div className="overflow-hidden rounded-[1.4rem] bg-lino md:grid md:grid-cols-[1.1fr_1fr]">
+        <div aria-hidden="true" className="relative aspect-[5/4] overflow-hidden [container-type:size] md:aspect-auto md:min-h-[540px]">
+          {d ? (
+            // La foto, acercada a donde se graba. Atrás es la misma pieza espejada.
+            [false, true].map((detras) => (
+              <div key={String(detras)} className="absolute inset-0 transition-opacity duration-500" style={{ opacity: detras === daVuelta ? 1 : 0, zIndex: detras === daVuelta ? 1 : 0 }}>
+                <div
+                  className="absolute [container-type:inline-size]"
+                  style={{
+                    width: `max(${d.zoom * 100}cqw, ${(d.zoom * 100) / d.alto}cqh)`,
+                    aspectRatio: `1 / ${d.alto}`,
+                    left: "50%",
+                    top: "50%",
+                    transform: `translate(${-(detras ? 1 - d.foco[0] : d.foco[0]) * 100}%, ${-d.foco[1] * 100}%)`,
+                  }}
+                >
+                  <Image src={d.lisa} alt="" fill sizes="(min-width: 768px) 700px, 110vw" className={`object-cover ${detras ? "-scale-x-100" : ""}`} />
+                  {(() => {
+                    const [x, y] = detras ? [1 - d.lugar[0], d.lugar[1]] : [0, 1].map((i) => d.desde[i] + (d.lugar[i] - d.desde[i]) * mueve);
+                    const giro = detras ? -(d.giro ?? 0) : (d.giro ?? 0);
+                    return (
+                      <div
+                        className="absolute"
+                        style={{ left: `${x * 100}%`, top: `${y * 100}%`, fontSize: `${d.letra * (detras ? Math.min(0.85, (0.95 * largo(adelante)) / largo(atras)) : 0.72 + 0.28 * mueve)}cqw`, transform: `translate(-50%, -50%) rotate(${giro}deg)` }}
+                      >
+                        {detras ? grabado(atras.slice(0, Math.round(tramo(enLetra, 2.7, 3.7) * atras.length)), final, d.tinta, false) : grabado(mostrado, s < inicios[1] ? "jost" : letra, d.tinta, true)}
+                        {!detras && paso === "lugar" && (
+                          <>
+                            <span className="absolute -inset-x-3 -inset-y-1.5 rounded-md border border-dashed border-crema shadow-[0_0_0_1px_rgb(var(--tinta)/0.25)]" />
+                            <span className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-crema bg-crema/40 shadow-md" />
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center bg-[url(/inicio/piedra.webp)] bg-cover pb-14 [perspective:1200px]">
+              <div className="relative h-[82%] transition-transform duration-700 ease-suave [container-type:size] [transform-style:preserve-3d] md:h-[62%]" style={{ aspectRatio: `${chapa.recorte.ancho} / ${chapa.recorte.alto}`, transform: `rotateY(${daVuelta ? 180 : 0}deg)` }}>
+                {[false, true].map((detras) => (
+                  <div key={String(detras)} className="absolute inset-0 [backface-visibility:hidden]" style={{ transform: detras ? "rotateY(180deg)" : undefined }}>
+                    <Image src={detras ? (chapa.recorteAtras ?? chapa.recorte.src) : chapa.recorte.src} alt="" fill sizes="480px" className="object-contain drop-shadow-[0_14px_16px_rgb(var(--tinta)/0.25)]" />
+                    <div className="absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center" style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.ancho * 100}%`, height: `${z.alto * 100}%`, fontSize: detras ? "15cqw" : "23cqw" }}>
+                      {detras ? grabado(atras.slice(0, Math.round(tramo(enLetra, 2.8, 3.8) * atras.length)), "jost", "#2b2623", false) : grabado(mostrado, s < inicios[1] ? "jost" : letra, "#2b2623", true)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Lo que se toca en cada paso, igual que en el personalizador. */}
+          <div className="absolute inset-x-3 bottom-3 z-10 flex justify-center">
+            <div key={paso} className="flex min-h-[48px] max-w-full animate-entrada items-center gap-1.5 rounded-full bg-crema/95 p-1.5 text-[14px] shadow-sm">
+              {paso === "escribir" && (
+                <>
+                  <span className="min-w-[9.5rem] rounded-full border border-tinta/25 px-4 py-1.5 text-[15px]">
+                    {mostrado.replace("\n", " ")}
+                    <span className="ml-px inline-block h-[1.05em] w-px animate-pulse bg-tinta align-[-0.15em]" />
+                  </span>
+                  <span className="rounded-full bg-lino px-3.5 py-2">{t.foto}</span>
+                </>
+              )}
+              {paso === "letra" &&
+                (enLetra < 2 || enLetra > 4.6
+                  ? pruebas.map((id) => (
+                      <span key={id} className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-[16px] transition-colors ${id === letra ? "bg-tinta text-crema" : ""}`} style={{ fontFamily: familia(id).familia, fontWeight: familia(id).peso }}>
+                        {nombreLetra(id)}
+                      </span>
+                    ))
+                  : [false, true].map((detras) => (
+                      <span key={String(detras)} className={`rounded-full px-5 py-2 transition-colors ${detras === daVuelta ? "bg-tinta text-crema" : ""}`}>
+                        {detras ? estudioGrabados.pasos.atras : estudioGrabados.pasos.adelante}
+                      </span>
+                    )))}
+              {paso === "lugar" && (
+                <>
+                  <span className="pl-3 text-[13px]">A</span>
+                  <span className="relative mx-1 h-px w-28 bg-tinta/40">
+                    <span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-tinta" style={{ left: `${25 + 50 * mueve}%` }} />
+                  </span>
+                  <span className="pr-3 text-[20px] leading-none">A</span>
+                </>
+              )}
+              {paso === "ver" && <span className="px-4">{laser < 1 ? "Grabando…" : "Listo"}</span>}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-center p-5 md:p-8 lg:p-12">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 id="demo-titulo" className="text-[1.7rem] font-light leading-none md:text-4xl">
+              {t.titulo}
+            </h2>
+            <button type="button" onClick={() => desde(0)} className={`min-h-[44px] text-[14px] text-marron underline underline-offset-4 transition-opacity ${s >= total ? "" : "pointer-events-none opacity-0"}`} tabIndex={s >= total ? 0 : -1}>
+              {t.otraVez}
+            </button>
+          </div>
+          {/* En el celu, los números en fila y el texto del paso que se está viendo; en la compu, todos. */}
+          <div className="mt-1 flex items-center gap-2 md:hidden">
+            {pasos.map((p, i) => (
+              <Fragment key={p}>
+                {i > 0 && <span aria-hidden="true" className={`h-px flex-1 transition-colors duration-500 ${i <= n ? "bg-tinta" : "bg-tinta/25"}`} />}
+                <button type="button" onClick={() => desde(i)} aria-label={`Paso ${i + 1}: ${t.pasos[p].titulo}`} aria-current={i === n ? "step" : undefined} className="-m-1 p-1">
+                  <Numero n={i + 1} hecho={i <= n} />
+                </button>
+              </Fragment>
+            ))}
+          </div>
+          <div className="mt-3 grid md:hidden">
+            {pasos.map((p, i) => (
+              <div key={p} aria-hidden={i !== n} className={`transition-opacity duration-500 [grid-area:1/1] ${i === n ? "" : "opacity-0"}`}>
+                <h3 className="text-[19px] leading-tight">{t.pasos[p].titulo}</h3>
+                <p className="mt-1 text-[15px] leading-snug text-tinta/80">{t.pasos[p].texto}</p>
+              </div>
+            ))}
+          </div>
+          <ol className="mt-5 hidden md:block">
+            {pasos.map((p, i) => (
+              <li key={p}>
+                <button type="button" onClick={() => desde(i)} aria-current={i === n ? "step" : undefined} className="flex w-full items-start gap-4 py-2.5 text-left">
+                  <Numero n={i + 1} hecho={i <= n} />
+                  <span className={`min-w-0 pt-1.5 transition-opacity duration-500 ${i === n || s >= total ? "" : "opacity-60"}`}>
+                    <span className="block text-[21px] leading-tight">{t.pasos[p].titulo}</span>
+                    <span className="mt-1 block text-[15px] leading-snug text-tinta/75">{t.pasos[p].texto}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <button type="button" onClick={onArmar} data-no-tapar="" className="btn-primario mt-4 w-full py-4 text-sm md:mt-6">
+            {t.boton}
+          </button>
+          <CuandoLlega className="mt-3" />
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -3,16 +3,15 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { estudioGrabados as t, extraGrabado, type PiezaGrabable } from "@/data/grabados";
-import { chapita, ofertaChapita, resenasGoogle, sitio } from "@/data/products";
+import { chapita, clientes, ofertaChapita, sitio } from "@/data/products";
 import { extraPorElementos, letrasChapita, textoGrabado, validarGrabado, type Grabado } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
 import { familia } from "@/lib/fuentes";
 import type { Caja, Elemento, ponerPieza } from "@/lib/piezas3d";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { CuandoLlega } from "../CuandoLlega";
-import { Estrellas } from "../Estrellas";
-import { puntajeGoogle } from "../Valoraciones";
 import { Pestanas } from "./Controles";
+import { DemoGrabado } from "./DemoGrabado";
 import { useEscena } from "./useEscena";
 
 type Lado = "adelante" | "atras";
@@ -118,6 +117,7 @@ export function EstudioGrabados({
   onVolver: () => void;
 }) {
   const seccion = useRef<HTMLElement>(null);
+  const armar = useRef<HTMLDivElement>(null);
   const { caja, escena, estado, tocada, fallo, prender } = useEscena(seccion, { giro: pieza.formas ? -0.14 : -0.18, tela: pieza.apoyo === "acostada" });
   const puesta = useRef<ReturnType<typeof ponerPieza> | null>(null);
   const [version, setVersion] = useState(0);
@@ -497,15 +497,14 @@ export function EstudioGrabados({
           </button>
           <div className="flex flex-col items-end gap-1">
             <h1 className="text-xl leading-none md:text-3xl">{pieza.nombre}</h1>
-            <a href="#opiniones" className="flex items-center gap-2 text-[12px] text-tinta/65">
-              <Estrellas valor={resenasGoogle.respaldo.promedio} tamano={13} />
-              {puntajeGoogle} en Google
-            </a>
+            {pieza.carrito && clientes.pedidos[chapita.id] && <span className="text-[13px] text-marron">{clientes.pedidos[chapita.id]}</span>}
           </div>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12">
+        {/* Primero cómo se arma, con esta pieza; después, el personalizador (Santi, 2026-12-23). */}
+        <DemoGrabado pieza={pieza} onArmar={() => (irA(tieneBase ? "base" : "adelante"), armar.current?.scrollIntoView({ behavior: "smooth", block: "start" }))} />
+        <div ref={armar} id="armar" className="grid scroll-mt-0 grid-cols-[minmax(0,1fr)] md:scroll-mt-28 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12">
           {/* En el celu la pieza queda a la vista mientras se escribe. */}
-          <div className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.apoyo ? "bg-[url(/inicio/piedra.jpg)] bg-center" : "bg-[url(/inicio/pared.jpg)] bg-bottom"} md:top-20 md:h-[min(620px,calc(100svh-6rem))] md:min-h-[280px] md:rounded-[1.4rem]`}>
+          <div className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.apoyo ? "bg-[url(/inicio/piedra.webp)] bg-center" : "bg-[url(/inicio/pared.webp)] bg-bottom"} md:top-20 md:h-[min(620px,calc(100svh-6rem))] md:min-h-[280px] md:rounded-[1.4rem]`}>
             {/* Mientras carga, o si el celu no puede con el 3D, se ve la foto. Detrás queda el mismo fondo, vacío. */}
             <Image src={pieza.foto} alt="" fill priority sizes="(min-width: 768px) 640px, 100vw" className={`pointer-events-none object-cover transition-opacity duration-300 ${version && estado === "3d" ? "opacity-0" : "opacity-100"}`} />
             <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`relative h-full w-full transition-opacity duration-500 ${version && estado === "3d" ? "opacity-100 delay-200" : "opacity-0"}`} />
@@ -667,7 +666,8 @@ export function EstudioGrabados({
                   {guardando ? t.armandoPedido : t.boton}
                 </a>
               )}
-              {porCarrito ? <CuandoLlega className="mt-3" /> : <p className="mt-3 rounded-[0.8rem] border border-marron/35 px-4 py-3 text-[14px] leading-snug text-tinta/80">{t.plazoPendiente}</p>}
+              {!porCarrito && <p className="mt-3 text-[14px] leading-snug text-tinta/80">{t.plazoPendiente}</p>}
+              <CuandoLlega className="mt-3" />
               <p className="mt-3 text-[13px] leading-snug text-tinta/65">{t.aviso}</p>
             </div>
           </div>

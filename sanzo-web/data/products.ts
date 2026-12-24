@@ -817,6 +817,15 @@ export const resenasGoogle = {
   },
 };
 
+/**
+ * Comentarios que llegaron por WhatsApp, copiados tal cual del chat (Santi los pasa). Solo reales. `producto` = id del producto o de la pieza grabada.
+ * Se ven en ese ítem, antes que los de Google. Ej: { producto: "chapita", nombre: "Sofi", texto: "Llegó hoy, le quedó hermosa!" }
+ */
+export const resenasWhatsapp: { producto: string; nombre: string; texto: string }[] = [];
+
+/** Videos reales de cada producto o pieza grabada (id → rutas en /public, verticales 9:16, con su tapa .jpg del mismo nombre). Ej: chapita: ["/videos/chapita-1.mp4"]. */
+export const videosReales: Record<string, string[]> = {};
+
 // -----------------------------------------------------------------------------
 // Franja de confianza (garantías, envíos, pagos).
 // cuotasSinInteres: cantidad de cuotas SOLO si están activadas en Mercado Pago; null → no se muestra.
@@ -837,8 +846,8 @@ export const cinta: string[] = [];
 export const clientes = {
   numero: 150 as number | null,
   texto: "clientes satisfechos",
-  /** Pedidos por producto, sacados de las ventas del búnker (304 chapitas al 23 dic 2026). Solo números reales. */
-  pedidos: { chapita: "+300 pedidas" } as Record<string, string>,
+  /** Pedidos por producto, sacados de las ventas del búnker (al 23 dic 2026: 304 chapitas; de las demás piezas son menos de 15 cada una, por eso no van). Solo números reales. */
+  pedidos: { chapita: "Más de 300 pedidas" } as Record<string, string>,
   /** Al lado del número, con un puntito que late. Vacío → no aparece. */
   sumando: "y sumando",
   bajada: "Perros que ya salen con sanzo. Mirá cómo les queda.",
@@ -1095,7 +1104,7 @@ export const ofertaChapita = {
       titulo: "Chapita grabada",
       etiqueta: "Gratis",
       bajada: "",
-      foto: "/productos/piezas/chapita-grabadas.jpg",
+      foto: "/productos/piezas/chapita-aviso.webp",
     },
     /** Cartel de la chapita cuando se suma el kit. */
     cartelPrevia: "De regalo",

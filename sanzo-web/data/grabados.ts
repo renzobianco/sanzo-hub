@@ -40,6 +40,23 @@ export interface PiezaGrabable {
   formas?: { id: string; nombre: string; precio?: number | null; foto: string; /** Tamaño de la foto en el botón (1 = lo normal). */ escala: number }[];
   /** Lo que se ve en la galería. Tiene que coincidir con el fondo y la letra del 3D. */
   foto: string;
+  /** La demo de arriba del personalizador (components/tresd/DemoGrabado.tsx). La chapita usa la suya. */
+  demo?: {
+    /** La misma foto, sin grabar. */
+    lisa: string;
+    /** Alto / ancho de la foto. */
+    alto: number;
+    /** Cuánto se acerca y qué punto queda en el medio (partes de la foto, de 0 a 1). */
+    zoom: number;
+    foco: [number, number];
+    /** Dónde queda el grabado, cuánto mide la letra (% del ancho de la foto) y cómo está girado. */
+    lugar: [number, number];
+    letra: number;
+    giro?: number;
+    /** Desde dónde lo arrastra en el paso "Ponelo donde quieras". */
+    desde: [number, number];
+    tinta: string;
+  };
 }
 
 const acero: ColorPieza = { id: "acero", nombre: "Acero", hex: "#c9c6c1", metal: true };
@@ -67,12 +84,24 @@ export const piezasGrabables: PiezaGrabable[] = [
       { id: "Placa", nombre: "Placa", foto: "/productos/chapitas/recortes/placa-frente-2.webp", escala: 0.88 },
     ],
   },
-  { id: "termo", letra: "greatvibes", foto: "/grabados/termo-foto.jpg", nombre: "Termo", detalle: "Acero, 1 litro", colores: [verde, negro, arena, azul, acero], precio: null, ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },
-  { id: "vaso", letra: "greatvibes", foto: "/grabados/vaso-foto.jpg", nombre: "Vaso térmico", detalle: "Acero con tapa", colores: [arena, negro, verde, azul, acero], precio: null, ejemplo: { adelante: "Juli", abajo: "primero café", atras: "Desde siempre" } },
-  { id: "tabla", letra: "greatvibes", foto: "/grabados/tabla-foto.jpg", nombre: "Tabla", detalle: "Madera", colores: [{ id: "clara", nombre: "Clara", hex: "#d9b485" }, { id: "oscura", nombre: "Oscura", hex: "#8a5a35" }], precio: null, ejemplo: { adelante: "Los asados\nde papá", atras: "Feliz día" } },
-  { id: "cuchillo", apoyo: "acostada", letra: "greatvibes", foto: "/grabados/cuchillo-foto.jpg", nombre: "Cuchillo", detalle: "Hoja de acero", colores: [{ id: "clara", nombre: "Mango claro", hex: "#a5764c" }, { id: "oscura", nombre: "Mango oscuro", hex: "#59351f" }, { id: "negro", nombre: "Mango negro", hex: "#2a2623" }], precio: null, ejemplo: { adelante: "El asador", atras: "Martín" }, finita: true },
-  { id: "bombilla", apoyo: "acostada", letra: "greatvibes", foto: "/grabados/bombilla-foto.jpg", nombre: "Bombilla", detalle: "Acero inoxidable", colores: [acero], precio: null, ejemplo: { adelante: "Santiago", atras: "Mi viejo" }, finita: true },
-  { id: "pulsera", apoyo: "mesa", letra: "greatvibes", foto: "/grabados/pulsera-foto.jpg", nombre: "Pulsera", detalle: "Placa de acero", colores: [acero, { ...negro, metal: true, hex: "#34322f" }], precio: null, ejemplo: { adelante: "Mora", atras: "12.04.2021" }, finita: true },
+  { id: "termo", letra: "greatvibes", foto: "/grabados/termo-foto.jpg",
+    demo: { lisa: "/grabados/lisas/termo.jpg", alto: 1, zoom: 1.2, foco: [0.54, 0.55], lugar: [0.5, 0.53], letra: 8.6, desde: [0.5, 0.64], tinta: "#dedad2" },
+    nombre: "Termo", detalle: "Acero, 1 litro", colores: [verde, negro, arena, azul, acero], precio: null, ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },
+  { id: "vaso", letra: "greatvibes", foto: "/grabados/vaso-foto.jpg",
+    demo: { lisa: "/grabados/lisas/vaso.jpg", alto: 1, zoom: 1.12, foco: [0.5, 0.53], lugar: [0.5, 0.46], letra: 20, desde: [0.5, 0.6], tinta: "#857d73" },
+    nombre: "Vaso térmico", detalle: "Acero con tapa", colores: [arena, negro, verde, azul, acero], precio: null, ejemplo: { adelante: "Juli", abajo: "primero café", atras: "Desde siempre" } },
+  { id: "tabla", letra: "greatvibes", foto: "/grabados/tabla-foto.jpg",
+    demo: { lisa: "/grabados/lisas/tabla.jpg", alto: 1, zoom: 1.2, foco: [0.5, 0.58], lugar: [0.505, 0.55], letra: 9, desde: [0.5, 0.68], tinta: "#4a2813" },
+    nombre: "Tabla", detalle: "Madera", colores: [{ id: "clara", nombre: "Clara", hex: "#d9b485" }, { id: "oscura", nombre: "Oscura", hex: "#8a5a35" }], precio: null, ejemplo: { adelante: "Los asados\nde papá", atras: "Feliz día" } },
+  { id: "cuchillo", apoyo: "acostada", letra: "greatvibes", foto: "/grabados/cuchillo-foto.jpg",
+    demo: { lisa: "/grabados/lisas/cuchillo.jpg", alto: 1.249, zoom: 1.5, foco: [0.47, 0.47], lugar: [0.465, 0.478], letra: 6, giro: 45, desde: [0.33, 0.37], tinta: "#3a3836" },
+    nombre: "Cuchillo", detalle: "Hoja de acero", colores: [{ id: "clara", nombre: "Mango claro", hex: "#a5764c" }, { id: "oscura", nombre: "Mango oscuro", hex: "#59351f" }, { id: "negro", nombre: "Mango negro", hex: "#2a2623" }], precio: null, ejemplo: { adelante: "El asador", atras: "Martín" }, finita: true },
+  { id: "bombilla", apoyo: "acostada", letra: "greatvibes", foto: "/grabados/bombilla-foto.jpg",
+    demo: { lisa: "/grabados/lisas/bombilla.jpg", alto: 1.249, zoom: 1.75, foco: [0.5, 0.4], lugar: [0.497, 0.38], letra: 5.6, giro: -90, desde: [0.497, 0.41], tinta: "#3a3836" },
+    nombre: "Bombilla", detalle: "Acero inoxidable", colores: [acero], precio: null, ejemplo: { adelante: "Santiago", atras: "Mi viejo" }, finita: true },
+  { id: "pulsera", apoyo: "mesa", letra: "greatvibes", foto: "/grabados/pulsera-foto.jpg",
+    demo: { lisa: "/grabados/lisas/pulsera.jpg", alto: 1.249, zoom: 1.25, foco: [0.5, 0.55], lugar: [0.41, 0.622], letra: 8, giro: 7, desde: [0.62, 0.635], tinta: "#3f3a35" },
+    nombre: "Pulsera", detalle: "Placa de acero", colores: [acero, { ...negro, metal: true, hex: "#34322f" }], precio: null, ejemplo: { adelante: "Mora", atras: "12.04.2021" }, finita: true },
 ];
 
 export const estudioGrabados = {
@@ -92,7 +121,20 @@ export const estudioGrabados = {
   agregar: "Agregar al carrito",
   agregarTres: "Agregar las tres",
   subiendo: "Guardando tu imagen…",
-  plazoPendiente: "Te confirmamos el precio y cuándo te llega por WhatsApp.",
+  plazoPendiente: "El precio te lo confirmamos por WhatsApp.",
+  /** La demo de arriba del personalizador: cómo se arma, con cada pieza (Santi, 2026-12-23). `lugar` no va en la chapita, que se acomoda sola. */
+  demo: {
+    titulo: "Así se arma",
+    boton: "Armar el mío",
+    otraVez: "Ver de nuevo",
+    foto: "+ Foto",
+    pasos: {
+      escribir: { titulo: "Escribí o subí una foto", texto: "Un nombre, una frase, un teléfono o la imagen que quieras." },
+      letra: { titulo: "Elegí la letra", texto: "Y grabá de los dos lados: adelante y atrás." },
+      lugar: { titulo: "Ponelo donde quieras", texto: "Lo arrastrás con el dedo y le cambiás el tamaño." },
+      ver: { titulo: "Mirá cómo queda", texto: "La girás en 3D y la pedís. Antes de grabarla con láser te mandamos el diseño." },
+    },
+  },
   volver: "Todas las piezas",
   pasos: { forma: "Forma", color: "Color", adelante: "Adelante", atras: "Atrás", letra: "Letra" },
   textoPlaceholder: { adelante: "Un nombre, una frase…", atras: "Una fecha, un teléfono…" },

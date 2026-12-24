@@ -644,3 +644,11 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
   - Barra finita arriba en todas las páginas menos el inicio: el logo madre vuelve a Sanzo y al lado Pets / Grabados / 3D. Cada marca con su logo (`marcas` en data/inicio.ts): Grabados con un buril en la o, 3D con la persona y el perro.
   - 3D para celulares flojos (`lib/equipo.ts`, se prueba con `?equipo=bajo`): figura liviana de unos 460 KB (`public/3d/figura/liviana/`), foto con botón "Ver en 3D", sin sombras, y si anda lento baja la calidad sola.
   - Grabados más visual (Santi: "no una lista con texto"): galería con la foto de cada pieza (`public/grabados/`, capturas del 3D) y al tocar una se abre su personalizador (`?pieza=termo`), con las formas de chapita y los colores en imágenes.
+- **Entrada, demo por pieza y buscador** (Santi, 2026-12-23):
+  - Entrada: "sanzo" aparece en el medio, sube a su lugar en el menú y la o se transforma en la de Pets o Grabados. También al pasar de una marca a otra. El logo ahora son dos imágenes (`public/logo/`), recortadas de los logos reales.
+  - Grabados: arriba del personalizador, "Así se arma" muestra el proceso con la pieza elegida (`components/tresd/DemoGrabado.tsx`; la foto sin grabar está en `public/grabados/lisas/`). La animación larga de "Cómo sigue" queda solo en la galería.
+  - El número grabado ya no se corta al girar la chapita (el plano de la sombra lo tapaba).
+  - En vez del 5,0 de Google, la chapita dice cuántas se pidieron (número real del búnker). "Cuándo llega" en todas las piezas.
+  - Lugares listos para cargar en data/products.ts: `resenasWhatsapp` (comentarios reales del chat) y `videosReales`. Sin videos, el símbolo se ve solo en la versión de prueba. No se inventan opiniones.
+  - Buscador en el menú (`data/buscador.ts`: sumar ahí las palabras con las que buscan cada cosa).
+  - Fotos que se cargaban sin comprimir (fondos del personalizador y el aviso de la chapita gratis): ahora en WebP. El resto ya pasa por el optimizador (AVIF o WebP, del tamaño de cada pantalla, y las de abajo recién al llegar).
