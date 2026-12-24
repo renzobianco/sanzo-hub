@@ -9,8 +9,8 @@ export interface Grabado {
   proporcionSilueta: number;
   /** Margen de la silueta alrededor del grabado (parte del ancho y del alto de la silueta). */
   margen: { x: number; y: number };
-  /** Quedó el fondo de la foto (celu flojo o sin señal): lo sacamos nosotros al grabar. */
-  conFondo: boolean;
+  /** La cara elegida no sale bien (borrosa, muy chica o sin poder sacarle el fondo): conviene mostrar «Tu imagen» y no esto. */
+  flojo: boolean;
 }
 
 function lienzo(w: number, h: number) {
@@ -55,6 +55,8 @@ const percentil = (vals: number[], p: number) => {
 const LADO_TRAZOS = 640;
 /** Qué parte de la cara queda grabada, como mínimo y como máximo. */
 const MENOS_CARGADO = 0.43, MAS_CARGADO = 0.47;
+/** Menos nitidez que esto es una foto borrosa. */
+const DETALLE_MINIMO = 0.014;
 
 /** Junta de a un grupo por vez los puntos que se tocan y cumplen `vale`. Devuelve el número de grupo de cada punto y cuántos tiene cada uno. */
 function grupos(vale: (i: number) => boolean, w: number, h: number) {
@@ -240,7 +242,11 @@ function trazos(lum: Float32Array, sujeto: Float32Array, w: number, h: number, c
       if (conContorno) q = Math.max(q, Math.min(1, 2 * Math.max(0, 1 - Math.abs(m - 0.5) / 0.38)));
       out[i] = q;
     }
-  return out;
+  // Qué tan nítida es la cara: cuánto cambia al desenfocarla un poco.
+  const [fino, menosFino] = [desenfocar(n, w, h, 1.6), desenfocar(n, w, h, 2.6)];
+  const cambios: number[] = [];
+  for (let i = 0; i < N; i++) if (adentro[i] > 0.9) cambios.push(Math.abs(fino[i] - menosFino[i]));
+  return { dibujo: out, detalle: percentil(cambios, 0.9) };
 }
 
 /** ¿Es un logo o un dibujo? Casi todo es claro u oscuro, sin tonos en el medio. */
@@ -257,9 +263,9 @@ export interface Encuadre {
   radio: number;
 }
 
-/** Modelo para sacar el fondo (ISNet general, 8 bits, 1024×1024). Se baja la primera vez que alguien sube una foto. */
-const MODELO_FONDO = "/modelos/isnet-q8.onnx";
-const LADO_MODELO = 1024;
+/** Modelo para sacar el fondo (ISNet general, 8 bits, con entrada de 640×640: tarda la tercera parte que con 1024). Se baja la primera vez que alguien sube una foto. */
+const MODELO_FONDO = "/modelos/isnet-640.onnx";
+const LADO_MODELO = 640;
 let sesionFondo: Promise<import("onnxruntime-web/wasm").InferenceSession> | null = null;
 
 /** Se puede llamar antes de tener la foto lista, para que después no haya que esperar. */
@@ -269,7 +275,7 @@ export async function cargarModelo() {
     // El motor (wasm) va servido por la web, en public/ort (copiado de onnxruntime-web/dist, misma versión).
     ort.env.wasm.wasmPaths = "/ort/";
     ort.env.wasm.numThreads = 1;
-    sesionFondo = ort.InferenceSession.create(MODELO_FONDO, { executionProviders: ["wasm"] });
+    sesionFondo = ort.InferenceSession.create(MODELO_FONDO, { executionProviders: ["wasm"], logSeverityLevel: 3 });
     sesionFondo.catch(() => (sesionFondo = null));
   }
   return sesionFondo;
@@ -279,7 +285,7 @@ export async function cargarModelo() {
  * Qué parte de la imagen es lo importante (el perro, la persona, el logo) y qué es fondo: 1 = sujeto, 0 = fondo,
  * del tamaño w×h. null si no se pudo (sin red, celular sin memoria…): entonces se graba la imagen entera.
  */
-async function mascaraSujeto(bmp: CanvasImageSource, w: number, h: number): Promise<Float32Array | null> {
+async function mascaraSujeto(bmp: CanvasImageSource, w: number, h: number, otraVez = true): Promise<Float32Array | null> {
   try {
     const ort = await import("onnxruntime-web/wasm");
     const sesion = await cargarModelo();
@@ -317,7 +323,9 @@ async function mascaraSujeto(bmp: CanvasImageSource, w: number, h: number): Prom
     for (let i = 0; i < w * h; i++) mascara[i] = dm[i * 4] / 255;
     return mascara;
   } catch {
-    return null;
+    // Se cortó la señal o faltó memoria un momento: se prueba una vez más desde cero.
+    sesionFondo = null;
+    return otraVez ? mascaraSujeto(bmp, w, h, false) : null;
   }
 }
 
@@ -395,9 +403,11 @@ export async function aGrabadoLaser(archivo: File, { lado = 480, foto = true, sa
   const quemado = new Float32Array(w * h);
   /** Lo que ocupa la mascota entera (el dibujo tiene partes vacías y la silueta no puede tener agujeros). */
   let cuerpo: Float32Array | null = null;
+  let flojo = false;
   if (foto && (encuadre || !esDibujo(lum))) {
     const redondo = (i: number) => (encuadre ? Math.min(1, Math.max(0, (w / 2 - 4 - Math.hypot((i % w) - w / 2, ((i / w) | 0) - h / 2)) / 22)) : 1);
-    const dibujo = trazos(lum, sujeto ?? Float32Array.from(adentro), w, h, !!sujeto);
+    const { dibujo, detalle } = trazos(lum, sujeto ?? Float32Array.from(adentro), w, h, !!sujeto);
+    flojo = !!encuadre && (!sujeto || detalle < DETALLE_MINIMO || encuadre.radio * 2 < 90);
     for (let i = 0; i < w * h; i++) quemado[i] = dibujo[i] * redondo(i);
     if (sujeto) cuerpo = sujeto.map((v, i) => v * redondo(i));
   } else {
@@ -467,7 +477,7 @@ export async function aGrabadoLaser(archivo: File, { lado = 480, foto = true, sa
     silueta: s.canvas.toDataURL("image/png"),
     proporcionSilueta: pw / ph,
     margen: { x: r / pw, y: r / ph },
-    conFondo: foto && !mascara,
+    flojo,
   };
 }
 
