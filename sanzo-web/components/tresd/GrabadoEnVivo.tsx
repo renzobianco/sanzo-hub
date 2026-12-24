@@ -1,12 +1,25 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { grabados } from "@/data/inicio";
 import { ofertaChapita } from "@/data/products";
 import { familia } from "@/lib/fuentes";
 
 const tramo = (p: number, desde: number, hasta: number) => Math.min(1, Math.max(0, (p - desde) / (hasta - desde)));
+
+/** El número del paso, en un círculo que se llena al llegar. */
+function Numero({ n, hecho }: { n: number; hecho: boolean }) {
+  return (
+    <span
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-[16px] leading-none transition-colors duration-500 lg:h-12 lg:w-12 lg:text-[20px] ${
+        hecho ? "border-tinta bg-tinta text-crema" : "border-tinta/40 text-tinta/70"
+      }`}
+    >
+      {n}
+    </span>
+  );
+}
 
 /**
  * "Cómo sigue", contado al bajar con una sola chapita: se escribe el nombre, cambia de letra y el láser lo graba
@@ -84,19 +97,37 @@ export function GrabadoEnVivo() {
               )}
             </div>
           </div>
-          <ol className={`grid w-full max-w-md lg:max-w-none ${quieta ? "gap-6" : "lg:gap-9"}`}>
-            {pasos.map((x, i) => (
-              <li
-                key={x.titulo}
-                className={`transition-[opacity,transform] duration-500 ease-suave ${quieta ? "" : "max-lg:[grid-area:1/1] max-lg:text-center"} ${
-                  quieta || i === paso ? "opacity-100" : "translate-y-2 opacity-0 lg:translate-y-0 lg:opacity-30"
-                }`}
-              >
-                <h3 className="text-[1.7rem] font-light leading-tight lg:text-4xl">{x.titulo}</h3>
-                <p className="mt-2 text-[16px] leading-relaxed text-tinta/80 lg:text-[17px]">{x.texto}</p>
-              </li>
-            ))}
-          </ol>
+          <div data-no-tapar="" className="w-full max-w-md lg:max-w-none">
+            {/* En el celu se ve un paso por vez: los números muestran en cuál va. */}
+            {!quieta && (
+              <div aria-hidden="true" className="mb-4 flex items-center justify-center gap-2 lg:hidden">
+                {pasos.map((x, i) => (
+                  <Fragment key={x.titulo}>
+                    {i > 0 && <span className={`h-px w-8 transition-colors duration-500 ${i <= paso ? "bg-tinta" : "bg-tinta/25"}`} />}
+                    <Numero n={i + 1} hecho={i <= paso} />
+                  </Fragment>
+                ))}
+              </div>
+            )}
+            <ol className={`grid ${quieta ? "gap-6" : "lg:gap-9"}`}>
+              {pasos.map((x, i) => (
+                <li
+                  key={x.titulo}
+                  className={`transition-[opacity,transform] duration-500 ease-suave lg:flex lg:gap-6 ${quieta ? "flex gap-4" : "max-lg:[grid-area:1/1] max-lg:text-center"} ${
+                    quieta || i === paso ? "opacity-100" : "translate-y-2 opacity-0 lg:translate-y-0 lg:opacity-40"
+                  }`}
+                >
+                  <span aria-hidden="true" className={quieta ? "" : "hidden lg:block"}>
+                    <Numero n={i + 1} hecho={quieta || i <= paso} />
+                  </span>
+                  <div>
+                    <h3 className="text-[1.7rem] font-light leading-tight lg:text-4xl">{x.titulo}</h3>
+                    <p className="mt-2 text-[16px] leading-relaxed text-tinta/80 lg:text-[17px]">{x.texto}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
       </div>
     </section>
