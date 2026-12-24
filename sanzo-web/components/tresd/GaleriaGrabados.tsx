@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { comparaciones } from "@/data/comparaciones";
+import { chapitaEnCorto } from "@/data/comparaciones";
 import { estudioGrabados as t, piezasGrabables, type PiezaGrabable } from "@/data/grabados";
 import { grabados } from "@/data/inicio";
 import { chapita, ofertaChapita } from "@/data/products";
 import { formatearPrecio } from "@/lib/formato";
 import { CabezaApartado } from "../CabezaApartado";
-import { Comparacion } from "../Comparacion";
+import { ComparacionSimple } from "../Comparacion";
 import { CuandoLlega } from "../CuandoLlega";
 import { ResenasProducto, ValoracionProducto } from "../Valoraciones";
 import { EstudioGrabados, disenoVacio, type Diseno } from "./EstudioGrabados";
@@ -123,6 +123,7 @@ export function GaleriaGrabados({ inicial }: { inicial?: { pieza?: string; cuant
         </>
       )}
 
+      {pieza?.carrito && <ComparacionSimple {...chapitaEnCorto} />}
       {/* Las demás piezas: también debajo del personalizador, para seguir bajando y verlas (como Rimowa; Santi, 2026-12-23). */}
       <section aria-labelledby="resto-titulo" className="mx-auto max-w-7xl px-4 pb-16 pt-14 md:px-8 md:pb-24 md:pt-20">
         <h2 id="resto-titulo" className="titulo-seccion mb-8 text-center md:mb-12">
@@ -148,7 +149,6 @@ export function GaleriaGrabados({ inicial }: { inicial?: { pieza?: string; cuant
       <section id="opiniones" className="mx-auto max-w-5xl scroll-mt-28 px-4 py-16 md:px-8 md:py-24">
         {!pieza || pieza.carrito ? <ResenasProducto key="chapita" id={chapita.id} titulo={grabados.resenas} grilla /> : <ResenasProducto key="tienda" titulo={grabados.resenasTienda} grilla />}
       </section>
-      {(!pieza || pieza.carrito) && <Comparacion datos={comparaciones.chapita} />}
     </div>
   );
 }

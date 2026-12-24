@@ -1,5 +1,5 @@
+import { CierreIlustrado } from "@/components/CierreIlustrado";
 import { EnlacesViejos } from "@/components/EnlacesViejos";
-import { NoTeLoPierdas } from "@/components/NoTeLoPierdas";
 import { Puertas } from "@/components/Puertas";
 import { metadatos } from "@/lib/metadatos";
 
@@ -12,7 +12,7 @@ export default function Inicio() {
     <>
       <EnlacesViejos />
       <Puertas />
-      <NoTeLoPierdas />
+      <CierreIlustrado />
     </>
   );
 }

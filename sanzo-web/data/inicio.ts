@@ -83,6 +83,12 @@ export const nosotros = {
   ],
 };
 
+/** El cierre de la portada y de Pets, arriba de la suscripción. */
+export const cierre = {
+  titulo: "Nos vemos en la plaza",
+  alt: "Ilustración de una plaza de Buenos Aires: una mujer toma mate al lado de su perro con arnés, un gato con moño y un frenchie con pañuelo",
+};
+
 /** "No te lo pierdas", abajo de todo del inicio (como miradaselementales.com). Los mails los guarda /api/suscribir. */
 export const noTeLoPierdas = {
   titulo: "¡No te lo pierdas!",

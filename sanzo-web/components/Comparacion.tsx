@@ -1,57 +1,25 @@
 import type { DatosComparacion } from "@/data/comparaciones";
-import { Reveal } from "./Reveal";
 
-/** Cuadro de dos columnas: lo nuestro (destacado) y la forma tradicional. Textos en data/comparaciones.ts. */
-export function Comparacion({ datos }: { datos: DatosComparacion }) {
-  const { id, previa, titulo, nuestro, otro, filas, nota } = datos;
+/** Lo que nos diferencia en tres frases, sin cuadro: solo al elegir la chapita (Santi, 2026-12-23: "algo más sencillo"). */
+export function ComparacionSimple({ titulo, puntos }: { titulo: string; puntos: readonly { nuestro: string; otro: string }[] }) {
   return (
-    <section aria-labelledby={`comparacion-${id}`} className="bg-lino px-4 py-16 md:px-8 md:py-24">
-      <Reveal className="mx-auto max-w-4xl">
-        <p className="eyebrow text-center">{previa}</p>
-        <h2 id={`comparacion-${id}`} className="titulo-seccion mt-3 text-center">
-          {titulo}
-        </h2>
-        <table className="mt-8 w-full table-fixed border-separate border-spacing-0 text-left md:mt-12">
-          <thead>
-            <tr>
-              <td className="hidden md:table-cell" />
-              <th scope="col" className="rounded-t-2xl bg-tinta px-4 py-4 text-[14px] font-normal text-crema md:px-6 md:text-lg">
-                {nuestro}
-              </th>
-              <th scope="col" className="px-4 py-4 text-[14px] font-normal text-tinta/70 md:px-6 md:text-lg">
-                {otro}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {filas.map((f, i) => (
-              <tr key={f.que} className="align-top">
-                <th scope="row" className="hidden border-t border-tinta/15 py-5 pr-4 text-[15px] font-normal text-tinta/70 md:table-cell">
-                  {f.que}
-                </th>
-                <td className={`border-t border-crema/15 bg-tinta px-4 py-4 text-[15px] leading-snug text-crema md:px-6 md:py-5 md:text-base ${i === filas.length - 1 ? "rounded-b-2xl" : ""}`}>
-                  <span aria-hidden="true" className="mb-1 block text-[12px] text-crema/60 md:hidden">
-                    {f.que}
-                  </span>
-                  {f.nuestro}
-                </td>
-                <td className="border-t border-tinta/15 px-4 py-4 text-[15px] leading-snug text-tinta/70 md:px-6 md:py-5 md:text-base">
-                  <span aria-hidden="true" className="mb-1 block text-[12px] text-tinta/70 md:hidden">
-                    {f.que}
-                  </span>
-                  {f.otro}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {nota && <p className="mt-6 text-center text-[15px] text-tinta/75">{nota}</p>}
-      </Reveal>
+    <section aria-labelledby="comparacion-simple" className="mx-auto max-w-5xl px-4 pt-14 md:px-8 md:pt-20">
+      <h2 id="comparacion-simple" className="text-center text-xl font-light uppercase tracking-marca md:text-2xl">
+        {titulo}
+      </h2>
+      <ul className="mt-6 grid divide-y divide-tinta/15 text-center md:mt-9 md:grid-cols-3 md:divide-x md:divide-y-0">
+        {puntos.map((p) => (
+          <li key={p.nuestro} className="px-4 py-5 md:py-2">
+            <p className="text-[1.35rem] leading-tight md:text-2xl">{p.nuestro}</p>
+            <p className="mt-1.5 text-[15px] text-tinta/65">{p.otro}</p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
-/** La misma comparación adentro de un producto: un renglón que se abre. */
+/** Lo nuestro y la forma tradicional adentro de un producto: un renglón que se abre. */
 export function ComparacionCorta({ datos, abierta = false, className = "" }: { datos: DatosComparacion; abierta?: boolean; className?: string }) {
   const { previa, titulo, nuestro, otro, filas } = datos;
   return (

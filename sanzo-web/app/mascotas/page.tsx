@@ -1,4 +1,5 @@
 import { Hero } from "@/components/Hero";
+import { CierreIlustrado } from "@/components/CierreIlustrado";
 import { Cinta } from "@/components/Cinta";
 import { SeccionTalles } from "@/components/SeccionTalles";
 import { SeccionKit } from "@/components/SeccionKit";
@@ -34,6 +35,7 @@ export default async function Mascotas() {
       <SeccionClientes />
       <SeccionResenas />
       <SeccionPreguntas />
+      <CierreIlustrado />
     </>
   );
 }

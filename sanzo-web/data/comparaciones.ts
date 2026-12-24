@@ -45,6 +45,16 @@ export const comparaciones = {
   },
 } satisfies Record<string, DatosComparacion>;
 
+/** La de la chapita en tres frases, en su personalizador de Grabados. */
+export const chapitaEnCorto = {
+  titulo: "Por qué una sanzo",
+  puntos: [
+    { nuestro: formatearPrecio(chapita.precio ?? ofertaChapita.precio), otro: "En otros lados, unos $ 40.000" },
+    { nuestro: "La ves antes de comprar", otro: "Las demás, recién al retirarlas" },
+    { nuestro: "1 año de garantía", otro: "Si se gasta o se rompe, te la reemplazamos" },
+  ],
+};
+
 /** Qué comparación va adentro de cada producto (Santi, 2026-12-23): la del arnés en todo lo que lleva arnés y en el collar. */
 export const comparacionDe = (p: { id: string; incluye: string[] }) =>
   p.id === "chapita" ? comparaciones.chapita : p.id === "arnes" || p.id === "collar" || p.incluye.includes("arnes") ? comparaciones.arnes : null;
