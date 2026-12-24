@@ -657,7 +657,7 @@ function mate(g: THREE.Group, color: ColorPieza, forma = "Clásico", conBombilla
   g.add(adentro);
   const cara = (lado: number) => zonaTorneada(radio, zona[0], zona[1], 1.5, lado);
   if (!conBombilla) return { medida: [3.6, alto, 0.05, 1.35], zonas: { adelante: cara(0), atras: cara(Math.PI) } };
-  // La bombilla va adentro, apenas inclinada; se graba el tramo plano, del lado de atrás.
+  // La bombilla va adentro, apenas inclinada; se graba el tramo plano, del mismo lado que el mate: así se ven los dos nombres juntos.
   const b = new THREE.Group();
   dibujarBombilla(b, "#c9c6c1");
   b.scale.setScalar(0.52);
@@ -665,7 +665,7 @@ function mate(g: THREE.Group, color: ColorPieza, forma = "Clásico", conBombilla
   b.position.set(0.12, alto - 1.62, -0.1);
   b.updateMatrix();
   g.add(b);
-  const tramo = zonaPlana(0.66, 2.9, 4.7, 0.215, true);
+  const tramo = zonaPlana(0.66, 2.9, 4.7, 0.215, false);
   tramo.geometria.applyMatrix4(b.matrix);
   return { medida: [3.8, alto + 2.6, 0.05, 1.35], zonas: { adelante: cara(0), atras: { ...tramo, vertical: true, fila: true } } };
 }
@@ -994,7 +994,7 @@ export function ponerPieza(
     mirar(lado?: "adelante" | "atras") {
       if (combo || pieza.carrito) return; // la chapita ya llena la vista
       const z = zonas[lado === "atras" ? 1 : 0];
-      e.acercar(lado ? { ...z, x: lado === "atras" ? -z.x : z.x } : null);
+      e.acercar(lado ? { ...z, x: lado === "atras" && !pieza.lados ? -z.x : z.x } : null);
     },
     elegir(cual: number) {
       if (combo) unidades.forEach((u, i) => u.g.scale.setScalar(i === cual ? 1.1 : 0.94));

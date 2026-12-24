@@ -400,11 +400,11 @@
 }
 .carga-logo .carga-sanz {
   background-image: url("/logo/sanz.webp");
-  animation: carga-aparecer 0.6s var(--suave) both;
+  animation: carga-aparecer 0.6s var(--suave) backwards;
 }
 .carga-logo .carga-o > span {
   background-image: url("/logo/o.webp");
-  animation: carga-aparecer 0.6s var(--suave) 0.12s both;
+  animation: carga-aparecer 0.6s var(--suave) 0.12s backwards;
 }
 /* El cambio de la o, en grande y en el medio. */
 .carga-logo .carga-o-marca {
@@ -590,5 +590,109 @@
   from {
     opacity: 0;
     transform: translateY(6rem);
+  }
+}
+
+/* El que cruza la plaza del cierre (components/PaseoPlaza.tsx). Medidas en píxeles de plaza.webp (2400 x 655). */
+.paseo g {
+  transform-box: view-box;
+}
+/* Avanza lo que mide cada paso, así no patina. Entra desde afuera mientras la plaza se termina de dibujar. */
+.paseo-cruza {
+  animation: paseo-cruza 17s linear infinite both;
+}
+.paseo-cuerpo {
+  animation: paseo-sube 0.6s ease-in-out infinite;
+}
+.paseo-correa {
+  transform-origin: 521px 403px;
+  animation: paseo-correa 0.6s ease-in-out infinite;
+}
+.paseo-pierna-a,
+.paseo-pierna-b {
+  transform-origin: 272px 326px;
+  animation: paseo-pierna 1.2s ease-in-out infinite;
+}
+.paseo-pierna-b {
+  filter: brightness(0.9) sepia(0.12);
+  animation-delay: -0.6s;
+}
+.paseo-perro {
+  animation: paseo-trota 0.3s ease-in-out infinite alternate;
+}
+.paseo-pata {
+  transform-origin: 508px 452px;
+  animation: paseo-pata 0.3s ease-in-out infinite alternate;
+}
+.paseo-pata-a {
+  transform-origin: 408px 440px;
+}
+.paseo-pata-b {
+  transform-origin: 443px 438px;
+  animation-direction: alternate-reverse;
+}
+.paseo-pata-d {
+  transform-origin: 526px 442px;
+  animation-direction: alternate-reverse;
+}
+.paseo-cola {
+  transform-origin: 426px 411px;
+  animation: paseo-cola 0.26s ease-in-out infinite alternate;
+}
+.paseo-quieto g {
+  animation-play-state: paused;
+}
+@media (min-width: 768px) {
+  .paseo-cruza {
+    animation-delay: 1.6s;
+  }
+}
+@keyframes paseo-cruza {
+  from {
+    transform: translateX(-620px);
+  }
+  78%,
+  to {
+    transform: translateX(2250px);
+  }
+}
+@keyframes paseo-sube {
+  50% {
+    transform: translateY(-9px);
+  }
+}
+@keyframes paseo-correa {
+  50% {
+    transform: rotate(2.6deg);
+  }
+}
+/* Va para atrás apoyada y vuelve un poco encogida, como al levantar el pie. */
+@keyframes paseo-pierna {
+  50% {
+    transform: rotate(46deg);
+  }
+  75% {
+    transform: rotate(23deg) scaleY(0.93);
+  }
+}
+@keyframes paseo-trota {
+  to {
+    transform: translateY(-2.5px);
+  }
+}
+@keyframes paseo-pata {
+  from {
+    transform: rotate(-16deg);
+  }
+  to {
+    transform: rotate(20deg);
+  }
+}
+@keyframes paseo-cola {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(12deg);
   }
 }

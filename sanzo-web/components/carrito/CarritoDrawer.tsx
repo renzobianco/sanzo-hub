@@ -94,8 +94,8 @@ export function CarritoDrawer() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="carrito-titulo"
-        className={`absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-crema shadow-2xl transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          abierto ? "translate-x-0" : "translate-x-full"
+        className={`absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-crema transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          abierto ? "translate-x-0 shadow-2xl" : "translate-x-full"
         }`}
       >
         <div className="flex items-center justify-between border-b border-tinta/10 px-5 py-4">

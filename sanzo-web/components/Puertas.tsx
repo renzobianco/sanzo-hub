@@ -5,7 +5,7 @@ import { marcas as MARCAS, puertas } from "@/data/inicio";
 export function Puertas() {
   const { titulo, boton, marcas } = puertas;
   return (
-    <section aria-labelledby="puertas-titulo" className="bg-tinta">
+    <section data-fijo="" aria-labelledby="puertas-titulo" className="bg-tinta">
       <h1 id="puertas-titulo" className="sr-only">
         {titulo}
       </h1>
@@ -22,7 +22,7 @@ export function Puertas() {
               <Foto {...m} />
               <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-tr from-tinta/95 via-tinta/40 to-transparent md:bg-gradient-to-t md:from-tinta/90 md:via-tinta/25" />
               {m.cartel && <span className="absolute left-5 top-4 rounded-full bg-crema px-3 py-1 text-[13px] text-tinta md:left-auto md:right-6 md:top-6">{m.cartel}</span>}
-              <span className="absolute inset-x-0 bottom-0 flex animate-entrada items-end justify-between gap-4 p-5 md:flex-col md:items-center md:gap-0 md:p-10 md:text-center" style={{ animationDelay: `${i * 90}ms` }}>
+              <span data-entra="" className="absolute inset-x-0 bottom-0 flex animate-entrada items-end justify-between gap-4 p-5 md:flex-col md:items-center md:gap-0 md:p-10 md:text-center" style={{ animationDelay: `${i * 90}ms` }}>
                 <span className="block md:flex md:flex-col md:items-center">
                   {/* Manda el nombre de cada marca: de lejos se tiene que saber cuál es cuál (Santi). El logo de cada marca, con su dibujo en la o, en claro (la imagen usada como recorte). */}
                   <span aria-hidden="true" className="block w-[104px] bg-crema md:w-[176px]" style={{ aspectRatio: `${marca.logo.ancho} / ${marca.logo.alto}`, maskImage: logo, WebkitMaskImage: logo, maskSize: "100% 100%", WebkitMaskSize: "100% 100%" }} />

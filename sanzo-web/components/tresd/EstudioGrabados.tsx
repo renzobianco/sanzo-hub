@@ -210,7 +210,7 @@ export function EstudioGrabados({
     setFoto("");
     if (p !== "letra") puesta.current?.mirar(p === "base" ? undefined : p);
     if (p === "adelante") escena.current?.girarA(0);
-    if (p === "atras") escena.current?.girarA(Math.PI);
+    if (p === "atras") escena.current?.girarA(pieza.lados ? 0 : Math.PI);
     // Al entrar a un lado vacío ya hay un renglón para escribir.
     if (sinTocar === undefined && (p === "adelante" || p === "atras")) cambiar(p, (v) => (v.length ? v : [{ id: proximoId++, tipo: "texto", texto: "" }]));
   };

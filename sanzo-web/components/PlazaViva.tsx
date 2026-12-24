@@ -2,10 +2,12 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { PaseoPlaza } from "./PaseoPlaza";
 
+/** `src` = la ilustración entera (la que queda si no hay movimiento); `viva` = sin el que pasea, que va aparte. */
 const FOTOS = {
-  compu: { src: "/inicio/plaza.webp", ancho: 2400, alto: 655, recorte: { dx: 0, escala: 1, dy: 0 } },
-  celu: { src: "/inicio/plaza-celu.webp", ancho: 1400, alto: 607, recorte: { dx: 609, escala: 0.927, dy: 2 } },
+  compu: { src: "/inicio/plaza.webp", viva: "/inicio/plaza-sola.webp", ancho: 2400, alto: 655, recorte: { dx: 0, escala: 1, dy: 0 } },
+  celu: { src: "/inicio/plaza-celu.webp", viva: "/inicio/plaza-celu.webp", ancho: 1400, alto: 607, recorte: { dx: 609, escala: 0.927, dy: 2 } },
 };
 /** Las hojas que caen: dónde arrancan, cuánto tardan y cuándo salen. */
 const HOJAS = [
@@ -36,7 +38,7 @@ export function PlazaViva({ alt }: { alt: string }) {
         preparar.disconnect();
         const f = window.matchMedia("(min-width: 768px)").matches ? FOTOS.compu : FOTOS.celu;
         const foto = document.createElement("img");
-        foto.src = f.src;
+        foto.src = f.viva;
         Promise.all([import("@/lib/plazaViva"), foto.decode()])
           .then(([{ moverPlaza }]) => {
             if (!sevive || !lienzo.current) return;
@@ -73,6 +75,7 @@ export function PlazaViva({ alt }: { alt: string }) {
       <Image src={FOTOS.celu.src} alt={alt} width={FOTOS.celu.ancho} height={FOTOS.celu.alto} sizes="100vw" className="h-auto w-full md:hidden" />
       <Image src={FOTOS.compu.src} alt={alt} width={FOTOS.compu.ancho} height={FOTOS.compu.alto} sizes="72rem" className="hidden h-auto w-full md:block" />
       <canvas ref={lienzo} aria-hidden="true" className={`absolute inset-0 h-full w-full ${viva ? "" : "invisible"}`} />
+      {viva && <PaseoPlaza anda={aLaVista} />}
       {viva && (
         <div aria-hidden="true" className={`plaza-hojas absolute inset-0 ${aLaVista ? "" : "plaza-quieta"}`}>
           {HOJAS.map((h) => (

@@ -103,6 +103,8 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
   const daVuelta = enOtro && !pieza.lados;
   const mueve = pieza.demo ? suave(tramo(en("lugar"), 0.4, 1.9)) : 1;
   const laser = tramo(en("ver"), 0.4, 3.2);
+  /** Por dónde va el rayo, en % del texto: solo se ve arriba de las letras. */
+  const punto = laser * 140 - 20;
   // Mientras graba, baja un poco la luz: así se nota el láser.
   const quema = laser > 0 && laser < 1 ? "brightness-[0.62]" : "";
 
@@ -114,7 +116,7 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
     const estilo = { fontFamily: f.familia, fontWeight: f.peso, fontSize: id === "greatvibes" ? "1em" : id === "playfair" ? "0.74em" : "0.72em", color: tinta };
     return (
       <span className="relative block whitespace-nowrap text-center leading-[1.05]" style={estilo}>
-        <span className="block" style={{ opacity: conLaser ? 0.62 : 0.8, clipPath: conLaser && laser > 0 ? `inset(-40% -20% -40% ${laser * 140 - 20}%)` : undefined }}>{renglones(texto)}</span>
+        <span className="block" style={{ opacity: !conLaser ? 0.8 : laser > 0 && laser < 1 ? 0.32 : 0.62, clipPath: conLaser && laser > 0 ? `inset(-40% -20% -40% ${laser * 140 - 20}%)` : undefined }}>{renglones(texto)}</span>
         {conLaser && laser > 0 && (
           <span className="absolute inset-0 block" style={{ clipPath: `inset(-40% ${120 - laser * 140}% -40% -20%)` }}>
             {renglones(texto)}
@@ -126,7 +128,7 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
             <span className="absolute inset-0 block" style={{ clipPath: `inset(-40% ${120 - laser * 140}% -40% ${laser * 140 - 44}%)`, color: "#ff7a2f", textShadow: "0 0 0.12em #ff9a4a, 0 0 0.35em rgb(255 110 40 / 0.8)", maskImage: `linear-gradient(90deg, transparent ${laser * 140 - 44}%, #000 ${laser * 140 - 20}%)` }}>
               {renglones(texto)}
             </span>
-            <Laser x={laser * 140 - 20} y={50 + 46 * Math.sin(s * 34)} giro={giro} />
+            {punto >= 0 && punto <= 100 && <Laser x={punto} y={50 + 46 * Math.sin(s * 34)} giro={giro} />}
           </>
         )}
       </span>
@@ -141,7 +143,7 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
 
   return (
     <section ref={seccion} aria-labelledby="demo-titulo" className={`mx-auto mb-10 max-w-6xl px-4 md:mb-16 ${className}`}>
-      <div className="overflow-hidden rounded-[1.4rem] bg-lino md:grid md:grid-cols-[1.1fr_1fr]">
+      <div data-entra="" className="overflow-hidden rounded-[1.4rem] bg-lino md:grid md:grid-cols-[1.1fr_1fr]">
         <div aria-hidden="true" className="relative aspect-[5/4] overflow-hidden [container-type:size] md:aspect-auto md:min-h-[540px]">
           {d ? (
             // La foto, acercada a donde se graba. Atrás es la misma pieza espejada.

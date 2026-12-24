@@ -25,7 +25,7 @@ export function Hero({ google }: { google?: { promedio: number; cantidad: number
   }, [fotos.length]);
 
   return (
-    <section aria-labelledby="hero-titulo" className="px-4 pb-12 md:px-8 md:pt-12">
+    <section data-entra="" aria-labelledby="hero-titulo" className="px-4 pb-12 md:px-8 md:pt-12">
       {/* En PC: la frase a la izquierda y la foto cuadrada a la derecha, a su tamaño real (estirada a lo ancho se veía borrosa). */}
       <div className="relative -mx-4 md:mx-auto md:grid md:max-w-6xl md:grid-cols-2 md:items-center md:gap-16">
       <a href={link} className="relative block aspect-[1/1] overflow-hidden bg-lino md:order-2 md:rounded-[1.25rem]">

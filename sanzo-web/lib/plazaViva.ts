@@ -7,8 +7,6 @@
 /** [centro x, y, radio, base x, y, ángulo máximo (radianes), vueltas por segundo, momento] */
 type Punto = [number, number, number, number, number, number, number, number];
 const PUNTOS: Punto[] = [
-  [390, 396, 40, 420, 416, 0.42, 2.6, 0], // cola del salchicha
-  [553, 390, 52, 520, 408, 0.05, 0.45, 1], // su cabeza
   [712, 600, 62, 664, 556, 0.2, 1.1, 0], // cola del perro grande
   [934, 412, 92, 930, 478, 0.045, 0.22, 0.4], // su cabeza
   [1757, 384, 86, 1752, 440, 0.055, 0.17, 2], // cabeza del gato
@@ -122,8 +120,8 @@ export function moverPlaza(lienzo: HTMLCanvasElement, foto: HTMLImageElement, re
         let giro = Math.sin((t * vueltas + momento) * Math.PI * 2) * angulo * viento;
         // Dos picotazos cada seis segundos.
         if (i === PAJARITO) giro = -angulo * Math.max(0, Math.sin(Math.min(1, ((t + 2) % 6) / 1.1) * Math.PI * 4 - Math.PI / 2) * 0.5 + 0.5);
-        // Los perros mueven la cola de a ratos.
-        if (i === 0 || i === 2) giro *= 0.35 + 0.65 * Math.max(0, Math.sin(t * 0.9 + i));
+        // El perro mueve la cola de a ratos.
+        if (i === 0) giro *= 0.35 + 0.65 * Math.max(0, Math.sin(t * 0.9 + i));
         return [(x - dx) * k, y * k + dy, r * k, giro];
       }),
     );
