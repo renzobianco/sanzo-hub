@@ -480,7 +480,8 @@ function argolla(r: number, tubo: number) {
 
 // --- Chapitas ---------------------------------------------------------------
 
-/** Las formas de las chapitas reales, con el pasador y la argolla doble. Todas en la misma escala, para que se note cuál es más grande. */
+/** Las formas de las chapitas reales, con el pasador y la argolla doble. Todas en la misma escala, para que se note cuál es más grande:
+ * 1 cm = 0,8. El huesito mide 4,5 cm de ancho (Santi, 2026-12-24); las demás salen de las fotos reales, que tienen todas la misma argolla. */
 function chapita(g: THREE.Group, forma: string): PiezaArmada {
   const metal = new THREE.MeshPhysicalMaterial({ color: "#e6e3de", metalness: 1, roughness: 0.12, envMapIntensity: 1.35 });
   const cuerpo = new THREE.Group();
@@ -491,14 +492,14 @@ function chapita(g: THREE.Group, forma: string): PiezaArmada {
   let abajo = 0;
   let zona: { w: number; h: number; y: number; ancho?: Zona["ancho"] };
   if (forma === "Corazón") {
-    s.moveTo(0, -1.62);
-    s.bezierCurveTo(0.35, -1.32, 1.5, -0.42, 1.5, 0.48);
-    s.bezierCurveTo(1.5, 1.32, 0.55, 1.62, 0, 1.12);
-    s.bezierCurveTo(-0.55, 1.62, -1.5, 1.32, -1.5, 0.48);
-    s.bezierCurveTo(-1.5, -0.42, -0.35, -1.32, 0, -1.62);
-    arriba = 1.26;
-    abajo = 1.62;
-    zona = { w: 2.5, h: 1.9, y: 0.02, ancho: (y) => (y < 0.45 ? 1 : 1 - (y - 0.45) * 1.35) };
+    s.moveTo(0, -1.382);
+    s.bezierCurveTo(0.299, -1.126, 1.28, -0.358, 1.28, 0.409);
+    s.bezierCurveTo(1.28, 1.126, 0.469, 1.382, 0, 0.955);
+    s.bezierCurveTo(-0.469, 1.382, -1.28, 1.126, -1.28, 0.409);
+    s.bezierCurveTo(-1.28, -0.358, -0.299, -1.126, 0, -1.382);
+    arriba = 1.09;
+    abajo = 1.38;
+    zona = { w: 2.13, h: 1.62, y: 0.02, ancho: (y) => (y < 0.45 ? 1 : 1 - (y - 0.45) * 1.35) };
   } else if (forma === "Placa") {
     // Arriba y abajo, apenas curva.
     s.moveTo(-1.02, -1.45);
@@ -525,7 +526,7 @@ function chapita(g: THREE.Group, forma: string): PiezaArmada {
     abajo = cy + r;
     zona = { w: 2.5, h: 1.22, y: 0 };
   } else {
-    const r = forma === "Circular XXL" ? 1.75 : 1.32;
+    const r = forma === "Circular XXL" ? 1.6 : 1.2;
     s.absarc(0, 0, r, 0, Math.PI * 2, false);
     arriba = r + 0.14;
     abajo = r;

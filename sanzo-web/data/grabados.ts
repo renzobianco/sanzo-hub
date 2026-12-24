@@ -41,7 +41,7 @@ export interface PiezaGrabable {
   /** Combo: qué piezas trae, para mostrar cuánto saldrían por separado. */
   trae?: PiezaGrabable["id"][];
   /** Formas para elegir. `precio` reemplaza al de la pieza (null = se confirma por WhatsApp). */
-  formas?: { id: string; nombre: string; precio?: number | null; foto: string; /** Tamaño de la foto en el botón (1 = lo normal). */ escala: number; /** Colores de esa forma, si no son los de la pieza. */ colores?: ColorPieza[]; /** Combo: qué pieza suelta es, si no es la primera de `trae`. */ sola?: PiezaGrabable["id"] }[];
+  formas?: { id: string; nombre: string; /** Se ve debajo del nombre. */ medida?: string; precio?: number | null; foto: string; /** Tamaño de la foto en el botón (1 = lo normal). */ escala: number; /** Colores de esa forma, si no son los de la pieza. */ colores?: ColorPieza[]; /** Combo: qué pieza suelta es, si no es la primera de `trae`. */ sola?: PiezaGrabable["id"] }[];
   /** Lo que se ve en la galería. Tiene que coincidir con el fondo y la letra del 3D. */
   foto: string;
   /** La demo de arriba del personalizador (components/tresd/DemoGrabado.tsx). La chapita usa la suya. */
@@ -104,11 +104,11 @@ export const piezasGrabables: PiezaGrabable[] = [
     // `escala`: entre sí miden como las de verdad (la placa es tan alta como ancho el huesito; Santi, 2026-12-23).
     // Los nombres tienen que ser iguales a los del Hub (sanzo-hub/src/lib/chapitas.js). Falta el precio de la XXL.
     formas: [
-      { id: "Huesito", nombre: "Huesito", foto: "/productos/chapitas/recortes/huesito-frente-2.webp", escala: 0.64 },
-      { id: "Circular", nombre: "Circular", foto: "/productos/chapitas/recortes/circular-frente.webp", escala: 0.85 },
-      { id: "Circular XXL", nombre: "Circular XXL", precio: prueba(10000), foto: "/productos/chapitas/recortes/circular-frente.webp", escala: 1.12 },
-      { id: "Corazón", nombre: "Corazón", foto: "/productos/chapitas/recortes/corazon-frente-2.webp", escala: 0.85 },
-      { id: "Placa", nombre: "Placa", foto: "/productos/chapitas/recortes/placa-frente-2.webp", escala: 0.88 },
+      { id: "Huesito", nombre: "Huesito", medida: "4,5 × 2 cm", foto: "/productos/chapitas/recortes/huesito-frente-2.webp", escala: 0.64 },
+      { id: "Circular", nombre: "Circular", medida: "3 cm", foto: "/productos/chapitas/recortes/circular-frente.webp", escala: 0.79 },
+      { id: "Circular XXL", nombre: "Circular XXL", medida: "4 cm", precio: prueba(10000), foto: "/productos/chapitas/recortes/circular-frente.webp", escala: 1.05 },
+      { id: "Corazón", nombre: "Corazón", medida: "3,2 cm", foto: "/productos/chapitas/recortes/corazon-frente-2.webp", escala: 0.75 },
+      { id: "Placa", nombre: "Placa", medida: "4,5 × 2,6 cm", foto: "/productos/chapitas/recortes/placa-frente-2.webp", escala: 0.88 },
     ],
   },
   { id: "termo", letra: "greatvibes", foto: "/grabados/termo-foto.jpg",

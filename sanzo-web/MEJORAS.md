@@ -17,6 +17,8 @@ Hoja de ruta de la web de clientes. La lee `/web` antes de tocar nada. Anotar ac
   - Opiniones de Grabados de a una, en letra grande y con la cara de quien escribió (`OpinionesGrandes.tsx`); la grilla de tarjetas no gustó.
   - La o del logo cambia siempre al pasar de una sección a otra, y la entrada aparece solo en la primera página de la visita. Los links internos van con `Link`, nunca `<a>`: recargan la página y cortan la animación.
   - El logo es siempre la imagen (`Logo.tsx`): en Vercel, preguntar si el archivo existe daba que no y salía escrito.
+  - Chapitas a escala: el huesito mide 4,5 × 2 cm (Santi) y las demás se calcularon con las fotos reales, que tienen todas la misma argolla (`medida` en data/grabados.ts). La medida se ve en cada forma.
+  - Facebook en el pie de página.
   - Tablet: menú de tres rayas hasta 1024px (el texto chocaba con el logo).
 - 2026-12-23 · **Repaso general de la web** (Santi: "seguí con todo lo que falta"), en la rama sin publicar:
   - Página de error propia en español (`app/not-found.tsx`, texto en `noEncontrada` de data/inicio.ts); antes salía la de fábrica, en inglés.

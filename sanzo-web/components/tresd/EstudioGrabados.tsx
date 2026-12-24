@@ -638,6 +638,7 @@ export function EstudioGrabados({
                         <Image src={f.foto} alt="" fill sizes="140px" className="object-contain object-bottom" style={{ transform: `scale(${f.escala})`, transformOrigin: "50% 100%" }} />
                       </span>
                       <span className="mt-3 text-[15px] leading-tight">{f.nombre}</span>
+                      {f.medida && <span className="mt-0.5 text-[13px] text-tinta/65">{f.medida}</span>}
                       {!pieza.carrito && f.precio != null && <span className="mt-1 text-[14px] text-tinta/70">{formatearPrecio(f.precio)}</span>}
                     </button>
                   ))}
