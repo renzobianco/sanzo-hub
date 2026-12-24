@@ -5,6 +5,11 @@ import { armarCompras, etapaDe } from '../lib/compras.js'
 import { fmtARS, fmtDate } from '../utils/format.js'
 
 export const BUSCAR_VENTAS_KEY = 'sanzo_buscar_ventas'
+/** Cada palabra buscada tiene que estar, en cualquier orden: «yesica benitez» encuentra a «Benítez, Yésica Noemí». */
+export const coincide = (texto, buscado) => {
+  const t = sinTildes(texto)
+  return sinTildes(buscado).split(/\s+/).filter(Boolean).every((p) => t.includes(p))
+}
 export const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 export default function Buscador({ nav, onNavigate }) {
@@ -45,8 +50,8 @@ export default function Buscador({ nav, onNavigate }) {
     for (const g of armarCompras(state.sales, state.webOrders || [], productName)) {
       const lleva = g.items.map((it) => `${it.cant > 1 ? `${it.cant}× ` : ''}${it.nombre}${it.opcion ? ` (${it.opcion})` : ''}`).join(' + ')
       const o = g.pedido
-      const texto = sinTildes(`${g.nombre} ${g.lineas.map((s) => `${s.clientName || ''} ${s.clientHandle || ''} ${s.clientPhone || ''} ${s.notes || ''}`).join(' ')} ${o?.numero || ''} ${g.celular} ${g.email} ${g.nota}`)
-      if (!texto.includes(t)) continue
+      const texto = `${g.nombre} ${g.lineas.map((s) => `${s.clientName || ''} ${s.clientHandle || ''} ${s.clientPhone || ''} ${s.notes || ''}`).join(' ')} ${o?.numero || ''} ${g.celular} ${g.email} ${g.nota}`
+      if (!coincide(texto, t)) continue
       const buscar = o?.numero || g.nombre || g.handle || q
       out.push({
         tipo: 'Venta',
@@ -59,6 +64,18 @@ export default function Buscador({ nav, onNavigate }) {
         },
       })
       if (out.length > 30) break
+    }
+    // Pedidos web que no llegaron a ser venta (sin pagar, cancelados): también se buscan, para saber por qué no están en Ventas.
+    const conVenta = new Set(state.sales.map((s) => s.webOrderId).filter(Boolean))
+    for (const o of state.webOrders || []) {
+      if (conVenta.has(o.id) || !coincide(`${o.numero || ''} ${o.cliente?.nombre || ''} ${o.cliente?.celular || ''} ${o.cliente?.email || ''}`, t)) continue
+      out.push({
+        tipo: 'Pedido web',
+        titulo: `${o.cliente?.nombre || 'Sin nombre'}${o.numero ? ` · ${o.numero}` : ''}`,
+        sub: o.estado === 'cancelado' ? 'Cancelado' : o.aplicado ? 'La venta ya no está cargada' : 'Sin confirmar la venta',
+        pide: (o.items || []).map((it) => `${it.cantidad > 1 ? `${it.cantidad}× ` : ''}${it.nombre}${it.opcion ? ` (${it.opcion})` : ''}`).join(' + '),
+        ir: () => onNavigate('web'),
+      })
     }
     return out.slice(0, 30)
   }, [q, nav, state.products, state.sales, state.webOrders, onNavigate])
