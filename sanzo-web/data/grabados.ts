@@ -185,7 +185,26 @@ export const estudioGrabados = {
   sumarImagen: "+ Imagen",
   vacioLado: { adelante: "Sumá textos e imágenes, en el orden que quieras.", atras: "Si lo dejás vacío, atrás queda liso.", bombilla: "Un nombre o una frase corta. Si lo dejás vacío, va lisa." },
   porSeparado: "Por separado",
+  /** En el carrito: mate sin bombilla, o al revés (Santi, 2026-12-24). */
+  sugerencia: {
+    bombilla: { titulo: "Armá el combo", nombre: "Bombilla grabada", texto: "Sumale la bombilla a tu mate y pagás menos que comprándolas por separado.", ver: "Elegir otro grabado", verSolo: "Grabar la bombilla" },
+    mate: { titulo: "Armá el combo", nombre: "Mate grabado", texto: "Sumale un mate a tu bombilla y pagás menos que comprándolos por separado.", ver: "Elegir otro grabado", verSolo: "Elegir el mate" },
+    igual: "Sumar con",
+    sumando: "Sumando…",
+  },
+  /** Después de elegir la foto: se marca la cara, porque muchas son de lejos o de cuerpo entero (Santi, 2026-12-24). */
+  encuadre: {
+    titulo: "Poné la cara en el círculo",
+    ayuda: "Mové la foto con el dedo y acercala hasta que la cara llene el círculo.",
+    tamano: "Acercar",
+    cara: "Grabar la cara",
+    entera: "Usar la imagen entera",
+    enteraAyuda: "Para un logo, una firma o un dibujo.",
+    cerrar: "Cancelar",
+    chica: "La cara se ve muy chiquita en esta foto. Con una más de cerca queda mejor.",
+  },
   fotoCargando: "Pasando tu foto a grabado…",
+  fotoConFondo: "Desde este equipo no pudimos sacarle el fondo a la foto. Lo sacamos nosotros al grabar.",
   fotoError: "No pudimos usar esa imagen. Probá con otra.",
   girar: "Girala con el dedo",
   aviso: "La vista es ilustrativa.",

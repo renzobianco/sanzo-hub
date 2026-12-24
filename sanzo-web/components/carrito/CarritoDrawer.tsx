@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useRef } from "react";
 import { useCarrito } from "./CarritoProvider";
 import { SelectorZona } from "./SelectorZona";
+import { SugerenciaMateBombilla } from "./SugerenciaMateBombilla";
 import { AvisoArmado, ItemSugerencia, SugerenciaManada } from "./SugerenciasPromo";
 import type { Sugerencia } from "@/lib/promos";
 import { Personalizar } from "../personalizar/Personalizar";
@@ -212,6 +213,7 @@ export function CarritoDrawer() {
                     </div>
                   )}
                   {sugerenciaDe.has(l.key) && <ItemSugerencia sugerencia={sugerenciaDe.get(l.key)!} />}
+                  {totales.sugerenciaMate?.key === l.key && <SugerenciaMateBombilla sugerencia={totales.sugerenciaMate} linea={l} />}
                   {chapitasSueltas > 0 && l.key === chapitaConSugerencia && <SugerenciaManada sueltas={chapitasSueltas} />}
                 </li>
                 )}
