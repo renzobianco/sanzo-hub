@@ -124,7 +124,11 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
 export function leerChapita(partes) {
   const r = { forma: '', nombre: '', tel: '', letra: '', tam: 1, foto: false, etiquetas: [], atrasTexto: '', atrasTel: '', atrasFoto: false }
   for (const x of partes) {
-    if (FORMAS.includes(x)) r.forma = x
+    if (FORMAS.includes(x)) {
+      r.forma = x
+      // En el dibujo es igual a la circular: hay que avisar que va la grande.
+      if (x === 'Circular XXL') r.etiquetas.unshift(x)
+    }
     // Parte de atrás (web, dic 2026): "Atrás: Si me perdí, llamá" / "Atrás: Tel. 11 2345 6789".
     else if (x.startsWith('Atrás: ')) {
       const v = x.slice(7)
