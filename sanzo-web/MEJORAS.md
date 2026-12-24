@@ -674,3 +674,5 @@ Parche de cuerina recortado y grabado con láser, pegado (liso). Todo editable e
   - Demo del mate (Santi): al pasar a "Atrás" el aro gira y el nombre se sigue viendo del otro lado.
   - Carrito (Santi): con un mate recomienda la bombilla, y al revés; juntos se cobran como el combo "Mate y bombilla" (`mateYBombilla` en `lib/grabado.ts`). La bombilla se puede sumar con el mismo grabado en un toque.
   - Garantía de la chapita: 6 meses (Santi; antes decía 1 año).
+  - Nada se pide por WhatsApp (Santi): todas las piezas de Grabados van al carrito. Sin precio cargado, la pieza dice "Muy pronto". Por WhatsApp queda solo Mayorista.
+  - Foto en el grabado, más pareja (Santi: "tienen que salir bien todas"): la misma cantidad de trazos para cualquier foto, los perros negros ya no quedan hechos una mancha y, si la foto está borrosa o quemada, la silueta se busca en la foto entera (`silueta` y `trazos` en `lib/laser.ts`). Probado con 16 fotos. Debajo dice que es ilustrativo.

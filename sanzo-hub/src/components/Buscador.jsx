@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { armarCompras, etapaDe } from '../lib/compras.js'
 import { fmtARS, fmtDate } from '../utils/format.js'
+import { irARubroDe, rubrosDe, rubrosDePedido } from '../lib/rubro.js'
 import { nombreProducto } from '../lib/nombreProducto.js'
 
 export const BUSCAR_VENTAS_KEY = 'sanzo_buscar_ventas'
@@ -61,6 +62,7 @@ export default function Buscador({ nav, onNavigate }) {
         pide: lleva,
         ir: () => {
           sessionStorage.setItem(BUSCAR_VENTAS_KEY, buscar)
+          irARubroDe(rubrosDe(g.lineas))
           onNavigate('ventas')
         },
       })
@@ -75,7 +77,10 @@ export default function Buscador({ nav, onNavigate }) {
         titulo: `${o.cliente?.nombre || 'Sin nombre'}${o.numero ? ` · ${o.numero}` : ''}`,
         sub: o.estado === 'cancelado' ? 'Cancelado' : o.aplicado ? 'La venta ya no está cargada' : 'Sin confirmar la venta',
         pide: (o.items || []).map((it) => `${it.cantidad > 1 ? `${it.cantidad}× ` : ''}${it.nombre}${it.opcion ? ` (${it.opcion})` : ''}`).join(' + '),
-        ir: () => onNavigate('web'),
+        ir: () => {
+          irARubroDe(rubrosDePedido(o))
+          onNavigate('web')
+        },
       })
     }
     return out.slice(0, 30)

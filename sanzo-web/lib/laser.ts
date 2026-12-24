@@ -53,30 +53,66 @@ const percentil = (vals: number[], p: number) => {
 
 /** Todo se dibuja en este tamaño: así el grosor de las líneas no depende de la foto. */
 const LADO_TRAZOS = 640;
+/** Qué parte de la cara queda grabada, como mínimo y como máximo. */
+const MENOS_CARGADO = 0.34, MAS_CARGADO = 0.42;
 
-/** El pedazo más grande de la máscara: sin restos de fondo ni otras cosas sueltas. */
-function soloLoMasGrande(m: Uint8Array, w: number, h: number) {
+/** Junta de a un grupo por vez los puntos que se tocan y cumplen `vale`. Devuelve el número de grupo de cada punto y cuántos tiene cada uno. */
+function grupos(vale: (i: number) => boolean, w: number, h: number) {
   const grupo = new Int32Array(w * h);
-  let mejor = 0, mayor = 0, n = 0;
+  const cuantos = [0];
   const pila: number[] = [];
+  const sumar = (p: number, n: number) => {
+    if (grupo[p] || !vale(p)) return;
+    grupo[p] = n;
+    pila.push(p);
+  };
   for (let i = 0; i < w * h; i++) {
-    if (!m[i] || grupo[i]) continue;
-    grupo[i] = ++n;
-    pila.push(i);
-    let cuantos = 0;
+    if (grupo[i] || !vale(i)) continue;
+    const n = cuantos.push(0) - 1;
+    sumar(i, n);
     while (pila.length) {
       const p = pila.pop()!;
-      cuantos++;
+      cuantos[n]++;
       const x = p % w;
-      if (x > 0 && m[p - 1] && !grupo[p - 1]) (grupo[p - 1] = n), pila.push(p - 1);
-      if (x < w - 1 && m[p + 1] && !grupo[p + 1]) (grupo[p + 1] = n), pila.push(p + 1);
-      if (p >= w && m[p - w] && !grupo[p - w]) (grupo[p - w] = n), pila.push(p - w);
-      if (p < w * (h - 1) && m[p + w] && !grupo[p + w]) (grupo[p + w] = n), pila.push(p + w);
+      if (x > 0) sumar(p - 1, n);
+      if (x < w - 1) sumar(p + 1, n);
+      if (p >= w) sumar(p - w, n);
+      if (p < w * (h - 1)) sumar(p + w, n);
     }
-    if (cuantos > mayor) (mayor = cuantos), (mejor = n);
   }
-  const out = new Float32Array(w * h);
-  for (let i = 0; i < w * h; i++) out[i] = mejor && grupo[i] === mejor ? 1 : 0;
+  return { grupo, cuantos };
+}
+
+/**
+ * De lo que dice el modelo a una silueta limpia: una sola pieza, sin agujeros ni flecos. Con fotos borrosas o quemadas el modelo duda
+ * y deja la cara a medio marcar, por eso el corte entre mascota y fondo se busca en cada foto y no es fijo.
+ */
+function silueta(m: Float32Array, w: number, h: number): Float32Array {
+  const suave = desenfocar(m, w, h, 5);
+  const cuenta = new Float64Array(256);
+  for (const v of suave) cuenta[Math.min(255, Math.max(0, Math.round(v * 255)))]++;
+  const N = w * h;
+  let todo = 0;
+  for (let i = 0; i < 256; i++) todo += i * cuenta[i];
+  let abajo = 0, suma = 0, mejor = -1, corte = 0.5;
+  for (let i = 0; i < 255; i++) {
+    abajo += cuenta[i];
+    suma += i * cuenta[i];
+    if (!abajo || abajo === N) continue;
+    const separa = abajo * (N - abajo) * (suma / abajo - (todo - suma) / (N - abajo)) ** 2;
+    if (separa > mejor) (mejor = separa), (corte = (i + 0.5) / 255);
+  }
+  corte = Math.min(0.5, Math.max(0.15, corte));
+  const { grupo, cuantos } = grupos((i) => suave[i] > corte, w, h);
+  const mayor = cuantos.indexOf(Math.max(...cuantos));
+  const esSujeto = (i: number) => mayor > 0 && grupo[i] === mayor;
+  // Lo que no es mascota y no llega al borde es un agujero.
+  const fondo = grupos((i) => !esSujeto(i), w, h);
+  const alBorde = new Set<number>();
+  for (let x = 0; x < w; x++) alBorde.add(fondo.grupo[x]).add(fondo.grupo[(h - 1) * w + x]);
+  for (let y = 0; y < h; y++) alBorde.add(fondo.grupo[y * w]).add(fondo.grupo[y * w + w - 1]);
+  const out = new Float32Array(N);
+  for (let i = 0; i < N; i++) out[i] = esSujeto(i) || !alBorde.has(fondo.grupo[i]) ? 1 : 0;
   return out;
 }
 
@@ -142,7 +178,7 @@ function trazos(lum: Float32Array, sujeto: Float32Array, w: number, h: number, c
   };
   const adentro = desenfocar(sujeto, w, h, 2);
   // De un lado al otro del trazo: qué tan marcado está.
-  const S1 = 1.15, S2 = S1 * 1.6, FUERZA = 20, ANCHO = Math.floor(3 * S2);
+  const S1 = 1.15, S2 = S1 * 1.6, FUERZA = 20, PLANO = 0.7, ANCHO = Math.floor(3 * S2);
   const k1: number[] = [], k2: number[] = [];
   let t1 = 0, t2 = 0;
   for (let i = -ANCHO; i <= ANCHO; i++) {
@@ -161,18 +197,18 @@ function trazos(lum: Float32Array, sujeto: Float32Array, w: number, h: number, c
         a += v * k1[j + ANCHO];
         b += v * k2[j + ANCHO];
       }
-      marca[i] = ((1 + FUERZA) * a) / t1 - (FUERZA * b) / t2;
+      // Lo oscuro parejo pesa menos que los trazos: si no, un perro negro queda hecho una mancha.
+      marca[i] = 0.5 + PLANO * (a / t1 - 0.5) + FUERZA * (a / t1 - b / t2);
     }
   // A lo largo del pelo: une los puntos en trazos.
   const LARGO = 9;
   const kl = Array.from({ length: LARGO + 1 }, (_, i) => Math.exp((-i * i) / 2 / (LARGO / 2.2) ** 2));
   const total = kl.reduce((s, v, i) => s + v * (i ? 2 : 1), 0);
-  const out = new Float32Array(N);
+  const valor = new Float32Array(N).fill(1);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       const m = adentro[i];
-      let q = 0;
       if (m > 0.5) {
         let suma = marca[i];
         for (const lado of [1, -1]) {
@@ -187,11 +223,19 @@ function trazos(lum: Float32Array, sujeto: Float32Array, w: number, h: number, c
             suma += (adentro[c] < 0.001 ? 1 : leer(marca, px, py)) * kl[j];
           }
         }
-        const v = suma / total;
-        const t = v >= 0.5 ? 0 : Math.tanh(8 * (0.5 - v));
-        const c = Math.min(1, Math.max(0, (t - 0.3) / 0.4));
-        q = c * c * (3 - 2 * c);
+        valor[i] = suma / total;
       }
+    }
+  // La misma cantidad de grabado para todas: un perro blanco no queda vacío ni uno de rulos, cargado.
+  const orden = valor.filter((_, i) => adentro[i] > 0.5).sort();
+  const parte = (p: number) => orden[Math.min(orden.length - 1, Math.floor(orden.length * p))] ?? 0.5;
+  const corte = Math.min(0.66, Math.max(0.3, Math.min(parte(MAS_CARGADO), Math.max(parte(MENOS_CARGADO), 0.5))));
+  const out = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+      const m = adentro[i], v = valor[i];
+      const t = v >= corte ? 0 : Math.tanh(8 * (corte - v));
+      const c = Math.min(1, Math.max(0, (t - 0.3) / 0.4));
+      let q = c * c * (3 - 2 * c);
       // El contorno, un poco más grueso (Santi, 2026-12-23).
       if (conContorno) q = Math.max(q, Math.min(1, 1.6 * Math.max(0, 1 - Math.abs(m - 0.5) / 0.32)));
       out[i] = q;
@@ -296,20 +340,33 @@ export async function aGrabadoLaser(archivo: File, { lado = 480, foto = true, sa
   ctx.drawImage(bmp, -zona.x * k, -zona.y * k, bmp.width * k, bmp.height * k);
   // Sacar el fondo baja 46 MB y usa mucha memoria: en celulares flojos se saltea (sacarFondo: false).
   let mascara: Float32Array | null = null;
+  let menosDuda = Infinity;
   if (foto && sacarFondo && encuadre) {
     // Con la cara llenando el cuadro el modelo se confunde y la borra: se le muestra un poco más de foto y después se corta al círculo.
-    const R = encuadre.radio * 1.6;
-    const [ax, ay] = [Math.max(0, encuadre.x - R), Math.max(0, encuadre.y - R)];
-    const [aw, ah] = [Math.min(bmp.width, encuadre.x + R) - ax, Math.min(bmp.height, encuadre.y + R) - ay];
-    const amplio = lienzo(Math.max(1, Math.round(aw * k)), Math.max(1, Math.round(ah * k)));
-    const [mw, mh] = [amplio.canvas.width, amplio.canvas.height];
-    amplio.ctx.imageSmoothingQuality = "high";
-    amplio.ctx.drawImage(bmp, ax, ay, aw, ah, 0, 0, mw, mh);
-    const m = await mascaraSujeto(amplio.canvas, mw, mh);
-    if (m) {
-      const [dx, dy] = [Math.round((ax - zona.x) * k), Math.round((ay - zona.y) * k)];
-      mascara = new Float32Array(w * h);
-      for (let y = Math.max(0, dy); y < Math.min(h, dy + mh); y++) for (let x = Math.max(0, dx); x < Math.min(w, dx + mw); x++) mascara[y * w + x] = m[(y - dy) * mw + x - dx];
+    // Si igual duda (fotos quemadas o borrosas), se le muestra la foto entera, donde se ve la mascota completa.
+    for (const veces of [1.6, Infinity]) {
+      const R = encuadre.radio * veces;
+      const [ax, ay] = [Math.max(0, encuadre.x - R), Math.max(0, encuadre.y - R)];
+      const [aw, ah] = [Math.min(bmp.width, encuadre.x + R) - ax, Math.min(bmp.height, encuadre.y + R) - ay];
+      const ka = Math.min(k, LADO_MODELO / Math.max(aw, ah));
+      const amplio = lienzo(Math.max(1, Math.round(aw * ka)), Math.max(1, Math.round(ah * ka)));
+      const [mw, mh] = [amplio.canvas.width, amplio.canvas.height];
+      amplio.ctx.imageSmoothingQuality = "high";
+      amplio.ctx.drawImage(bmp, ax, ay, aw, ah, 0, 0, mw, mh);
+      const m = await mascaraSujeto(amplio.canvas, mw, mh);
+      if (!m) break;
+      const cual = new Float32Array(w * h);
+      let duda = 0;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const mx = Math.floor((x / k + zona.x - ax) * ka), my = Math.floor((y / k + zona.y - ay) * ka);
+          if (mx < 0 || my < 0 || mx >= mw || my >= mh) continue;
+          const v = (cual[y * w + x] = m[my * mw + mx]);
+          if (v > 0.2 && v < 0.8) duda++;
+        }
+      const parteDudosa = duda / (w * h);
+      if (parteDudosa < menosDuda) (menosDuda = parteDudosa), (mascara = cual);
+      if (parteDudosa < 0.2) break;
     }
   } else if (foto && sacarFondo) mascara = await mascaraSujeto(recorte, w, h);
   bmp.close();
@@ -323,8 +380,9 @@ export async function aGrabadoLaser(archivo: File, { lado = 480, foto = true, sa
     lum[i] = l * a + (1 - a);
   }
   // Lo que es sujeto (sin máscara: toda la imagen, salvo lo transparente).
+  const sujeto = mascara && silueta(mascara, w, h);
   const adentro = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) adentro[i] = (mascara ? mascara[i] > 0.5 : d[i * 4 + 3] > 128) ? 1 : 0;
+  for (let i = 0; i < w * h; i++) adentro[i] = (sujeto ? sujeto[i] > 0.5 : d[i * 4 + 3] > 128) ? 1 : 0;
   const delSujeto: number[] = [];
   for (let i = 0; i < w * h; i++) if (adentro[i]) delSujeto.push(lum[i]);
   const base = delSujeto.length > 50 ? delSujeto : Array.from(lum);
@@ -338,11 +396,10 @@ export async function aGrabadoLaser(archivo: File, { lado = 480, foto = true, sa
   /** Lo que ocupa la mascota entera (el dibujo tiene partes vacías y la silueta no puede tener agujeros). */
   let cuerpo: Float32Array | null = null;
   if (foto && (encuadre || !esDibujo(lum))) {
-    const sujeto = mascara ? soloLoMasGrande(adentro, w, h) : Float32Array.from(adentro);
     const redondo = (i: number) => (encuadre ? Math.min(1, Math.max(0, (w / 2 - 4 - Math.hypot((i % w) - w / 2, ((i / w) | 0) - h / 2)) / 22)) : 1);
-    const dibujo = trazos(lum, sujeto, w, h, !!mascara);
+    const dibujo = trazos(lum, sujeto ?? Float32Array.from(adentro), w, h, !!sujeto);
     for (let i = 0; i < w * h; i++) quemado[i] = dibujo[i] * redondo(i);
-    if (mascara) cuerpo = sujeto.map((v, i) => v * redondo(i));
+    if (sujeto) cuerpo = sujeto.map((v, i) => v * redondo(i));
   } else {
     // Curva: los medios tonos se queman menos que lo oscuro, como el láser real.
     for (let i = 0; i < w * h; i++) quemado[i] = Math.pow(1 - gn[i], 1.4);

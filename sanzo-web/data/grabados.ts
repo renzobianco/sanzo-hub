@@ -1,6 +1,6 @@
 // -----------------------------------------------------------------------------
 // Personalizador 3D de grabados (Santi, 2026-12-22): qué piezas se pueden grabar, en qué colores y los textos.
-// A CONFIRMAR con Santi y Renzo: qué piezas y formas de mate se venden primero, materiales y precios. Mientras no haya `precio`, se confirma por WhatsApp.
+// A CONFIRMAR con Santi y Renzo: qué piezas y formas de mate se venden primero, materiales y precios. Todo se pide por la web (Santi, 2026-12-24): mientras no haya `precio`, la pieza dice "Muy pronto" y no se puede pedir.
 // -----------------------------------------------------------------------------
 
 import { chapita } from "./products";
@@ -19,7 +19,7 @@ export interface PiezaGrabable {
   nombre: string;
   detalle: string;
   colores: ColorPieza[];
-  /** null = se confirma por WhatsApp. */
+  /** null = sin precio todavía: no se puede pedir. */
   precio: number | null;
   /** Lo que se ve de ejemplo hasta que escriben algo. */
   ejemplo: { adelante: string; atras: string; /** Un segundo renglón más chico, abajo del de adelante. */ abajo?: string };
@@ -40,7 +40,7 @@ export interface PiezaGrabable {
   lados?: { adelante: string; atras: string };
   /** Combo: qué piezas trae, para mostrar cuánto saldrían por separado. */
   trae?: PiezaGrabable["id"][];
-  /** Formas para elegir. `precio` reemplaza al de la pieza (null = se confirma por WhatsApp). */
+  /** Formas para elegir. `precio` reemplaza al de la pieza (null = no se puede pedir todavía). */
   formas?: { id: string; nombre: string; /** Se ve debajo del nombre. */ medida?: string; precio?: number | null; foto: string; /** Tamaño de la foto en el botón (1 = lo normal). */ escala: number; /** Colores de esa forma, si no son los de la pieza. */ colores?: ColorPieza[]; /** Combo: qué pieza suelta es, si no es la primera de `trae`. */ sola?: PiezaGrabable["id"] }[];
   /** Lo que se ve en la galería. Tiene que coincidir con el fondo y la letra del 3D. */
   foto: string;
@@ -81,7 +81,7 @@ export const extraGrabado = { incluidos: 2, precio: 2000, maximoPorLado: 4 };
 
 /**
  * PRECIOS INVENTADOS, para ver cómo queda la web (Santi, 2026-12-23: "agregá precios ficticios de todo, después te los pasamos").
- * En la web publicada no salen: ahí se sigue confirmando por WhatsApp. Con el precio real, se pone el número solo, sin `prueba()`.
+ * En la web publicada no salen: ahí la pieza dice "Muy pronto". Con el precio real, se pone el número solo, sin `prueba()`.
  */
 const prueba = (precio: number) => (process.env.PRECIOS_DE_PRUEBA ? precio : null);
 
@@ -159,7 +159,6 @@ export const estudioGrabados = {
   agregarTres: "Agregar las tres",
   subiendo: "Guardando tu imagen…",
   guardando: "Guardando tu diseño…",
-  plazoPendiente: "El precio te lo confirmamos por WhatsApp.",
   /** La demo de arriba del personalizador: cómo se arma, con cada pieza (Santi, 2026-12-23). `lugar` no va en la chapita, que se acomoda sola. */
   demo: {
     titulo: "Así se arma",
@@ -207,9 +206,11 @@ export const estudioGrabados = {
   fotoConFondo: "Desde este equipo no pudimos sacarle el fondo a la foto. Lo sacamos nosotros al grabar.",
   fotoError: "No pudimos usar esa imagen. Probá con otra.",
   girar: "Girala con el dedo",
-  aviso: "La vista es ilustrativa.",
-  boton: "Pedir por WhatsApp",
-  armandoPedido: "Armando tu pedido…",
+  aviso: "La vista es ilustrativa: el grabado final puede variar un poco.",
+  /** Debajo de la pieza, cuando subió una foto (Santi, 2026-12-24). */
+  avisoFoto: "Así se vería tu foto, a modo ilustrativo. El grabado final lo preparamos nosotros y puede variar un poco.",
+  /** El botón de una pieza que todavía no tiene precio. */
+  sinPrecio: "Muy pronto",
   acomodo: {
     tamano: "Tamaño",
     lugar: "Lugar",
@@ -220,7 +221,7 @@ export const estudioGrabados = {
   },
 };
 
-/** Precio de una pieza con esa forma (null = se confirma por WhatsApp). */
+/** Precio de una pieza con esa forma (null = no se puede pedir todavía). */
 export const precioPieza = (p: PiezaGrabable, forma?: string) => {
   const f = p.formas?.find((x) => x.id === forma)?.precio;
   return f !== undefined ? f : p.precio;

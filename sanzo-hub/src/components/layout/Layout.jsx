@@ -8,13 +8,15 @@ import { supabase, MEDIA_BUCKET } from '../../lib/supabase.js'
 import { TEMAS, temaGuardado, elegirTema } from '../../lib/tema.js'
 import { MusicaSync, useEscuchandoSocio, OndasMusica } from '../Musica.jsx'
 import { LlamadaMini, useLlamada } from '../Llamada.jsx'
+import { RUBROS, grabadosPorHacer } from '../../lib/rubro.js'
 import NotasPegadas from '../NotasPegadas.jsx'
 import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, sonarCaja, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
 
 // ---------- Sidebar (desktop) ----------
-export function Sidebar({ items, current, onNavigate, onEditMenu }) {
+export function Sidebar({ items, current, onNavigate, onEditMenu, rubro, onRubro }) {
   const { state, updateSettings, exportBackup } = useApp()
   const noLeidos = useLlamada()?.noLeidos || 0
+  const porHacer = grabadosPorHacer(state.sales)
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -23,6 +25,14 @@ export function Sidebar({ items, current, onNavigate, onEditMenu }) {
           <div className="brand-name">Sanzo</div>
           <div className="brand-sub">EL BÚNKER</div>
         </div>
+      </div>
+      <div className="rubros" role="group" aria-label="Qué marca ver">
+        {RUBROS.map((r) => (
+          <button key={r.id} type="button" className={rubro === r.id ? 'on' : ''} aria-pressed={rubro === r.id} onClick={() => onRubro(r.id)}>
+            {r.nombre}
+            {r.id === 'grabados' && porHacer > 0 && <span title={`${porHacer} ${porHacer === 1 ? 'pedido' : 'pedidos'} de Grabados por hacer`}>{porHacer}</span>}
+          </button>
+        ))}
       </div>
       {items.map((it, i) => {
         const Icon = it.icon
@@ -36,9 +46,11 @@ export function Sidebar({ items, current, onNavigate, onEditMenu }) {
           </button>
         )
       })}
-      <button className="nav-edit-link" onClick={onEditMenu}>
-        <IconEdit /> Acomodar menú
-      </button>
+      {rubro === 'pets' && (
+        <button className="nav-edit-link" onClick={onEditMenu}>
+          <IconEdit /> Acomodar menú
+        </button>
+      )}
       <div className="sidebar-footer">
         <SyncStatus />
         <button className="btn btn-soft btn-sm btn-block" onClick={exportBackup}>

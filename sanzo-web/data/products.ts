@@ -234,7 +234,7 @@ export const sitio = {
     titulo: "¿Dudas?",
     texto: "Escribinos y te respondemos por WhatsApp.",
     mensaje: "Hola sanzo! Tengo una consulta",
-    rapidas: ["¿Qué talle le va a mi perro?", "¿Cuánto tarda el envío?", "Quiero el kit completo"],
+    rapidas: ["¿Qué talle le va a mi perro?", "¿Cuánto tarda el envío?", "¿Cómo va mi pedido?"],
   },
 };
 

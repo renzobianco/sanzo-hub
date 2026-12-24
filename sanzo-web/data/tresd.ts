@@ -1,6 +1,6 @@
 // -----------------------------------------------------------------------------
 // Sanzo 3D (Santi, 2026-12-22): PROTOTIPO. Se va ajustando a medida que usemos la impresora (llega el 15 de enero).
-// A CONFIRMAR: colores de filamento que se compran, tamaños, precios y plazos. Mientras no haya precio, se pide por WhatsApp.
+// A CONFIRMAR: colores de filamento que se compran, tamaños, precios y plazos. Mientras no haya precio, no se vende (cerrado como "Muy pronto"). Cuando se abra, se pide por la web como todo lo demás.
 // Las formas están en public/3d/figura/ (scripts/figuras3d.py).
 // -----------------------------------------------------------------------------
 

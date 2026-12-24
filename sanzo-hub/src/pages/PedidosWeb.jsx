@@ -5,7 +5,9 @@ import { IconCheck, IconX, IconPhone, IconRefresh, IconTrash, IconShip, IconDown
 import { esPdf, subirComprobante } from '../lib/comprobantes.js'
 import { bajarPdf, llamarCorreo } from '../lib/correo.js'
 import { PUNTOS_RETIRO, HORARIOS_RETIRO } from '../lib/entrega.js'
+import { rubrosDePedido, useRubro } from '../lib/rubro.js'
 import { linkWhatsapp } from '../lib/whatsapp.js'
+import MarcaMixta from '../components/MarcaMixta.jsx'
 import { ORIGENES, origenDe } from '../lib/rinde.js'
 import { fmtARS, fmtNum } from '../utils/format.js'
 import { conLetraLightburn } from '../lib/letrasLaser.js'
@@ -101,7 +103,8 @@ function VistaParche({ url }) {
 export default function PedidosWeb() {
   const { state, confirmWebOrder, setWebOrderStatus, removeItem, removeSale, notify } = useApp()
   // Las ventas de Mercado Libre se ven en su pestaña; acá solo si quedaron para revisar.
-  const orders = useMemo(() => state.webOrders.filter((o) => o.canal !== 'mercadolibre' || !o.aplicado), [state.webOrders])
+  const rubro = useRubro()
+  const orders = useMemo(() => state.webOrders.filter((o) => rubrosDePedido(o)[rubro] && (o.canal !== 'mercadolibre' || !o.aplicado)), [state.webOrders, rubro])
   const [seg, setSeg] = useState('open')
   const [confirming, setConfirming] = useState(null)
   const [canceling, setCanceling] = useState(null)
@@ -151,14 +154,14 @@ export default function PedidosWeb() {
   const recuperado = convencidos.reduce((a, o) => a + (Number(o.total) || 0), 0)
   // "¿Cómo nos conociste?" del checkout, de los que compraron en los últimos 30 días (la pregunta está desde el 2/12).
   const hace30 = new Date(Date.now() - 30 * 86400000).toISOString()
-  const compraron30 = state.webOrders.filter((o) => o.aplicado && o.canal !== 'mercadolibre' && (o.createdAt || '') >= hace30)
+  const compraron30 = orders.filter((o) => o.aplicado && o.canal !== 'mercadolibre' && (o.createdAt || '') >= hace30)
   const porOrigen = ORIGENES.map((x) => ({ ...x, n: compraron30.filter((o) => o.cliente?.comoNosConociste === x.valor).length })).filter((x) => x.n)
   const sinRespuesta = compraron30.filter((o) => !origenDe(o.cliente?.comoNosConociste)).length
 
   return (
     <div>
       <PageHeader
-        eyebrow="Tienda online"
+        eyebrow={rubro === 'grabados' ? 'Sanzo Grabados' : 'Tienda online'}
         title="Pedidos web"
         subtitle="Lo que entra por sanzo-web. Si pagan con Mercado Pago se pasa solo a Ventas (descuenta stock y suma a la ganancia); los que se coordinan por mensaje los confirmás acá."
       />
@@ -496,6 +499,7 @@ function OrderCard({ order: o, reemplazo, intentos = 1, onConfirm, onCancel, onR
         </span>
         <span className="muted small">{entrega} · {fmtCuando(o.createdAt)}</span>
       </div>
+      <MarcaMixta rubros={rubrosDePedido(o)} />
       <div className="small">
         {resumenItems(o.items).map((linea) => (
           <div key={linea}>{linea}</div>
