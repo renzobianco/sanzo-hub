@@ -7,6 +7,8 @@ import { chapita, clientes, ofertaChapita } from "@/data/products";
 import { EMOJIS, idGrabado, nombreLado as ladoDe, textoGrabadoPieza, topeDe } from "@/lib/grabado";
 import { extraPorElementos, letrasChapita, textoGrabado, validarGrabado, type Grabado } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
+import { CODIGO_EJEMPLO, textosQr } from "@/data/qr";
+import { cuadraditos, datosQrVacios, guardarQr, revisarQr, type CampoQr, type DatosQr } from "@/lib/qr";
 import { familia } from "@/lib/fuentes";
 import { fuenteDeCanvas, subirImagen } from "@/lib/subirImagen";
 import type { Encuadre } from "@/lib/laser";
@@ -14,6 +16,7 @@ import type { Caja, Elemento, ponerPieza } from "@/lib/piezas3d";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { CuandoLlega } from "../CuandoLlega";
 import { Pestanas } from "./Controles";
+import { FormularioQr, QueVaAtras } from "./DatosQr";
 import { DemoGrabado } from "./DemoGrabado";
 import { EncuadrarCara } from "./EncuadrarCara";
 import { useEscena } from "./useEscena";
@@ -21,7 +24,7 @@ import { useEscena } from "./useEscena";
 type Lado = "adelante" | "atras";
 type Paso = "base" | Lado | "letra";
 /** `miniatura` = la imagen ya pasada a grabado. `subida` = la original, que viaja con el pedido (solo lo que va al carrito). */
-export type Item = Elemento & { id: number; miniatura?: string; subida?: Promise<string | undefined> };
+export type Item = Elemento & { id: number; miniatura?: string; subida?: Promise<string | undefined>; /** Es el QR de atrás: los datos que se ven al escanearlo. */ qr?: DatosQr; /** Lo que había antes de poner el QR, por si lo sacan. */ antes?: Item[] };
 export type Caras = Record<Lado, Item[]>;
 /** Todo lo que se elige de una pieza. */
 export interface Diseno {
@@ -59,6 +62,30 @@ async function marcaTuImagen(texto: string) {
   return c.toDataURL("image/png");
 }
 
+/** El QR en blanco, como cualquier grabado. El de la vista previa abre una página de muestra: el definitivo se arma al comprar. */
+async function dibujarQr() {
+  const m = cuadraditos(CODIGO_EJEMPLO);
+  const lado = 24;
+  const c = document.createElement("canvas");
+  c.width = c.height = m.length * lado;
+  const x = c.getContext("2d");
+  if (!x) throw new Error("Sin canvas");
+  x.fillStyle = "#fff";
+  m.forEach((fila, y) => fila.forEach((v, n) => v && x.fillRect(n * lado, y * lado, lado, lado)));
+  const img = document.createElement("img");
+  img.src = c.toDataURL("image/png");
+  await img.decode();
+  return img;
+}
+/** Guarda los datos y devuelve el código que se graba. */
+async function pedirQr(datos: DatosQr): Promise<string> {
+  const res = await fetch("/api/qr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos), signal: AbortSignal.timeout(15000) }).catch(() => null);
+  const j = (await res?.json().catch(() => null)) as { ok?: boolean; codigo?: string; clave?: string; error?: string } | null;
+  if (!j?.ok || !j.codigo || !j.clave) throw new Error(j?.error ?? textosQr.error);
+  guardarQr({ codigo: j.codigo, clave: j.clave, mascota: datos.mascota, fecha: Date.now() });
+  return j.codigo;
+}
+
 const lleno = (e: Item) => e.tipo === "imagen" || !!e.texto.trim();
 const cuantos = (d: Diseno) => LADOS.reduce((n, l) => n + d.caras[l].filter(lleno).length, 0);
 const esTelefono = (x: string) => /^[\d +-]+$/.test(x) && x.replace(/\D/g, "").length >= 8 && x.replace(/\D/g, "").length <= 13;
@@ -67,7 +94,7 @@ const esTelefono = (x: string) => /^[\d +-]+$/.test(x) && x.replace(/\D/g, "").l
 function aGrabado(d: Diseno): Grabado {
   const cara = (l: Lado) => {
     const items = d.caras[l].filter(lleno);
-    return { textos: items.flatMap((e) => (e.tipo === "texto" ? [e.texto.trim()] : [])), en: items.findIndex((e) => e.tipo === "imagen") };
+    return { textos: items.flatMap((e) => (e.tipo === "texto" ? [e.texto.trim()] : [])), en: items.findIndex((e) => e.tipo === "imagen" && !e.qr) };
   };
   const ad = cara("adelante");
   const at = cara("atras");
@@ -85,6 +112,7 @@ function aGrabado(d: Diseno): Grabado {
     atrasTexto: at.textos[0],
     atrasTexto2: at.textos[1],
     atrasTelefono: tel,
+    atrasQr: d.caras.atras.some((e) => e.qr) ? CODIGO_EJEMPLO : undefined,
     letra: d.letra,
     // El 120 % de siempre.
     tamLetra: 1.2,
@@ -276,6 +304,21 @@ export function EstudioGrabados({
   const agrandar = (l: Lado, id: number, escala: number) => (setElegido(id), cambiar(l, (v) => v.map((e) => (e.id === id ? { ...e, escala } : e))));
   const acomodarSolo = (l: Lado) => cambiar(l, (v) => v.map((e) => ({ ...e, x: undefined, y: undefined, escala: undefined })));
 
+  const qrDe = (d: Diseno) => d.caras.atras.find((e) => e.qr)?.qr;
+  const qr = qrDe(diseno);
+  /** Los errores del formulario del QR se muestran recién cuando quisieron comprar. */
+  const [erroresQr, setErroresQr] = useState<Partial<Record<CampoQr, string>>>({});
+  const ponerQr = async (si: boolean) => {
+    setErroresQr({});
+    if (!si) return cambiar("atras", (v) => v.find((e) => e.qr)?.antes ?? []);
+    try {
+      const imagen = await dibujarQr();
+      cambiar("atras", (v) => (v.some((e) => e.qr) ? v : [{ id: proximoId++, tipo: "imagen", imagen, qr: datosQrVacios(), antes: v }]));
+    } catch {
+      setAviso(textosQr.error);
+    }
+  };
+
   const elegirFoto = async (l: Lado, archivo: File, encuadre?: Encuadre) => {
     setEncuadrando(null);
     setFoto("cargando");
@@ -374,7 +417,24 @@ export function EstudioGrabados({
       const error = Object.values(validarGrabado(grabados[mal]))[0];
       return setAviso(cuantas === 3 ? `Chapita ${mal + 1}: ${error}` : (error ?? ""));
     }
+    const sinDatos = disenos.findIndex((d) => qrDe(d) && Object.keys(revisarQr(qrDe(d)!).errores).length);
+    if (sinDatos >= 0) {
+      const { errores } = revisarQr(qrDe(disenos[sinDatos])!);
+      setCual(sinDatos);
+      irA("atras", sinDatos);
+      setErroresQr(errores);
+      setAviso(`${cuantas === 3 ? `Chapita ${sinDatos + 1}: ` : ""}${textosQr.faltan}`);
+      window.setTimeout(() => armar.current?.querySelector<HTMLInputElement>(`[data-qr="${Object.keys(errores)[0]}"]`)?.focus(), 40);
+      return;
+    }
     setGuardando(true);
+    try {
+      // De a uno y recién ahora: sin comprar no se guarda ningún dato.
+      for (const [i, d] of disenos.entries()) if (qrDe(d)) grabados[i].atrasQr = await pedirQr(revisarQr(qrDe(d)!).datos);
+    } catch (err) {
+      setGuardando(false);
+      return setAviso(err instanceof Error ? err.message : textosQr.error);
+    }
     const subida = (d: Diseno, l: Lado) => d.caras[l].find((e) => e.tipo === "imagen")?.subida;
     const urls = await Promise.all(disenos.map((d) => Promise.all([subida(d, "adelante"), subida(d, "atras")])));
     const fotitos: (string | undefined)[] = [];
@@ -430,6 +490,20 @@ export function EstudioGrabados({
 
   const lado = (l: Lado) => {
     const lista = caras[l];
+    if (l === "atras" && pieza.carrito && qr)
+      return (
+        <>
+          <QueVaAtras conQr onCambio={ponerQr} />
+          <FormularioQr
+            datos={qr}
+            errores={erroresQr}
+            onCambio={(datos) => {
+              setErroresQr({});
+              cambiar("atras", (v) => v.map((e) => (e.qr ? { ...e, qr: datos } : e)));
+            }}
+          />
+        </>
+      );
     const tope = topeDe(pieza, l);
     const imagenes = lista.filter((e) => e.tipo === "imagen").length;
     const entraTexto = lista.length < extraGrabado.maximoPorLado && (!pieza.carrito || lista.length - imagenes < 2);
@@ -438,6 +512,7 @@ export function EstudioGrabados({
     const proximoPaga = cantidad >= extraGrabado.incluidos;
     return (
       <>
+        {l === "atras" && pieza.carrito && <QueVaAtras conQr={false} onCambio={ponerQr} />}
         <p className="text-[15px] leading-snug text-tinta/75">{t.vacioLado[pieza.lados && l === "atras" ? "bombilla" : l]}</p>
         <ul ref={campos} className="space-y-3">
           {lista.map((e, i) => (
@@ -707,7 +782,7 @@ export function EstudioGrabados({
                 </button>
               ) : porCarrito ? (
                 <button type="button" onClick={pieza.carrito ? comprar : comprarPieza} disabled={guardando} data-no-tapar className="btn-primario mt-4 w-full py-4 text-sm">
-                  {guardando ? (pieza.carrito ? t.subiendo : t.guardando) : cuantas === 3 ? t.agregarTres : sigue ? t.combos.seguir : t.agregar}
+                  {guardando ? (pieza.carrito && !disenos.some(qrDe) ? t.subiendo : t.guardando) : cuantas === 3 ? t.agregarTres : sigue ? t.combos.seguir : t.agregar}
                 </button>
               ) : (
                 <button type="button" disabled className="btn-primario mt-4 w-full py-4 text-sm">

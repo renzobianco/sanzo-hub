@@ -56,7 +56,7 @@ export function opcionParaVer(texto: string) {
   const partes: string[] = [];
   let antes = "";
   // Dos textos del mismo lado de una pieza de Grabados: "Adelante: Abuelo Cacho, 2026" en vez de repetir "Adelante".
-  for (const x of texto.replace(/ · Tamaño 120 %/g, "").split(" · ")) {
+  for (const x of texto.replace(/ · Tamaño 120 %/g, "").replace(/Atrás: QR [A-Z2-9]{7}/g, "Atrás: QR con tus datos").split(" · ")) {
     const lado = /^(Adelante|Atrás|Mate|Bombilla): /.exec(x)?.[0] ?? "";
     if (lado && lado === antes) partes[partes.length - 1] += `, ${x.slice(lado.length)}`;
     else partes.push(x);

@@ -13,6 +13,7 @@ const secciones: { titulo: string; texto: string[] }[] = [
     texto: [
       "Cuando comprás: nombre y apellido, DNI, email, celular, dirección o sucursal de entrega, lo que pediste y lo que escribas para personalizarlo (por ejemplo el nombre de tu mascota o una foto).",
       "Cuando nos escribís por WhatsApp: tu número, tu nombre de perfil y el contenido de los mensajes y fotos que nos mandás.",
+      "Si elegís una chapita con QR: los datos que cargues para que te avisen si se pierde. Esos los puede ver cualquiera que escanee la chapita, y los cambiás o borrás cuando quieras.",
       "No guardamos los datos de tu tarjeta: el pago lo procesa Mercado Pago.",
     ],
   },
@@ -45,7 +46,7 @@ export default function Privacidad() {
     <section className="bg-crema px-4 py-16 md:py-24">
       <div className="mx-auto max-w-2xl">
         <h1 className="titulo-seccion">Política de privacidad</h1>
-        <p className="mt-3 text-[14px] font-light text-tinta/70">Última actualización: 17 de diciembre de 2026</p>
+        <p className="mt-3 text-[14px] font-light text-tinta/70">Última actualización: 24 de diciembre de 2026</p>
         {secciones.map((s) => (
           <div key={s.titulo} className="mt-9">
             <h2 className="text-[18px] font-medium text-tinta">{s.titulo}</h2>

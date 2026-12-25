@@ -4,6 +4,7 @@ import { IconPhone } from './ui/Icons.jsx'
 import ParchePedido from './ParchePedido.jsx'
 import { SubirGrabado } from './GrabadoListo.jsx'
 import { conLetraLightburn, letraLightburn } from '../lib/letrasLaser.js'
+import QrChapita, { linkGrabarQr } from './QrChapita.jsx'
 import { COMBOS } from '../data/combos.js'
 
 export const FORMAS = ['Circular', 'Circular XXL', 'Huesito', 'Corazón', 'Placa']
@@ -68,7 +69,7 @@ export const LETRAS = {
 }
 
 /** `atras`: la parte de atrás (foto espejada); ahí el teléfono va grande y el texto chico arriba, como en la web. */
-export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', tam = 1, foto = false, alto = 130, maxAncho = 140, atras = false }) {
+export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', tam = 1, foto = false, alto = 130, maxAncho = 140, atras = false, qr = '' }) {
   const t = RECORTES[forma] || RECORTES.Circular
   const f = LETRAS[letra] || LETRAS.Moderna
   const { ancho: an, alto: al, z } = t
@@ -103,6 +104,7 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
         className="vista-chapita-texto"
         style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: cqw(z.ancho), gap: cqw(zAlto * 0.04) }}
       >
+        {qr && <img className="vista-chapita-foto vista-chapita-foto-real vista-chapita-qr" src={linkGrabarQr(qr, forma)} alt="QR" style={{ width: cqw(Math.min(z.ancho, zAlto) * 0.8) }} />}
         {foto && (typeof foto === 'string' ? (
           // La imagen que mandó el cliente, en el círculo donde va grabada.
           <img className="vista-chapita-foto vista-chapita-foto-real" src={foto} alt="Imagen del cliente" style={{ width: cqw(anchoFoto) }} />
@@ -122,7 +124,7 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
 
 /** Separa la opción de la chapita: "Huesito · Loki · Tel. 11… · Letra Máquina · Tamaño 145 %" (en combos, antes va el talle). */
 export function leerChapita(partes) {
-  const r = { forma: '', nombre: '', tel: '', letra: '', tam: 1, foto: false, etiquetas: [], atrasTexto: '', atrasTel: '', atrasFoto: false }
+  const r = { forma: '', nombre: '', tel: '', letra: '', tam: 1, foto: false, etiquetas: [], atrasTexto: '', atrasTel: '', atrasFoto: false, atrasQr: '' }
   for (const x of partes) {
     if (FORMAS.includes(x)) {
       r.forma = x
@@ -132,7 +134,8 @@ export function leerChapita(partes) {
     // Parte de atrás (web, dic 2026): "Atrás: Si me perdí, llamá" / "Atrás: Tel. 11 2345 6789".
     else if (x.startsWith('Atrás: ')) {
       const v = x.slice(7)
-      if (v.startsWith('Tel. ')) r.atrasTel = v.slice(5)
+      if (/^QR [A-Z2-9]{7}$/.test(v)) r.atrasQr = v.slice(3)
+      else if (v.startsWith('Tel. ')) r.atrasTel = v.slice(5)
       else if (v === 'Con su foto' || v === 'Con tu imagen') {
         r.atrasFoto = true
         r.etiquetas.unshift(v === 'Con su foto' ? '📷 Atrás: nos manda la foto de su perro' : '🖼️ Atrás: nos manda su imagen')
@@ -232,7 +235,7 @@ export default function ItemPedido({
   if (esChapita && partes.some((x) => FORMAS.includes(x))) {
     const c = leerChapita(partes)
     const esSolo = /chapita/i.test(nombre)
-    const dosLados = !!(c.atrasTexto || c.atrasTel || c.atrasFoto)
+    const dosLados = !!(c.atrasTexto || c.atrasTel || c.atrasFoto || c.atrasQr)
     // Igual que en Pedidos web: la imagen que subió para grabar (en combos, la de la chapita si viene por pieza).
     const imgs = c.foto || c.atrasFoto ? imagenes.filter((m) => m && m.url) : []
     // Adelante y atrás pueden traer cada una su imagen ("Chapita adelante" / "Chapita atrás").
@@ -270,11 +273,12 @@ export default function ItemPedido({
               <VistaChapita forma={c.forma} nombre={c.nombre} tel={c.tel} letra={c.letra} tam={c.tam} foto={imgChapita || c.foto} alto={150} maxAncho={140} />
             </Cara>
             {dosLados && (
-              <Cara atras titulo="Atrás" texto={c.atrasTexto} tel={c.atrasTel} foto={c.atrasFoto}>
-                <VistaChapita atras forma={c.forma} nombre={c.atrasTexto} tel={c.atrasTel} letra={c.letra} foto={imgAtras || c.atrasFoto} alto={150} maxAncho={140} />
+              <Cara atras titulo="Atrás" texto={c.atrasQr ? 'QR con sus datos' : c.atrasTexto} tel={c.atrasTel} foto={c.atrasFoto}>
+                <VistaChapita atras forma={c.forma} nombre={c.atrasTexto} tel={c.atrasTel} letra={c.letra} foto={imgAtras || c.atrasFoto} qr={c.atrasQr} alto={150} maxAncho={140} />
               </Cara>
             )}
           </div>
+          {c.atrasQr && <QrChapita codigo={c.atrasQr} forma={c.forma} />}
           {otras.length > 0 && <MasPiezas piezas={otras} />}
           {(etiquetas.length > 0 || personalizacion || extra) && (
             <div className="item-etiquetas">

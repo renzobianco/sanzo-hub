@@ -4,9 +4,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { extraGrabado } from "@/data/grabados";
 import { getProducto, ofertaChapita } from "@/data/products";
+import { textosQr } from "@/data/qr";
 import type { LineaCarrito } from "@/lib/carrito";
 import { armarOpcion, elementosDe, extraPorElementos, leerOpcion, MAX_ATRAS, tipoChapita, validarGrabado, type Grabado } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
+import { linkQr, qrGuardados } from "@/lib/qr";
 import { trabarScroll } from "@/lib/scroll";
 import { IconoCerrar } from "../Iconos";
 import { useCarrito } from "./CarritoProvider";
@@ -48,6 +50,7 @@ export function CambiarGrabado({ linea, nombre }: { linea: LineaCarrito; nombre?
     const tel = esTelefono(atras[atras.length - 1] ?? "") ? atras.pop() : undefined;
     return { ...g!, nombre: a || b, telefono: a ? b : "", atrasTexto: atras[0], atrasTexto2: atras[1], atrasTelefono: tel };
   };
+  const qr = g?.atrasQr ? qrGuardados().find((q) => q.codigo === g.atrasQr) : undefined;
   const opcion = g ? armarOpcion(leida.talle, nuevo()) : "";
   const cuantos = g ? elementosDe(armarOpcion("", nuevo())) : 0;
   const extra = extraPorElementos(cuantos);
@@ -136,7 +139,18 @@ export function CambiarGrabado({ linea, nombre }: { linea: LineaCarrito; nombre?
               ))}
             </ul>
             {lado("Adelante", g.foto || !!g.imagen, 0, ofertaChapita.maxNombre)}
-            {lado("Atrás", !!(g.atrasFoto || g.atrasImagen), 2, MAX_ATRAS)}
+            {g.atrasQr ? (
+              <p className="mt-5 text-[15px]">
+                Atrás<span className="text-tinta/70"> · QR con tus datos</span>
+                {qr && (
+                  <a href={linkQr(qr.codigo, qr.clave)} target="_blank" rel="noopener noreferrer" className="block py-2 text-marron underline underline-offset-4">
+                    {textosQr.gracias.boton}
+                  </a>
+                )}
+              </p>
+            ) : (
+              lado("Atrás", !!(g.atrasFoto || g.atrasImagen), 2, MAX_ATRAS)
+            )}
             {extra > 0 && (
               <p className="mt-3 text-[13px] text-tinta/75">
                 Incluye {extraGrabado.incluidos} textos o imágenes. Con {cuantos}, suma {formatearPrecio(extra)}.

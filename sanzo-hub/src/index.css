@@ -4749,6 +4749,9 @@ table.table {
   text-decoration: underline;
 }
 
+.vista-chapita-texto .vista-chapita-qr { border-radius: 0; opacity: 0.85; }
+.qr-chapita { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
 /* Datos del destinatario para cargar el envío (Fácil Uno) */
 .envio-datos {
   grid-column: 1 / -1;
