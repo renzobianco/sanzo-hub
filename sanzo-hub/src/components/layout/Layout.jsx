@@ -13,11 +13,11 @@ import NotasPegadas from '../NotasPegadas.jsx'
 import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, sonarCaja, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
 
 // ---------- Qué marca ver ----------
-export function Rubros({ rubro, onRubro, className = '' }) {
+export function Rubros({ rubro, onRubro }) {
   const { state } = useApp()
   const porHacer = grabadosPorHacer(state.sales)
   return (
-    <div className={`rubros ${className}`} role="group" aria-label="Qué marca ver">
+    <div className="rubros" role="group" aria-label="Qué marca ver">
       {RUBROS.map((r) => (
         <button key={r.id} type="button" className={rubro === r.id ? 'on' : ''} aria-pressed={rubro === r.id} onClick={() => onRubro(r.id)}>
           {r.nombre}
@@ -235,8 +235,8 @@ export function TopBar({ title, accent, children, rubro, onRubro }) {
         <span className="muted small" style={{ display: 'none' }}>
           {title}
         </span>
-        <Rubros rubro={rubro} onRubro={onRubro} className="rubros-arriba" />
       </div>
+      <Rubros rubro={rubro} onRubro={onRubro} />
       <div className="topbar-right">
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden-input" onChange={onImport} />
         {!online && (

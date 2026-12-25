@@ -217,7 +217,10 @@ export const sitio = {
   },
   /** Redes que se muestran en el footer. Vacío → no se muestra. */
   redes: {
-    instagram: "sanzo_pets", // usuario, sin @
+    /** Usuarios de Instagram, sin @. El de Pets es el que atiende los mensajes: es el que va en los mails. */
+    instagram: "sanzo_pets",
+    instagramMadre: "sanzo_arg",
+    instagramGrabados: "sanzo_grabados",
     facebook: "https://www.facebook.com/1305322009339079", // página "Sanzo | Caba", la misma de los anuncios
     tiktok: "https://www.tiktok.com/@sanzo_pets",
     x: "https://x.com/sanzo_pets",
