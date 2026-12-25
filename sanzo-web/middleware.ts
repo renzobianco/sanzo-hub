@@ -14,6 +14,8 @@ const DIA = 24 * 60 * 60;
 
 export function middleware(req: NextRequest) {
   const url = req.nextUrl;
+  // El QR de una chapita: lo abre quien encontró al perro. Ni pausa ni cookies.
+  if (url.pathname.startsWith("/Q/")) return NextResponse.next();
   // Tienda en pausa (data/pausa.ts): misma dirección, pero se ve /pausa. Las cookies de abajo se ponen igual.
   const res = paginaEnPausa(url.pathname) ? NextResponse.rewrite(new URL("/pausa", req.url)) : NextResponse.next();
   const opciones = (dias: number) => ({

@@ -3,7 +3,7 @@ import { urlSitio } from "@/lib/metadatos";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/vista-pedido"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/vista-pedido", "/Q/"] },
     sitemap: `${urlSitio}/sitemap.xml`,
   };
 }

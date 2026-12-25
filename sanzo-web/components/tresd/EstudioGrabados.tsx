@@ -14,6 +14,7 @@ import type { Caja, Elemento, ponerPieza } from "@/lib/piezas3d";
 import { useCarrito } from "../carrito/CarritoProvider";
 import { CuandoLlega } from "../CuandoLlega";
 import { Pestanas } from "./Controles";
+import { DatosQr, type QrListo } from "./DatosQr";
 import { DemoGrabado } from "./DemoGrabado";
 import { EncuadrarCara } from "./EncuadrarCara";
 import { useEscena } from "./useEscena";
@@ -21,7 +22,7 @@ import { useEscena } from "./useEscena";
 type Lado = "adelante" | "atras";
 type Paso = "base" | Lado | "letra";
 /** `miniatura` = la imagen ya pasada a grabado. `subida` = la original, que viaja con el pedido (solo lo que va al carrito). */
-export type Item = Elemento & { id: number; miniatura?: string; subida?: Promise<string | undefined> };
+export type Item = Elemento & { id: number; miniatura?: string; subida?: Promise<string | undefined>; /** Es el QR con los datos: va solo de ese lado. */ qr?: QrListo };
 export type Caras = Record<Lado, Item[]>;
 /** Todo lo que se elige de una pieza. */
 export interface Diseno {
@@ -148,6 +149,9 @@ export function EstudioGrabados({
   const [foto, setFoto] = useState<"" | "cargando" | "error" | "tuImagen">("");
   /** La foto recién elegida, mientras marcan la cara. */
   const [encuadrando, setEncuadrando] = useState<{ lado: Lado; archivo: File } | null>(null);
+  /** Están cargando los datos del QR. */
+  const [armandoQr, setArmandoQr] = useState(false);
+  const [copiado, setCopiado] = useState(false);
   const campos = useRef<HTMLUListElement>(null);
   /** El texto o la imagen que están acomodando. */
   const [elegido, setElegido] = useState<number | null>(null);
@@ -295,6 +299,24 @@ export function EstudioGrabados({
     }
   };
 
+  /** El QR va atrás, solo: en la vista, transparente; para grabar, negro sobre blanco y bien grande. */
+  const ponerQr = async (q: QrListo) => {
+    setArmandoQr(false);
+    try {
+      const { imagenQr } = await import("@/lib/qr");
+      const vista = imagenQr(q.texto, { tinta: "#fff", aire: 2, paso: 24 }).toDataURL("image/png");
+      const img = document.createElement("img");
+      img.src = vista;
+      await img.decode();
+      const png = await new Promise<Blob | null>((listo) => imagenQr(q.texto, { tinta: "#000", fondo: "#fff", aire: 4, paso: 40 }).toBlob(listo, "image/png"));
+      const nueva: Item = { id: proximoId++, tipo: "imagen", imagen: img, miniatura: vista, qr: q, subida: png ? subirImagen(png).then((u) => u ?? subirImagen(png)) : undefined };
+      cambiar("atras", () => [nueva]);
+      irA("atras", actual);
+    } catch {
+      setAviso(t.qr.error);
+    }
+  };
+
   const deMas = Math.max(0, cantidad - extraGrabado.incluidos);
   const extra = extraPorElementos(cantidad);
   const precios = disenos.map((d) => precioPieza(pieza, d.forma));
@@ -432,8 +454,9 @@ export function EstudioGrabados({
     const lista = caras[l];
     const tope = topeDe(pieza, l);
     const imagenes = lista.filter((e) => e.tipo === "imagen").length;
-    const entraTexto = lista.length < extraGrabado.maximoPorLado && (!pieza.carrito || lista.length - imagenes < 2);
-    const entraImagen = lista.length < extraGrabado.maximoPorLado && (!pieza.carrito || imagenes < 1);
+    const conQr = lista.some((e) => e.qr);
+    const entraTexto = !conQr && lista.length < extraGrabado.maximoPorLado && (!pieza.carrito || lista.length - imagenes < 2);
+    const entraImagen = !conQr && lista.length < extraGrabado.maximoPorLado && (!pieza.carrito || imagenes < 1);
     // El que se sume ahora, ¿ya se cobra aparte?
     const proximoPaga = cantidad >= extraGrabado.incluidos;
     return (
@@ -462,7 +485,7 @@ export function EstudioGrabados({
                     {/* eslint-disable-next-line @next/next/no-img-element -- es la imagen del cliente, local */}
                     <img src={e.miniatura} alt="" className="max-h-full max-w-full" />
                   </span>
-                  {t.tuImagen}
+                  {e.qr ? t.qr.puesto : t.tuImagen}
                 </span>
               )}
               {pieza.carrito && lista.length > 1 && (
@@ -509,7 +532,35 @@ export function EstudioGrabados({
             </p>
           </div>
         )}
-        {foto === "" && lista.some((e) => e.tipo === "imagen") && <p className="rounded-xl bg-lino px-4 py-3 text-[14px] leading-snug text-tinta/80">{t.avisoFoto}</p>}
+        {conQr &&
+          lista.map((e) => e.qr && (
+            <div key={e.id} className="rounded-xl bg-lino px-4 py-3 text-[14px] leading-snug text-tinta/80">
+              <p>{t.qr.solo}</p>
+              <p className="mt-2 text-tinta">{t.qr.guardaLink}</p>
+              <div className="mt-1 flex flex-wrap gap-x-5">
+                <button type="button" onClick={() => navigator.clipboard.writeText(e.qr!.editar).then(() => setCopiado(true), () => window.prompt(t.qr.guardaLink, e.qr!.editar))} className="min-h-[44px] text-marron underline underline-offset-4">
+                  {copiado ? t.qr.copiado : t.qr.copiar}
+                </button>
+                <a href={e.qr.editar.split("#")[0]} target="_blank" rel="noreferrer" className="flex min-h-[44px] items-center text-marron underline underline-offset-4">
+                  {t.qr.ver}
+                </a>
+              </div>
+            </div>
+          ))}
+        {pieza.carrito && !caras.atras.some((e) => e.qr) &&
+          (l === "adelante" ? (
+            <button type="button" onClick={() => irA("atras")} className="min-h-[44px] text-left text-[15px] text-marron underline underline-offset-4">
+              {t.qr.enAtras}
+            </button>
+          ) : (
+            <div>
+              <button type="button" disabled={lista.some(lleno)} onClick={() => (setCopiado(false), setArmandoQr(true))} className="btn-borde min-h-[48px] w-full px-3 text-[13px] disabled:pointer-events-none disabled:opacity-35">
+                {t.qr.boton}
+              </button>
+              <p className="mt-2 text-[14px] leading-snug text-tinta/70">{lista.some(lleno) ? t.qr.ocupado : t.qr.bajada}</p>
+            </div>
+          ))}
+        {foto === "" && lista.some((e) => e.tipo === "imagen" && !e.qr) && <p className="rounded-xl bg-lino px-4 py-3 text-[14px] leading-snug text-tinta/80">{t.avisoFoto}</p>}
         {foto === "tuImagen" && <p role="status" className="text-[14px] leading-snug text-marron">{t.fotoTuImagen}</p>}
         {foto === "error" && <p role="alert" className="text-[14px] text-marron">{t.fotoError}</p>}
       </>
@@ -518,6 +569,7 @@ export function EstudioGrabados({
 
   return (
     <section ref={seccion} aria-label={`Personalizar: ${pieza.nombre}`} className="animate-entrada pb-16 md:px-8 md:pb-24">
+      {armandoQr && <DatosQr nombre={caras.adelante.flatMap((e) => (e.tipo === "texto" ? [e.texto.trim()] : []))[0] ?? ""} onListo={ponerQr} onCerrar={() => setArmandoQr(false)} />}
       {encuadrando && (
         <EncuadrarCara
           archivo={encuadrando.archivo}

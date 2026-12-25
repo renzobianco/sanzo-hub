@@ -15,7 +15,8 @@ export const pausa = {
 };
 
 /** Siguen abiertas para quien ya compró, para el Hub y por lo legal. */
-const ABIERTAS = ["/gracias", "/arrepentimiento", "/privacidad", "/vista-pedido"];
+/** /Q es lo que abre el QR de una chapita ya vendida: tiene que andar siempre. */
+const ABIERTAS = ["/gracias", "/arrepentimiento", "/privacidad", "/vista-pedido", "/Q"];
 
 /** Pedidos y pagos cerrados: en la web publicada cuando está en pausa, y siempre en las vistas previas (son para mirar, no para comprar). */
 export const pedidosEnPausa = process.env.NODE_ENV === "production" && (pausa.activa || process.env.VERCEL_ENV === "preview");

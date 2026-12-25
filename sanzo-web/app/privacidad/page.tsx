@@ -12,6 +12,7 @@ const secciones: { titulo: string; texto: string[] }[] = [
     titulo: "Qué datos guardamos",
     texto: [
       "Cuando comprás: nombre y apellido, DNI, email, celular, dirección o sucursal de entrega, lo que pediste y lo que escribas para personalizarlo (por ejemplo el nombre de tu mascota o una foto).",
+      "Si pedís una chapita con QR: el nombre de tu mascota, tus teléfonos y lo que quieras sumar. Los ve cualquiera que escanee la chapita; los cambiás desde tu link y, si nos lo pedís, los borramos.",
       "Cuando nos escribís por WhatsApp: tu número, tu nombre de perfil y el contenido de los mensajes y fotos que nos mandás.",
       "No guardamos los datos de tu tarjeta: el pago lo procesa Mercado Pago.",
     ],
