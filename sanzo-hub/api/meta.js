@@ -201,18 +201,23 @@ async function readAds(q) {
 const REEL_METRICS = 'reach,views,likes,comments,shares,saved,total_interactions,ig_reels_avg_watch_time,ig_reels_video_view_total_time'
 const FEED_METRICS = 'reach,views,likes,comments,shares,saved,total_interactions'
 
+// Las métricas y los mensajes son de la tienda, aunque después se vinculen las cuentas de Sanzo y de Grabados.
+const CUENTA_TIENDA = 'sanzo_pets'
+const paginaTienda = (pages) =>
+  pages.find((p) => String(p.instagram_business_account?.username || '').toLowerCase() === CUENTA_TIENDA) || pages.find((p) => p.instagram_business_account?.id)
+
 async function findInstagramAccount() {
   if (process.env.META_IG_USER_ID) return process.env.META_IG_USER_ID
-  const pages = await graphAll('me/accounts', { fields: 'name,instagram_business_account', limit: 50 }, 2)
-  const withIg = pages.find((p) => p.instagram_business_account?.id)
+  const pages = await graphAll('me/accounts', { fields: 'name,instagram_business_account{username}', limit: 50 }, 2)
+  const withIg = paginaTienda(pages)
   if (!withIg) throw new MetaError('El token no ve ninguna página con Instagram vinculado', 'sin_instagram')
   return withIg.instagram_business_account.id
 }
 
 // Seguidores de hoy: Instagram (cuenta de empresa) y la página de Facebook vinculada. Los carga solo el Hub cada día.
 async function readSeguidores() {
-  const pages = await graphAll('me/accounts', { fields: 'name,fan_count,followers_count,instagram_business_account{followers_count}', limit: 50 }, 2).catch(() => [])
-  const pagina = pages.find((p) => p.instagram_business_account?.id) || pages[0]
+  const pages = await graphAll('me/accounts', { fields: 'name,fan_count,followers_count,instagram_business_account{username,followers_count}', limit: 50 }, 2).catch(() => [])
+  const pagina = paginaTienda(pages) || pages[0]
   let instagram = pagina?.instagram_business_account?.followers_count ?? null
   if (instagram === null) {
     const igId = await findInstagramAccount()
@@ -403,7 +408,7 @@ async function readCompetencia(q) {
 // responderle. Necesita que el token tenga instagram_manage_messages y pages_messaging.
 async function readMensajes() {
   const pages = await graphAll('me/accounts', { fields: 'id,name,access_token,instagram_business_account{username}', limit: 50 }, 2)
-  const pagina = pages.find((p) => p.instagram_business_account) || pages[0]
+  const pagina = paginaTienda(pages) || pages[0]
   if (!pagina) throw new MetaError('No hay página de Facebook conectada', 'meta')
   const yoIG = String(pagina.instagram_business_account?.username || '').toLowerCase()
   const leer = async (platform) => {
