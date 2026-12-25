@@ -4,7 +4,7 @@
 // En local (npm run dev) no se aplica: se ve la tienda completa. La pantalla se mira en http://localhost:3000/pausa.
 // -----------------------------------------------------------------------------
 export const pausa = {
-  activa: false,
+  activa: true,
   titulo: "Estamos de actualización",
   texto: "La tienda no está disponible por el momento. Estamos preparando novedades y volvemos pronto.",
   boton: "Seguinos en Instagram",
