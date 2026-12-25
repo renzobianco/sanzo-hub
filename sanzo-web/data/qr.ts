@@ -13,7 +13,10 @@ export const BASE_QR = "HTTPS://SANZO-WEB.VERCEL.APP/Q/";
 export const CODIGO_EJEMPLO = "EJEMPLO";
 
 /** Lado del QR en milímetros, para grabarlo en cada forma. */
-export const medidaQr: Record<string, number> = { Huesito: 11, Circular: 16, "Circular XXL": 21, Corazón: 12, Placa: 19 };
+export const medidaQr: Record<string, number> = { Huesito: 11, Circular: 16, "Circular XXL": 21, Corazón: 15, Placa: 19 };
+
+/** Donde solo centrado quedaba chico (Santi, 2026-12-24): en el corazón va más arriba, que es donde es ancho. En partes de la zona que se graba. */
+export const lugarQr: Record<string, { x: number; y: number; escala: number }> = { Corazón: { x: 0.5, y: 0.38, escala: 0.77 } };
 
 export const textosQr = {
   elegir: {

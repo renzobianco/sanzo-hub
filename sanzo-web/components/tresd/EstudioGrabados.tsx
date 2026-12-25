@@ -7,7 +7,7 @@ import { chapita, clientes, ofertaChapita } from "@/data/products";
 import { EMOJIS, idGrabado, nombreLado as ladoDe, textoGrabadoPieza, topeDe } from "@/lib/grabado";
 import { extraPorElementos, letrasChapita, textoGrabado, validarGrabado, type Grabado } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
-import { CODIGO_EJEMPLO, textosQr } from "@/data/qr";
+import { CODIGO_EJEMPLO, lugarQr, textosQr } from "@/data/qr";
 import { cuadraditos, datosQrVacios, guardarQr, revisarQr, type CampoQr, type DatosQr } from "@/lib/qr";
 import { familia } from "@/lib/fuentes";
 import { fuenteDeCanvas, subirImagen } from "@/lib/subirImagen";
@@ -219,7 +219,7 @@ export function EstudioGrabados({
       const fuente = fuenteDe(d.letra);
       const ejemplo = { ...pieza.ejemplo, ...(n ? { adelante: t.cuantas.ejemplos[n] } : {}) };
       const ver = (l: Lado): Elemento[] => {
-        if (cuantos(d) > 0) return d.caras[l];
+        if (cuantos(d) > 0) return d.caras[l].map((e) => (e.qr ? { ...e, ...lugarQr[d.forma] } : e));
         const abajo = l === "adelante" && ejemplo.abajo;
         return [{ tipo: "texto", texto: ejemplo[l] }, ...(abajo ? [{ tipo: "texto" as const, texto: abajo, escala: 0.5 }] : [])];
       };
