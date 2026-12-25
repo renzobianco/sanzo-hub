@@ -165,8 +165,10 @@ async function readAds(q) {
     }),
   ])
   const days = Math.round((Date.parse(time_range.until) - Date.parse(time_range.since)) / 864e5) + 1
-  const prevUntil = isoDate(new Date(Date.parse(time_range.since) - 864e5))
-  const prevSince = isoDate(new Date(Date.parse(time_range.since) - days * 864e5))
+  // El hub puede pedir contra qué comparar (saltea la pausa de ventas); si no, los mismos días justo antes.
+  const fecha = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : null)
+  const prevUntil = fecha(q.get('antesHasta')) || isoDate(new Date(Date.parse(time_range.since) - 864e5))
+  const prevSince = fecha(q.get('antesDesde')) || isoDate(new Date(Date.parse(time_range.since) - days * 864e5))
   const BREAK_FIELDS = 'spend,reach,impressions,inline_link_clicks,inline_link_click_ctr,actions,action_values'
   // Hora y provincia pueden fallar por separado sin tirar todo lo demás.
   const optional = (p) => p.catch(() => [])

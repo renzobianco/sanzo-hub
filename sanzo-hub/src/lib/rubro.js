@@ -1,22 +1,33 @@
-// Un solo búnker, dos marcas (Santino, 2026-12-24): arriba del menú se elige Sanzo Pets o Sanzo Grabados y cada una muestra
-// sus pedidos y sus ventas. Las piezas de Grabados que se venden en la web tienen id "grabado-termo", "grabado-mate"…;
+// Un solo búnker para todas las marcas (Santino, 2026-12-24): arriba del menú se elige Sanzo madre, Pets o Grabados y cada una
+// muestra lo suyo. Sanzo madre no vende: tiene el resumen de las otras dos y el calendario de su cuenta. Las piezas de Grabados que se venden en la web tienen id "grabado-termo", "grabado-mate"…;
 // todo lo demás (también las chapitas, como siempre) es de Pets.
 import { useSyncExternalStore } from 'react'
 import { purchaseKey } from '../utils/calc.js'
 import { estaDespachada } from './entrega.js'
 
 export const RUBROS = [
+  { id: 'madre', nombre: 'Sanzo' },
   { id: 'pets', nombre: 'Pets' },
   { id: 'grabados', nombre: 'Grabados' },
 ]
-/** Las secciones que por ahora tiene Grabados. El resto (gastos, calendario, ads…) está en Pets. */
-export const SECCIONES_GRABADOS = ['ventas', 'web']
+/** Las secciones de cada marca. Pets no figura porque las tiene todas: lo compartido (gastos, ads, stock…) está ahí. */
+export const SECCIONES = {
+  madre: ['resumen', 'calendario'],
+  grabados: ['ventas', 'web', 'calendario'],
+}
+/** Cómo se llama cada marca en un cartel. */
+export const nombreMarca = (id) => ({ madre: 'Sanzo madre', pets: 'Sanzo Pets', grabados: 'Sanzo Grabados' })[id] || 'Sanzo Pets'
+
+/** De qué cuenta es una publicación o un evento del Calendario. Lo cargado antes de separar las cuentas es de Pets. */
+export const marcaDe = (x) => x?.marca || 'pets'
+export const deMarca = (lista, marca) => (lista || []).filter((x) => marcaDe(x) === marca)
 
 const CLAVE = 'sanzo_rubro'
 const oyentes = new Set()
 let actual = (() => {
   try {
-    return localStorage.getItem(CLAVE) === 'grabados' ? 'grabados' : 'pets'
+    const guardado = localStorage.getItem(CLAVE)
+    return RUBROS.some((r) => r.id === guardado) ? guardado : 'pets'
   } catch {
     return 'pets'
   }

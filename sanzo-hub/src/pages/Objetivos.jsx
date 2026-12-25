@@ -1,3 +1,4 @@
+import { deMarca } from '../lib/rubro.js'
 import { useMemo, useState } from 'react'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
 import { useApp } from '../context/AppContext.jsx'
@@ -38,7 +39,7 @@ export default function Objetivos() {
       return { current: cur, label: `${fmtNum(cur)} de ${fmtNum(g.target)} seguidores en ${net}` }
     }
     if (g.type === 'scheduledPosts') {
-      const cur = contentPosts.filter((p) => CONTENT_BUFFERED_STATUSES.includes(p.status)).length
+      const cur = deMarca(contentPosts, 'pets').filter((p) => CONTENT_BUFFERED_STATUSES.includes(p.status)).length
       return { current: cur, label: `${fmtNum(cur)} de ${fmtNum(g.target)} publicaciones programadas` }
     }
     return { current: Number(g.current) || 0, label: `${fmtNum(g.current || 0)} de ${fmtNum(g.target)}` }
@@ -202,7 +203,7 @@ export default function Objetivos() {
         </div>
 
         {followers.length === 0 ? (
-          <EmptyState compact title="Todavía no cargaste seguidores" text="Instagram y Facebook se cargan solos al abrir el Hub. TikTok, cargalo a mano." action={() => setFollowerModal('new')} actionLabel="Cargar la primera medición" />
+          <EmptyState compact title="Todavía no cargaste seguidores" text="Instagram y Facebook se cargan solos al abrir el búnker. TikTok, cargalo a mano." action={() => setFollowerModal('new')} actionLabel="Cargar la primera medición" />
         ) : (
           <div className="grid grid-3">
             <div className="span-2">

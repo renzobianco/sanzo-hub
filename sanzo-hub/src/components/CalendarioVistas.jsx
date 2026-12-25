@@ -51,7 +51,7 @@ export function bajarIcs({ titulo, fecha, hora, duracion = 30, detalle = '', avi
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Sanzo Hub//Calendario//ES',
+    'PRODID:-//El Bunker//Calendario//ES',
     'BEGIN:VEVENT',
     `UID:${Date.now()}-${Math.random().toString(36).slice(2)}@sanzo-hub`,
     `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,

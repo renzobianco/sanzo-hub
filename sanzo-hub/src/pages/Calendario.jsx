@@ -25,6 +25,7 @@ import {
 import { CONTENT_FORMATS, CONTENT_RESPONSIBLES, CONTENT_STATUSES, NETWORKS } from '../data/defaults.js'
 import { fmtDate, todayISO, monthKey, monthGrid, addMonths, addDays, fmtMonthLong } from '../utils/format.js'
 import { nextContentSeq, contentCode, sortContent, weekCoverage } from '../utils/calc.js'
+import { useRubro, deMarca, marcaDe, nombreMarca } from '../lib/rubro.js'
 import { bufferReady, getStoredChannels, channelForNetwork, scheduleChannelPost, deleteBufferPost, bufferCaption } from '../lib/buffer.js'
 import { uploadContentMedia, deleteContentMedia } from '../lib/supabase.js'
 import InstagramPreviewPanel from '../components/ui/InstagramPreview.jsx'
@@ -75,9 +76,9 @@ function useBufferScheduling({ updateItem, notify, navigate }) {
     const dueAtISO = new Date(`${post.date}T${post.time}:00`).toISOString()
     const results = []
     for (const netKey of pending) {
-      const channel = channelForNetwork(channels, netKey)
+      const channel = channelForNetwork(channels, netKey, marcaDe(post))
       if (!channel) {
-        results.push({ network: netKey, ok: false, error: `${networkLabel(netKey)} no está conectado en Buffer` })
+        results.push({ network: netKey, ok: false, error: `${networkLabel(netKey)} de ${nombreMarca(marcaDe(post))} no está elegido en Ajustes (Conexión con Buffer)` })
         continue
       }
       try {
@@ -149,7 +150,11 @@ function useBufferScheduling({ updateItem, notify, navigate }) {
 
 export default function Calendario({ navigate }) {
   const { state, addItem, updateItem, removeItem, notify, updateSettings, updateSale } = useApp()
-  const { contentPosts, settings } = state
+  const { settings } = state
+  // Cada marca tiene su cuenta de Instagram y su calendario. Los clientes (retiros) y sus eventos están en Pets.
+  const rubro = useRubro()
+  const esPets = rubro === 'pets'
+  const contentPosts = useMemo(() => deMarca(state.contentPosts, rubro), [state.contentPosts, rubro])
   const pillars = settings.contentPillars || []
   const today = todayISO()
   const buf = useBufferScheduling({ updateItem, notify, navigate })
@@ -167,19 +172,19 @@ export default function Calendario({ navigate }) {
   const [filters, setFilters] = useState({ q: '', status: '', format: '', responsible: '' })
   const [preview, setPreview] = useState(null)
   // Qué se ve en el calendario: ambos, solo clientes (retiros y eventos de clientes) o solo contenido.
-  const [ver, setVer] = useState('ambos')
+  const [ver, setVer] = useState(esPets ? 'ambos' : 'contenido')
   const [retiroAbierto, setRetiroAbierto] = useState(null)
   const productName = (id) => nombreProducto(state.products, id, id)
   const retiros = useMemo(() => retirosPendientes(armarCompras(state.sales, state.webOrders || [], productName)), [state.sales, state.webOrders, state.products]) // eslint-disable-line react-hooks/exhaustive-deps
   const retirosConDia = retiros.filter((g) => g.retiroFecha)
   const retirosSinDia = retiros.filter((g) => !g.retiroFecha)
-  const eventos = useMemo(() => (state.notes || []).filter((n) => n.tipo === 'evento'), [state.notes])
+  const eventos = useMemo(() => deMarca(state.notes, rubro).filter((n) => n.tipo === 'evento'), [state.notes, rubro])
   const eventosVisibles = eventos.filter((e) => ver === 'ambos' || (ver === 'clientes' ? e.tipoEvento === 'cliente' : e.tipoEvento === 'contenido'))
   const postsVisibles = ver === 'clientes' ? [] : contentPosts
   const retirosVisibles = ver === 'contenido' ? [] : retirosConDia
   const guardarEvento = (data, id) => {
     if (id) updateItem('notes', id, data)
-    else addItem('notes', { ...data, tipo: 'evento' })
+    else addItem('notes', { ...data, tipo: 'evento', ...(esPets ? {} : { marca: rubro }) })
     notify(id ? 'Evento actualizado' : 'Evento agregado al Calendario')
     setEventoModal(null)
   }
@@ -259,15 +264,15 @@ export default function Calendario({ navigate }) {
       updateItem('contentPosts', id, data)
       notify('Publicación actualizada')
     } else {
-      const seq = nextContentSeq(contentPosts)
-      addItem('contentPosts', { ...data, seq })
+      const seq = nextContentSeq(state.contentPosts)
+      addItem('contentPosts', { ...data, seq, ...(esPets ? {} : { marca: rubro }) })
       notify(`Publicación ${contentCode(seq)} creada`)
     }
     setFormModal(null)
   }
 
   const duplicate = (post) => {
-    const seq = nextContentSeq(contentPosts)
+    const seq = nextContentSeq(state.contentPosts)
     const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, bufferPostIds: _bpi, assetUrl: _au, assetUrls: _aus, thumbnailUrl: _tu, ...rest } = post
     // El archivo NO se copia: si se compartiera la misma URL y después se borra uno de
     // los dos posts, se borraría el archivo que el otro todavía necesita.
@@ -317,7 +322,7 @@ export default function Calendario({ navigate }) {
 
   return (
     <div>
-      <PageHeader title="Calendario">
+      <PageHeader title="Calendario" subtitle={esPets ? undefined : `La cuenta de ${nombreMarca(rubro)}`}>
         <button className="btn btn-soft" onClick={() => setEventoModal({ fecha: view === 'dia' ? fecha : today })}>
           <IconPlus /> Evento
         </button>
@@ -341,18 +346,20 @@ export default function Calendario({ navigate }) {
             { value: 'list', label: 'Lista' },
           ]}
         />
-        <Segmented
-          value={ver}
-          onChange={setVer}
-          options={[
-            { value: 'ambos', label: 'Ambos' },
-            { value: 'clientes', label: `🛍️ Clientes${retiros.length ? ` (${retiros.length})` : ''}` },
-            { value: 'contenido', label: '🎬 Contenido' },
-          ]}
-        />
+        {esPets && (
+          <Segmented
+            value={ver}
+            onChange={setVer}
+            options={[
+              { value: 'ambos', label: 'Ambos' },
+              { value: 'clientes', label: `🛍️ Clientes${retiros.length ? ` (${retiros.length})` : ''}` },
+              { value: 'contenido', label: '🎬 Contenido' },
+            ]}
+          />
+        )}
         {ver !== 'clientes' && (
           <div className="cal-buffer">
-            <label className="row small" style={{ gap: 6, cursor: 'pointer' }} title="Lo que esté «Listo para publicar» con archivo se carga solo en Buffer desde 2 días antes, mientras el Hub esté abierto en una compu con la clave de Buffer.">
+            <label className="row small" style={{ gap: 6, cursor: 'pointer' }} title="Lo que esté «Listo para publicar» con archivo se carga solo en Buffer desde 2 días antes, mientras el búnker esté abierto en una compu con la clave de Buffer.">
               <input type="checkbox" checked={settings.bufferAuto === true} onChange={(e) => updateSettings({ bufferAuto: e.target.checked })} />
               Buffer solo
             </label>

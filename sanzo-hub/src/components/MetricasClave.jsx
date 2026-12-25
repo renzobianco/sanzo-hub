@@ -74,7 +74,7 @@ const METRICAS = [
     que: 'Cuánto gasta en promedio cada compra.',
     apuntar: 'Más alto = cada venta rinde más. Se sube con combos, 3x2 y sumando chapita al kit.' },
   { k: 'roas', label: 'ROAS', fmt: (v) => fmtDecimal(v, 2),
-    que: 'Cuántos pesos se venden (ventas reales del hub, sin envíos) por cada $1 gastado en Meta. Es el mismo cálculo que la pestaña Ads: con "Este mes" allá da igual que acá. El ROAS que dice Meta (solo lo que el píxel le atribuye) aparece aparte en Ads.',
+    que: 'Cuántos pesos se venden (ventas reales del búnker, sin envíos) por cada $1 gastado en Meta. Es el mismo cálculo que la pestaña Ads: con "Este mes" allá da igual que acá. El ROAS que dice Meta (solo lo que el píxel le atribuye) aparece aparte en Ads.',
     apuntar: 'Tiene que estar ARRIBA de tu ROAS de equilibrio. 50 % arriba = excepcional. En tiendas en general 3-4 es bueno y 5+ excepcional, pero depende del margen.',
     extra: (t) => (t.equilibrio ? `Tu equilibrio es ${fmtDecimal(t.equilibrio, 2)}.` : null) },
   { k: 'trueRoas', label: 'True ROAS', fmt: (v) => fmtDecimal(v, 2),
@@ -124,7 +124,7 @@ function Sparkline({ valores, color }) {
   )
 }
 
-export default function MetricasClave({ dias, diasAntes, titulo, sinAds, tint, conjuntos = [], conjunto = '', setConjunto }) {
+export default function MetricasClave({ dias, diasAntes, salta, titulo, sinAds, tint, conjuntos = [], conjunto = '', setConjunto }) {
   const t = totales(dias)
   const a = diasAntes?.length ? totales(diasAntes) : null
   return (
@@ -134,7 +134,7 @@ export default function MetricasClave({ dias, diasAntes, titulo, sinAds, tint, c
           <div className="card-title">Métricas clave</div>
           <div className="card-sub">
             {titulo}
-            {a ? ' · comparado con los mismos días justo antes' : ''}
+            {a ? (salta ? ' · comparado con los últimos días que trabajaron, sin contar la pausa' : ' · comparado con los mismos días justo antes') : ''}
             {sinAds ? ' · sin la publicidad de Meta (no se pudo traer)' : ''}
           </div>
         </div>

@@ -163,7 +163,7 @@ export function aplicarFondoHub(f) {
         )
         fr.allow = 'autoplay; encrypted-media'
         fr.tabIndex = -1
-        fr.title = 'Fondo del hub'
+        fr.title = 'Fondo del búnker'
         capa.appendChild(fr)
       } else {
         const v = document.createElement('video')

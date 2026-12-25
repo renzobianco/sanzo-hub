@@ -3,9 +3,11 @@ import { useApp } from '../context/AppContext.jsx'
 import { PageHeader, Field } from '../components/ui/Primitives.jsx'
 import { ExchangeRateFields } from '../components/ui/ExchangeRate.jsx'
 import { IconEye, IconEyeOff, IconCheck, IconAlert, IconRefresh, IconTrash, IconInfo, IconCoins } from '../components/ui/Icons.jsx'
+import { PausaAjustes } from '../components/PausaVentas.jsx'
+import { RUBROS, nombreMarca } from '../lib/rubro.js'
 import { NETWORKS } from '../data/defaults.js'
 import { llamarCorreo, PROVINCIAS } from '../lib/correo.js'
-import { getBufferKey, setBufferKey, getStoredChannels, setStoredChannels, testBufferConnection } from '../lib/buffer.js'
+import { getBufferKey, setBufferKey, getStoredChannels, setStoredChannels, getChannelBrands, setChannelBrand, testBufferConnection } from '../lib/buffer.js'
 
 export default function Ajustes() {
   const { notify } = useApp()
@@ -14,6 +16,8 @@ export default function Ajustes() {
   const [testing, setTesting] = useState(false)
   const [result, setResult] = useState(null) // null | { ok:true, organization, channels } | { ok:false, message }
   const [savedChannels, setSavedChannels] = useState(() => getStoredChannels())
+
+  const [marcas, setMarcas] = useState(getChannelBrands)
 
   const onKeyChange = (v) => {
     setKey(v)
@@ -60,6 +64,8 @@ export default function Ajustes() {
         </div>
         <ExchangeRateFields />
       </div>
+
+      <PausaAjustes />
 
       <CorreoAjustes />
 
@@ -135,6 +141,31 @@ export default function Ajustes() {
                   })}
                 </div>
               )}
+            </div>
+          )}
+
+          {savedChannels.length > 0 && (
+            <div className="stack" style={{ gap: 8 }}>
+              <div className="card-sub strong">De qué marca es cada cuenta</div>
+              {savedChannels.map((c) => {
+                const net = NETWORKS.find((n) => n.key === String(c.service || '').toLowerCase())
+                return (
+                  <label className="row" key={c.id} style={{ gap: 10 }}>
+                    <span className="small" style={{ minWidth: 200 }}>
+                      {c.displayName} <span className="muted">· {net?.label || c.service}</span>
+                    </span>
+                    <select className="select" style={{ width: 190 }} value={marcas[c.id] || ''} onChange={(e) => setMarcas(setChannelBrand(c.id, e.target.value))}>
+                      <option value="">Sin elegir</option>
+                      {RUBROS.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {nombreMarca(r.id)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )
+              })}
+              <p className="muted small">Lo que programes en el Calendario de cada marca sale solo en su cuenta. Se elige en cada compu.</p>
             </div>
           )}
 

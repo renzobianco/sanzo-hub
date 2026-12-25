@@ -2,23 +2,24 @@
 import { useMemo } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { calcularRachas } from '../lib/rachas.js'
+import { pausasDe } from '../lib/pausa.js'
 import { todayISO } from '../utils/format.js'
 
 export default function Rachas({ tint }) {
   const { state } = useApp()
   const today = todayISO()
-  const rachas = useMemo(() => calcularRachas({ contentPosts: state.contentPosts, sales: state.sales, webOrders: state.webOrders, today }), [state.contentPosts, state.sales, state.webOrders, today])
+  const rachas = useMemo(() => calcularRachas({ contentPosts: state.contentPosts, sales: state.sales, webOrders: state.webOrders, pausas: pausasDe(state.settings), today }), [state.contentPosts, state.sales, state.webOrders, state.settings, today])
   return (
     <div className={`rachas mt-16 ${tint?.className || ''}`} style={tint?.style}>
       {rachas.map((r) => {
         const viva = r.n > 0
         return (
-          <div key={r.key} className={`racha ${viva ? 'viva' : 'apagada'} ${viva && !r.hechaAhora ? 'en-riesgo' : ''}`} title={`${r.hechaAhora ? `¡Esta ${r.unidad} ya está!` : r.falta}. Récord: ${r.record}.`}>
+          <div key={r.key} className={`racha ${viva ? 'viva' : 'apagada'} ${viva && !r.hechaAhora && !r.enPausa ? 'en-riesgo' : ''}`} title={`${r.hechaAhora ? `¡Esta ${r.unidad} ya está!` : r.enPausa ? 'En pausa: no se corta' : r.falta}. Récord: ${r.record}.`}>
             <span className="racha-fuego" aria-hidden="true">{viva ? '🔥' : '🪵'}</span>
             <span className="racha-num">{r.n}</span>
             <span className="racha-texto">
               <b>{r.label}</b>
-              <span className="small muted">{r.hechaAhora ? `✓ esta ${r.unidad} ya está` : viva ? `⚠ ${r.falta}` : r.falta} · récord {r.record}</span>
+              <span className="small muted">{r.hechaAhora ? `✓ esta ${r.unidad} ya está` : r.enPausa ? 'en pausa' : viva ? `⚠ ${r.falta}` : r.falta} · récord {r.record}</span>
             </span>
           </div>
         )
@@ -58,7 +59,7 @@ function Bolsa({ n }) {
 export function RachasChips({ ventasHoy }) {
   const { state } = useApp()
   const today = todayISO()
-  const rachas = useMemo(() => calcularRachas({ contentPosts: state.contentPosts, sales: state.sales, webOrders: state.webOrders, today }), [state.contentPosts, state.sales, state.webOrders, today])
+  const rachas = useMemo(() => calcularRachas({ contentPosts: state.contentPosts, sales: state.sales, webOrders: state.webOrders, pausas: pausasDe(state.settings), today }), [state.contentPosts, state.sales, state.webOrders, state.settings, today])
   return (
     <span className="rachas-mini">
       <span className="racha-llama" title={`Ventas de hoy: ${ventasHoy}`} role="img" aria-label={`Ventas de hoy: ${ventasHoy}`}>
@@ -67,7 +68,7 @@ export function RachasChips({ ventasHoy }) {
       {MINI.map((m) => {
         const r = rachas.find((x) => x.key === m.key)
         return (
-          <span key={m.key} className={`racha-llama ${r.n > 0 && !r.hechaAhora ? 'en-riesgo' : ''}`} title={`${m.nombre}: ${r.n}. ${r.hechaAhora ? `${r.unidad === 'día' ? 'Hoy' : 'Esta semana'} ya está.` : r.falta + '.'} Récord: ${r.record} ${m.unidad[r.record === 1 ? 0 : 1]}.`}>
+          <span key={m.key} className={`racha-llama ${r.n > 0 && !r.hechaAhora && !r.enPausa ? 'en-riesgo' : ''}`} title={`${m.nombre}: ${r.n}. ${r.hechaAhora ? `${r.unidad === 'día' ? 'Hoy' : 'Esta semana'} ya está.` : r.enPausa ? 'En pausa: no se corta.' : r.falta + '.'} Récord: ${r.record} ${m.unidad[r.record === 1 ? 0 : 1]}.`}>
             <Llama n={r.n} color={m.color} apagada={r.n === 0} />
           </span>
         )

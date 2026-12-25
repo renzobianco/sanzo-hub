@@ -1,7 +1,8 @@
 // Rentabilidad: cuánto nos queda de cada pedido y de cada producto (idea tomada de Escalafy, código propio).
 // Mismas reglas que Neto por combo del Inicio: ventas sin el envío (se le paga al correo), costo del producto
 // al dólar de hoy, packaging por unidad de cada línea y comisión de Mercado Pago / ML del pedido.
-import { addDays, todayISO } from '../utils/format.js'
+import { desdeTrabajado, pausasDe } from './pausa.js'
+import { todayISO } from '../utils/format.js'
 import { inRange, lineOfProduct, saleRevenue, stockTargets, costosPorFecha } from '../utils/calc.js'
 import { comisionPedidoMP } from './rinde.js'
 
@@ -66,8 +67,8 @@ export function gananciaPorProducto({ sales, products, rate, pack, settings, web
       for (const pid of ids) fila(pid).comision += p.total ? (fee * p.por[pid]) / p.total : fee / ids.length
     }
   }
-  // Ritmo de venta: últimos 30 días, sin importar el período elegido. Cada kit vendido también gasta sus piezas.
-  const desde30 = addDays(today, -29)
+  // Ritmo de venta: últimos 30 días trabajados (sin la pausa de ventas), sin importar el período elegido. Cada kit vendido también gasta sus piezas.
+  const desde30 = desdeTrabajado(today, 30, pausasDe(settings))
   for (const s of sales) {
     if (!inRange(s.date, desde30, today)) continue
     const targets = stockTargets(s.productId, s.qty)

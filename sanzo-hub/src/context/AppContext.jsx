@@ -263,7 +263,7 @@ export function AppProvider({ children }) {
         setOnline(true)
       })
       .catch((e) => {
-        console.error('No se pudo cargar Sanzo Hub desde Supabase', e)
+        console.error('No se pudo cargar El Búnker desde Supabase', e)
         if (cancelled) return
         setOnline(false)
         setDbStatus((s) => (s === 'ready' ? s : cached ? 'ready' : 'error'))
@@ -785,7 +785,7 @@ export function AppProvider({ children }) {
   // ---- backup ----
   const exportBackup = useCallback(() => {
     const now = new Date().toISOString()
-    const snapshot = { ...state, settings: { ...state.settings, lastBackupExport: now }, exportedAt: now, app: 'Sanzo Hub' }
+    const snapshot = { ...state, settings: { ...state.settings, lastBackupExport: now }, exportedAt: now, app: 'El Búnker' }
     const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -813,7 +813,7 @@ export function AppProvider({ children }) {
     if (state.sales.length + state.expenses.length === 0) return
     autoBackupHecho.current = true
     const now = new Date().toISOString()
-    const snapshot = { ...state, settings: { ...state.settings, lastBackupAuto: now }, exportedAt: now, app: 'Sanzo Hub', automatico: true }
+    const snapshot = { ...state, settings: { ...state.settings, lastBackupAuto: now }, exportedAt: now, app: 'El Búnker', automatico: true }
     const azar = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).replace(/-/g, '').slice(0, 16)
     const path = `backups/sanzo-hub-backup_${now.slice(0, 10)}_${azar}.json`
     supabase.storage

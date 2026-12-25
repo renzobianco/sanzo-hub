@@ -26,7 +26,7 @@ const ORIGEN_MOV = {
   ml: { icono: '🟡', texto: 'Mercado Libre', clase: 'ml' },
   organico: { icono: '🌱', texto: 'Orgánico (Instagram, TikTok, recomendación…)', clase: 'organico' },
   gasto: { icono: '🧾', texto: 'Gasto', clase: 'gasto' },
-  mp: { icono: '💳', texto: 'Cobro de Mercado Pago sin pedido en el Hub', clase: 'mp' },
+  mp: { icono: '💳', texto: 'Cobro de Mercado Pago sin pedido en el búnker', clase: 'mp' },
 }
 const DETALLE_ORGANICO = { instagram: 'Instagram', tiktok: 'TikTok', recomendacion: 'Recomendación', otro: 'Otro' }
 function origenVenta(origen, sinEtiquetaEsAd) {
@@ -157,7 +157,7 @@ export default function MercadoPagoCard({ tint }) {
     }
     for (const p of cobros) {
       if (usados.has(String(p.id)) || !(p.monto > 0)) continue
-      out.push({ id: `p${p.id}`, cuando: p.fecha, origen: 'mp', quien: 'Cobro en Mercado Pago', que: p.detalle || `Operación ${p.id}`, donde: p.pedido ? `Ref. ${p.pedido}` : 'Sin pedido en el Hub', medio: medioLegible(p.medio), monto: p.monto })
+      out.push({ id: `p${p.id}`, cuando: p.fecha, origen: 'mp', quien: 'Cobro en Mercado Pago', que: p.detalle || `Operación ${p.id}`, donde: p.pedido ? `Ref. ${p.pedido}` : 'Sin pedido en el búnker', medio: medioLegible(p.medio), monto: p.monto })
     }
     return out.filter((x) => x.cuando).sort((a, b) => String(b.cuando).localeCompare(String(a.cuando))).slice(0, 8)
   }, [state, d]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -179,7 +179,7 @@ export default function MercadoPagoCard({ tint }) {
         <p className="muted small">Trayendo los datos de Mercado Pago…</p>
       ) : d.error === 'sin_clave' ? (
         <p className="small">
-          Falta conectar Mercado Pago al Hub: en Vercel, proyecto <b>sanzo-hub</b> → Settings → Environment Variables, agregá <b>MP_ACCESS_TOKEN</b> con la misma clave que tiene el proyecto
+          Falta conectar Mercado Pago al búnker: en Vercel, proyecto <b>sanzo-hub</b> → Settings → Environment Variables, agregá <b>MP_ACCESS_TOKEN</b> con la misma clave que tiene el proyecto
           sanzo-web, y volvé a publicar.
         </p>
       ) : d.error ? (
