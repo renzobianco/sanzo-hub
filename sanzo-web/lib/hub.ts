@@ -420,6 +420,8 @@ export interface PedidoGuardado {
   numero: string;
   cliente: DatosCheckout;
   items: { nombre: string; opcion: string; personalizacion: string; cantidad: number; subtotal: number }[];
+  /** Las ventas ya armadas para el búnker: dicen de qué marca es cada cosa ("grabado-termo"). */
+  ventas?: { productId?: string }[];
   subtotal: number;
   ahorro: number;
   envio: string;

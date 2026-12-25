@@ -1,20 +1,47 @@
-import { opcionParaVer } from "./combos";
 import nodemailer from "nodemailer";
 import { puntoGuardado, retiro } from "@/data/envios";
+import { mails, textosMail as t, type MarcaMail } from "@/data/mails";
 import { sitio } from "@/data/products";
 import { textosQr } from "@/data/qr";
+import { opcionParaVer } from "./combos";
+import { formatearPrecio } from "./formato";
+import { esGrabado } from "./grabado";
+import { urlSitio, type PedidoGuardado } from "./hub";
+import { esc, piezasMail } from "./mailDiseno";
 import { linkQr } from "./qr";
 import { leerQr } from "./qrBase";
-import { formatearPrecio } from "./formato";
-import { urlSitio, type PedidoGuardado } from "./hub";
 
 // Mail de confirmación al cliente cuando Mercado Pago aprueba el pago, cuando el Hub confirma una transferencia,
-// o apenas hace el pedido si paga en efectivo al retirar (ahí todavía no pagó: "te estamos esperando"). Sale desde el Gmail de sanzo
-// (GMAIL_USUARIO + GMAIL_CLAVE_APP, una "contraseña de aplicación" de Google, no la clave normal).
-// Sin esas variables no se manda nada. Si falla, solo queda en los logs: el pago ya está registrado.
+// o apenas hace el pedido si paga en efectivo al retirar (ahí todavía no pagó: "te estamos esperando"); y el del seguimiento.
+// Los pedidos de Grabados salen de su cuenta (GRABADOS_GMAIL_USUARIO + GRABADOS_GMAIL_CLAVE_APP) y los demás de la de Pets
+// (GMAIL_USUARIO + GMAIL_CLAVE_APP). La clave es una "contraseña de aplicación" de Google, no la clave normal.
+// Sin ninguna no se manda nada. Si falla, solo queda en los logs: el pago ya está registrado.
+// Los textos están en data/mails.ts y el diseño en lib/mailDiseno.ts.
 
-function esc(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+/** De qué marca es el pedido. Con cosas de las dos es de Pets, igual que en el búnker: es un solo paquete y un solo mail. */
+export function marcaDelPedido(p: PedidoGuardado): MarcaMail {
+  const v = p.ventas ?? [];
+  return v.length > 0 && v.every((x) => esGrabado(x.productId ?? "")) ? "grabados" : "pets";
+}
+
+/** La cuenta de esa marca. Mientras Grabados no tenga la suya cargada, sus mails salen de la de Pets. */
+function cuentaDe(marca: MarcaMail) {
+  const cuenta = (usuario?: string, clave?: string) => {
+    const [user, pass] = [usuario?.trim(), clave?.replace(/\s+/g, "")];
+    return user && pass ? { user, pass } : null;
+  };
+  const { GRABADOS_GMAIL_USUARIO, GRABADOS_GMAIL_CLAVE_APP, GMAIL_USUARIO, GMAIL_CLAVE_APP } = process.env;
+  return (marca === "grabados" && cuenta(GRABADOS_GMAIL_USUARIO, GRABADOS_GMAIL_CLAVE_APP)) || cuenta(GMAIL_USUARIO, GMAIL_CLAVE_APP);
+}
+
+async function mandar(marca: MarcaMail, auth: { user: string; pass: string }, para: string, mail: Mail) {
+  await nodemailer.createTransport({ service: "gmail", auth }).sendMail({ from: `${mails[marca].remitente} <${auth.user}>`, to: para, subject: mail.asunto, html: mail.html, text: mail.texto });
+}
+
+interface Mail {
+  asunto: string;
+  html: string;
+  texto: string;
 }
 
 function textoEntrega(p: PedidoGuardado) {
@@ -35,90 +62,77 @@ async function linksQr(p: PedidoGuardado) {
   return filas.flatMap((f) => (f ? [{ mascota: f.mascota, link: `${urlSitio()}${linkQr(f.codigo, f.clave)}` }] : []));
 }
 
-function armar(p: PedidoGuardado, qrs: { mascota: string; link: string }[]) {
+const saludo = (p: PedidoGuardado) => {
   const nombre = p.cliente.nombre.trim().split(/\s+/)[0] || "";
-  const entrega = textoEntrega(p);
-  const efectivo = p.medioPago === "efectivo";
-  const arriba = efectivo ? "Pedido recibido" : "Pago aprobado";
-  const titulo = efectivo ? "Te estamos esperando" : "Ya casi sale a pasear";
-  const mensaje = efectivo
-    ? "recibimos tu pedido y ya lo estamos procesando. Lo pagás en efectivo cuando lo retirás."
-    : "recibimos tu pago. Ya estamos preparando tu pedido con cuidado.";
-  const total = efectivo ? "Total a pagar en efectivo" : "Total pagado";
-  const whatsapp = sitio.whatsapp.numero ? `https://wa.me/${sitio.whatsapp.numero}?text=${encodeURIComponent(`Hola sanzo! Tengo una consulta por mi pedido ${p.numero}`)}` : "";
-  const items = p.items.map((i) => ({
-    titulo: `${i.cantidad} x ${i.nombre}`,
+  return `Hola${nombre ? ` ${nombre}` : ""}, `;
+};
+const itemsDe = (p: PedidoGuardado) =>
+  p.items.map((i) => ({
+    nombre: i.nombre,
+    opcion: i.opcion ?? "",
+    titulo: `${i.cantidad > 1 ? `${i.cantidad} x ` : ""}${i.nombre}`,
     detalle: [i.opcion && opcionParaVer(i.opcion), i.personalizacion && `Personalizado: ${i.personalizacion}`].filter(Boolean).join(" · "),
     precio: formatearPrecio(i.subtotal),
   }));
 
-  const td = 'style="padding:10px 0;border-bottom:1px solid #E8DCCB;vertical-align:top"';
-  const html = `
-<div style="background:#F4EDE3;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#251D16">
-  <div style="max-width:560px;margin:0 auto">
-    <img src="${urlSitio()}/logo-sanzo.png" alt="sanzo" width="120" style="display:block;margin:0 auto 28px;width:120px;height:auto">
-    <p style="margin:0;text-align:center;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#946037">${arriba}</p>
-    <h1 style="margin:10px 0 0;text-align:center;font-weight:400;font-size:24px;letter-spacing:2px;text-transform:uppercase">${titulo}</h1>
-    <p style="margin:24px 0 0;font-size:16px;line-height:1.6">Hola${nombre ? ` ${esc(nombre)}` : ""}, ${mensaje}</p>
-    <p style="margin:20px 0 0;text-align:center"><span style="display:inline-block;border:1px solid #A39282;padding:8px 18px;font-size:13px;letter-spacing:2px;text-transform:uppercase">Pedido <span style="color:#946037">${esc(p.numero)}</span></span></p>
-    <table style="border-collapse:collapse;width:100%;margin-top:24px;font-size:15px">
-      ${items
-        .map(
-          (i) =>
-            `<tr><td ${td}>${esc(i.titulo)}${i.detalle ? `<br><span style="font-size:13px;color:#6b5d50">${esc(i.detalle)}</span>` : ""}</td><td align="right" ${td}>${i.precio}</td></tr>`,
-        )
-        .join("")}
-      ${p.ahorro > 0 ? `<tr><td ${td}>Promo</td><td align="right" ${td}>− ${formatearPrecio(p.ahorro)}</td></tr>` : ""}
-      ${p.descuentoTransferencia ? `<tr><td ${td}>Descuento por transferencia</td><td align="right" ${td}>− ${formatearPrecio(p.descuentoTransferencia)}</td></tr>` : ""}
-      <tr><td ${td}>Envío</td><td align="right" ${td}>${esc(p.envio)}</td></tr>
-      <tr><td style="padding:12px 0"><b>${total}</b></td><td align="right" style="padding:12px 0"><b>${formatearPrecio(p.total)}</b></td></tr>
-    </table>
-    <p style="margin:24px 0 0;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#946037">Entrega</p>
-    <p style="margin:8px 0 0;font-size:15px;line-height:1.6">${esc(entrega)}</p>
-    ${qrs.length ? `<p style="margin:24px 0 0;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#946037">${textosQr.gracias.eyebrow}</p>
-    <p style="margin:8px 0 0;font-size:15px;line-height:1.6">${textosQr.gracias.texto}</p>${qrs.map((q) => `<p style="margin:8px 0 0;font-size:15px"><a href="${q.link}" style="color:#946037">${textosQr.gracias.boton}: ${esc(q.mascota)}</a></p>`).join("")}` : ""}
-    ${whatsapp ? `<p style="margin:28px 0 0;text-align:center"><a href="${whatsapp}" style="display:inline-block;background:#946037;color:#F4EDE3;text-decoration:none;padding:12px 24px;font-size:13px;letter-spacing:2px;text-transform:uppercase">Escribinos por WhatsApp</a></p>` : ""}
-    <p style="margin:28px 0 0;font-size:15px;line-height:1.6">Gracias por elegir sanzo para sus paseos.</p>
-    <p style="margin:24px 0 0;font-size:12px;color:#6b5d50;text-align:center">Si tenés alguna duda, respondé este mail o escribinos por Instagram @${esc(sitio.redes.instagram)}.</p>
-  </div>
-</div>`;
+export function armarConfirmacion(p: PedidoGuardado, qrs: { mascota: string; link: string }[] = []): Mail {
+  const marca = marcaDelPedido(p);
+  const d = piezasMail(marca);
+  const efectivo = p.medioPago === "efectivo";
+  const { arriba, titulo, mensaje, foto, alt } = d.m.tipos[efectivo ? "retiro" : "pago"];
+  const seRetira = p.cliente.entrega === "retiro";
+  const entrega = textoEntrega(p);
+  const items = itemsDe(p);
+  const cuentas: [string, string][] = [
+    ...(p.ahorro > 0 ? [["Promo", `− ${formatearPrecio(p.ahorro)}`] as [string, string]] : []),
+    ...(p.descuentoTransferencia ? [["Descuento por transferencia", `− ${formatearPrecio(p.descuentoTransferencia)}`] as [string, string]] : []),
+    ["Envío", p.envio],
+  ];
+  const total: [string, string] = [efectivo ? "Pagás en efectivo" : "Total pagado", formatearPrecio(p.total)];
+
+  const html = d.armar({
+    previa: `${titulo}. Pedido ${p.numero}.`,
+    foto,
+    alt,
+    arriba,
+    titulo,
+    mensaje: esc(saludo(p) + mensaje),
+    numero: p.numero,
+    partes: [
+      d.fila(d.pasos(seRetira ? t.pasos.retiro : t.pasos.envio, 2), 0, 34),
+      d.fila(`${d.rotulo(t.lleva)}<div style="height:8px;line-height:8px;font-size:1px">&nbsp;</div>${d.items(items)}${d.totales(cuentas, total)}`),
+      d.fila(d.caja(d.rotulo(seRetira ? t.retiro : t.entrega) + d.parrafo(esc(entrega)))),
+      ...(qrs.length
+        ? [d.fila(d.caja(d.rotulo(textosQr.gracias.eyebrow) + d.parrafo(esc(textosQr.gracias.texto)) + qrs.map((q) => d.parrafo(`<a href="${esc(q.link)}" style="color:${d.c.acento}">${textosQr.gracias.boton}: ${esc(q.mascota)}</a>`, 8)).join("")))]
+        : []),
+    ],
+  });
 
   const texto = [
-    `Hola${nombre ? ` ${nombre}` : ""}, ${mensaje}`,
+    saludo(p) + mensaje,
     "",
     `Pedido ${p.numero}`,
-    ...items.map((i) => `${i.titulo}${i.detalle ? ` (${i.detalle})` : ""} — ${i.precio}`),
-    ...(p.ahorro > 0 ? [`Promo: − ${formatearPrecio(p.ahorro)}`] : []),
-    ...(p.descuentoTransferencia ? [`Descuento por transferencia: − ${formatearPrecio(p.descuentoTransferencia)}`] : []),
-    `Envío: ${p.envio}`,
-    `${total}: ${formatearPrecio(p.total)}`,
+    ...items.map((i) => `${i.titulo}${i.detalle ? ` (${i.detalle})` : ""}: ${i.precio}`),
+    ...cuentas.map(([a, b]) => `${a}: ${b}`),
+    `${total[0]}: ${total[1]}`,
     "",
     `Entrega: ${entrega}`,
     ...(qrs.length ? ["", textosQr.gracias.texto, ...qrs.map((q) => `${q.mascota}: ${q.link}`)] : []),
-    ...(whatsapp ? ["", `WhatsApp: ${whatsapp}`] : []),
+    ...(sitio.whatsapp.numero ? ["", `WhatsApp: https://wa.me/${sitio.whatsapp.numero}`] : []),
     "",
-    "Gracias por elegir sanzo para sus paseos.",
+    d.m.despedida,
   ].join("\n");
-
-  return { html, texto };
+  return { asunto: `${efectivo ? "Te estamos esperando" : "Recibimos tu pago"} · pedido ${p.numero}`, html, texto };
 }
 
 /** Devuelve true si el mail salió. */
 export async function mandarConfirmacionAlCliente(p: PedidoGuardado): Promise<boolean> {
-  const usuario = process.env.GMAIL_USUARIO?.trim();
-  const clave = process.env.GMAIL_CLAVE_APP?.replace(/\s+/g, "");
+  const marca = marcaDelPedido(p);
+  const cuenta = cuentaDe(marca);
   const para = p.cliente.email?.trim();
-  if (!usuario || !clave || !para) return false;
+  if (!cuenta || !para) return false;
   try {
-    const transporte = nodemailer.createTransport({ service: "gmail", auth: { user: usuario, pass: clave } });
-    const { html, texto } = armar(p, await linksQr(p));
-    await transporte.sendMail({
-      from: `sanzo <${usuario}>`,
-      to: para,
-      subject: p.medioPago === "efectivo" ? `Te estamos esperando · pedido ${p.numero}` : `Recibimos tu pago · pedido ${p.numero}`,
-      html,
-      text: texto,
-    });
+    await mandar(marca, cuenta, para, armarConfirmacion(p, await linksQr(p)));
     return true;
   } catch (err) {
     console.error(`[mail-cliente] No se pudo mandar la confirmación del pedido ${p.numero} a ${para}`, err);
@@ -128,48 +142,51 @@ export async function mandarConfirmacionAlCliente(p: PedidoGuardado): Promise<bo
 
 export const SEGUIMIENTO_CORREO = "https://www.correoargentino.com.ar/formularios/e-commerce";
 
-function armarSeguimiento(p: PedidoGuardado, codigo: string, facil: string) {
+export function armarSeguimiento(p: PedidoGuardado, codigo: string, facil: string): Mail {
+  const marca = marcaDelPedido(p);
+  const d = piezasMail(marca);
+  const { arriba, titulo, foto, alt } = d.m.tipos.envio;
+  const mensaje = d.m.tipos.envio.mensaje.replace("{destino}", p.cliente.entrega === "sucursal" ? " a la sucursal" : "");
   // Con el número de Fácil Uno el link abre directo el seguimiento; si no, la página del Correo (hay que pegar el código).
   const link = facil ? `https://www.facil.uno/seguimiento/${facil.toLowerCase()}` : SEGUIMIENTO_CORREO;
-  const ayuda = facil
-    ? ""
-    : 'En la página del Correo elegí "Origen Nacional - Destino Nacional" y pegá el código.';
-  const nombre = p.cliente.nombre.trim().split(/\s+/)[0] || "";
-  const destino = p.cliente.entrega === "sucursal" ? " a la sucursal" : "";
-  const html = `
-<div style="background:#F4EDE3;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#251D16">
-  <div style="max-width:560px;margin:0 auto">
-    <img src="${urlSitio()}/logo-sanzo.png" alt="sanzo" width="120" style="display:block;margin:0 auto 28px;width:120px;height:auto">
-    <p style="margin:0;text-align:center;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#946037">Pedido ${esc(p.numero)}</p>
-    <h1 style="margin:10px 0 0;text-align:center;font-weight:400;font-size:24px;letter-spacing:2px;text-transform:uppercase">Tu pedido ya salió</h1>
-    <p style="margin:24px 0 0;font-size:16px;line-height:1.6">Hola${nombre ? ` ${esc(nombre)}` : ""}, ya dejamos tu pedido en Correo Argentino${destino}. Este es tu código de seguimiento:</p>
-    <p style="margin:20px 0 0;text-align:center"><span style="display:inline-block;border:1px solid #A39282;padding:10px 20px;font-size:18px;letter-spacing:2px">${esc(codigo)}</span></p>
-    <p style="margin:24px 0 0;text-align:center"><a href="${link}" style="display:inline-block;background:#946037;color:#F4EDE3;text-decoration:none;padding:12px 24px;font-size:13px;letter-spacing:2px;text-transform:uppercase">Seguir mi envío</a></p>
-    ${ayuda ? `<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#6b5d50;text-align:center">${esc(ayuda)}</p>` : ""}
-    <p style="margin:28px 0 0;font-size:15px;line-height:1.6">Gracias por elegir sanzo para sus paseos. 🤎</p>
-    <p style="margin:24px 0 0;font-size:12px;color:#6b5d50;text-align:center">Si tenés alguna duda, respondé este mail o escribinos por Instagram @${esc(sitio.redes.instagram)}.</p>
-  </div>
-</div>`;
+  const ayuda = facil ? "" : t.ayudaCorreo;
+  const html = d.armar({
+    previa: `Seguilo con el código ${codigo}.`,
+    foto,
+    alt,
+    arriba,
+    titulo,
+    mensaje: esc(saludo(p) + mensaje),
+    numero: p.numero,
+    partes: [
+      d.fila(d.pasos(t.pasos.envio, 3), 0, 30),
+      d.fila(
+        `<div style="text-align:center">${d.caja(
+          `<div style="text-align:center">${d.rotulo(t.codigo)}<p style="margin:0 0 18px;${d.letra};font-size:24px;letter-spacing:1px;color:${d.c.tinta};word-break:break-all">${esc(codigo)}</p>${d.boton(link, t.seguir)}${ayuda ? `<p style="margin:16px 0 0;${d.letra};font-size:14px;line-height:1.5;color:${d.c.suave}">${esc(ayuda)}</p>` : ""}</div>`,
+        )}</div>`,
+      ),
+      d.fila(`${d.rotulo(t.lleva)}<div style="height:8px;line-height:8px;font-size:1px">&nbsp;</div>${d.items(itemsDe(p).map((i) => ({ ...i, precio: undefined })))}`, 0, 12),
+    ],
+  });
   const texto = [
-    `Hola${nombre ? ` ${nombre}` : ""}, ya dejamos tu pedido ${p.numero} en Correo Argentino${destino}.`,
+    `${saludo(p)}${mensaje}`,
     "",
+    `Pedido ${p.numero}`,
     `Tu código de seguimiento es ${codigo}`,
     `Lo podés seguir acá: ${link}`,
     ...(ayuda ? [ayuda] : []),
     "",
-    "Gracias por elegir sanzo para sus paseos. 🤎",
+    d.m.despedida,
   ].join("\n");
-  return { html, texto };
+  return { asunto: `${titulo} · pedido ${p.numero}`, html, texto };
 }
 
 /** Mail al cliente con el código de seguimiento, cuando dejamos el paquete en el Correo. Tira error si no se pudo. */
 export async function mandarSeguimientoAlCliente(p: PedidoGuardado, codigo: string, facil = "") {
-  const usuario = process.env.GMAIL_USUARIO?.trim();
-  const clave = process.env.GMAIL_CLAVE_APP?.replace(/\s+/g, "");
+  const marca = marcaDelPedido(p);
+  const cuenta = cuentaDe(marca);
   const para = p.cliente.email?.trim();
-  if (!usuario || !clave) throw new Error("Falta configurar el Gmail de sanzo en Vercel.");
+  if (!cuenta) throw new Error("Falta configurar el Gmail de sanzo en Vercel.");
   if (!para) throw new Error("El pedido no tiene mail.");
-  const transporte = nodemailer.createTransport({ service: "gmail", auth: { user: usuario, pass: clave } });
-  const { html, texto } = armarSeguimiento(p, codigo, facil);
-  await transporte.sendMail({ from: `sanzo <${usuario}>`, to: para, subject: `Tu pedido ${p.numero} ya salió 🐾`, html, text: texto });
+  await mandar(marca, cuenta, para, armarSeguimiento(p, codigo, facil));
 }

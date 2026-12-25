@@ -11,6 +11,7 @@ Hoja de ruta de la web de clientes. La lee `/web` antes de tocar nada. Anotar ac
 
 ## Hecho
 
+- 2026-12-24 · **Mails al cliente** (Santi: "hacelos más lindos" y una cuenta para Grabados): foto, en qué paso está el pedido, la foto de cada cosa y botones. Textos en `data/mails.ts`, diseño en `lib/mailDiseno.ts`. Los pedidos que son solo de Grabados salen con su estilo y desde su Gmail (`GRABADOS_GMAIL_*` en Vercel; mientras no esté, desde el de Pets).
 - 2026-12-24 · **Instagram de cada marca** (Santi creó las cuentas): @sanzo_pets en Pets, @sanzo_grabados en Grabados y @sanzo_arg en el inicio y el resto (`lib/instagram.ts`). Los mails siguen con la de Pets, que es la que contesta.
 - 2026-12-24 · **Chapita con QR** (Santi: "una opción que diga poner QR, ponen los datos y ya va grabado con eso"), publicado el 24:
   - En el personalizador, atrás se elige entre texto o imagen y un QR. El cliente deja su nombre, celular, dónde llevarlo y una nota; al agregar al carrito se guardan y la línea lleva el código (`Atrás: QR ABC2345`).
