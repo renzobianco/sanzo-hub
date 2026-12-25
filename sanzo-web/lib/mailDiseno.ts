@@ -17,7 +17,8 @@ const chica = (ruta: string, ancho: 256 | 1200) => `${urlSitio()}/_next/image?ur
 function fotoDe(nombre: string, opcion: string) {
   // Del más largo al más corto: "Mate y bombilla" antes que "Mate".
   const pieza = / con grabado$/.test(nombre) && [...piezasGrabables].sort((a, b) => b.nombre.length - a.nombre.length).find((p) => nombre.startsWith(p.nombre));
-  if (pieza) return pieza.foto;
+  // La pieza lisa: en la otra foto hay un nombre de ejemplo y parecería que grabamos otra cosa.
+  if (pieza) return pieza.demo?.lisa ?? pieza.foto;
   const p = todosLosProductos.find((x) => x.nombre === nombre);
   // El pedido guarda "Color Beige · Talle M" y la foto se busca por "Beige · M".
   return p && fotoDeLinea(p, p.opcion ? opcion.replace(new RegExp(`^${p.opcion.nombre} `), "") : opcion);
