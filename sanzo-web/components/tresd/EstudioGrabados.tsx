@@ -306,6 +306,16 @@ export function EstudioGrabados({
 
   const qrDe = (d: Diseno) => d.caras.atras.find((e) => e.qr)?.qr;
   const qr = qrDe(diseno);
+  /** El QR se ofrece solo si la base ya puede guardar los datos. */
+  const [hayQr, setHayQr] = useState(false);
+  useEffect(() => {
+    if (!pieza.carrito) return;
+    let vivo = true;
+    fetch("/api/qr").then((r) => r.json()).then((j: { listo?: boolean }) => vivo && setHayQr(j.listo === true)).catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [pieza.carrito]);
   /** Los errores del formulario del QR se muestran recién cuando quisieron comprar. */
   const [erroresQr, setErroresQr] = useState<Partial<Record<CampoQr, string>>>({});
   const ponerQr = async (si: boolean) => {
@@ -512,7 +522,7 @@ export function EstudioGrabados({
     const proximoPaga = cantidad >= extraGrabado.incluidos;
     return (
       <>
-        {l === "atras" && pieza.carrito && <QueVaAtras conQr={false} onCambio={ponerQr} />}
+        {l === "atras" && pieza.carrito && hayQr && <QueVaAtras conQr={false} onCambio={ponerQr} />}
         <p className="text-[15px] leading-snug text-tinta/75">{t.vacioLado[pieza.lados && l === "atras" ? "bombilla" : l]}</p>
         <ul ref={campos} className="space-y-3">
           {lista.map((e, i) => (

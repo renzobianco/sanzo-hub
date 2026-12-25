@@ -8,6 +8,13 @@ export type FilaQr = DatosQr & { codigo: string; clave: string };
 const headers = () => ({ apikey: claveSupabase(), Authorization: `Bearer ${claveSupabase()}`, "Content-Type": "application/json" });
 const tabla = (filtro: string) => `${baseSupabase()}/rest/v1/sanzo_qr?${filtro}`;
 
+/** ¿Ya está creada la tabla? Mientras no, el personalizador no ofrece el QR. */
+export async function qrListo(): Promise<boolean> {
+  if (!hubActivo()) return false;
+  const res = await fetch(tabla("select=codigo&limit=1"), { headers: headers(), cache: "no-store", signal: AbortSignal.timeout(8000) }).catch(() => null);
+  return !!res?.ok;
+}
+
 export async function crearQr(datos: DatosQr): Promise<{ codigo: string; clave: string }> {
   for (let i = 0; ; i++) {
     const fila = { codigo: codigoNuevo(), clave: codigoNuevo(20), ...datos };
