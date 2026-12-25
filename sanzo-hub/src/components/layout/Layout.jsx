@@ -13,11 +13,11 @@ import NotasPegadas from '../NotasPegadas.jsx'
 import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, sonarCaja, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
 
 // ---------- Qué marca ver ----------
-export function Rubros({ rubro, onRubro, className = '' }) {
+export function Rubros({ rubro, onRubro }) {
   const { state } = useApp()
   const porHacer = grabadosPorHacer(state.sales)
   return (
-    <div className={`rubros ${className}`} role="group" aria-label="Qué marca ver">
+    <div className="rubros" role="group" aria-label="Qué marca ver">
       {RUBROS.map((r) => (
         <button key={r.id} type="button" className={rubro === r.id ? 'on' : ''} aria-pressed={rubro === r.id} onClick={() => onRubro(r.id)}>
           {r.nombre}
@@ -29,7 +29,7 @@ export function Rubros({ rubro, onRubro, className = '' }) {
 }
 
 // ---------- Sidebar (desktop) ----------
-export function Sidebar({ items, current, onNavigate, onEditMenu, rubro, onRubro }) {
+export function Sidebar({ items, current, onNavigate, onEditMenu, rubro }) {
   const { state, updateSettings, exportBackup } = useApp()
   const noLeidos = useLlamada()?.noLeidos || 0
   return (
@@ -41,7 +41,6 @@ export function Sidebar({ items, current, onNavigate, onEditMenu, rubro, onRubro
           <div className="brand-sub">SANZO</div>
         </div>
       </div>
-      <Rubros rubro={rubro} onRubro={onRubro} />
       {items.map((it, i) => {
         const Icon = it.icon
         const tecla = i < 9 ? String(i + 1) : i === 9 ? '0' : null
@@ -206,7 +205,7 @@ export function BottomNav({ items, current, onNavigate, onEditMenu }) {
 const navColorStyle = (it) => (it.color ? { '--nav-color': it.color } : undefined)
 
 // ---------- Topbar ----------
-export function TopBar({ title, accent, children }) {
+export function TopBar({ title, accent, children, rubro, onRubro }) {
   const { state, updateSettings, exportBackup, importBackup, resetAll, setPartnerPhoto, setCurrentUser, online } = useApp()
   const [menu, setMenu] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -237,6 +236,7 @@ export function TopBar({ title, accent, children }) {
           {title}
         </span>
       </div>
+      <Rubros rubro={rubro} onRubro={onRubro} />
       <div className="topbar-right">
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden-input" onChange={onImport} />
         {!online && (

@@ -1,15 +1,17 @@
+"use client";
+
+import { useInstagram } from "@/lib/instagram";
 import { legal, sitio } from "@/data/products";
 import { IconoFacebook, IconoInstagram, IconoMail, IconoTiktok, IconoWhatsapp, IconoX } from "./Iconos";
 import { Logo } from "./Logo";
 
 /** Arma la lista de redes a partir de `sitio.redes` (las vacías no se muestran). */
-function redes() {
-  const { instagram, facebook, tiktok, x, whatsapp } = sitio.redes;
-  const usuarioIg = instagram.replace(/^@/, "");
+function redes(usuarioIg: string) {
+  const { facebook, tiktok, x, whatsapp } = sitio.redes;
   // wa.me pide el número internacional: 54 + 9 (celular) + área y número, solo dígitos.
   const wa = whatsapp.replace(/\D/g, "");
   return [
-    usuarioIg && { href: `https://www.instagram.com/${usuarioIg}`, texto: `@${usuarioIg}`, label: "Instagram de sanzo", Icono: IconoInstagram },
+    usuarioIg && { href: `https://www.instagram.com/${usuarioIg}`, texto: `@${usuarioIg}`, label: `Instagram de sanzo, @${usuarioIg}`, Icono: IconoInstagram },
     facebook && { href: facebook, texto: "Facebook", label: "Facebook de sanzo", Icono: IconoFacebook },
     tiktok && { href: tiktok, texto: "TikTok", label: "TikTok de sanzo", Icono: IconoTiktok },
     x && { href: x, texto: "X", label: "X de sanzo", Icono: IconoX },
@@ -18,7 +20,7 @@ function redes() {
 }
 
 export function Footer() {
-  const lista = redes();
+  const lista = redes(useInstagram());
   // Redes: solo el logo. WhatsApp: logo y número, para que se pueda leer y agendar.
   const iconos = lista.filter((r) => r.Icono !== IconoWhatsapp);
   const wa = lista.find((r) => r.Icono === IconoWhatsapp);

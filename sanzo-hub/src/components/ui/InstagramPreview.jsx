@@ -14,10 +14,10 @@ import {
   BrandMark,
 } from './Icons.jsx'
 import { bufferCaption } from '../../lib/buffer.js'
+import { instagramDe, marcaDe, useRubro } from '../../lib/rubro.js'
 
 const VIDEO_EXT_RE = /\.(mp4|mov|webm|m4v|avi|mkv)(\?|#|$)/i
 const isVideoUrl = (url) => VIDEO_EXT_RE.test(url || '')
-const HANDLE = 'sanzo_pets'
 
 // La leyenda real que se manda a Buffer es título + hashtags (ver copyForBuffer/doSchedule
 // en Calendario.jsx). La mostramos igual acá para que la vista previa sea fiel a lo que se publica.
@@ -62,7 +62,7 @@ function SlideMedia({ url, active, muted = true, loop = true }) {
 }
 
 // ---------- Post de feed: Foto y Carrusel (con navegación arrastrable de verdad) ----------
-function FeedPost({ post, avatar }) {
+function FeedPost({ post, avatar, usuario }) {
   const slides = post.format === 'Carrusel' ? (post.assetUrls?.length ? post.assetUrls : ['']) : [post.assetUrl || '']
   const multi = slides.length > 1
   const [index, setIndex] = useState(0)
@@ -118,7 +118,7 @@ function FeedPost({ post, avatar }) {
       <div className="ig-post-head">
         <Avatar src={avatar} />
         <div className="ig-post-head-txt">
-          <span className="handle">{HANDLE}</span>
+          <span className="handle">{usuario}</span>
           {post.location && <span className="loc">{post.location}</span>}
         </div>
         <IconMore style={{ width: 18, height: 18 }} />
@@ -193,7 +193,7 @@ function FeedPost({ post, avatar }) {
 
       {caption && (
         <div className="ig-caption">
-          <span className="handle">{HANDLE}</span>{' '}
+          <span className="handle">{usuario}</span>{' '}
           <CaptionText text={captionShown} />
           {!showFull && (
             <button type="button" className="ig-more" onClick={() => setExpanded(true)}>
@@ -217,7 +217,7 @@ function FeedPost({ post, avatar }) {
 }
 
 // ---------- Historia: pantalla completa, con barra de progreso y respuesta rápida ----------
-function StoryView({ post, avatar, onClose }) {
+function StoryView({ post, avatar, onClose, usuario }) {
   const url = post.assetUrl || ''
   return (
     <div className="ig-story">
@@ -228,7 +228,7 @@ function StoryView({ post, avatar, onClose }) {
       </div>
       <div className="ig-story-head">
         <Avatar src={avatar} size={26} />
-        <span className="handle">{HANDLE}</span>
+        <span className="handle">{usuario}</span>
         <span className="time">{post.time || ''}</span>
         <span className="spacer" />
         <button type="button" className="ig-icon-btn light" onClick={onClose} aria-label="Cerrar">
@@ -245,7 +245,7 @@ function StoryView({ post, avatar, onClose }) {
 }
 
 // ---------- Reel: pantalla completa estilo TikTok/Reels, con columna de acciones ----------
-function ReelView({ post, avatar }) {
+function ReelView({ post, avatar, usuario }) {
   const url = post.assetUrl || post.thumbnailUrl || ''
   const caption = captionOf(post)
   return (
@@ -270,14 +270,14 @@ function ReelView({ post, avatar }) {
       </div>
 
       <div className="ig-reel-bottom">
-        <div className="handle light">{HANDLE}</div>
+        <div className="handle light">{usuario}</div>
         {caption && (
           <div className="cap light">
             <CaptionText text={caption.length > 90 ? `${caption.slice(0, 90)}…` : caption} />
           </div>
         )}
         <div className="audio light">
-          <IconMusicNote style={{ width: 13, height: 13 }} /> Audio original · {HANDLE}
+          <IconMusicNote style={{ width: 13, height: 13 }} /> Audio original · {usuario}
         </div>
       </div>
     </div>
@@ -305,6 +305,9 @@ function PhoneFrame({ children, storyMode }) {
 }
 
 export default function InstagramPreviewPanel({ post, onClose }) {
+  // Una publicación nueva todavía no tiene marca: es de la cuenta que se está mirando.
+  const rubro = useRubro()
+  const usuario = instagramDe(post.id ? marcaDe(post) : rubro)
   const { state } = useApp()
   const avatar = state.settings.logoImage
   const [mounted, setMounted] = useState(false)
@@ -341,11 +344,11 @@ export default function InstagramPreviewPanel({ post, onClose }) {
         <div className="ig-preview-stage">
           <PhoneFrame storyMode={storyMode}>
             {post.format === 'Historia' ? (
-              <StoryView post={post} avatar={avatar} onClose={onClose} />
+              <StoryView post={post} avatar={avatar} usuario={usuario} onClose={onClose} />
             ) : post.format === 'Reel' ? (
-              <ReelView post={post} avatar={avatar} />
+              <ReelView post={post} avatar={avatar} usuario={usuario} />
             ) : (
-              <FeedPost post={post} avatar={avatar} />
+              <FeedPost post={post} avatar={avatar} usuario={usuario} />
             )}
           </PhoneFrame>
         </div>

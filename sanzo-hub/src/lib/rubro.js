@@ -18,6 +18,9 @@ export const SECCIONES = {
 /** Cómo se llama cada marca en un cartel. */
 export const nombreMarca = (id) => ({ madre: 'Sanzo madre', pets: 'Sanzo Pets', grabados: 'Sanzo Grabados' })[id] || 'Sanzo Pets'
 
+/** El usuario de Instagram de cada marca. */
+export const instagramDe = (id) => ({ madre: 'sanzo_arg', pets: 'sanzo_pets', grabados: 'sanzo_grabados' })[id] || 'sanzo_pets'
+
 /** De qué cuenta es una publicación o un evento del Calendario. Lo cargado antes de separar las cuentas es de Pets. */
 export const marcaDe = (x) => x?.marca || 'pets'
 export const deMarca = (lista, marca) => (lista || []).filter((x) => marcaDe(x) === marca)

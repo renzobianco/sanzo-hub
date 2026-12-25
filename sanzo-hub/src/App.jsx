@@ -1,7 +1,7 @@
 import VerificarTransferencias from './components/VerificarTransferencias.jsx'
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useApp } from './context/AppContext.jsx'
-import { Sidebar, BottomNav, TopBar, BackupBanner, Rubros, UserPicker, useDocumentTitle } from './components/layout/Layout.jsx'
+import { Sidebar, BottomNav, TopBar, BackupBanner, UserPicker, useDocumentTitle } from './components/layout/Layout.jsx'
 import { Toast } from './components/ui/Primitives.jsx'
 import { IconHome, IconTag, IconReceipt, IconBox, IconChart, IconShip, IconTarget, IconUsers, IconCalendar, IconSettings, IconNote, IconSend, IconTrendUp, IconInstagramGlyph, IconHeadphones, IconWhatsApp } from './components/ui/Icons.jsx'
 import Dashboard from './pages/Dashboard.jsx'
@@ -134,15 +134,14 @@ export default function App() {
   return (
     <div className="app-shell">
       <Globitos user={state.settings.currentUser} />
-      <Sidebar items={navVisible} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} rubro={rubro} onRubro={cambiarRubro} />
+      <Sidebar items={navVisible} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} rubro={rubro} />
       <div className="main">
         {/* Música y chat van en la barra de arriba: flotando abajo tapaban lo que había detrás (Santino, 2026-12-13). */}
-        <TopBar title={item.label} accent={item.color}>
+        <TopBar title={item.label} accent={item.color} rubro={rubro} onRubro={cambiarRubro}>
           <MusicaFlotante />
           <ChatFlotante enSala={current === 'llamada'} onAbrirSala={() => navigate('llamada')} />
         </TopBar>
         <main className="page" key={`${current}-${rubro}`}>
-          <Rubros rubro={rubro} onRubro={cambiarRubro} className="rubros-celu" />
           <BackupBanner />
           <Suspense fallback={<div className="muted small" style={{ padding: 24 }}>Cargando…</div>}>
             <Page navigate={navigate} />

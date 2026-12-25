@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { noTeLoPierdas } from "@/data/inicio";
-import { sitio } from "@/data/products";
+import { useInstagram } from "@/lib/instagram";
 
 /**
  * "¡No te lo pierdas!", abajo de todo del inicio (como miradaselementales.com, Renzo 2026-12-22).
@@ -11,7 +11,7 @@ import { sitio } from "@/data/products";
 export function NoTeLoPierdas() {
   const { titulo, texto, boton, enviando, listo, error } = noTeLoPierdas;
   const [estado, setEstado] = useState<"" | "enviando" | "listo" | "error">("");
-  const ig = sitio.redes.instagram;
+  const ig = useInstagram();
 
   async function mandar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

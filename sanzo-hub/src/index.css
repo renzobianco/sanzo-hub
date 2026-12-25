@@ -202,19 +202,32 @@ button {
   grid-template-columns: repeat(3, auto);
   gap: 4px;
   padding: 4px;
-  margin-bottom: 10px;
+  margin: 0 auto 0 -12px;
   border-radius: 14px;
   background: var(--beige-soft);
 }
 
-/* En el celu no se ve la barra del costado: el botón de marcas va arriba de cada sección. */
-.rubros-celu {
-  display: none;
+/* El botón de marcas va en la barra de arriba (Santino, 2026-12-24). En el celu esa fila ya está llena: va en un segundo renglón. */
+@media (max-width: 1100px) {
+  .topbar .rubros button {
+    padding: 9px 10px;
+  }
 }
 
 @media (max-width: 900px) {
-  .rubros-celu {
-    display: grid;
+  :root {
+    --topbar-h: 120px;
+  }
+  .topbar {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 6px;
+  }
+  .topbar .rubros {
+    order: 3;
+    width: 100%;
+    margin: 0;
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 
@@ -241,7 +254,8 @@ button {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 9px 6px;
+  padding: 9px 16px;
+  white-space: nowrap;
   border-radius: 10px;
   font-size: 13.5px;
   font-weight: 600;
@@ -2996,7 +3010,7 @@ table.table {
   }
   .topbar {
     padding: 0 16px;
-    height: 62px;
+    height: var(--topbar-h);
   }
   .topbar-brand {
     display: flex;

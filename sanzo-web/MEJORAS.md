@@ -11,6 +11,7 @@ Hoja de ruta de la web de clientes. La lee `/web` antes de tocar nada. Anotar ac
 
 ## Hecho
 
+- 2026-12-24 · **Instagram de cada marca** (Santi creó las cuentas): @sanzo_pets en Pets, @sanzo_grabados en Grabados y @sanzo_arg en el inicio y el resto (`lib/instagram.ts`). Los mails siguen con la de Pets, que es la que contesta.
 - 2026-12-24 · **Chapita con QR** (Santi: "una opción que diga poner QR, ponen los datos y ya va grabado con eso"), publicado el 24:
   - En el personalizador, atrás se elige entre texto o imagen y un QR. El cliente deja su nombre, celular, dónde llevarlo y una nota; al agregar al carrito se guardan y la línea lleva el código (`Atrás: QR ABC2345`).
   - El QR lleva solo un link corto (`BASE_QR` en data/qr.ts, no cambiarlo nunca: queda grabado). Se abre `/Q/<código>`, una página suelta y liviana para llamar, escribir o mandar la ubicación. El dueño cambia los datos con un link que ve en /gracias y le llega por mail.
