@@ -90,7 +90,7 @@ export default function WhatsApp() {
 
   return (
     <div className="wa-agente">
-      <PageHeader eyebrow="Agente" title="WhatsApp" subtitle="El agente contesta a los clientes con los datos del hub: solo, o dejándote el borrador para que lo mandes vos." />
+      <PageHeader eyebrow="Agente" title="WhatsApp" subtitle="El agente contesta a los clientes con los datos del búnker: solo, o dejándote el borrador para que lo mandes vos." />
 
       <Automatico auto={state.settings.waAuto} listo={!!estado?.auto} onCambio={(on) => { updateSettings({ waAuto: { on, desde: new Date().toISOString(), por: state.settings.currentUser } }); notify(on ? 'El agente contesta solo' : 'Apagado: ahora deja borradores') }} />
 
@@ -119,7 +119,7 @@ function Automatico({ auto, listo, onCambio }) {
         <div>
           <h2>{on ? '🟢 Contesta solo' : '⚪ No contesta solo'}</h2>
           <div className="muted small">
-            {on ? 'Responde aunque el hub esté cerrado. Si alguno escribe desde el celu o toca «Lo atiendo yo», se calla en ese chat.' : listo ? 'Deja el borrador de cada mensaje y vos lo mandás.' : 'Se puede prender cuando WhatsApp esté conectado (abajo está lo que falta).'}
+            {on ? 'Responde aunque el búnker esté cerrado. Si alguno escribe desde el celu o toca «Lo atiendo yo», se calla en ese chat.' : listo ? 'Deja el borrador de cada mensaje y vos lo mandás.' : 'Se puede prender cuando WhatsApp esté conectado (abajo está lo que falta).'}
           </div>
         </div>
         <button type="button" className={`btn ${on ? '' : 'btn-primary'}`} disabled={!listo} onClick={() => onCambio(!on)}>
@@ -145,10 +145,10 @@ function Falta({ estado, situaciones }) {
   const conStickers = situaciones.filter((x) => x.stickers.length).length
   const pasos = [
     { ok: !!estado?.whatsapp, titulo: 'Conectar WhatsApp a la app de Meta "sanzo"', detalle: 'Primero con el número de prueba gratis de Meta, para probarlo escribiéndole desde el celu.' },
-    { ok: !!estado?.webhook, titulo: 'Que los mensajes lleguen al hub', detalle: 'Conectar el webhook de Meta con el hub (lo hace Claude).' },
+    { ok: !!estado?.webhook, titulo: 'Que los mensajes lleguen al búnker', detalle: 'Conectar el webhook de Meta con el búnker (lo hace Claude).' },
     { ok: false, titulo: 'Que Meta apruebe usar el número de siempre (+54 9 11 5969-4816)', detalle: 'Verificar el negocio y mandar 2 videos. Gratis, puede tardar semanas. Mientras, se sigue usando la app del celu igual que hoy.' },
     { ok: conStickers > 0, titulo: 'Cargar los stickers de Sanzo', detalle: conStickers ? `${conStickers} situaciones con stickers.` : 'Bajarlos del WhatsApp Web y subirlos abajo, en Stickers.' },
-    { ok: !!estado?.ia, titulo: 'Activar la IA (opcional)', detalle: 'Unos US$5 de crédito alcanzan para meses. Sin eso contesta con las respuestas del hub y las fotos las ve una persona.' },
+    { ok: !!estado?.ia, titulo: 'Activar la IA (opcional)', detalle: 'Unos US$5 de crédito alcanzan para meses. Sin eso contesta con las respuestas del búnker y las fotos las ve una persona.' },
   ]
   const hechos = pasos.filter((p) => p.ok).length
   return (
@@ -195,7 +195,7 @@ function Burbuja({ m, onGuardarSticker }) {
       {m.humano && <div className="wa-humano">{m.texto ? '👤 Lo ven ustedes' : '🤫 No le manda nada y se los deja a ustedes'}{m.motivo ? `: ${m.motivo}` : ''}</div>}
       <div className="wa-meta">
         {m.de === 'celu' ? 'Desde el celu · ' : ''}
-        {m.fuente === 'ia' ? 'IA · ' : m.fuente === 'reglas' ? 'Respuestas del hub · ' : ''}
+        {m.fuente === 'ia' ? 'IA · ' : m.fuente === 'reglas' ? 'Respuestas del búnker · ' : ''}
         {hora(m.fecha)}
       </div>
     </div>
@@ -395,7 +395,7 @@ function Chat({ c, situaciones, datos, conectado, updateItem, notify }) {
       {c.pendiente && c.borrador && (
         <div className="wa-borrador">
           <div className="muted small">
-            Borrador del agente{c.borrador.fuente === 'ia' ? ' (IA)' : ' (respuestas del hub)'}
+            Borrador del agente{c.borrador.fuente === 'ia' ? ' (IA)' : ' (respuestas del búnker)'}
             {c.borrador.stickerUrl ? ' · va con este sticker:' : ''}
           </div>
           {c.borrador.stickerUrl && <img className="wa-sticker-img" src={c.borrador.stickerUrl} alt="Sticker" />}

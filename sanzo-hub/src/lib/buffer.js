@@ -13,6 +13,7 @@
 
 const KEY_STORAGE = 'sanzo_buffer_key'
 const CHANNELS_STORAGE = 'sanzo_buffer_channels'
+const BRANDS_STORAGE = 'sanzo_buffer_marcas'
 const PROXY_URL = '/api/buffer'
 
 export function getBufferKey() {
@@ -53,8 +54,37 @@ export function setStoredChannels(list) {
   }
 }
 
-export function channelForNetwork(channels, networkKey) {
-  return channels.find((c) => String(c.service || '').toLowerCase() === networkKey)
+/** De qué marca es cada cuenta conectada en Buffer: { [id del canal]: 'madre' | 'pets' | 'grabados' }. Se elige en Ajustes. */
+export function getChannelBrands() {
+  try {
+    return JSON.parse(localStorage.getItem(BRANDS_STORAGE)) || {}
+  } catch {
+    return {}
+  }
+}
+
+export function setChannelBrand(channelId, marca) {
+  const marcas = { ...getChannelBrands() }
+  if (marca) marcas[channelId] = marca
+  else delete marcas[channelId]
+  try {
+    localStorage.setItem(BRANDS_STORAGE, JSON.stringify(marcas))
+  } catch {
+    /* no rompemos la app por esto */
+  }
+  return marcas
+}
+
+/**
+ * La cuenta de una red donde publica cada marca. Nunca adivina: publicar algo de Grabados en la cuenta de Pets es peor que no
+ * publicarlo. Solo Pets, que es la de siempre, usa la única cuenta sin marca elegida.
+ */
+export function channelForNetwork(channels, networkKey, marca = 'pets', marcas = getChannelBrands()) {
+  const deLaRed = channels.filter((c) => String(c.service || '').toLowerCase() === networkKey)
+  const elegida = deLaRed.find((c) => marcas[c.id] === marca)
+  if (elegida || marca !== 'pets') return elegida
+  const libres = deLaRed.filter((c) => !marcas[c.id])
+  return libres.length === 1 ? libres[0] : undefined
 }
 
 function friendlyError(message, extra) {

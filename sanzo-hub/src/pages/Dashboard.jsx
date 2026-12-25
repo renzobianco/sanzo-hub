@@ -1,3 +1,6 @@
+import { AvisoPausa } from '../components/PausaVentas.jsx'
+import { pausasDe, periodoPrevio, enPausa, diasTrabajados } from '../lib/pausa.js'
+import { deMarca } from '../lib/rubro.js'
 import { useEffect, useMemo, useState } from 'react'
 import { Modal } from '../components/ui/Primitives.jsx'
 import { AreaChart, Area, ComposedChart, BarChart, Bar, Cell, ReferenceLine, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
@@ -48,7 +51,7 @@ export default function Dashboard({ navigate }) {
   const [editing, setEditing] = useState(false)
 
   const pack = useMemo(() => packagingPerLine(settings), [settings])
-  const rangeData = (from, to) => computeRange({ sales, expenses, products, rate: settings.exchangeRate, pack, from, to, webOrders: state.webOrders, settings })
+  const rangeData = (from, to, solo) => computeRange({ sales: solo ? sales.filter(solo) : sales, expenses: solo ? expenses.filter(solo) : expenses, products, rate: settings.exchangeRate, pack, from, to, webOrders: state.webOrders, settings })
   const ads = useAdSpend(today.slice(0, 8) + '01', today, show('kpi_neto') || show('kpi_ads') || show('kpi_netoads') || show('lineas') || show('grafico'))
   // Lo de hoy, para la tarjeta Unidades vendidas: si el día viene dando positivo o negativo.
   const hoy = useMemo(() => rangeData(today, today), [sales, expenses, products, settings, pack, state.webOrders, today]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -200,16 +203,22 @@ export default function Dashboard({ navigate }) {
 
   // Métricas clave (idea de Escalafy): mismo período que Neto por combo, día por día, contra los mismos días justo antes.
   const nDias = Math.max(1, daysBetween(per.from, hastaHoy) + 1)
-  const antesHasta = addDays(per.from, -1)
-  const antesDesde = addDays(per.from, -nDias)
-  const conAntes = vista !== 'todo'
+  // Los días de la pausa de ventas se saltean: al volver, se compara contra los últimos días que se trabajó (lib/pausa.js).
+  const pausas = pausasDe(settings)
+  const previo = periodoPrevio(per.from, hastaHoy, pausas)
+  const antesDesde = previo?.desde || addDays(per.from, -nDias)
+  const antesHasta = previo?.hasta || addDays(per.from, -1)
+  const conAntes = vista !== 'todo' && !!previo
   const adsAntes = useAdSpend(antesDesde, antesHasta, (show('metricas') || show('lineas')) && conAntes)
   // Mismo cálculo que el Total de Neto por combo, para los mismos días justo antes (flechita de comparación).
   const antesNeto = useMemo(() => {
     if (!conAntes) return null
-    const r = rangeData(antesDesde, antesHasta)
-    const pub = adsAntes.spend === null ? 0 : publicidadDe(adsAntes)
-    return { desde: antesDesde, hasta: antesHasta, ventas: r.ventas, neto: r.ventas - r.costo - r.packaging - r.comision - r.gastosOperativos - pub, cant: r.cant, sinAds: adsAntes.spend === null }
+    // Si la pausa cae en el medio, esos días no entran.
+    const conPausa = diasTrabajados(antesDesde, antesHasta, pausas) !== daysBetween(antesDesde, antesHasta) + 1
+    const trabajados = (x) => !enPausa(x.date, pausas)
+    const r = conPausa ? rangeData(antesDesde, antesHasta, trabajados) : rangeData(antesDesde, antesHasta)
+    const pub = adsAntes.spend === null ? 0 : conPausa ? Object.entries(adsAntes.porDia || {}).reduce((a, [d, v]) => a + (enPausa(d, pausas) ? 0 : v), 0) : publicidadDe(adsAntes)
+    return { salta: previo.salta, desde: antesDesde, hasta: antesHasta, ventas: r.ventas, neto: r.ventas - r.costo - r.packaging - r.comision - r.gastosOperativos - pub, cant: r.cant, sinAds: adsAntes.spend === null }
   }, [sales, expenses, products, settings, pack, state.webOrders, antesDesde, antesHasta, conAntes, adsAntes]) // eslint-disable-line react-hooks/exhaustive-deps
   const diaMetricas = (d, porDia) => {
     const r = rangeData(d, d)
@@ -238,11 +247,11 @@ export default function Dashboard({ navigate }) {
       }
       delConjunto(per.from, hastaHoy, adsPer, dias)
       if (conAntes) delConjunto(antesDesde, antesHasta, adsAntes, antes)
-      return { dias, antes }
+      return { dias, antes: antes.filter((x) => !enPausa(x.date, pausas)) }
     }
     for (let d = per.from; d <= hastaHoy; d = addDays(d, 1)) dias.push(diaMetricas(d, adsPer.porDia))
     if (conAntes) for (let d = antesDesde; d <= antesHasta; d = addDays(d, 1)) antes.push(diaMetricas(d, adsAntes.porDia))
-    return { dias, antes }
+    return { dias, antes: antes.filter((x) => !enPausa(x.date, pausas)) }
   }, [sales, expenses, products, settings, pack, state.webOrders, per.from, hastaHoy, antesDesde, antesHasta, conAntes, adsPer.porDia, adsAntes.porDia, adsPer.porConjunto, adsAntes.porConjunto, conjuntoSel, conjuntos]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const movements = useMemo(() => {
@@ -357,6 +366,7 @@ export default function Dashboard({ navigate }) {
         </div>
       </div>
 
+      <AvisoPausa navigate={navigate} />
       <AvisoStock navigate={navigate} />
 
       <div className="inicio-bloques">
@@ -389,7 +399,7 @@ export default function Dashboard({ navigate }) {
 
       {show('lineas') && <div style={{ order: orden('lineas') }}><NetoPorLinea periodo={{ ...per, mes, setMes, vista, setVista, solo, setSolo }} ads={adsPer} m={mPer} pack={pack} tint={tint('lineas')} navigate={navigate} graficos={integrado ? graficosPeriodo(true) : null} antes={antesNeto} ahora={{ ventas: mPer.ventas, neto: mPer.ventas - mPer.costo - mPer.packaging - mPer.comision - mPer.gastosOperativos - pubTotal, cant: mPer.cant }} /></div>}
 
-      {metricas && <div style={{ order: orden('metricas') }}><MetricasClave dias={metricas.dias} diasAntes={metricas.antes} titulo={per.titulo} conjuntos={conjuntos} conjunto={conjuntoSel ? conjunto : ''} setConjunto={setConjunto} sinAds={adsPer.spend === null && !adsPer.loading} tint={tint('metricas')} /></div>}
+      {metricas && <div style={{ order: orden('metricas') }}><MetricasClave dias={metricas.dias} diasAntes={metricas.antes} salta={conAntes && previo?.salta} titulo={per.titulo} conjuntos={conjuntos} conjunto={conjuntoSel ? conjunto : ''} setConjunto={setConjunto} sinAds={adsPer.spend === null && !adsPer.loading} tint={tint('metricas')} /></div>}
 
       {show('mp') && <div style={{ order: orden('mp') }}><MercadoPagoCard tint={tint('mp')} /></div>}
 
@@ -483,7 +493,7 @@ export default function Dashboard({ navigate }) {
 
       {show('contenido') && (
         <div className={tint('contenido').className} style={{ ...tint('contenido').style, order: orden('contenido') }}>
-          <ContentToday contentPosts={contentPosts} today={today} navigate={navigate} />
+          <ContentToday contentPosts={deMarca(contentPosts, 'pets')} today={today} navigate={navigate} />
         </div>
       )}
       {show('notas') && (
@@ -905,7 +915,7 @@ function MensajesDirectos({ vuelta, onActualizar }) {
       </div>
       {!d && <span className="muted small">Trayendo mensajes…</span>}
       {d?.error && <span className="muted small" title={d.error}>No se pudieron leer los mensajes.</span>}
-      {d?.sinPermiso && <span className="muted small">Falta darle permiso al hub en Meta para leer los mensajes. Mientras tanto, abrilos desde acá abajo.</span>}
+      {d?.sinPermiso && <span className="muted small">Falta darle permiso al búnker en Meta para leer los mensajes. Mientras tanto, abrilos desde acá abajo.</span>}
       {d && !d.error && !d.sinPermiso && !pendientes.length && <span className="muted small">Todo respondido 🙌</span>}
       {ver.map((m) => (
         <a key={m.id} className="seg-coment" href={BANDEJA_LINK[m.red]} target="_blank" rel="noreferrer" title="Abrir para responder">
@@ -1442,7 +1452,7 @@ function NetoPorLinea({ periodo, ads, m, pack, tint, navigate, graficos, antes, 
       </div>
       {antes && !solo && (antes.ventas > 0 || ahora.ventas > 0) && (
         <div className="lineas-compara small">
-          <span className="muted">Contra los {fmtDate(antes.desde).slice(0, 5) === fmtDate(antes.hasta).slice(0, 5) ? `del ${fmtDate(antes.desde).slice(0, 5)}` : `días del ${fmtDate(antes.desde).slice(0, 5)} al ${fmtDate(antes.hasta).slice(0, 5)}`}:</span>
+          <span className="muted">Contra los {antes.salta ? 'últimos ' : ''}{fmtDate(antes.desde).slice(0, 5) === fmtDate(antes.hasta).slice(0, 5) ? `del ${fmtDate(antes.desde).slice(0, 5)}` : `días del ${fmtDate(antes.desde).slice(0, 5)} al ${fmtDate(antes.hasta).slice(0, 5)}`}{antes.salta ? ', sin contar la pausa' : ''}:</span>
           <Compara label="Ventas" ahora={ahora.ventas} antes={antes.ventas} />
           <Compara label="Compras" ahora={ahora.cant} antes={antes.cant} num />
           <Compara label="Neto final" ahora={ahora.neto} antes={antes.neto} />

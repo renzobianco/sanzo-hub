@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { chapitaEnCorto } from "@/data/comparaciones";
-import { estudioGrabados as t, piezasGrabables, precioSeparado, type PiezaGrabable } from "@/data/grabados";
+import { combosGrabados, estudioGrabados as t, piezasGrabables, precioSeparado, type ComboGrabado, type PiezaGrabable } from "@/data/grabados";
 import { grabados } from "@/data/inicio";
 import { chapita, ofertaChapita } from "@/data/products";
 import { formatearPrecio } from "@/lib/formato";
@@ -13,6 +13,7 @@ import { ComparacionSimple } from "../Comparacion";
 import { CuandoLlega } from "../CuandoLlega";
 import { hayResenas, ResenasProducto, ValoracionProducto } from "../Valoraciones";
 import { VideosPieza } from "../VideosPieza";
+import { CombosGrabados, PasosCombo } from "./CombosGrabados";
 import { EstudioGrabados, disenoVacio, type Diseno } from "./EstudioGrabados";
 import { DemoGrabado } from "./DemoGrabado";
 
@@ -34,6 +35,8 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
   const [disenos, setDisenos] = useState<Record<string, Diseno[]>>({});
   // Cambia también al tocar "Grabados" en el menú estando adentro de una pieza.
   const busqueda = useSearchParams();
+  /** El combo que está armando y por qué pieza va. */
+  const [armando, setArmando] = useState<{ combo: ComboGrabado; van: number } | null>(null);
   const arriba = useRef<HTMLDivElement>(null);
   const piezas = useRef<HTMLElement>(null);
   const [demoN, setDemoN] = useState(0);
@@ -61,12 +64,34 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
     requestAnimationFrame(() => arriba.current?.scrollIntoView({ behavior: "instant", block: "start" }));
   };
 
+  const piezaDe = (id: string) => piezasGrabables.find((p) => p.id === id)!;
+  const armarCombo = (c: ComboGrabado) => {
+    setArmando(c.arma.length > 1 ? { combo: c, van: 0 } : null);
+    ir(piezaDe(c.arma[0]), c.veces ?? 1);
+  };
+  // Si se fue a otra pieza, deja de armar el combo.
+  const enCombo = armando && pieza?.id === armando.combo.arma[armando.van] ? armando : null;
+  const faltaOtra = !!enCombo && enCombo.van < enCombo.combo.arma.length - 1;
+  /** Ya se sumó al carrito: se arranca de cero, o sigue la próxima pieza del combo. */
+  const alListo = (p: PiezaGrabable) => {
+    setDisenos((d) => ({ ...d, [p.id]: tresVacios(p) }));
+    if (!enCombo) return;
+    if (!faltaOtra) return setArmando(null);
+    setArmando({ combo: enCombo.combo, van: enCombo.van + 1 });
+    ir(piezaDe(enCombo.combo.arma[enCombo.van + 1]));
+  };
+
   const primera = piezasGrabables.find((p) => p.carrito);
-  const resto = piezasGrabables.filter((p) => p !== (pieza ?? primera));
+  // El mate con bombilla está con los combos.
+  const resto = piezasGrabables.filter((p) => p !== (pieza ?? primera) && !p.trae);
+  /** En una pieza, los combos que la llevan. */
+  const combos = pieza ? combosGrabados.filter((c) => c.arma.some((id) => id === pieza.id || piezaDe(id).trae?.includes(pieza.id) || piezaDe(id).formas?.some((f) => f.sola === pieza.id)) && !(c.arma.length === 1 && c.arma[0] === pieza.id)) : combosGrabados;
 
   return (
     <div ref={arriba} id="personalizar" className="scroll-mt-28">
       {pieza ? (
+        <>
+        {enCombo && <PasosCombo combo={enCombo.combo} van={enCombo.van} nombres={enCombo.combo.arma.map((id) => piezaDe(id).nombre)} onSalir={() => setArmando(null)} />}
         <EstudioGrabados
           key={pieza.id}
           pieza={pieza}
@@ -77,9 +102,11 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
             setVista({ pieza, cuantas: n });
           }}
           onDiseno={(cual, f) => setDisenos((d) => ({ ...d, [pieza.id]: (d[pieza.id] ?? tresVacios(pieza)).map((x, i) => (i === cual ? f(x) : x)) }))}
-          onListo={() => setDisenos((d) => ({ ...d, [pieza.id]: tresVacios(pieza) }))}
+          onListo={() => alListo(pieza)}
           onVolver={() => ir(null)}
+          sigue={faltaOtra}
         />
+        </>
       ) : (
         <>
           <CabezaApartado previa={grabados.previa} titulo={grabados.titulo} bajada={grabados.bajada} />
@@ -132,6 +159,7 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
         </>
       )}
 
+      {!enCombo && combos.length > 0 && <CombosGrabados combos={combos} onArmar={armarCombo} />}
       {pieza?.carrito && <ComparacionSimple {...chapitaEnCorto} />}
       {pieza && <VideosPieza id={pieza.id} nombre={pieza.nombre} enPrueba={enPrueba} />}
       {/* Las demás piezas: también debajo del personalizador, para seguir bajando y verlas (como Rimowa; Santi, 2026-12-23). */}

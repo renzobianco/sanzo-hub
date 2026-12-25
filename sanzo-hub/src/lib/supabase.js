@@ -6,7 +6,7 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 export const supabaseReady = Boolean(url && anonKey)
 
 if (!supabaseReady) {
-  console.warn('Faltan VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY. Sanzo Hub no puede sincronizar con la base compartida.')
+  console.warn('Faltan VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY. El Búnker no puede sincronizar con la base compartida.')
 }
 
 export const supabase = supabaseReady

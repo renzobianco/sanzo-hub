@@ -391,7 +391,7 @@ function Reglas({ r, updateSettings }) {
       </p>
       <div className="rinde-ajustes">
         <div>
-          <div>Comisión de Mercado Pago por cobro (sin IVA; el hub le suma el 21%)</div>
+          <div>Comisión de Mercado Pago por cobro (sin IVA; el búnker le suma el 21%)</div>
           <div className="rinde-comisiones mt-8">
             {MEDIOS_MP.map((m) => (
               <label key={m.key}>

@@ -273,7 +273,7 @@ export default function Llamada() {
 
   return (
     <div>
-      <PageHeader eyebrow="Llamada" title={NOMBRE_SALA} subtitle="Como un canal de voz de Discord: entrás, hablás, te muteás y compartís pantalla. Podés seguir usando el hub mientras hablan." />
+      <PageHeader eyebrow="Llamada" title={NOMBRE_SALA} subtitle="Como un canal de voz de Discord: entrás, hablás, te muteás y compartís pantalla. Podés seguir usando el búnker mientras hablan." />
 
       {pantallas.length > 0 && (
         <div className={`llamada-pantallas ${pantallas.length > 1 ? 'dos' : ''}`}>
@@ -312,7 +312,7 @@ export default function Llamada() {
 
         {afuera.length > 0 && (
           <div className="llamada-afuera small muted">
-            En el hub sin entrar:{' '}
+            En el búnker sin entrar:{' '}
             {afuera.map((u) => (
               <span key={u} className="llamada-afuera-quien">
                 <Avatar src={state.partners[u]?.photo} name={state.partners[u]?.name || u} size={20} /> {state.partners[u]?.name || u}

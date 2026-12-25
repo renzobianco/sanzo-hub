@@ -1,3 +1,4 @@
+import { deMarca } from '../lib/rubro.js'
 import { createContext, useContext, useMemo, useState } from 'react'
 import { BarChart, Bar, LineChart, Line, AreaChart, Area, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine, Legend } from 'recharts'
 import { useApp } from '../context/AppContext.jsx'
@@ -53,7 +54,7 @@ function useChartData(period) {
   const { from, to } = useMemo(() => periodRange(period), [period])
   const fs = useMemo(() => sales.filter((s) => inRange(s.date, from, to)), [sales, from, to])
   const fe = useMemo(() => expenses.filter((e) => inRange(e.date, from, to)), [expenses, from, to])
-  const fc = useMemo(() => contentPosts.filter((p) => inRange(p.date, from, to)), [contentPosts, from, to])
+  const fc = useMemo(() => deMarca(contentPosts, 'pets').filter((p) => inRange(p.date, from, to)), [contentPosts, from, to])
   const pack = useMemo(() => packagingPerLine(settings), [settings])
   const monthly = useMemo(() => monthlySeries(fs, fe, rate, products, pack), [fs, fe, rate, products, pack])
   const daily = useMemo(() => dailySeriesInRange(fs, from, to), [fs, from, to])

@@ -10,6 +10,7 @@
 // contiene utm_content. Si no se encuentra, la línea sale del utm_campaign o
 // de lo que compró.
 
+import { periodoPrevio, pausasDe, diasTrabajados } from './pausa.js'
 import { num, saleTotal } from '../utils/calc.js'
 import { lineOfProduct, packagingPerLine, costosPorFecha } from '../utils/calc.js'
 
@@ -407,7 +408,8 @@ export function contextoLineas({ r, rows, range, state, cambios }) {
     const primerDia = diasConGasto.length ? diasConGasto.reduce((a, b) => (a < b ? a : b)) : null
     const edad = primerDia ? daysBetweenISO(primerDia, hoy) + 1 : null
     // Si la campaña arrancó dentro del período, los promedios se calculan con los días que estuvo prendida, no con los 7.
-    const dias = edad ? Math.min(l.days, edad) : l.days
+    const enPeriodo = Math.max(1, diasTrabajados(addDaysISO(hoy, 1 - l.days), hoy, pausasDe(state.settings)))
+    const dias = edad ? Math.min(enPeriodo, edad) : enPeriodo
     const periodo = { ganancia: l.sales * l.margin - l.spend, porDia: (l.sales * l.margin - l.spend) / dias }
     const umbral = Math.max(1000, Math.abs(periodo.porDia) * 0.15)
     const tendencia = tres.porDia > periodo.porDia + umbral ? 'mejorando' : tres.porDia < periodo.porDia - umbral ? 'empeorando' : 'parejo'
@@ -419,7 +421,8 @@ export function contextoLineas({ r, rows, range, state, cambios }) {
       // Comparación justa: los días completos DESPUÉS del cambio (el día del cambio queda afuera, es mitad y mitad)
       // contra la misma cantidad de días justo ANTES. Hasta 7 y 7. Arranca al día siguiente del cambio.
       const n = Math.min(7, desde)
-      const antes = n ? gananciaLinea(rows, { since: addDaysISO(c.d, -n), until: addDaysISO(c.d, -1) }, state, l.key) : null
+      const previo = n ? periodoPrevio(c.d, addDaysISO(c.d, n - 1), pausasDe(state.settings)) : null
+      const antes = n ? gananciaLinea(rows, previo ? { since: previo.desde, until: previo.hasta } : { since: addDaysISO(c.d, -n), until: addDaysISO(c.d, -1) }, state, l.key) : null
       const despues = n ? gananciaLinea(rows, { since: addDaysISO(c.d, 1), until: addDaysISO(c.d, n) }, state, l.key) : null
       cambio = {
         d: c.d,

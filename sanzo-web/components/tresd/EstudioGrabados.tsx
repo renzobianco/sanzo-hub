@@ -110,6 +110,7 @@ export function EstudioGrabados({
   onDiseno,
   onListo,
   onVolver,
+  sigue,
 }: {
   pieza: PiezaGrabable;
   /** Uno, o tres con el combo de chapitas. */
@@ -120,6 +121,8 @@ export function EstudioGrabados({
   /** Ya se sumó al carrito: se arranca de cero. */
   onListo: () => void;
   onVolver: () => void;
+  /** Es parte de un combo y falta otra pieza: suma esta y sigue, sin abrir el carrito. */
+  sigue?: boolean;
 }) {
   const seccion = useRef<HTMLElement>(null);
   const armar = useRef<HTMLDivElement>(null);
@@ -356,6 +359,7 @@ export function EstudioGrabados({
       guia: asiQueda,
       originales: originales.map((u) => u ?? ""),
       miniatura,
+      abrir: !sigue,
     });
     onListo();
   }
@@ -703,7 +707,7 @@ export function EstudioGrabados({
                 </button>
               ) : porCarrito ? (
                 <button type="button" onClick={pieza.carrito ? comprar : comprarPieza} disabled={guardando} data-no-tapar className="btn-primario mt-4 w-full py-4 text-sm">
-                  {guardando ? (pieza.carrito ? t.subiendo : t.guardando) : cuantas === 3 ? t.agregarTres : t.agregar}
+                  {guardando ? (pieza.carrito ? t.subiendo : t.guardando) : cuantas === 3 ? t.agregarTres : sigue ? t.combos.seguir : t.agregar}
                 </button>
               ) : (
                 <button type="button" disabled className="btn-primario mt-4 w-full py-4 text-sm">

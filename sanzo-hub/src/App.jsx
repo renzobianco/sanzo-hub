@@ -1,12 +1,12 @@
 import VerificarTransferencias from './components/VerificarTransferencias.jsx'
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useApp } from './context/AppContext.jsx'
-import { Sidebar, BottomNav, TopBar, BackupBanner, UserPicker, useDocumentTitle } from './components/layout/Layout.jsx'
+import { Sidebar, BottomNav, TopBar, BackupBanner, Rubros, UserPicker, useDocumentTitle } from './components/layout/Layout.jsx'
 import { Toast } from './components/ui/Primitives.jsx'
 import { IconHome, IconTag, IconReceipt, IconBox, IconChart, IconShip, IconTarget, IconUsers, IconCalendar, IconSettings, IconNote, IconSend, IconTrendUp, IconInstagramGlyph, IconHeadphones, IconWhatsApp } from './components/ui/Icons.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import { applyMenuLayout } from './lib/menu.js'
-import { useRubro, elegirRubro, SECCIONES_GRABADOS } from './lib/rubro.js'
+import { useRubro, elegirRubro, SECCIONES } from './lib/rubro.js'
 import { MenuEditor } from './components/layout/MenuEditor.jsx'
 import Buscador from './components/Buscador.jsx'
 import AutoBuffer from './components/AutoBuffer.jsx'
@@ -31,6 +31,7 @@ const Contenido = lazy(() => import('./pages/Contenido.jsx'))
 const MercadoLibre = lazy(() => import('./pages/MercadoLibre.jsx'))
 const Respuestas = lazy(() => import('./pages/Respuestas.jsx'))
 const WhatsApp = lazy(() => import('./pages/WhatsApp.jsx'))
+const Resumen = lazy(() => import('./pages/Resumen.jsx'))
 const Llamada = lazy(() => import('./pages/Llamada.jsx'))
 
 const NAV = [
@@ -54,9 +55,13 @@ const NAV = [
   { key: 'ajustes', label: 'Ajustes', icon: IconSettings, page: Ajustes },
 ]
 
+// Solo en Sanzo madre: cómo vienen todas las marcas. No va en el menú de Pets ni en «Acomodar menú».
+const RESUMEN = { key: 'resumen', label: 'Resumen', icon: IconHome, page: Resumen }
+const TODAS = [...NAV, RESUMEN]
+
 function readHash() {
   const h = window.location.hash.replace('#', '')
-  return NAV.some((n) => n.key === h) ? h : 'dashboard'
+  return TODAS.some((n) => n.key === h) ? h : 'dashboard'
 }
 
 export default function App() {
@@ -67,12 +72,13 @@ export default function App() {
   const layout = state.settings.navLayout?.[user]
   const nav = useMemo(() => applyMenuLayout(NAV, layout), [layout])
   // En el menú van solo las que no ocultó; la sección actual se sigue pudiendo abrir por link.
-  // En Sanzo Grabados están solo sus secciones, aunque las tenga ocultas en Pets.
+  // En Sanzo madre y Grabados están solo sus secciones, aunque las tenga ocultas en Pets.
   const rubro = useRubro()
-  const navVisible = useMemo(() => (rubro === 'grabados' ? nav.filter((n) => SECCIONES_GRABADOS.includes(n.key)) : nav.filter((n) => !n.hidden)), [nav, rubro])
+  const navVisible = useMemo(() => (SECCIONES[rubro] ? SECCIONES[rubro].map((k) => (k === 'resumen' ? RESUMEN : nav.find((n) => n.key === k))) : nav.filter((n) => !n.hidden)), [nav, rubro])
   // Las secciones compartidas (gastos, calendario…) se ven desde Pets.
   useEffect(() => {
-    if (rubro === 'grabados' && !SECCIONES_GRABADOS.includes(current)) elegirRubro('pets')
+    if (current === 'resumen') elegirRubro('madre')
+    else if (SECCIONES[rubro] && !SECCIONES[rubro].includes(current)) elegirRubro('pets')
   }, [rubro, current])
 
   useEffect(() => {
@@ -88,7 +94,7 @@ export default function App() {
   }
 
   const cambiarRubro = (r) => {
-    if (r === 'grabados' && !SECCIONES_GRABADOS.includes(current)) navigate('ventas')
+    if (SECCIONES[r] ? !SECCIONES[r].includes(current) : current === 'resumen') navigate(SECCIONES[r]?.[0] || 'dashboard')
     elegirRubro(r)
   }
 
@@ -112,7 +118,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [navVisible])
 
-  const item = nav.find((n) => n.key === current) || nav[0]
+  const item = (current === 'resumen' ? RESUMEN : nav.find((n) => n.key === current)) || nav[0]
   useDocumentTitle(item.label)
 
   if (!state.settings.currentUser) {
@@ -136,6 +142,7 @@ export default function App() {
           <ChatFlotante enSala={current === 'llamada'} onAbrirSala={() => navigate('llamada')} />
         </TopBar>
         <main className="page" key={`${current}-${rubro}`}>
+          <Rubros rubro={rubro} onRubro={cambiarRubro} className="rubros-celu" />
           <BackupBanner />
           <Suspense fallback={<div className="muted small" style={{ padding: 24 }}>Cargando…</div>}>
             <Page navigate={navigate} />

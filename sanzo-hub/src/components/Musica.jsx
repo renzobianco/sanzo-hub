@@ -666,7 +666,7 @@ const acciones = {
 export function MusicaSync() {
   const { state, updateSettings, currentUser } = useApp()
   const m = state.settings.musica
-  const visto = useRef(m?.at || null) // lo que ya estaba al abrir el hub no se reproduce solo
+  const visto = useRef(m?.at || null) // lo que ya estaba al abrir el búnker no se reproduce solo
 
   // Al abrir el hub (o recargar la página), retoma lo que vos mismo estabas escuchando en esta
   // compu, en vez de arrancar siempre de cero. Una sola vez por carga.

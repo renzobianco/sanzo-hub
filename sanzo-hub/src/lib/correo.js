@@ -11,10 +11,10 @@ export async function llamarCorreo(accion, datos = {}) {
       body: JSON.stringify({ accion, ...datos }),
     })
   } catch {
-    throw new Error('No se pudo conectar con el servidor del Hub.')
+    throw new Error('No se pudo conectar con el servidor del búnker.')
   }
   const data = await res.json().catch(() => null)
-  if (!res.ok) throw new Error(data?.error || `Error ${res.status} del servidor del Hub.`)
+  if (!res.ok) throw new Error(data?.error || `Error ${res.status} del servidor del búnker.`)
   return data
 }
 

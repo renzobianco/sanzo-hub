@@ -1,5 +1,5 @@
 import type { Producto } from "@/data/products";
-import { coloresDe, estudioGrabados, extraGrabado, piezasGrabables, precioPieza, precioSeparado, type PiezaGrabable } from "@/data/grabados";
+import { coloresDe, combosGrabados, estudioGrabados, extraGrabado, piezasGrabables, precioPieza, precioSeparado, type PiezaGrabable } from "@/data/grabados";
 import type { LineaCarrito } from "./carrito";
 import { esChapita, extraPorElementos, letrasChapita } from "./chapita";
 
@@ -119,6 +119,44 @@ export function mateYBombilla(lineas: { key: string; productoId: string; opcion?
     if (sola !== null && junto !== null && separado !== null && separado > junto) sugerencia = { key: bombillas[bombillas.length - 1].key, falta: "mate", precio: sola, paga: sola - (separado - junto) };
   }
   return { ahorro: pares.reduce((n, m) => n + m.ahorro, 0), pares: pares.length, piezas: [...new Set([...pares.map((m) => m.productoId), BOMBILLA])], sugerencia };
+}
+
+export interface SugerenciaCombo {
+  key: string;
+  combo: string;
+  falta: PiezaGrabable["id"];
+  precio: number;
+  paga: number;
+  /** El precio cambia con la forma que elija. */
+  desde: boolean;
+}
+
+/**
+ * Combo Ruta (termo + mate + bombilla) y Combo Asador (tabla + cuchillo), armados con piezas sueltas (Santi, 2026-12-24):
+ * se descuenta el ahorro y, si falta una sola pieza, el carrito la recomienda. `matesJuntos`: los mates que ya van con su bombilla.
+ */
+export function combosDeGrabados(lineas: { key: string; productoId: string; cantidad: number }[], matesJuntos: number) {
+  const descuentos: { promoId: string; texto: string; monto: number; piezas: string[]; envioGratis: false }[] = [];
+  const sugerencias: SugerenciaCombo[] = [];
+  const cuantas = (id: PiezaGrabable["id"]) => {
+    const n = lineas.filter((l) => l.productoId === idGrabado(pieza(id))).reduce((s, l) => s + l.cantidad, 0);
+    return id === "mate-bombilla" ? n + matesJuntos : n;
+  };
+  const idsDe = (id: PiezaGrabable["id"]) => (id === "mate-bombilla" ? [id, "mate" as const, "mate-metal" as const, "bombilla" as const] : [id]).map((x) => idGrabado(pieza(x)));
+  for (const c of combosGrabados) {
+    if (c.arma.length !== 2 || !c.ahorro) continue;
+    const [a, b] = c.arma.map(cuantas);
+    const veces = Math.min(a, b);
+    if (veces) descuentos.push({ promoId: `combo-${c.id}`, texto: `${c.nombre}${veces > 1 ? ` × ${veces}` : ""}`, monto: c.ahorro * veces, piezas: c.arma.flatMap(idsDe), envioGratis: false });
+    if (a === b) continue;
+    const [tiene, falta] = a > b ? c.arma : [c.arma[1], c.arma[0]];
+    const p = pieza(falta);
+    // Con un mate o una bombilla sueltos ya se recomienda lo que les falta (mateYBombilla).
+    if (falta === "mate-bombilla" && lineas.some((l) => idsDe(falta).includes(l.productoId))) continue;
+    const linea = lineas.filter((l) => idsDe(tiene).includes(l.productoId)).pop();
+    if (linea && p.precio !== null) sugerencias.push({ key: linea.key, combo: c.nombre, falta, precio: precioSeparado(p, p.formas?.find((f) => f.precio === p.precio)?.id) ?? p.precio, paga: p.precio - c.ahorro, desde: !!p.formas });
+  }
+  return { descuentos, sugerencias };
 }
 
 /** El mismo grabado del mate, para la bombilla: el primer texto si entra en un renglón. null si no hay (o es una imagen). */

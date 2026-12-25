@@ -199,12 +199,41 @@ button {
 
 .rubros {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, auto);
   gap: 4px;
   padding: 4px;
   margin-bottom: 10px;
   border-radius: 14px;
   background: var(--beige-soft);
+}
+
+/* En el celu no se ve la barra del costado: el botón de marcas va arriba de cada sección. */
+.rubros-celu {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .rubros-celu {
+    display: grid;
+  }
+}
+
+.resumen-marcas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+@media (max-width: 900px) {
+  .resumen-marcas {
+    grid-template-columns: 1fr;
+  }
+}
+
+.resumen-num {
+  font-family: var(--font-display, inherit);
+  font-size: 32px;
+  line-height: 1.15;
 }
 
 .rubros button {

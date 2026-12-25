@@ -636,10 +636,10 @@ export default function Portada({ titulo }) {
           {actual && (
             <button
               onClick={() => guardar({ fondoHub: fondoHubActual ? null : fondoDe(actual) })}
-              title={fondoHubActual ? 'Sacar el fondo del hub' : 'Dejar este fondo (foto o video) atrás de todo el hub'}
+              title={fondoHubActual ? 'Sacar el fondo del búnker' : 'Dejar este fondo (foto o video) atrás de todo el búnker'}
               className={`txt ancho ${fondoHubActual ? 'on' : ''}`}
             >
-              🖼 {fondoHubActual ? 'Fondo del hub ✓' : 'Fondo del hub'}
+              🖼 {fondoHubActual ? 'Fondo del búnker ✓' : 'Fondo del búnker'}
             </button>
           )}
           <button onClick={alternarTamano} title={abierto ? 'Achicar el banner' : 'Agrandar el banner'} className="txt ancho">
@@ -850,7 +850,7 @@ function EditorFondos({ open, onClose, slides, fijoId, colores, fondoHub, seg, s
 
         <label className="portada-colores">
           <input type="checkbox" checked={colores} onChange={(e) => guardar({ colores: e.target.checked })} />
-          Que el hub tome los colores del fondo que se está viendo
+          Que el búnker tome los colores del fondo que se está viendo
         </label>
         {fondoHub && (
           <p className="muted small">

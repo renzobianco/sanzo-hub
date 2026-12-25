@@ -141,7 +141,47 @@ export const piezasGrabables: PiezaGrabable[] = [
     nombre: "Pulsera", detalle: "Placa de acero", colores: [acero, { ...negro, metal: true, hex: "#34322f" }], precio: prueba(18000), ejemplo: { adelante: "Mora", atras: "12.04.2021" }, finita: true },
 ];
 
+/**
+ * Los combos de Grabados, como los de Sanzo Pets (Santi, 2026-12-24): más baratos que comprar cada pieza por separado.
+ * Los nombres y el ahorro son una propuesta, A CONFIRMAR. Sin el precio de todas sus piezas, el combo dice "Muy pronto".
+ * `arma`: qué se personaliza, en orden; el mate con bombilla se arma de una vez. También se cobran solos si alguien junta las piezas en el carrito (lib/grabado.ts).
+ */
+export interface ComboGrabado {
+  id: "manada" | "matero" | "ruta" | "asador";
+  nombre: string;
+  detalle: string;
+  arma: PiezaGrabable["id"][];
+  /** Cuántas de cada una (las tres chapitas). */
+  veces?: 3;
+  /** Lo que se ahorra, además de lo que ya ahorran entre sí el mate y la bombilla. */
+  ahorro: number | null;
+  /** Una foto, o dos juntas. */
+  fotos: string[];
+}
+export const combosGrabados: ComboGrabado[] = [
+  { id: "manada", nombre: "Combo Manada", detalle: "Tres chapitas, cada una con su grabado. La tercera va de regalo.", arma: ["chapita"], veces: 3, ahorro: chapita.precio, fotos: ["/grabados/chapitas-combo.jpg"] },
+  { id: "matero", nombre: "Combo Matero", detalle: "Mate y bombilla, los dos grabados.", arma: ["mate-bombilla"], ahorro: 0, fotos: ["/grabados/mate-calabaza-bombilla.jpg"] },
+  { id: "ruta", nombre: "Combo Ruta", detalle: "Termo, mate y bombilla, los tres grabados.", arma: ["termo", "mate-bombilla"], ahorro: prueba(7000), fotos: ["/grabados/termo-foto.jpg", "/grabados/mate-calabaza-bombilla.jpg"] },
+  { id: "asador", nombre: "Combo Asador", detalle: "Tabla y cuchillo, los dos grabados.", arma: ["tabla", "cuchillo"], ahorro: prueba(8000), fotos: ["/grabados/tabla-foto.jpg", "/grabados/cuchillo-foto.jpg"] },
+];
+
 export const estudioGrabados = {
+  /** La sección de combos y la barra de arriba mientras se arma uno. */
+  combos: {
+    previa: "Armados para combinar",
+    titulo: "Combos",
+    texto: "Juntos salen menos que por separado.",
+    separado: "Por separado",
+    desde: "Desde",
+    pagas: "Pagás",
+    ahorras: "Ahorrás",
+    armar: "Armar el combo",
+    paso: "Pieza",
+    seguir: "Agregar y seguir",
+    salir: "Dejar el combo",
+    sugerencia: "Completá el",
+    sumar: "Sumar",
+  },
   galeria: {
     boton: "Personalizar",
     destacada: "La más pedida",
@@ -235,4 +275,21 @@ export function precioSeparado(p: PiezaGrabable, forma?: string) {
   const sola = p.formas?.find((f) => f.id === forma)?.sola;
   const precios = p.trae.map((id, i) => precioPieza(piezasGrabables.find((x) => x.id === (i ? id : (sola ?? id)))!, forma));
   return precios.includes(null) ? null : precios.reduce<number>((a, b) => a + b!, 0);
+}
+
+/** La forma más barata de una pieza (undefined si no tiene formas). */
+const masBarata = (p: PiezaGrabable) => p.formas?.filter((f) => precioPieza(p, f.id) === p.precio)[0]?.id;
+/** Lo que sale el combo y lo que saldría cada cosa sola, con la forma más barata de cada pieza. null = todavía no se vende. */
+export function precioCombo(c: ComboGrabado): { separado: number; paga: number; /** Según la forma que elijan puede salir más. */ desde: boolean } | null {
+  let [separado, paga] = [0, 0];
+  let desde = false;
+  if (c.ahorro === null) return null;
+  for (const id of c.arma) {
+    const p = piezasGrabables.find((x) => x.id === id)!;
+    if (p.precio === null) return null;
+    paga += p.precio * (c.veces ?? 1);
+    separado += (precioSeparado(p, masBarata(p)) ?? p.precio) * (c.veces ?? 1);
+    if (!p.carrito && p.formas?.some((f) => f.precio !== undefined && f.precio !== p.precio)) desde = true;
+  }
+  return { separado, paga: paga - c.ahorro, desde };
 }

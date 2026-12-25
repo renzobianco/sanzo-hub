@@ -110,7 +110,7 @@ export default function Ingreso({ children }) {
   return (
     <div style={caja}>
       <form style={form} onSubmit={enviar} key={estado}>
-        <h1 style={{ fontWeight: 300, letterSpacing: '.2em', textTransform: 'uppercase' }}>Sanzo</h1>
+        <h1 style={{ fontWeight: 300, letterSpacing: '.2em', textTransform: 'uppercase' }}>El Búnker</h1>
         {estado === 'clave' && (
           <>
             <input style={campo} name="mail" type="email" placeholder="Mail" autoComplete="username" required />

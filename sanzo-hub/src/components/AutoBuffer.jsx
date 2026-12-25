@@ -1,11 +1,12 @@
 // Programa solo en Buffer lo que está "Listo para publicar" en el Calendario (pedido de Santino, 5 dic 2026).
-// Mientras el Hub esté abierto en una compu que tenga la clave de Buffer, cada 10 minutos busca publicaciones
+// Mientras el búnker esté abierto en una compu que tenga la clave de Buffer, cada 10 minutos busca publicaciones
 // "Listo para publicar" con archivo, con fecha de hoy o de los próximos 2 días y horario todavía por venir,
 // y las carga en Buffer para su día y hora. Solo las "Listo para publicar": eso es el OK para publicar.
 // Se prende en Calendario con «Programar solo en Buffer» (settings.bufferAuto = true; apagado de entrada).
 import { useEffect, useRef } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { bufferReady, getStoredChannels, channelForNetwork, scheduleChannelPost, bufferCaption } from '../lib/buffer.js'
+import { marcaDe, nombreMarca } from '../lib/rubro.js'
 import { NETWORKS } from '../data/defaults.js'
 import { todayISO, addDays, fmtDate } from '../utils/format.js'
 
@@ -48,9 +49,9 @@ export default function AutoBuffer() {
           const ok = []
           const fail = []
           for (const net of post.networks.filter((n) => !hechas.has(n))) {
-            const channel = channelForNetwork(channels, net)
+            const channel = channelForNetwork(channels, net, marcaDe(post))
             if (!channel) {
-              fail.push(`${networkLabel(net)} no está conectado en Buffer`)
+              fail.push(`${networkLabel(net)} de ${nombreMarca(marcaDe(post))} no está elegido en Ajustes (Conexión con Buffer)`)
               continue
             }
             try {

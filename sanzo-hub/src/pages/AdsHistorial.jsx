@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { analyzeAds, RINDE_LINES, adsEnRango } from '../lib/rinde.js'
 import { fetchMeta } from '../lib/meta.js'
+import { pausasDe, periodoPrevio } from '../lib/pausa.js'
 import { fmtNum, fmtDate } from '../utils/format.js'
 
 // "Cómo fueron las campañas": el mismo semáforo, pero para cualquier período (calendario) comparado con otro,
@@ -47,6 +48,7 @@ export default function AdsHistorial() {
   const [hist, setHist] = useState({ loading: true, data: null, error: null })
   const hoy = hoyAR()
   // Comparaciones simples, sin elegir días: mes contra mes anterior, 15 o 30 días contra los anteriores, o un mes contra otro.
+  const pausas = pausasDe(state.settings)
   const [modo, setModo] = useState('mes')
   const [mesA, setMesA] = useState(() => hoy.slice(0, 7))
   const [mesB, setMesB] = useState(() => mesAnterior(hoy).since.slice(0, 7))
@@ -67,12 +69,17 @@ export default function AdsHistorial() {
     if (modo === '15' || modo === '30') {
       const n = Number(modo)
       const A = { since: addDays(hoy, -(n - 1)), until: hoy }
+      const previo = periodoPrevio(A.since, A.until, pausas)
+      if (previo?.salta) return { a: { ...A, nombre: `Últimos ${n} días` }, b: { since: previo.desde, until: previo.hasta, nombre: 'Antes de la pausa' } }
       return { a: { ...A, nombre: `Últimos ${n} días` }, b: { ...periodoAnterior(A), nombre: `Los ${n} días anteriores` } }
     }
     const A = modo === 'mes' ? mesDe(hoy) : mesDe(`${mesA}-01`)
+    // Con la pausa de ventas en el medio, este mes va contra los últimos días que se trabajó.
+    const previo = modo === 'mes' ? periodoPrevio(A.since, A.until, pausas) : null
+    if (previo?.salta) return { a: { ...A, nombre: nombre(A) }, b: { since: previo.desde, until: previo.hasta, nombre: 'Antes de la pausa' } }
     const B = modo === 'mes' ? mesAnterior(hoy) : mesDe(`${mesB}-01`)
     return { a: { ...A, nombre: nombre(A) }, b: { ...B, nombre: nombre(B) } }
-  }, [modo, mesA, mesB, hoy])
+  }, [modo, mesA, mesB, hoy, state.settings.pausas]) // eslint-disable-line react-hooks/exhaustive-deps
   const rA = useMemo(() => analyzeAds({ ads: adsEnRango(rows, a), range: a, state }), [rows, a, state])
   const rB = useMemo(() => analyzeAds({ ads: adsEnRango(rows, b), range: b, state }), [rows, b, state])
 

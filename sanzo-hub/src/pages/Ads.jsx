@@ -1,3 +1,4 @@
+import { periodoPrevio, pausasDe } from '../lib/pausa.js'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
 import { useApp } from '../context/AppContext.jsx'
@@ -176,16 +177,22 @@ function Kpi({ label, value, foot, tone = '', delta = null, upIsGood = true }) {
 function AdsTab() {
   const [period, setPeriod] = useState('7')
   // "Este mes" = mismo período que Métricas clave del Inicio (ahí el ROAS tiene que dar igual).
-  const params = useMemo(() => ({ desde: period === 'mes' ? isoDaysAgo(0).slice(0, 8) + '01' : isoDaysAgo(Number(period) - 1), hasta: isoDaysAgo(0) }), [period])
+  const { state } = useApp()
+  // Los días de la pausa de ventas no cuentan: se compara contra los últimos que se trabajó.
+  const pausas = state.settings.pausas
+  const params = useMemo(() => {
+    const r = { desde: period === 'mes' ? isoDaysAgo(0).slice(0, 8) + '01' : isoDaysAgo(Number(period) - 1), hasta: isoDaysAgo(0) }
+    const previo = periodoPrevio(r.desde, r.hasta, pausasDe({ pausas }))
+    return previo?.salta ? { ...r, antesDesde: previo.desde, antesHasta: previo.hasta } : previo ? r : { ...r, sinComparar: '1' }
+  }, [period, pausas])
   const { loading, data, error, reload } = useMeta('ads', params)
   const [selected, setSelected] = useState(null)
 
-  const { state } = useApp()
   const [editando, setEditando] = useState(false)
   const orden = ordenDe(state.settings.adsOrder?.[state.settings.currentUser])
   const ocultos = state.settings.adsHidden?.[state.settings.currentUser] || OCULTOS_DEFAULT
   const total = useMemo(() => summarize(data?.total), [data])
-  const prev = useMemo(() => summarize(data?.previous), [data])
+  const prev = useMemo(() => (params.sinComparar ? null : summarize(data?.previous)), [data, params])
   const d = (k) => (total && prev ? pctChange(total[k], prev[k]) : null)
   // ROAS con las ventas reales del hub (sin envíos), igual que en Métricas clave del Inicio: así no se contradicen.
   // El de Meta (lo que el píxel le atribuye a los anuncios) queda abajo como dato aparte.
@@ -263,13 +270,13 @@ function AdsTab() {
             <Kpi
               label="ROAS"
               value={roasReal ? fmtDecimal(roasReal.roas, 2) : '—'}
-              foot={roasReal ? `Vendido ${fmtARS(roasReal.ventas)} (ventas del hub) ÷ gastado${total?.purchases ? ` · Meta dice ${fmtDecimal(total.roas, 2)}` : ''}` : 'Sin gasto en el período'}
+              foot={roasReal ? `Vendido ${fmtARS(roasReal.ventas)} (ventas del búnker) ÷ gastado${total?.purchases ? ` · Meta dice ${fmtDecimal(total.roas, 2)}` : ''}` : 'Sin gasto en el período'}
               tone={roasReal?.roas >= 1 ? 'pos' : ''}
               delta={roasReal?.delta ?? null}
             />
           </div>
           {prev && prev.spend > 0 && (
-            <div className="muted small mt-8">Las flechitas comparan con {fmtDate(data.previousRange.since)} al {fmtDate(data.previousRange.until)}.</div>
+            <div className="muted small mt-8">Las flechitas comparan con {fmtDate(data.previousRange.since)} al {fmtDate(data.previousRange.until)}{params.antesDesde ? ', los últimos días que trabajaron' : ''}.</div>
           )}
         </>
       ),

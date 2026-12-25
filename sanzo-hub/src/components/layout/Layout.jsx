@@ -12,28 +12,36 @@ import { RUBROS, grabadosPorHacer } from '../../lib/rubro.js'
 import NotasPegadas from '../NotasPegadas.jsx'
 import { avisoPrendido, prenderAviso, habilitarSonido, sonarVenta, sonarCaja, pedirPermisoNotificaciones, notificar } from '../../lib/avisoVenta.js'
 
+// ---------- Qué marca ver ----------
+export function Rubros({ rubro, onRubro, className = '' }) {
+  const { state } = useApp()
+  const porHacer = grabadosPorHacer(state.sales)
+  return (
+    <div className={`rubros ${className}`} role="group" aria-label="Qué marca ver">
+      {RUBROS.map((r) => (
+        <button key={r.id} type="button" className={rubro === r.id ? 'on' : ''} aria-pressed={rubro === r.id} onClick={() => onRubro(r.id)}>
+          {r.nombre}
+          {r.id === 'grabados' && porHacer > 0 && <span title={`${porHacer} ${porHacer === 1 ? 'pedido' : 'pedidos'} de Grabados por hacer`}>{porHacer}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 // ---------- Sidebar (desktop) ----------
 export function Sidebar({ items, current, onNavigate, onEditMenu, rubro, onRubro }) {
   const { state, updateSettings, exportBackup } = useApp()
   const noLeidos = useLlamada()?.noLeidos || 0
-  const porHacer = grabadosPorHacer(state.sales)
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
         <ImageUpload value={state.settings.logoImage} onChange={(v) => updateSettings({ logoImage: v })} shape="round" size={46} showText={false} maxSize={400} />
         <div>
-          <div className="brand-name">Sanzo</div>
-          <div className="brand-sub">EL BÚNKER</div>
+          <div className="brand-name">El Búnker</div>
+          <div className="brand-sub">SANZO</div>
         </div>
       </div>
-      <div className="rubros" role="group" aria-label="Qué marca ver">
-        {RUBROS.map((r) => (
-          <button key={r.id} type="button" className={rubro === r.id ? 'on' : ''} aria-pressed={rubro === r.id} onClick={() => onRubro(r.id)}>
-            {r.nombre}
-            {r.id === 'grabados' && porHacer > 0 && <span title={`${porHacer} ${porHacer === 1 ? 'pedido' : 'pedidos'} de Grabados por hacer`}>{porHacer}</span>}
-          </button>
-        ))}
-      </div>
+      <Rubros rubro={rubro} onRubro={onRubro} />
       {items.map((it, i) => {
         const Icon = it.icon
         const tecla = i < 9 ? String(i + 1) : i === 9 ? '0' : null
@@ -101,7 +109,7 @@ function SyncStatus() {
             const p = state.partners[o]
             const nombre = p?.name || (o === 'santino' ? 'Santino' : 'Renzo')
             return (
-              <span key={o} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }} title={`${nombre} también está en el Hub`}>
+              <span key={o} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }} title={`${nombre} también está en el búnker`}>
                 <Avatar src={p?.photo} name={nombre} size={20} />
                 {nombre}
               </span>
@@ -223,7 +231,7 @@ export function TopBar({ title, accent, children }) {
       <div className="topbar-left">
         <div className="topbar-brand">
           <ImageUpload value={state.settings.logoImage} onChange={(v) => updateSettings({ logoImage: v })} shape="round" size={38} showText={false} maxSize={400} />
-          <span className="brand-name">Sanzo</span>
+          <span className="brand-name">El Búnker</span>
         </div>
         <span className="muted small" style={{ display: 'none' }}>
           {title}
