@@ -60,6 +60,6 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // Solo páginas: nada de /api, archivos de Next, fotos ni el feed del catálogo.
-  matcher: ["/((?!api/|_next/|catalogo-meta|.*\\.[a-zA-Z0-9]+$).*)"],
+  // Solo páginas: nada de /api, lo que se abre al escanear una chapita (/Q), archivos de Next, fotos ni el feed del catálogo.
+  matcher: ["/((?!api/|Q/|_next/|catalogo-meta|.*\\.[a-zA-Z0-9]+$).*)"],
 };

@@ -2,6 +2,9 @@ import { opcionParaVer } from "./combos";
 import nodemailer from "nodemailer";
 import { puntoGuardado, retiro } from "@/data/envios";
 import { sitio } from "@/data/products";
+import { textosQr } from "@/data/qr";
+import { linkQr } from "./qr";
+import { leerQr } from "./qrBase";
 import { formatearPrecio } from "./formato";
 import { urlSitio, type PedidoGuardado } from "./hub";
 
@@ -25,7 +28,14 @@ function textoEntrega(p: PedidoGuardado) {
   return `Te lo mandamos a ${c.calle} ${c.altura}${piso}, ${c.localidad}, ${c.provincia}. Te avisamos cuando lo despachemos.`;
 }
 
-function armar(p: PedidoGuardado) {
+/** Las chapitas con QR del pedido, con el link para cambiar los datos. Si la base no responde, el mail sale igual, sin eso. */
+async function linksQr(p: PedidoGuardado) {
+  const codigos = [...new Set(p.items.flatMap((i) => [...(i.opcion ?? "").matchAll(/Atrás: QR ([A-Z2-9]{7})/g)].map((m) => m[1])))];
+  const filas = await Promise.all(codigos.map((c) => leerQr(c).catch(() => null)));
+  return filas.flatMap((f) => (f ? [{ mascota: f.mascota, link: `${urlSitio()}${linkQr(f.codigo, f.clave)}` }] : []));
+}
+
+function armar(p: PedidoGuardado, qrs: { mascota: string; link: string }[]) {
   const nombre = p.cliente.nombre.trim().split(/\s+/)[0] || "";
   const entrega = textoEntrega(p);
   const efectivo = p.medioPago === "efectivo";
@@ -65,6 +75,8 @@ function armar(p: PedidoGuardado) {
     </table>
     <p style="margin:24px 0 0;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#946037">Entrega</p>
     <p style="margin:8px 0 0;font-size:15px;line-height:1.6">${esc(entrega)}</p>
+    ${qrs.length ? `<p style="margin:24px 0 0;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#946037">${textosQr.gracias.eyebrow}</p>
+    <p style="margin:8px 0 0;font-size:15px;line-height:1.6">${textosQr.gracias.texto}</p>${qrs.map((q) => `<p style="margin:8px 0 0;font-size:15px"><a href="${q.link}" style="color:#946037">${textosQr.gracias.boton}: ${esc(q.mascota)}</a></p>`).join("")}` : ""}
     ${whatsapp ? `<p style="margin:28px 0 0;text-align:center"><a href="${whatsapp}" style="display:inline-block;background:#946037;color:#F4EDE3;text-decoration:none;padding:12px 24px;font-size:13px;letter-spacing:2px;text-transform:uppercase">Escribinos por WhatsApp</a></p>` : ""}
     <p style="margin:28px 0 0;font-size:15px;line-height:1.6">Gracias por elegir sanzo para sus paseos.</p>
     <p style="margin:24px 0 0;font-size:12px;color:#6b5d50;text-align:center">Si tenés alguna duda, respondé este mail o escribinos por Instagram @${esc(sitio.redes.instagram)}.</p>
@@ -82,6 +94,7 @@ function armar(p: PedidoGuardado) {
     `${total}: ${formatearPrecio(p.total)}`,
     "",
     `Entrega: ${entrega}`,
+    ...(qrs.length ? ["", textosQr.gracias.texto, ...qrs.map((q) => `${q.mascota}: ${q.link}`)] : []),
     ...(whatsapp ? ["", `WhatsApp: ${whatsapp}`] : []),
     "",
     "Gracias por elegir sanzo para sus paseos.",
@@ -98,7 +111,7 @@ export async function mandarConfirmacionAlCliente(p: PedidoGuardado): Promise<bo
   if (!usuario || !clave || !para) return false;
   try {
     const transporte = nodemailer.createTransport({ service: "gmail", auth: { user: usuario, pass: clave } });
-    const { html, texto } = armar(p);
+    const { html, texto } = armar(p, await linksQr(p));
     await transporte.sendMail({
       from: `sanzo <${usuario}>`,
       to: para,

@@ -1,6 +1,7 @@
 import { chapita, ofertaChapita, personalizacion, type Producto } from "@/data/products";
 import { extraGrabado, piezasGrabables, precioPieza } from "@/data/grabados";
 import { tamLetraValido } from "./personalizacion";
+import { esCodigoQr } from "./qr";
 
 /** Lo que el cliente pidió grabar en la chapita: la cara de su perro u otra imagen, el nombre, el teléfono (al menos uno). */
 export interface Grabado {
@@ -25,6 +26,8 @@ export interface Grabado {
   imagenEn?: number;
   atrasImagenEn?: number;
   atrasTexto2?: string;
+  /** Atrás va solo un QR con los datos del dueño: el código de lib/qr.ts. */
+  atrasQr?: string;
   /** true = imagen y dos textos en la misma cara (el personalizador 3D los acomoda solo). */
   libre?: boolean;
 }
@@ -47,6 +50,8 @@ const FOTO = "Con su foto";
 const IMAGEN = "Con tu imagen";
 /** Letra elegida, al final de la opción: "Placa · Coco · Letra Clásica". La de la marca no se escribe. */
 const LETRA = "Letra ";
+/** Marca del QR, solo atrás: "Huesito · Kala · Atrás: QR ABC2345". */
+const QR = "QR ";
 /** Tamaño de letra, al final de todo: "… · Tamaño 80 %" o "… · Tamaño 150 %". El de siempre (100 %) no se escribe. */
 const TAM = "Tamaño ";
 const textoTam = (t?: number) => (t && t !== 1 ? `${TAM}${Math.round(t * 100)} %` : "");
@@ -106,7 +111,7 @@ export function validarGrabado(g: Grabado): ErroresGrabado {
   const atrasTexto = limpiarNombre(g.atrasTexto ?? "");
   const atrasTel = limpiarTelefono(g.atrasTelefono ?? "");
   const atrasConImagen = !!(g.atrasFoto || g.atrasImagen);
-  if (!g.foto && !g.imagen && !nombre && !tel && !atrasTexto && !atrasTel && !atrasConImagen) {
+  if (!g.foto && !g.imagen && !nombre && !tel && !atrasTexto && !atrasTel && !atrasConImagen && !g.atrasQr) {
     e.nombre = "Elegí una imagen o escribí algo para grabar.";
     return e;
   }
@@ -148,7 +153,7 @@ export function textoGrabado(g: Grabado) {
   return [
     g.tipo,
     ...cara([nombre, tel], marca, g.imagenEn),
-    ...cara([atrasTexto, limpiarNombre(g.atrasTexto2 ?? ""), atrasTel && `${TEL}${atrasTel}`], marcaAtras, g.atrasImagenEn).map((x) => `${ATRAS}${x}`),
+    ...(g.atrasQr ? [`${QR}${g.atrasQr}`] : cara([atrasTexto, limpiarNombre(g.atrasTexto2 ?? ""), atrasTel && `${TEL}${atrasTel}`], marcaAtras, g.atrasImagenEn)).map((x) => `${ATRAS}${x}`),
     letra && `${LETRA}${letra.nombre}`,
     tam,
   ].filter(Boolean).join(SEP);
@@ -183,10 +188,12 @@ function leerGrabado(opcion?: string): Grabado | null {
   const atras = conAtras.filter((p) => p.startsWith(ATRAS)).map((p) => p.slice(ATRAS.length));
   const partes = conAtras.filter((p) => !p.startsWith(ATRAS));
   if (conAtras.findIndex((p) => p.startsWith(ATRAS)) !== -1 && conAtras.findIndex((p) => p.startsWith(ATRAS)) < partes.length) return null;
+  const atrasQr = atras.find((p) => p.startsWith(QR) && esCodigoQr(p.slice(QR.length)))?.slice(QR.length);
+  if (atrasQr && atras.length > 1) return null; // el QR va solo
   const atrasFoto = atras.includes(FOTO);
   const atrasImagen = atras.includes(IMAGEN);
   const atrasTels = atras.filter((p) => p.startsWith(TEL));
-  const atrasTextos = atras.filter((p) => !p.startsWith(TEL) && p !== FOTO && p !== IMAGEN);
+  const atrasTextos = (atrasQr ? [] : atras).filter((p) => !p.startsWith(TEL) && p !== FOTO && p !== IMAGEN);
   if (atrasTels.length > 1 || atrasTextos.length > 2 || atras.length - (atrasFoto || atrasImagen ? 1 : 0) > 2 || (atrasFoto && atrasImagen)) return null;
   const imagenEn = partes.findIndex((p) => p === FOTO || p === IMAGEN);
   const foto = partes[imagenEn] === FOTO;
@@ -206,7 +213,7 @@ function leerGrabado(opcion?: string): Grabado | null {
   } else {
     [nombre = "", telefono = ""] = resto;
   }
-  const g: Grabado = { tipo, foto, imagen, nombre, telefono, letra: letra?.id, tamLetra, atrasTexto: atrasTextos[0], atrasTelefono: atrasTels[0]?.slice(TEL.length), atrasFoto, atrasImagen, atrasTexto2: atrasTextos[1], imagenEn: Math.max(0, imagenEn), atrasImagenEn: Math.max(0, atras.findIndex((p) => p === FOTO || p === IMAGEN)), libre: true };
+  const g: Grabado = { tipo, foto, imagen, nombre, telefono, letra: letra?.id, tamLetra, atrasTexto: atrasTextos[0], atrasTelefono: atrasTels[0]?.slice(TEL.length), atrasFoto, atrasImagen, atrasTexto2: atrasTextos[1], atrasQr, imagenEn: Math.max(0, imagenEn), atrasImagenEn: Math.max(0, atras.findIndex((p) => p === FOTO || p === IMAGEN)), libre: true };
   // Carritos de antes (imagen y teléfono adelante): el teléfono pasa atrás en vez de perder la chapita.
   if ((foto || imagen) && marcados.length && g.telefono && !g.atrasTelefono) {
     g.atrasTelefono = g.telefono;

@@ -13,6 +13,7 @@ import { useCarrito } from "../carrito/CarritoProvider";
 import { trackMeta } from "@/lib/meta/cliente";
 import { datosDeContenidos, type MetaRespuestaPedido } from "@/lib/meta/datos";
 import { IconoWhatsapp } from "../Iconos";
+import { LinksQr } from "./LinksQr";
 
 /** Pedidos cuya compra ya se avisó al Pixel en este navegador (para no mandarla dos veces si recarga). */
 const CLAVE_COMPRAS_META = "sanzo-meta-compras";
@@ -257,6 +258,7 @@ export function ContenidoGracias() {
           </a>
         </div>
       )}
+      {!sinPago && !sinPedido && <LinksQr />}
       {estado === "confirmando" ? null : sinPago ? (
         <div className="mt-12 flex flex-col items-center gap-4">
           {linkPago && (
