@@ -14,6 +14,8 @@
 //
 // En desarrollo la sirve el plugin de vite.config.js.
 
+import { instagramDe } from '../src/lib/cuentasInstagram.js'
+
 const VERSION = process.env.META_API_VERSION || 'v24.0'
 const AD_ACCOUNT = process.env.META_AD_ACCOUNT_ID || 'act_1502019825120576'
 const GRAPH = `https://graph.facebook.com/${VERSION}`
@@ -201,18 +203,30 @@ async function readAds(q) {
 const REEL_METRICS = 'reach,views,likes,comments,shares,saved,total_interactions,ig_reels_avg_watch_time,ig_reels_video_view_total_time'
 const FEED_METRICS = 'reach,views,likes,comments,shares,saved,total_interactions'
 
-async function findInstagramAccount() {
-  if (process.env.META_IG_USER_ID) return process.env.META_IG_USER_ID
-  const pages = await graphAll('me/accounts', { fields: 'name,instagram_business_account', limit: 50 }, 2)
-  const withIg = pages.find((p) => p.instagram_business_account?.id)
+// Las métricas y los mensajes son de la tienda, aunque después se vinculen las cuentas de Sanzo y de Grabados.
+const CUENTA_TIENDA = instagramDe('pets')
+const paginaTienda = (pages) =>
+  pages.find((p) => String(p.instagram_business_account?.username || '').toLowerCase() === CUENTA_TIENDA) || pages.find((p) => p.instagram_business_account?.id)
+
+async function findInstagramAccount(marca = 'pets') {
+  if (marca === 'pets' && process.env.META_IG_USER_ID) return process.env.META_IG_USER_ID
+  const pages = await graphAll('me/accounts', { fields: 'name,instagram_business_account{username}', limit: 50 }, 2)
+  if (marca !== 'pets') {
+    const usuario = instagramDe(marca)
+    const suya = pages.find((p) => String(p.instagram_business_account?.username || '').toLowerCase() === usuario)
+    // Nunca se muestra otra cuenta en su lugar.
+    if (!suya) throw new MetaError(`@${usuario} todavía no está conectada con Meta`, 'cuenta_sin_conectar')
+    return suya.instagram_business_account.id
+  }
+  const withIg = paginaTienda(pages)
   if (!withIg) throw new MetaError('El token no ve ninguna página con Instagram vinculado', 'sin_instagram')
   return withIg.instagram_business_account.id
 }
 
 // Seguidores de hoy: Instagram (cuenta de empresa) y la página de Facebook vinculada. Los carga solo el Hub cada día.
 async function readSeguidores() {
-  const pages = await graphAll('me/accounts', { fields: 'name,fan_count,followers_count,instagram_business_account{followers_count}', limit: 50 }, 2).catch(() => [])
-  const pagina = pages.find((p) => p.instagram_business_account?.id) || pages[0]
+  const pages = await graphAll('me/accounts', { fields: 'name,fan_count,followers_count,instagram_business_account{username,followers_count}', limit: 50 }, 2).catch(() => [])
+  const pagina = paginaTienda(pages) || pages[0]
   let instagram = pagina?.instagram_business_account?.followers_count ?? null
   if (instagram === null) {
     const igId = await findInstagramAccount()
@@ -277,8 +291,9 @@ async function accountInsights(igId, { since, until }) {
   return out
 }
 
-async function readInstagram(q) {
-  const igId = await findInstagramAccount()
+export async function readInstagram(q) {
+  const marca = q.get('marca')
+  const igId = await findInstagramAccount(['madre', 'grabados'].includes(marca) ? marca : 'pets')
   const limit = Math.min(Number(q.get('cantidad')) || 24, 50)
   const [profile, mediaPage] = await Promise.all([
     graph(igId, { fields: 'username,name,followers_count,follows_count,media_count,profile_picture_url' }),
@@ -403,7 +418,7 @@ async function readCompetencia(q) {
 // responderle. Necesita que el token tenga instagram_manage_messages y pages_messaging.
 async function readMensajes() {
   const pages = await graphAll('me/accounts', { fields: 'id,name,access_token,instagram_business_account{username}', limit: 50 }, 2)
-  const pagina = pages.find((p) => p.instagram_business_account) || pages[0]
+  const pagina = paginaTienda(pages) || pages[0]
   if (!pagina) throw new MetaError('No hay página de Facebook conectada', 'meta')
   const yoIG = String(pagina.instagram_business_account?.username || '').toLowerCase()
   const leer = async (platform) => {

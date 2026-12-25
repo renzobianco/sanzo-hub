@@ -6,6 +6,9 @@ import { fmtNum, fmtPct, fmtDecimal, fmtDate } from '../utils/format.js'
 import { fetchMeta, igPost, contentSuggestions } from '../lib/meta.js'
 import CompetitorsTab from './Competencia.jsx'
 import CrearHistorias from '../components/CrearHistorias.jsx'
+import ParaTuOk, { paraAprobar } from '../components/ParaTuOk.jsx'
+import { useApp } from '../context/AppContext.jsx'
+import { deMarca, useRubro } from '../lib/rubro.js'
 
 const axisTick = { fontSize: 11, fill: '#8a7a6d' }
 const gridProps = { stroke: '#EFE6DB', vertical: false }
@@ -16,32 +19,40 @@ const PERIODS = [
 ]
 const isoDaysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10)
 
-// Contenido tiene dos partes separadas (Santino, 2026-12-18):
+// Contenido tiene tres partes (Santino, 2026-12-18 y 24):
+//  - Para tu OK: las piezas que arma Claude con el material que le pasan, para cada cuenta.
 //  - Crear: el editor de historias (foto/video crudo → historia lista para IG).
-//  - Análisis: Instagram y Competencia y oportunidades (solo lectura de Meta), como estaba antes.
+//  - Análisis: Instagram de cada cuenta y, en Pets, Competencia y oportunidades (solo lectura de Meta).
+// Crear historias y Competencia son de Pets: en las otras marcas no se ven.
 export default function Contenido() {
-  const [parte, setParte] = useState('crear')
+  const { state } = useApp()
+  const rubro = useRubro()
+  const esPets = rubro === 'pets'
+  const esperan = paraAprobar(deMarca(state.contentPosts, rubro)).filter((p) => p.status === 'En revisión').length
+  const [parte, setParte] = useState(esPets && !esperan ? 'crear' : 'ok')
   const [tab, setTab] = useState('ig')
   return (
     <div>
       <PageHeader
-        eyebrow={parte === 'crear' ? 'Crear' : 'Meta · solo lectura'}
+        eyebrow={{ ok: 'Tandas de la semana', crear: 'Crear', analisis: 'Meta · solo lectura' }[parte]}
         title="Contenido"
-        subtitle={parte === 'crear' ? 'Subí una foto o un video crudo y bajalo listo para las historias.' : 'Lo que pasa con las publicaciones de Instagram y la competencia.'}
+        subtitle={{ ok: 'Lo que armó Claude con el material que le pasaron. Sin tu OK no sale nada.', crear: 'Subí una foto o un video crudo y bajalo listo para las historias.', analisis: 'Lo que pasa con las publicaciones de Instagram y la competencia.' }[parte]}
       >
         <Segmented
           options={[
-            { value: 'crear', label: 'Crear historias' },
+            { value: 'ok', label: `Para tu OK${esperan ? ` (${esperan})` : ''}` },
+            ...(esPets ? [{ value: 'crear', label: 'Crear historias' }] : []),
             { value: 'analisis', label: 'Análisis' },
           ]}
           value={parte}
           onChange={setParte}
         />
       </PageHeader>
+      {parte === 'ok' && <ParaTuOk />}
       {parte === 'crear' && <CrearHistorias />}
       {parte === 'analisis' && (
         <>
-          <div className="contenido-subtabs">
+          {esPets && <div className="contenido-subtabs">
             <Segmented
               options={[
                 { value: 'ig', label: 'Instagram' },
@@ -50,8 +61,8 @@ export default function Contenido() {
               value={tab}
               onChange={setTab}
             />
-          </div>
-          {tab === 'ig' && <InstagramTab />}
+          </div>}
+          {tab === 'ig' && <InstagramTab marca={rubro} />}
           {tab === 'comp' && <CompetitorsTab />}
         </>
       )}
@@ -81,7 +92,7 @@ function MetaError({ error, onRetry }) {
     <div className="card">
       <div className="card-head">
         <div>
-          <div className="card-title">{noToken ? 'Falta conectar Meta' : 'No se pudieron traer los datos'}</div>
+          <div className="card-title">{noToken ? 'Falta conectar Meta' : error.code === 'cuenta_sin_conectar' ? 'Falta conectar esta cuenta' : 'No se pudieron traer los datos'}</div>
           <div className="card-sub">{error.message}</div>
         </div>
         <button className="btn btn-soft btn-sm" onClick={onRetry}>
@@ -112,9 +123,9 @@ function Kpi({ label, value, foot, tone = '' }) {
 
 // ---------- Instagram ----------
 
-function InstagramTab() {
+function InstagramTab({ marca }) {
   const [period, setPeriod] = useState('30')
-  const params = useMemo(() => ({ cantidad: '30', desde: isoDaysAgo(Number(period) - 1), hasta: isoDaysAgo(0) }), [period])
+  const params = useMemo(() => ({ marca, cantidad: '30', desde: isoDaysAgo(Number(period) - 1), hasta: isoDaysAgo(0) }), [marca, period])
   const { loading, data, error, reload } = useMeta('instagram', params)
   const posts = useMemo(() => (data?.media || []).map(igPost), [data])
   const acc = data?.account

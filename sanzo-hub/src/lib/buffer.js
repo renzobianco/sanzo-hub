@@ -11,30 +11,33 @@
 // la request tal cual; en desarrollo cumple el mismo rol el proxy de Vite
 // (ver vite.config.js). El navegador nunca habla directo con api.buffer.com.
 
-const KEY_STORAGE = 'sanzo_buffer_key'
+// Hay lugar para dos cuentas de Buffer: la gratis llega a 3 redes y las de Pets ya las ocupan (Santino no quiere pagar). La 2 es
+// para las redes de Sanzo madre y Grabados. Cada canal guardado recuerda de qué cuenta es (`cuenta`; sin nada, la 1).
+export const CUENTAS_BUFFER = [1, 2]
+const claveStorage = (cuenta) => (cuenta === 2 ? 'sanzo_buffer_key_2' : 'sanzo_buffer_key')
 const CHANNELS_STORAGE = 'sanzo_buffer_channels'
 const BRANDS_STORAGE = 'sanzo_buffer_marcas'
 const PROXY_URL = '/api/buffer'
 
-export function getBufferKey() {
+export function getBufferKey(cuenta = 1) {
   try {
-    return localStorage.getItem(KEY_STORAGE) || ''
+    return localStorage.getItem(claveStorage(cuenta)) || ''
   } catch {
     return ''
   }
 }
 
-export function setBufferKey(key) {
+export function setBufferKey(key, cuenta = 1) {
   try {
-    if (key) localStorage.setItem(KEY_STORAGE, key)
-    else localStorage.removeItem(KEY_STORAGE)
+    if (key) localStorage.setItem(claveStorage(cuenta), key)
+    else localStorage.removeItem(claveStorage(cuenta))
   } catch {
     /* si no se puede guardar, seguimos igual */
   }
 }
 
 export function bufferReady() {
-  return Boolean(getBufferKey())
+  return CUENTAS_BUFFER.some((c) => getBufferKey(c))
 }
 
 export function getStoredChannels() {
@@ -46,12 +49,15 @@ export function getStoredChannels() {
   }
 }
 
-export function setStoredChannels(list) {
+/** Guarda los canales de una cuenta sin tocar los de la otra. Devuelve todos. */
+export function setStoredChannels(list, cuenta = 1) {
+  const todos = [...getStoredChannels().filter((c) => (c.cuenta || 1) !== cuenta), ...(list || []).map((c) => ({ ...c, cuenta }))]
   try {
-    localStorage.setItem(CHANNELS_STORAGE, JSON.stringify(list || []))
+    localStorage.setItem(CHANNELS_STORAGE, JSON.stringify(todos))
   } catch {
     /* no rompemos la app por esto */
   }
+  return todos
 }
 
 /** De qué marca es cada cuenta conectada en Buffer: { [id del canal]: 'madre' | 'pets' | 'grabados' }. Se elige en Ajustes. */
@@ -112,8 +118,8 @@ function classify(errors) {
   return msg
 }
 
-async function bufferRequest(query) {
-  const key = getBufferKey()
+async function bufferRequest(query, cuenta = 1) {
+  const key = getBufferKey(cuenta)
   if (!key) throw friendlyError('Todavía no configuraste la clave de API de Buffer.', { code: 'no_key' })
 
   let res
@@ -151,16 +157,16 @@ async function bufferRequest(query) {
 }
 
 // "Probar conexión": trae la organización y sus canales conectados.
-export async function testBufferConnection() {
-  const orgData = await bufferRequest(`query { account { organizations { id name ownerEmail } } }`)
+export async function testBufferConnection(cuenta = 1) {
+  const orgData = await bufferRequest(`query { account { organizations { id name ownerEmail } } }`, cuenta)
   const orgs = orgData?.account?.organizations || []
   if (orgs.length === 0) {
     throw friendlyError('No se encontró ninguna organización en tu cuenta de Buffer.', { code: 'no_org' })
   }
   const org = orgs[0]
-  const chData = await bufferRequest(`query { channels(input: { organizationId: ${JSON.stringify(org.id)} }) { id displayName service avatar isDisconnected } }`)
+  const chData = await bufferRequest(`query { channels(input: { organizationId: ${JSON.stringify(org.id)} }) { id displayName service avatar isDisconnected } }`, cuenta)
   const channels = (chData?.channels || []).filter((c) => !c.isDisconnected)
-  setStoredChannels(channels)
+  setStoredChannels(channels, cuenta)
   return { organization: org, channels }
 }
 
@@ -255,40 +261,41 @@ function metadataField(post, service) {
 
 // Programa UNA publicación en UN canal (createPost solo acepta un channelId
 // a la vez, así que para varias redes se llama una vez por canal).
-export async function scheduleChannelPost({ channelId, service, text, dueAtISO, post }) {
+export async function scheduleChannelPost({ channel, text, dueAtISO, post }) {
   const query = `
     mutation {
       createPost(input: {
-        channelId: ${JSON.stringify(channelId)}
+        channelId: ${JSON.stringify(channel.id)}
         text: ${JSON.stringify(text)}
         schedulingType: ${post?.reminder ? 'notification' : 'automatic'}
         mode: customScheduled
         dueAt: ${JSON.stringify(dueAtISO)}
         ${assetsField(post)}
-        ${metadataField(post, service)}
+        ${metadataField(post, channel.service)}
       }) {
         ... on PostActionSuccess { post { id dueAt } }
         ... on MutationError { message }
       }
     }
   `
-  const data = await bufferRequest(query)
+  const data = await bufferRequest(query, channel.cuenta)
   const result = data?.createPost
   if (result?.message) throw friendlyError(classify([{ message: result.message }]), { code: 'mutation' })
   if (!result?.post?.id) throw friendlyError('Buffer no devolvió el post creado.', { code: 'unknown' })
   return result.post
 }
 
-export async function deleteBufferPost(postId) {
+/** `bp`: lo que quedó en bufferPostIds al programarla. */
+export async function deleteBufferPost(bp) {
   const query = `
     mutation {
-      deletePost(input: { id: ${JSON.stringify(postId)} }) {
+      deletePost(input: { id: ${JSON.stringify(bp.id)} }) {
         ... on DeletePostSuccess { id }
         ... on MutationError { message }
       }
     }
   `
-  const data = await bufferRequest(query)
+  const data = await bufferRequest(query, bp.cuenta)
   const result = data?.deletePost
   if (result?.message) throw friendlyError(classify([{ message: result.message }]), { code: 'mutation' })
   return true
