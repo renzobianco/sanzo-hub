@@ -81,7 +81,18 @@ const noEsta = () =>
   pagina("sanzo", `<h2>${t.noEsta}</h2><p class="ayuda">${t.noEstaTexto}</p><a class="b lleno" href="${esc(wa(sitio.whatsapp.numero, "Hola! Encontré una mascota con una chapita de ustedes."))}">${t.whatsapp}</a>`, 404);
 const vencido = () => pagina("sanzo", `<h2>${t.linkVencido}</h2><a class="b lleno" href="${esc(wa(sitio.whatsapp.numero, "Hola! Quiero cambiar los datos del QR de mi chapita."))}">${t.whatsapp}</a>`, 403);
 
-export async function GET(req: Request, { params }: { params: Promise<{ codigo: string }> }) {
+type Ctx = { params: Promise<{ codigo: string }> };
+/** Si la base no responde, quien escanea ve un "probá de nuevo" y no un error. */
+const cuidado = (f: (req: Request, ctx: Ctx) => Promise<Response>) => async (req: Request, ctx: Ctx) => {
+  try {
+    return await f(req, ctx);
+  } catch (err) {
+    console.error("[qr] No se pudieron leer o cambiar los datos", err);
+    return pagina("sanzo", `<h2>${t.falla}</h2><p class="ayuda">${t.fallaTexto}</p><a class="b lleno" href="${esc(new URL(req.url).pathname + new URL(req.url).search)}">${t.reintentar}</a>`, 503);
+  }
+};
+
+export const GET = cuidado(async (req, { params }) => {
   const codigo = (await params).codigo.toUpperCase();
   if (codigo === CODIGO_EJEMPLO) return ficha(textosQr.ejemplo, true);
   const fila = esCodigoQr(codigo) ? await leerQr(codigo) : null;
@@ -89,10 +100,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ codigo: 
   const clave = new URL(req.url).searchParams.get("editar");
   if (clave === null) return ficha(fila);
   return clave === fila.clave ? formulario(codigo, clave, fila) : vencido();
-}
+});
 
 /** Guarda los datos nuevos. Solo con la clave del link que le llegó a quien la compró. */
-export async function POST(req: Request, { params }: { params: Promise<{ codigo: string }> }) {
+export const POST = cuidado(async (req, { params }) => {
   const codigo = (await params).codigo.toUpperCase();
   const f = await req.formData().catch(() => null);
   const clave = String(f?.get("clave") ?? "");
@@ -103,4 +114,4 @@ export async function POST(req: Request, { params }: { params: Promise<{ codigo:
   if (Object.keys(errores).length) return formulario(codigo, clave, datos, errores);
   await cambiarQr(codigo, clave, datos);
   return pagina(t.cambiar, `<h2>${t.guardado}</h2><a class="b lleno" href="/Q/${codigo}">${textosQr.vista}</a>`);
-}
+});
