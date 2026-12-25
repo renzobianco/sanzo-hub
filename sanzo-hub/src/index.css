@@ -207,7 +207,22 @@ button {
   background: var(--beige-soft);
 }
 
-/* En el celu no se ve la barra del costado: el botón de marcas va arriba de cada sección. */
+/* El botón de marcas va en la barra de arriba (Santino, 2026-12-24). En el celu esa barra ya está llena: va arriba de cada sección. */
+.rubros.rubros-arriba {
+  margin-bottom: 0;
+}
+
+.rubros.rubros-arriba button {
+  padding: 8px 18px;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .rubros.rubros-arriba {
+    display: none;
+  }
+}
+
 .rubros-celu {
   display: none;
 }

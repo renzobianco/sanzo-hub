@@ -134,10 +134,10 @@ export default function App() {
   return (
     <div className="app-shell">
       <Globitos user={state.settings.currentUser} />
-      <Sidebar items={navVisible} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} rubro={rubro} onRubro={cambiarRubro} />
+      <Sidebar items={navVisible} current={current} onNavigate={navigate} onEditMenu={() => setEditMenu(true)} rubro={rubro} />
       <div className="main">
         {/* Música y chat van en la barra de arriba: flotando abajo tapaban lo que había detrás (Santino, 2026-12-13). */}
-        <TopBar title={item.label} accent={item.color}>
+        <TopBar title={item.label} accent={item.color} rubro={rubro} onRubro={cambiarRubro}>
           <MusicaFlotante />
           <ChatFlotante enSala={current === 'llamada'} onAbrirSala={() => navigate('llamada')} />
         </TopBar>
