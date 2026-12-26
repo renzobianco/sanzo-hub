@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { estudioGrabados as t, extraGrabado, coloresDe, precioPieza, precioSeparado, type PiezaGrabable } from "@/data/grabados";
 import { chapita, clientes, ofertaChapita } from "@/data/products";
 import { EMOJIS, idGrabado, nombreLado as ladoDe, textoGrabadoPieza, topeDe } from "@/lib/grabado";
@@ -144,6 +144,8 @@ export function EstudioGrabados({
   onListo,
   onVolver,
   sigue,
+  directo,
+  titulo,
 }: {
   pieza: PiezaGrabable;
   /** Uno, o tres con el combo de chapitas. */
@@ -156,6 +158,10 @@ export function EstudioGrabados({
   onVolver: () => void;
   /** Es parte de un combo y falta otra pieza: suma esta y sigue, sin abrir el carrito. */
   sigue?: boolean;
+  /** Llegó tocando "Personalizar": va derecho a armar, sin la demo (Renzo, 2026-12-26). */
+  directo?: boolean;
+  /** Arriba del armado en el celu, si no es el nombre de la pieza (los combos). */
+  titulo?: string;
 }) {
   const seccion = useRef<HTMLElement>(null);
   const armar = useRef<HTMLDivElement>(null);
@@ -211,9 +217,13 @@ export function EstudioGrabados({
   }, [estado, escena, fallo, pieza, color, formas]);
 
   useEffect(() => puesta.current?.elegir(actual), [version, actual]);
+  // Las que arrancan escribiendo se acercan apenas carga el 3D.
+  useEffect(() => {
+    if (paso === "adelante" || paso === "atras") puesta.current?.mirar(paso);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- al cambiar de paso lo hace `irA`
+  }, [version]);
 
-  // La chapita, en el celu, se arma en su propia pantalla, paso a paso y sin la página atrás (Renzo, 2026-12-26).
-  const conGuia = !!pieza.carrito;
+  // En el celu todas las piezas se arman en su propia pantalla, paso a paso y sin la página atrás (Renzo, 2026-12-26).
   // Volver con el "atrás" del celu trae la dirección de antes: se repone cuántas eran.
   const guia = useGuiado(armar, () => onCuantas(cuantas));
   const guiado = guia.abierto;
@@ -261,8 +271,8 @@ export function EstudioGrabados({
     setPaso(p);
     setFoto("");
     if (p !== "letra") puesta.current?.mirar(p === "base" ? undefined : p);
-    // En la chapita la letra es solo la de adelante: se elige mirando el frente.
-    if (p === "adelante" || (p === "letra" && pieza.carrito)) escena.current?.girarA(0);
+    // En la chapita la letra es solo la de adelante: se elige mirando el frente. En las demás también, si atrás no va nada.
+    if (p === "adelante" || (p === "letra" && (pieza.carrito || !caras.atras.some(lleno)))) escena.current?.girarA(0);
     if (p === "atras") escena.current?.girarA(pieza.lados ? 0 : Math.PI);
     // Al entrar a un lado vacío ya hay un renglón para escribir.
     if (sinTocar === undefined && (p === "adelante" || p === "atras")) cambiar(p, (v) => (v.length ? v : [{ id: proximoId++, tipo: "texto", texto: "" }]));
@@ -418,8 +428,8 @@ export function EstudioGrabados({
     const subidas = [...llenas.adelante, ...llenas.atras].flatMap((e) => (e.tipo === "imagen" ? [e.subida] : []));
     // Con mala señal no se queda esperando: dos intentos de 9 segundos y sigue sin la guía (el texto ya dice qué va).
     const intento = () => Promise.race([subirGuia(actual).catch(() => undefined), new Promise<undefined>((listo) => setTimeout(() => listo(undefined), 9000))]);
-    const guia = async () => (await intento()) ?? intento();
-    const [asiQueda, miniatura, ...originales] = await Promise.all([guia(), fotito(), ...subidas]);
+    const conGuia = async () => (await intento()) ?? intento();
+    const [asiQueda, miniatura, ...originales] = await Promise.all([conGuia(), fotito(), ...subidas]);
     setGuardando(false);
     agregar(idGrabado(pieza), textoGrabadoPieza(pieza, { ...diseno, color: color.id, caras: { adelante: texto("adelante"), atras: texto("atras") } }), {
       guia: asiQueda,
@@ -427,6 +437,7 @@ export function EstudioGrabados({
       miniatura,
       abrir: !sigue,
     });
+    guia.terminar(!!sigue);
     onListo();
   }
 
@@ -469,10 +480,17 @@ export function EstudioGrabados({
     onListo();
   }
 
-  const PASOS: Paso[] = ["base", "adelante", "atras", "letra"];
+  const PASOS: Paso[] = [...(tieneBase ? (["base"] as const) : []), "adelante", "atras", "letra"];
+  // Antes de que se vea nada, así no aparece un instante la página de atrás.
+  useLayoutEffect(() => {
+    if (!directo) return;
+    if (guia.abrir(true)) window.scrollTo({ top: 0, behavior: "instant" });
+    irA(PASOS[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al entrar
+  }, []);
   const armarMio = () => {
-    if (conGuia && guia.abrir()) return irA(vacio ? "base" : paso, vacio ? undefined : actual);
-    irA(tieneBase ? "base" : "adelante");
+    if (guia.abrir()) return irA(vacio ? PASOS[0] : paso, vacio ? undefined : actual);
+    irA(PASOS[0]);
     armar.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   /** Un paso para atrás; en el primero, vuelve a la chapita anterior o sale. */
@@ -490,22 +508,24 @@ export function EstudioGrabados({
     if (paso !== "letra") return irA(PASOS[PASOS.indexOf(paso) + 1]);
     if (vacio) return irA("adelante"), setAviso(t.guiado.falta);
     if (faltaGrabar >= 0) return setCual(faltaGrabar), irA("base", faltaGrabar);
-    void comprar();
+    void (pieza.carrito ? comprar() : comprarPieza());
   };
   const textoSeguir =
     paso === "base" ? t.guiado.base
-    : paso === "adelante" ? t.guiado.adelante
-    : paso === "atras" ? (caras.atras.some(lleno) ? t.guiado.atras : t.guiado.atrasLisa)
-    : guardando ? (disenos.some(qrDe) ? t.guardando : t.subiendo)
+    : paso === "adelante" ? (pieza.lados ? t.guiado.bombilla : t.guiado.adelante)
+    : paso === "atras" ? (caras.atras.some(lleno) ? t.guiado.atras : pieza.lados ? t.guiado.bombillaLisa : pieza.carrito ? t.guiado.atrasLisa : t.guiado.atrasVacio)
+    : guardando ? (!pieza.carrito || disenos.some(qrDe) ? t.guardando : t.subiendo)
     : faltaGrabar >= 0 && !vacio ? `${t.siguiente} ${faltaGrabar + 1}`
-    : cuantas === 3 ? t.agregarTres : t.agregar;
+    : cuantas === 3 ? t.agregarTres : sigue ? t.combos.seguir : t.agregar;
+  const tituloGuiado = titulo ?? (pieza.carrito ? t.guiado.titulo : pieza.nombre);
   const muestra = ((pieza.carrito ? caras.adelante : LADOS.flatMap((l) => caras[l])).find((e) => e.tipo === "texto" && e.texto.trim()) as { texto: string } | undefined)?.texto.trim() ?? pieza.ejemplo.adelante;
 
   /** Tamaño y lugar de un texto o una imagen. */
   const acomodo = (l: Lado, e: Item) => {
     // En la chapita se acomoda todo solo (Santi, 2026-12-23: "el sistema de las chapitas estaba perfecto").
     const c = !pieza.carrito && cajas[l].find((x) => x.id === e.id);
-    if (!c) return null;
+    // En la pantalla del celu entra uno por vez, y el lugar se cambia arrastrándolo sobre la pieza.
+    if (!c || (guiado && caras[l].filter(lleno).length > 1 && elegido !== e.id)) return null;
     // La barra llega justo hasta lo más grande que entra.
     const maximo = Math.max(ESCALA.min + 0.1, Math.min(ESCALA.max, c.maxima));
     const valor = Math.min(maximo, Math.max(ESCALA.min, e.escala === undefined || c.tope ? Math.min(e.escala ?? Infinity, c.escala) : e.escala));
@@ -528,7 +548,7 @@ export function EstudioGrabados({
             <span aria-hidden="true" className="text-[22px] leading-none">A</span>
           </button>
         </div>
-        <div className="flex items-center gap-2">
+        <div className={`flex items-center gap-2 ${guiado ? "hidden" : ""}`}>
           <span className="w-[56px] flex-none text-[14px] text-tinta/75">{t.acomodo.lugar}</span>
           {flechas.map((f) => (
             <button key={f.nombre} type="button" aria-label={f.nombre} onClick={() => (setElegido(e.id), correr(l, e.id, f.d[0], f.d[1]))} className={boton}>
@@ -578,8 +598,8 @@ export function EstudioGrabados({
               {e.tipo === "texto" ? (
                 <textarea
                   aria-label={`Texto ${i + 1}, ${nombreLado(l).toLowerCase()}`}
-                  enterKeyHint={guiado ? "done" : undefined}
-                  onKeyDown={(ev) => guiado && ev.key === "Enter" && (ev.preventDefault(), ev.currentTarget.blur())}
+                  enterKeyHint={guiado && unRenglon(l) ? "done" : undefined}
+                  onKeyDown={(ev) => guiado && unRenglon(l) && ev.key === "Enter" && (ev.preventDefault(), ev.currentTarget.blur())}
                   rows={unRenglon(l) ? 1 : Math.min(3, e.texto.split("\n").length)}
                   maxLength={tope}
                   value={e.texto}
@@ -652,7 +672,7 @@ export function EstudioGrabados({
   };
 
   return (
-    <section ref={seccion} aria-label={`Personalizar: ${pieza.nombre}`} className={`${guia.usado ? "" : "animate-entrada"} pb-16 md:px-8 md:pb-24 ${conGuia ? "max-md:pb-2" : ""}`}>
+    <section ref={seccion} aria-label={`Personalizar: ${pieza.nombre}`} className={`${guia.usado ? "" : "animate-entrada"} pb-16 md:px-8 md:pb-24 max-md:pb-2`}>
       {encuadrando && (
         <EncuadrarCara
           archivo={encuadrando.archivo}
@@ -675,16 +695,16 @@ export function EstudioGrabados({
           </div>
         </div>
         {/* Primero cómo se arma, con esta pieza; después, el personalizador (Santi, 2026-12-23). */}
-        <DemoGrabado className="md:px-0" pieza={pieza} onArmar={armarMio} />
+        {!directo && <DemoGrabado className="md:px-0" pieza={pieza} onArmar={armarMio} />}
         <div
           ref={armar}
           id="armar"
           tabIndex={-1}
-          {...(guiado ? { role: "dialog", "aria-modal": true, "aria-label": t.guiado.titulo } : {})}
+          {...(guiado ? { role: "dialog", "aria-modal": true, "aria-label": tituloGuiado } : {})}
           className={
             guiado
               ? "fixed inset-x-0 top-[var(--corre,0px)] z-[45] flex h-[var(--alto,100dvh)] animate-fundido flex-col overflow-hidden overscroll-none bg-crema shadow-[0_0_0_100vmax_rgb(var(--crema))] outline-none"
-              : `grid scroll-mt-0 grid-cols-[minmax(0,1fr)] outline-none md:scroll-mt-28 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12 ${conGuia ? "max-md:hidden" : ""}`
+              : "grid grid-cols-[minmax(0,1fr)] outline-none max-md:hidden md:scroll-mt-28 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12"
           }
         >
           {guiado && !guia.teclado && (
@@ -706,7 +726,7 @@ export function EstudioGrabados({
                   ))}
                 </div>
               ) : (
-                <p className="text-[17px]">{t.guiado.titulo}</p>
+                <p className="min-w-0 truncate text-[17px]">{tituloGuiado}</p>
               )}
               <button type="button" aria-label={t.guiado.cerrar} onClick={guia.cerrar} disabled={guardando} className="flex h-11 w-11 items-center justify-center">
                 <svg aria-hidden="true" viewBox="0 0 14 14" className="h-4 w-4 stroke-current stroke-[1.2]">
@@ -789,7 +809,7 @@ export function EstudioGrabados({
             />}
             <div data-desliza="" className={guiado ? "order-2 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain py-3" : "min-h-[19rem] space-y-6 py-6"}>
               {paso === "base" && pieza.formas && (
-                <div role="radiogroup" aria-label="Forma" className={`grid ${guiado ? "gap-1.5" : "gap-2.5"} ${guiado ? "grid-cols-5" : pieza.formas.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
+                <div role="radiogroup" aria-label="Forma" className={`grid ${guiado ? "gap-1.5" : "gap-2.5"} ${guiado ? (pieza.formas.length === 5 ? "grid-cols-5" : pieza.formas.length === 4 ? "grid-cols-4" : "grid-cols-3") : pieza.formas.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
                   {pieza.formas.map((f) => (
                     <button
                       key={f.id}
@@ -810,7 +830,7 @@ export function EstudioGrabados({
                 </div>
               )}
               {paso === "base" && colores.length > 1 && (
-                <div role="radiogroup" aria-label="Color" className="grid grid-cols-3 gap-2.5">
+                <div role="radiogroup" aria-label="Color" className={`grid ${guiado ? "grid-cols-5 gap-1.5" : "grid-cols-3 gap-2.5"}`}>
                   {colores.map((c) => (
                     <button
                       key={c.id}
@@ -818,9 +838,9 @@ export function EstudioGrabados({
                       role="radio"
                       aria-checked={color.id === c.id}
                       onClick={() => cambiarDiseno({ color: c.id })}
-                      className={`flex flex-col items-center gap-3 rounded-2xl border px-1 pb-3 pt-4 text-[15px] transition-colors ${color.id === c.id ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}
+                      className={`flex flex-col items-center rounded-2xl border px-1 ${guiado ? "gap-1.5 py-2.5 text-center text-[13px] leading-tight" : "gap-3 pb-3 pt-4 text-[15px]"} transition-colors ${color.id === c.id ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}
                     >
-                      <span aria-hidden="true" className="h-14 w-14 rounded-full border border-tinta/15" style={{ background: c.metal ? `linear-gradient(135deg, ${c.hex}, color-mix(in srgb, ${c.hex} 60%, white) 45%, ${c.hex} 70%)` : c.hex }} />
+                      <span aria-hidden="true" className={`${guiado ? "h-10 w-10" : "h-14 w-14"} rounded-full border border-tinta/15`} style={{ background: c.metal ? `linear-gradient(135deg, ${c.hex}, color-mix(in srgb, ${c.hex} 60%, white) 45%, ${c.hex} 70%)` : c.hex }} />
                       {c.nombre}
                     </button>
                   ))}

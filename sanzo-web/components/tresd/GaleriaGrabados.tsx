@@ -6,12 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { chapitaEnCorto } from "@/data/comparaciones";
 import { combosGrabados, estudioGrabados as t, piezasGrabables, precioSeparado, type ComboGrabado, type PiezaGrabable } from "@/data/grabados";
 import { grabados } from "@/data/inicio";
-import { chapita, ofertaChapita } from "@/data/products";
+import { chapita } from "@/data/products";
 import { formatearPrecio } from "@/lib/formato";
 import { CabezaApartado } from "../CabezaApartado";
 import { ComparacionSimple } from "../Comparacion";
-import { CuandoLlega } from "../CuandoLlega";
-import { hayResenas, ResenasProducto, ValoracionProducto } from "../Valoraciones";
+import { hayResenas, ResenasProducto } from "../Valoraciones";
 import { VideosPieza } from "../VideosPieza";
 import { CombosGrabados, PasosCombo } from "./CombosGrabados";
 import { EstudioGrabados, disenoVacio, type Diseno } from "./EstudioGrabados";
@@ -36,7 +35,7 @@ function PrecioPieza({ pieza: p }: { pieza: PiezaGrabable }) {
 }
 
 /**
- * Grabados: primero todas las piezas en fotos (Renzo, 2026-12-26), después la chapita con el combo de tres y los combos. Al tocar una, su personalizador (Santi, 2026-12-22).
+ * Grabados: primero todas las piezas en fotos (Renzo, 2026-12-26), después los combos. "Personalizar" abre derecho el armado, que en el celu es una pantalla propia; con un link a la pieza se ve antes su demo.
  * La pieza queda en la dirección (?pieza=termo): se puede compartir y el "atrás" del celu vuelve a la galería.
  */
 export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: string; cuantas?: string }; /** En la versión de prueba se ven los lugares de los videos que faltan. */ enPrueba?: boolean }) {
@@ -49,13 +48,27 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
   /** El combo que está armando y por qué pieza va. */
   const [armando, setArmando] = useState<{ combo: ComboGrabado; van: number } | null>(null);
   const arriba = useRef<HTMLDivElement>(null);
+  /** La pieza que abrieron tocando un botón, no por un link ni volviendo. */
+  const [directa, setDirecta] = useState<string | null>(null);
+  /** Por dónde iban en la galería, para volver ahí. */
+  const volverA = useRef<number | null>(null);
 
   useEffect(() => {
     const leer = () => setVista(deUrl());
     leer();
-    window.addEventListener("popstate", leer);
-    return () => window.removeEventListener("popstate", leer);
+    const alVolver = () => {
+      setDirecta(null);
+      setArmando(null);
+      leer();
+    };
+    window.addEventListener("popstate", alVolver);
+    return () => window.removeEventListener("popstate", alVolver);
   }, [busqueda]);
+  useEffect(() => {
+    if (pieza || volverA.current === null) return;
+    window.scrollTo({ top: volverA.current, behavior: "instant" });
+    volverA.current = null;
+  }, [pieza]);
 
   const direccion = (p: PiezaGrabable | null, n: 1 | 3) => {
     const url = new URL(location.href);
@@ -66,10 +79,14 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
     else url.searchParams.delete("cuantas");
     return url;
   };
-  const ir = (p: PiezaGrabable | null, n: 1 | 3 = 1) => {
-    history.pushState(null, "", direccion(p, n));
+  /** `enLugar`: la que sigue de un combo ocupa el lugar de la anterior, así al salir se vuelve a la galería. */
+  const ir = (p: PiezaGrabable | null, n: 1 | 3 = 1, enLugar = false) => {
+    if (enLugar) history.replaceState(null, "", direccion(p, n));
+    else history.pushState(null, "", direccion(p, n));
+    if (p && !pieza) volverA.current = window.scrollY;
+    setDirecta(p?.id ?? null);
     setVista({ pieza: p, cuantas: n });
-    requestAnimationFrame(() => arriba.current?.scrollIntoView({ behavior: "instant", block: "start" }));
+    if (p || volverA.current === null) requestAnimationFrame(() => arriba.current?.scrollIntoView({ behavior: "instant", block: "start" }));
   };
 
   const piezaDe = (id: string) => piezasGrabables.find((p) => p.id === id)!;
@@ -77,6 +94,7 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
     setArmando(c.arma.length > 1 ? { combo: c, van: 0 } : null);
     ir(piezaDe(c.arma[0]), c.veces ?? 1);
   };
+  const personalizar = (p: PiezaGrabable) => (setArmando(null), ir(p));
   // Si se fue a otra pieza, deja de armar el combo.
   const enCombo = armando && pieza?.id === armando.combo.arma[armando.van] ? armando : null;
   const faltaOtra = !!enCombo && enCombo.van < enCombo.combo.arma.length - 1;
@@ -86,10 +104,9 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
     if (!enCombo) return;
     if (!faltaOtra) return setArmando(null);
     setArmando({ combo: enCombo.combo, van: enCombo.van + 1 });
-    ir(piezaDe(enCombo.combo.arma[enCombo.van + 1]));
+    ir(piezaDe(enCombo.combo.arma[enCombo.van + 1]), 1, true);
   };
 
-  const primera = piezasGrabables.find((p) => p.carrito);
   // El mate con bombilla está con los combos.
   const resto = piezasGrabables.filter((p) => p !== pieza && !p.trae);
   /** En una pieza, los combos que la llevan. */
@@ -113,72 +130,30 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
           onListo={() => alListo(pieza)}
           onVolver={() => ir(null)}
           sigue={faltaOtra}
+          directo={directa === pieza.id}
+          titulo={enCombo ? `${enCombo.combo.nombre} · ${enCombo.van + 1} de ${enCombo.combo.arma.length}` : undefined}
         />
         </>
       ) : (
         <>
-          <CabezaApartado previa={grabados.previa} titulo={grabados.titulo} bajada={grabados.bajada} />
+          <CabezaApartado previa={grabados.previa} titulo={grabados.titulo} bajada={grabados.bajada} marca />
           {/* Todo lo que se graba, de a dos y con su botón, en lugar de la demo (Renzo, 2026-12-26). */}
-          <ul aria-label={grabados.titulo} className="mx-auto grid max-w-7xl grid-cols-2 gap-x-3 gap-y-7 px-4 pb-14 md:gap-x-5 md:gap-y-10 md:px-8 md:pb-20 lg:grid-cols-5">
+          <ul aria-label={grabados.titulo} className="mx-auto grid max-w-7xl grid-cols-2 gap-x-3 gap-y-7 px-4 md:gap-x-5 md:gap-y-10 md:px-8 lg:grid-cols-5">
             {piezasGrabables.map((p, i) => (
               <li key={p.id} className="flex flex-col">
-                <button type="button" onClick={() => ir(p)} aria-hidden="true" tabIndex={-1} className="group relative block aspect-[4/3] w-full overflow-hidden rounded-[1.1rem] bg-lino">
+                <button type="button" onClick={() => personalizar(p)} aria-hidden="true" tabIndex={-1} className="group relative block aspect-[4/3] w-full overflow-hidden rounded-[1.1rem] bg-lino">
                   <Image src={p.fotoInicio} alt="" fill priority={i < 4} sizes="(min-width: 1024px) 240px, 50vw" className="object-cover transition-transform duration-[1200ms] ease-suave md:group-hover:scale-[1.04]" />
                 </button>
                 <h2 className="mt-2.5 text-[17px] leading-tight md:text-[19px]">{p.nombre}</h2>
                 <PrecioPieza pieza={p} />
                 <div className="mt-auto pt-2.5">
-                  <button type="button" onClick={() => ir(p)} aria-label={`${t.galeria.boton}: ${p.nombre}`} className="btn-primario min-h-[44px] w-full px-2 py-3 text-[12px]">
+                  <button type="button" onClick={() => personalizar(p)} aria-label={`${t.galeria.boton}: ${p.nombre}`} className="btn-primario min-h-[44px] w-full px-2 py-3 text-[12px]">
                     {t.galeria.boton}
                   </button>
                 </div>
               </li>
             ))}
           </ul>
-          {primera && (
-            <section aria-labelledby="chapita-titulo" className="mx-auto max-w-7xl px-4 md:px-8">
-              <div className="overflow-hidden rounded-[1.4rem] bg-lino md:grid md:grid-cols-2 xl:grid-cols-[5fr_7fr]">
-                <button type="button" onClick={() => ir(primera)} aria-hidden="true" tabIndex={-1} className="group relative block aspect-[5/6] w-full overflow-hidden md:m-5 md:w-auto md:self-center md:rounded-[1.1rem] xl:m-0 xl:aspect-auto xl:min-h-[620px] xl:self-stretch xl:rounded-none">
-                  <Image src={primera.foto} alt="" fill sizes="(min-width: 768px) 540px, 100vw" className="object-cover object-[50%_55%]" />
-                </button>
-                <div className="flex flex-col justify-center p-5 pb-6 xl:p-12">
-                  <p className="text-[14px] text-marron">{t.galeria.destacada}</p>
-                  <h2 id="chapita-titulo" className="mt-1 text-[2rem] leading-none md:text-5xl">
-                    {primera.nombre}
-                  </h2>
-                  <a href="#opiniones" className="mt-3 w-fit">
-                    <ValoracionProducto id={chapita.id} className="!text-[15px]" />
-                  </a>
-                  <p className="mt-4 text-[16px] leading-relaxed text-tinta/80 md:text-[17px]">{t.galeria.texto}</p>
-                  <ul aria-label="Formas" className="mt-4 flex gap-3 md:gap-4">
-                    {primera.formas?.map((f) => (
-                      <li key={f.id} className="flex flex-1 flex-col items-center gap-2 text-center text-[12px] leading-tight text-tinta/75 md:text-[13px]">
-                        <span className="relative block h-16 w-full md:h-20">
-                          <Image src={f.foto} alt="" fill sizes="80px" className="object-contain object-bottom" style={{ transform: `scale(${f.escala})`, transformOrigin: "50% 100%" }} />
-                        </span>
-                        {f.nombre}
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-6 grid gap-2.5 lg:grid-cols-2">
-                    <button type="button" onClick={() => ir(primera)} className="btn-primario w-full flex-col py-3.5 text-[13px]">
-                      {t.galeria.una}
-                      {primera.precio !== null && <span className="mt-0.5 block text-[16px] normal-case tracking-normal">{formatearPrecio(primera.precio)}</span>}
-                    </button>
-                    {ofertaChapita.tresPorDos.activa && primera.precio !== null && (
-                      <button type="button" onClick={() => ir(primera, 3)} className="btn-borde w-full flex-col py-3.5 text-[13px]">
-                        {t.galeria.tres}
-                        <span className="mt-0.5 block text-[16px] normal-case tracking-normal">
-                          {formatearPrecio(primera.precio * 2)} <s className="ml-1 text-[14px] opacity-60">{formatearPrecio(primera.precio * 3)}</s>
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                  <CuandoLlega className="mt-3" />
-                </div>
-              </div>
-            </section>
-          )}
         </>
       )}
 
@@ -194,7 +169,7 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
           <ul className="grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 md:gap-y-10 xl:grid-cols-5">
             {resto.map((p, i) => (
               <li key={p.id} className={i === resto.length - 1 && resto.length % 2 ? "col-span-2 md:col-span-1" : ""}>
-                <button type="button" onClick={() => ir(p)} aria-label={`${t.galeria.boton}: ${p.nombre}`} className="group block w-full text-left">
+                <button type="button" onClick={() => personalizar(p)} aria-label={`${t.galeria.boton}: ${p.nombre}`} className="group block w-full text-left">
                   <span className={`relative block w-full overflow-hidden rounded-[1.1rem] bg-lino ${i === resto.length - 1 && resto.length % 2 ? "aspect-[7/4] md:aspect-[4/5]" : "aspect-[4/5]"}`}>
                     <Image src={p.foto} alt="" fill sizes="(min-width: 768px) 320px, 50vw" className="object-cover transition-transform duration-[1200ms] ease-suave md:group-hover:scale-[1.04]" />
                   </span>

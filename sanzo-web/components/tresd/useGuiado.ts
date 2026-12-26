@@ -30,6 +30,8 @@ export function useGuiado(ventana: RefObject<HTMLElement | null>, alVolver: () =
   const [usado, setUsado] = useState(false);
   const [teclado, setTeclado] = useState(false);
   const estaAbierto = useRef(false);
+  /** Se abrió junto con la pieza ("Personalizar"): al salir se vuelve a donde estaba, no a la página de la pieza. */
+  const directo = useRef(false);
   const volver = useRef(alVolver);
   volver.current = alVolver;
 
@@ -48,10 +50,16 @@ export function useGuiado(ventana: RefObject<HTMLElement | null>, alVolver: () =
     const alPopstate = () => {
       estaAbierto.current = false;
       setAbierto(false);
-      volver.current();
+      if (!directo.current) volver.current();
     };
     const alTeclear = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("dialog[open]") && cerrar();
     const celu = window.matchMedia(CELU);
+    // Al pasar a pantalla ancha sigue en la página, con lo mismo a la vista.
+    const alEnsanchar = () => {
+      if (!directo.current) return cerrar();
+      estaAbierto.current = false;
+      setAbierto(false);
+    };
 
     const vista = window.visualViewport;
     let entero = 0;
@@ -122,7 +130,7 @@ export function useGuiado(ventana: RefObject<HTMLElement | null>, alVolver: () =
     window.addEventListener("scroll", alCorrerse);
     window.addEventListener("popstate", alPopstate);
     window.addEventListener("keydown", alTeclear);
-    celu.addEventListener("change", cerrar);
+    celu.addEventListener("change", alEnsanchar);
     vista?.addEventListener("resize", medir);
     vista?.addEventListener("scroll", medir);
     return () => {
@@ -136,7 +144,7 @@ export function useGuiado(ventana: RefObject<HTMLElement | null>, alVolver: () =
       liberar();
       window.removeEventListener("popstate", alPopstate);
       window.removeEventListener("keydown", alTeclear);
-      celu.removeEventListener("change", cerrar);
+      celu.removeEventListener("change", alEnsanchar);
       vista?.removeEventListener("resize", medir);
       vista?.removeEventListener("scroll", medir);
       el.style.removeProperty("--alto");
@@ -150,10 +158,11 @@ export function useGuiado(ventana: RefObject<HTMLElement | null>, alVolver: () =
     abierto,
     usado,
     teclado,
-    /** Devuelve false en la compu: ahí se arma en la página. */
-    abrir() {
+    /** Devuelve false en la compu: ahí se arma en la página. `conLaPieza`: la dirección ya cambió al elegirla y no se suma otra al historial. */
+    abrir(conLaPieza = false) {
       if (!window.matchMedia(CELU).matches) return false;
-      if (!estaAbierto.current) history.pushState(null, "", location.href);
+      directo.current = conLaPieza;
+      if (!estaAbierto.current && !conLaPieza) history.pushState(null, "", location.href);
       estaAbierto.current = true;
       setUsado(true);
       setAbierto(true);

@@ -54,9 +54,9 @@ export const puertas = {
   ],
 };
 
-/** Apartado Grabados (Santi, 2026-12-22): primero el personalizador y después lo demás. Las chapitas sueltas van al final. */
+/** Apartado Grabados: `previa` va bien grande arriba; después las fotos de cada pieza y los combos (Renzo, 2026-12-26). */
 export const grabados = {
-  previa: "Sanzo Grabados",
+  previa: "Sanzo",
   titulo: "¿Qué querés grabar?",
   bajada: "Elegí una pieza y armala con tus textos e imágenes.",
   resenas: "Lo que dicen de las chapitas",
