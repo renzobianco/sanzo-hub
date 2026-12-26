@@ -54,10 +54,9 @@ export const puertas = {
   ],
 };
 
-/** Apartado Grabados: `previa` va bien grande arriba; después las fotos de cada pieza y los combos (Renzo, 2026-12-26). */
+/** Apartado Grabados: el título va bien grande; después las fotos de cada pieza y los combos (Renzo, 2026-12-26). */
 export const grabados = {
-  previa: "Sanzo",
-  titulo: "¿Qué querés grabar?",
+  titulo: "Grabados",
   bajada: "Elegí una pieza y armala con tus textos e imágenes.",
   resenas: "Lo que dicen de las chapitas",
   resenasTienda: "Lo que dicen de sanzo",

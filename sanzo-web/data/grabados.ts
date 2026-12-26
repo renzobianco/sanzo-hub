@@ -171,7 +171,6 @@ export const combosGrabados: ComboGrabado[] = [
 export const estudioGrabados = {
   /** La sección de combos y la barra de arriba mientras se arma uno. */
   combos: {
-    previa: "Armados para combinar",
     titulo: "Combos",
     texto: "Juntos salen menos que por separado.",
     separado: "Por separado",

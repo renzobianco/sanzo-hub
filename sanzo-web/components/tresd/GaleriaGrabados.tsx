@@ -136,7 +136,7 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
         </>
       ) : (
         <>
-          <CabezaApartado previa={grabados.previa} titulo={grabados.titulo} bajada={grabados.bajada} marca />
+          <CabezaApartado titulo={grabados.titulo} bajada={grabados.bajada} grande />
           {/* Todo lo que se graba, de a dos y con su botón, en lugar de la demo (Renzo, 2026-12-26). */}
           <ul aria-label={grabados.titulo} className="mx-auto grid max-w-7xl grid-cols-2 gap-x-3 gap-y-7 px-4 md:gap-x-5 md:gap-y-10 md:px-8 lg:grid-cols-5">
             {piezasGrabables.map((p, i) => (
