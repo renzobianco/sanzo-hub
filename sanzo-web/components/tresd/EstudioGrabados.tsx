@@ -25,7 +25,7 @@ import { useGuiado } from "./useGuiado";
 type Lado = "adelante" | "atras";
 type Paso = "base" | Lado | "letra";
 /** `miniatura` = la imagen ya pasada a grabado. `subida` = la original, que viaja con el pedido (solo lo que va al carrito). */
-export type Item = Elemento & { id: number; miniatura?: string; subida?: Promise<string | undefined>; /** Es el QR de atrás: los datos que se ven al escanearlo. */ qr?: DatosQr; /** Lo que había antes de poner el QR, por si lo sacan. */ antes?: Item[] };
+export type Item = Elemento & { id: number; miniatura?: string; subida?: Promise<string | undefined>; /** Lo sumaron con "+ Teléfono": solo números. */ telefono?: boolean; /** Es el QR de atrás: los datos que se ven al escanearlo. */ qr?: DatosQr; /** Lo que había antes de poner el QR, por si lo sacan. */ antes?: Item[] };
 export type Caras = Record<Lado, Item[]>;
 /** Todo lo que se elige de una pieza. */
 export interface Diseno {
@@ -114,7 +114,9 @@ function aGrabado(d: Diseno): Grabado {
     atrasTexto2: at.textos[1],
     atrasTelefono: tel,
     atrasQr: d.caras.atras.some((e) => e.qr) ? CODIGO_EJEMPLO : undefined,
-    letra: d.letra,
+    // La letra es la del frente; atrás va siempre la de la marca (Renzo, 2026-12-26).
+    letra: ad.textos.length ? d.letra : undefined,
+    atrasModerna: true,
     // El 120 % de siempre.
     tamLetra: 1.2,
     libre: true,
@@ -128,6 +130,8 @@ const subirOriginal = (archivo: File) =>
     .then(subirImagen)
     .catch(() => undefined);
 
+/** La letra de atrás de la chapita. */
+const LETRA_ATRAS = letrasChapita[0].id;
 const fuenteDe = (letra: string) => fuenteDeCanvas(familia(letra));
 
 /** El personalizador de una pieza: se gira con el dedo y lleva textos e imágenes adelante y atrás (Santi, 2026-12-22). */
@@ -224,6 +228,7 @@ export function EstudioGrabados({
     const marcado = !pieza.carrito && elegido !== null && (paso === "adelante" || paso === "atras") ? { id: elegido, arrastra } : undefined;
     disenos.forEach((d, n) => {
       const fuente = fuenteDe(d.letra);
+      const deAtras = pieza.carrito ? fuenteDe(LETRA_ATRAS) : fuente;
       const ejemplo = { ...pieza.ejemplo, ...(n ? { adelante: t.cuantas.ejemplos[n] } : {}) };
       const ver = (l: Lado): Elemento[] => {
         if (cuantos(d) > 0) return d.caras[l].map((e) => (e.qr ? { ...e, ...lugarQr[d.forma] } : e));
@@ -232,7 +237,7 @@ export function EstudioGrabados({
       };
       const pintar = () => {
         if (!vivo || !puesta.current) return;
-        const nuevas = { ...puesta.current.grabar(n, { adelante: ver("adelante"), atras: ver("atras") }, fuente, n === actual ? marcado : undefined) };
+        const nuevas = { ...puesta.current.grabar(n, { adelante: ver("adelante"), atras: ver("atras") }, fuente, n === actual ? marcado : undefined, deAtras) };
         const antes = cajasDe.current[n];
         cajasDe.current[n] = nuevas;
         if (n === actual && (!antes || antes.adelante !== nuevas.adelante || antes.atras !== nuevas.atras || n !== mostrada.current)) {
@@ -242,9 +247,9 @@ export function EstudioGrabados({
       };
       // Con la letra ya cargada se dibuja en el momento: al arrastrar no se puede esperar.
       // Solo la primera familia: la de reemplazo ("... Fallback") falla en los celulares que no traen Times o Arial, y se dibujaba con otra letra.
-      const css = `${fuente.peso} 60px ${fuente.familia.split(",")[0]}`;
-      if (document.fonts.check(css, "Aá")) pintar();
-      else document.fonts.load(css, "Aá").then(pintar, pintar);
+      const css = [fuente, deAtras].map((f) => `${f.peso} 60px ${f.familia.split(",")[0]}`);
+      if (css.every((c) => document.fonts.check(c, "Aá"))) pintar();
+      else Promise.all(css.map((c) => document.fonts.load(c, "Aá"))).then(pintar, pintar);
     });
     return () => {
       vivo = false;
@@ -256,7 +261,8 @@ export function EstudioGrabados({
     setPaso(p);
     setFoto("");
     if (p !== "letra") puesta.current?.mirar(p === "base" ? undefined : p);
-    if (p === "adelante") escena.current?.girarA(0);
+    // En la chapita la letra es solo la de adelante: se elige mirando el frente.
+    if (p === "adelante" || (p === "letra" && pieza.carrito)) escena.current?.girarA(0);
     if (p === "atras") escena.current?.girarA(pieza.lados ? 0 : Math.PI);
     // Al entrar a un lado vacío ya hay un renglón para escribir.
     if (sinTocar === undefined && (p === "adelante" || p === "atras")) cambiar(p, (v) => (v.length ? v : [{ id: proximoId++, tipo: "texto", texto: "" }]));
@@ -274,8 +280,8 @@ export function EstudioGrabados({
     setAviso("");
     onDiseno(actual, (d) => ({ ...d, caras: { ...d.caras, [l]: f(d.caras[l]) } }));
   }
-  const sumarTexto = (l: Lado) => {
-    cambiar(l, (v) => [...v, { id: proximoId++, tipo: "texto", texto: "" }]);
+  const sumarTexto = (l: Lado, telefono?: boolean) => {
+    cambiar(l, (v) => [...v, { id: proximoId++, tipo: "texto", texto: "", telefono }]);
     window.setTimeout(() => campos.current?.querySelector<HTMLTextAreaElement>("li:last-child textarea")?.focus(), 30);
   };
   /** En la chapita, el orden de los textos. */
@@ -481,12 +487,7 @@ export function EstudioGrabados({
   const seguir = () => {
     setAviso("");
     if (paso === "adelante" && vacio) return setAviso(t.guiado.falta);
-    if (paso !== "letra") {
-      irA(PASOS[PASOS.indexOf(paso) + 1]);
-      // La letra se elige mirando el frente.
-      if (paso === "atras" && caras.adelante.some(lleno)) (puesta.current?.mirar("adelante"), escena.current?.girarA(0));
-      return;
-    }
+    if (paso !== "letra") return irA(PASOS[PASOS.indexOf(paso) + 1]);
     if (vacio) return irA("adelante"), setAviso(t.guiado.falta);
     if (faltaGrabar >= 0) return setCual(faltaGrabar), irA("base", faltaGrabar);
     void comprar();
@@ -498,7 +499,7 @@ export function EstudioGrabados({
     : guardando ? (disenos.some(qrDe) ? t.guardando : t.subiendo)
     : faltaGrabar >= 0 && !vacio ? `${t.siguiente} ${faltaGrabar + 1}`
     : cuantas === 3 ? t.agregarTres : t.agregar;
-  const muestra = (LADOS.flatMap((l) => caras[l]).find((e) => e.tipo === "texto" && e.texto.trim()) as { texto: string } | undefined)?.texto.trim() ?? pieza.ejemplo.adelante;
+  const muestra = ((pieza.carrito ? caras.adelante : LADOS.flatMap((l) => caras[l])).find((e) => e.tipo === "texto" && e.texto.trim()) as { texto: string } | undefined)?.texto.trim() ?? pieza.ejemplo.adelante;
 
   /** Tamaño y lugar de un texto o una imagen. */
   const acomodo = (l: Lado, e: Item) => {
@@ -561,6 +562,8 @@ export function EstudioGrabados({
     const tope = topeDe(pieza, l);
     const imagenes = lista.filter((e) => e.tipo === "imagen").length;
     const entraTexto = lista.length < extraGrabado.maximoPorLado && (!pieza.carrito || lista.length - imagenes < 2);
+    /** Ya hay un texto y ningún teléfono: lo que sigue es el teléfono. */
+    const faltaTelefono = !!pieza.carrito && imagenes < lista.length && !lista.some((e) => e.tipo === "texto" && (e.telefono || esTelefono(e.texto)));
     const entraImagen = lista.length < extraGrabado.maximoPorLado && (!pieza.carrito || imagenes < 1);
     // El que se sume ahora, ¿ya se cobra aparte?
     const proximoPaga = cantidad >= extraGrabado.incluidos;
@@ -580,9 +583,10 @@ export function EstudioGrabados({
                   rows={unRenglon(l) ? 1 : Math.min(3, e.texto.split("\n").length)}
                   maxLength={tope}
                   value={e.texto}
-                  placeholder={t.textoPlaceholder[l]}
+                  inputMode={e.telefono ? "tel" : undefined}
+                  placeholder={e.telefono ? t.telefonoPlaceholder : t.textoPlaceholder[l]}
                   onChange={(ev) => {
-                    const texto = limpiar(ev.target.value, l);
+                    const texto = e.telefono ? limpiar(ev.target.value, l).replace(/[^\d +-]/g, "") : limpiar(ev.target.value, l);
                     cambiar(l, (v) => v.map((x) => (x.id === e.id ? { ...x, tipo: "texto", texto } : x)));
                   }}
                   className="block min-w-0 flex-1 resize-none rounded-xl border border-tinta/25 bg-transparent px-4 py-3 text-base outline-none placeholder:text-tinta/60 focus:border-tinta"
@@ -627,8 +631,8 @@ export function EstudioGrabados({
         {(entraTexto || entraImagen) && (
           <div>
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" disabled={!entraTexto} onClick={() => sumarTexto(l)} className="btn-borde min-h-[48px] px-3 text-[13px] disabled:pointer-events-none disabled:opacity-35">
-                {t.sumarTexto}
+              <button type="button" disabled={!entraTexto} onClick={() => sumarTexto(l, faltaTelefono)} className="btn-borde min-h-[48px] px-3 text-[13px] disabled:pointer-events-none disabled:opacity-35">
+                {faltaTelefono || (pieza.carrito && !entraTexto) ? t.sumarTelefono : t.sumarTexto}
               </button>
               <label className={`btn-borde min-h-[48px] min-w-0 cursor-pointer px-3 text-center text-[13px] ${foto === "cargando" ? "pointer-events-none opacity-60" : !entraImagen ? "pointer-events-none opacity-35" : ""}`}>
                 {t.sumarImagen}
@@ -679,7 +683,7 @@ export function EstudioGrabados({
           {...(guiado ? { role: "dialog", "aria-modal": true, "aria-label": t.guiado.titulo } : {})}
           className={
             guiado
-              ? "fixed inset-x-0 top-[var(--corre,0px)] z-[45] flex h-[var(--alto,100dvh)] animate-fundido flex-col overflow-hidden overscroll-none bg-crema outline-none"
+              ? "fixed inset-x-0 top-[var(--corre,0px)] z-[45] flex h-[var(--alto,100dvh)] animate-fundido flex-col overflow-hidden overscroll-none bg-crema shadow-[0_0_0_100vmax_rgb(var(--crema))] outline-none"
               : `grid scroll-mt-0 grid-cols-[minmax(0,1fr)] outline-none md:scroll-mt-28 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12 ${conGuia ? "max-md:hidden" : ""}`
           }
         >
@@ -783,7 +787,7 @@ export function EstudioGrabados({
                 { id: "letra", texto: t.pasos.letra },
               ]}
             />}
-            <div className={guiado ? "order-2 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain py-3" : "min-h-[19rem] space-y-6 py-6"}>
+            <div data-desliza="" className={guiado ? "order-2 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain py-3" : "min-h-[19rem] space-y-6 py-6"}>
               {paso === "base" && pieza.formas && (
                 <div role="radiogroup" aria-label="Forma" className={`grid ${guiado ? "gap-1.5" : "gap-2.5"} ${guiado ? "grid-cols-5" : pieza.formas.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
                   {pieza.formas.map((f) => (

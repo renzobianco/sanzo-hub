@@ -233,6 +233,9 @@ export const estudioGrabados = {
   largoMaximo: 60,
   largoMaximoCorto: 18,
   sumarTexto: "+ Texto",
+  /** En la chapita, lo segundo que se suma es el teléfono (Renzo, 2026-12-26). */
+  sumarTelefono: "+ Teléfono",
+  telefonoPlaceholder: "11 2345 6789",
   sumarImagen: "+ Imagen",
   vacioLado: { adelante: "Sumá textos e imágenes, en el orden que quieras.", atras: "Si lo dejás vacío, atrás queda liso.", bombilla: "Un nombre o una frase corta. Si lo dejás vacío, va lisa." },
   porSeparado: "Por separado",
