@@ -37,7 +37,7 @@ function Laser({ x, y, giro }: { x: number; y: number; giro: number }) {
  * Cómo se arma, antes del personalizador y con la pieza elegida: se escribe, se elige la letra adelante y atrás, se ubica y se graba
  * (Santi, 2026-12-23). Corre una sola vez al verse; tocando un paso se repite desde ahí. Con "menos movimiento" queda en el final.
  */
-export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className = "" }: { pieza: PiezaGrabable; onArmar: () => void; boton?: string; /** Al terminar (la galería pasa a otra pieza). */ onFin?: () => void; className?: string }) {
+export function DemoGrabado({ pieza, onArmar, className = "" }: { pieza: PiezaGrabable; onArmar: () => void; className?: string }) {
   const seccion = useRef<HTMLElement>(null);
   const idAro = useId();
   const pasos = useMemo(() => (Object.keys(t.pasos) as Paso[]).filter((p) => p !== "lugar" || !!pieza.demo), [pieza]);
@@ -72,16 +72,7 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
     cuadro = requestAnimationFrame(paso);
     return () => cancelAnimationFrame(cuadro);
   }, [corre, total]);
-  const fin = useRef(onFin);
-  fin.current = onFin;
-  const tocado = useRef(false);
-  useEffect(() => {
-    if (s < total || tocado.current || !reloj.current) return;
-    const x = setTimeout(() => fin.current?.(), 2200);
-    return () => clearTimeout(x);
-  }, [s, total]);
   const desde = (i: number) => {
-    tocado.current = true;
     reloj.current = inicios[i];
     setS(inicios[i]);
     setCorre(true);
@@ -321,10 +312,9 @@ export function DemoGrabado({ pieza, onArmar, boton = t.boton, onFin, className 
             ))}
           </ol>
           <button type="button" onClick={onArmar} data-no-tapar="" className="btn-primario mt-4 w-full py-4 text-sm md:mt-6">
-            {boton}
+            {t.boton}
           </button>
-          {/* En la galería ya está en la tarjeta de la chapita, justo abajo. */}
-          {!onFin && <CuandoLlega className="mt-3" />}
+          <CuandoLlega className="mt-3" />
         </div>
       </div>
     </section>
