@@ -16,7 +16,13 @@ export const LETRAS_LIGHTBURN = {
 /** "Clásica" → "Playfair Display" (si no la conoce, la deja igual). */
 export const letraLightburn = (web) => LETRAS_LIGHTBURN[web] || web
 
-const LETRA_RE = new RegExp("(^|· |: )Letra (" + Object.keys(LETRAS_LIGHTBURN).join("|") + ")(?= ·| al | /|$)", "g")
+const LETRA_RE = new RegExp("(^|· |: )Letra (" + Object.keys(LETRAS_LIGHTBURN).join("|") + ")(?= ·| al | adelante| /|$)", "g")
+
+/** "Letra Clásica adelante" (web, 26/12/2026): la elegida va solo adelante y atrás va Jost. Sin "adelante", la misma en los dos lados. */
+export function leerLetra(parte) {
+  const [, letra, solo] = /^Letra (.+?)( adelante)?$/.exec(parte) || []
+  return { letra: letra || '', atras: solo ? 'Moderna' : letra || '' }
+}
 
 /** "… · Letra Clásica al 80 % · Toto" → "… · Letra Playfair Display al 80 % · Toto". */
 export function conLetraLightburn(texto) {

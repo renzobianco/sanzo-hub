@@ -20,11 +20,12 @@ import { FormularioQr, QueVaAtras } from "./DatosQr";
 import { DemoGrabado } from "./DemoGrabado";
 import { EncuadrarCara } from "./EncuadrarCara";
 import { useEscena } from "./useEscena";
+import { useGuiado } from "./useGuiado";
 
 type Lado = "adelante" | "atras";
 type Paso = "base" | Lado | "letra";
 /** `miniatura` = la imagen ya pasada a grabado. `subida` = la original, que viaja con el pedido (solo lo que va al carrito). */
-export type Item = Elemento & { id: number; miniatura?: string; subida?: Promise<string | undefined>; /** Es el QR de atrás: los datos que se ven al escanearlo. */ qr?: DatosQr; /** Lo que había antes de poner el QR, por si lo sacan. */ antes?: Item[] };
+export type Item = Elemento & { id: number; miniatura?: string; subida?: Promise<string | undefined>; /** Lo sumaron con "+ Teléfono": solo números. */ telefono?: boolean; /** Es el QR de atrás: los datos que se ven al escanearlo. */ qr?: DatosQr; /** Lo que había antes de poner el QR, por si lo sacan. */ antes?: Item[] };
 export type Caras = Record<Lado, Item[]>;
 /** Todo lo que se elige de una pieza. */
 export interface Diseno {
@@ -113,7 +114,9 @@ function aGrabado(d: Diseno): Grabado {
     atrasTexto2: at.textos[1],
     atrasTelefono: tel,
     atrasQr: d.caras.atras.some((e) => e.qr) ? CODIGO_EJEMPLO : undefined,
-    letra: d.letra,
+    // La letra es la del frente; atrás va siempre la de la marca (Renzo, 2026-12-26).
+    letra: ad.textos.length ? d.letra : undefined,
+    atrasModerna: true,
     // El 120 % de siempre.
     tamLetra: 1.2,
     libre: true,
@@ -127,6 +130,8 @@ const subirOriginal = (archivo: File) =>
     .then(subirImagen)
     .catch(() => undefined);
 
+/** La letra de atrás de la chapita. */
+const LETRA_ATRAS = letrasChapita[0].id;
 const fuenteDe = (letra: string) => fuenteDeCanvas(familia(letra));
 
 /** El personalizador de una pieza: se gira con el dedo y lleva textos e imágenes adelante y atrás (Santi, 2026-12-22). */
@@ -207,6 +212,12 @@ export function EstudioGrabados({
 
   useEffect(() => puesta.current?.elegir(actual), [version, actual]);
 
+  // La chapita, en el celu, se arma en su propia pantalla, paso a paso y sin la página atrás (Renzo, 2026-12-26).
+  const conGuia = !!pieza.carrito;
+  // Volver con el "atrás" del celu trae la dirección de antes: se repone cuántas eran.
+  const guia = useGuiado(armar, () => onCuantas(cuantas));
+  const guiado = guia.abierto;
+
   const cantidad = cuantos(diseno);
   const vacio = cantidad === 0;
   // El grabado de cada una: lo que escriben o, de entrada, el ejemplo. 
@@ -217,6 +228,7 @@ export function EstudioGrabados({
     const marcado = !pieza.carrito && elegido !== null && (paso === "adelante" || paso === "atras") ? { id: elegido, arrastra } : undefined;
     disenos.forEach((d, n) => {
       const fuente = fuenteDe(d.letra);
+      const deAtras = pieza.carrito ? fuenteDe(LETRA_ATRAS) : fuente;
       const ejemplo = { ...pieza.ejemplo, ...(n ? { adelante: t.cuantas.ejemplos[n] } : {}) };
       const ver = (l: Lado): Elemento[] => {
         if (cuantos(d) > 0) return d.caras[l].map((e) => (e.qr ? { ...e, ...lugarQr[d.forma] } : e));
@@ -225,7 +237,7 @@ export function EstudioGrabados({
       };
       const pintar = () => {
         if (!vivo || !puesta.current) return;
-        const nuevas = { ...puesta.current.grabar(n, { adelante: ver("adelante"), atras: ver("atras") }, fuente, n === actual ? marcado : undefined) };
+        const nuevas = { ...puesta.current.grabar(n, { adelante: ver("adelante"), atras: ver("atras") }, fuente, n === actual ? marcado : undefined, deAtras) };
         const antes = cajasDe.current[n];
         cajasDe.current[n] = nuevas;
         if (n === actual && (!antes || antes.adelante !== nuevas.adelante || antes.atras !== nuevas.atras || n !== mostrada.current)) {
@@ -235,9 +247,9 @@ export function EstudioGrabados({
       };
       // Con la letra ya cargada se dibuja en el momento: al arrastrar no se puede esperar.
       // Solo la primera familia: la de reemplazo ("... Fallback") falla en los celulares que no traen Times o Arial, y se dibujaba con otra letra.
-      const css = `${fuente.peso} 60px ${fuente.familia.split(",")[0]}`;
-      if (document.fonts.check(css, "Aá")) pintar();
-      else document.fonts.load(css, "Aá").then(pintar, pintar);
+      const css = [fuente, deAtras].map((f) => `${f.peso} 60px ${f.familia.split(",")[0]}`);
+      if (css.every((c) => document.fonts.check(c, "Aá"))) pintar();
+      else Promise.all(css.map((c) => document.fonts.load(c, "Aá"))).then(pintar, pintar);
     });
     return () => {
       vivo = false;
@@ -249,7 +261,8 @@ export function EstudioGrabados({
     setPaso(p);
     setFoto("");
     if (p !== "letra") puesta.current?.mirar(p === "base" ? undefined : p);
-    if (p === "adelante") escena.current?.girarA(0);
+    // En la chapita la letra es solo la de adelante: se elige mirando el frente.
+    if (p === "adelante" || (p === "letra" && pieza.carrito)) escena.current?.girarA(0);
     if (p === "atras") escena.current?.girarA(pieza.lados ? 0 : Math.PI);
     // Al entrar a un lado vacío ya hay un renglón para escribir.
     if (sinTocar === undefined && (p === "adelante" || p === "atras")) cambiar(p, (v) => (v.length ? v : [{ id: proximoId++, tipo: "texto", texto: "" }]));
@@ -259,16 +272,16 @@ export function EstudioGrabados({
   const llevarA = (p: Paso, sinTocar?: number) => {
     irA(p, sinTocar);
     window.setTimeout(() => {
-      if (p === "adelante") campos.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({ preventScroll: true });
-      pasos.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (p === "adelante" && !guiado) campos.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({ preventScroll: true });
+      if (!guiado) pasos.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 40);
   };
   function cambiar(l: Lado, f: (v: Item[]) => Item[]) {
     setAviso("");
     onDiseno(actual, (d) => ({ ...d, caras: { ...d.caras, [l]: f(d.caras[l]) } }));
   }
-  const sumarTexto = (l: Lado) => {
-    cambiar(l, (v) => [...v, { id: proximoId++, tipo: "texto", texto: "" }]);
+  const sumarTexto = (l: Lado, telefono?: boolean) => {
+    cambiar(l, (v) => [...v, { id: proximoId++, tipo: "texto", texto: "", telefono }]);
     window.setTimeout(() => campos.current?.querySelector<HTMLTextAreaElement>("li:last-child textarea")?.focus(), 30);
   };
   /** En la chapita, el orden de los textos. */
@@ -451,10 +464,42 @@ export function EstudioGrabados({
     for (const n of disenos.keys()) fotitos.push(await fotito(n)); // de a una: comparten la escena
     setGuardando(false);
     grabados.forEach((g, i) => agregar(chapita.id, textoGrabado(g), { abrir: false, imagen: urls[i][0], imagenAtras: urls[i][1], miniatura: fotitos[i] }));
+    guia.terminar(!!sigue);
     abrir();
     onListo();
   }
-  const muestra = (LADOS.flatMap((l) => caras[l]).find((e) => e.tipo === "texto" && e.texto.trim()) as { texto: string } | undefined)?.texto.trim() ?? pieza.ejemplo.adelante;
+
+  const PASOS: Paso[] = ["base", "adelante", "atras", "letra"];
+  const armarMio = () => {
+    if (conGuia && guia.abrir()) return irA(vacio ? "base" : paso, vacio ? undefined : actual);
+    irA(tieneBase ? "base" : "adelante");
+    armar.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  /** Un paso para atrás; en el primero, vuelve a la chapita anterior o sale. */
+  const anterior = () => {
+    setAviso("");
+    const i = PASOS.indexOf(paso);
+    if (i > 0) return irA(PASOS[i - 1]);
+    if (actual === 0) return guia.cerrar();
+    setCual(actual - 1);
+    irA("letra", actual - 1);
+  };
+  const seguir = () => {
+    setAviso("");
+    if (paso === "adelante" && vacio) return setAviso(t.guiado.falta);
+    if (paso !== "letra") return irA(PASOS[PASOS.indexOf(paso) + 1]);
+    if (vacio) return irA("adelante"), setAviso(t.guiado.falta);
+    if (faltaGrabar >= 0) return setCual(faltaGrabar), irA("base", faltaGrabar);
+    void comprar();
+  };
+  const textoSeguir =
+    paso === "base" ? t.guiado.base
+    : paso === "adelante" ? t.guiado.adelante
+    : paso === "atras" ? (caras.atras.some(lleno) ? t.guiado.atras : t.guiado.atrasLisa)
+    : guardando ? (disenos.some(qrDe) ? t.guardando : t.subiendo)
+    : faltaGrabar >= 0 && !vacio ? `${t.siguiente} ${faltaGrabar + 1}`
+    : cuantas === 3 ? t.agregarTres : t.agregar;
+  const muestra = ((pieza.carrito ? caras.adelante : LADOS.flatMap((l) => caras[l])).find((e) => e.tipo === "texto" && e.texto.trim()) as { texto: string } | undefined)?.texto.trim() ?? pieza.ejemplo.adelante;
 
   /** Tamaño y lugar de un texto o una imagen. */
   const acomodo = (l: Lado, e: Item) => {
@@ -503,7 +548,7 @@ export function EstudioGrabados({
     if (l === "atras" && pieza.carrito && qr)
       return (
         <>
-          <QueVaAtras conQr onCambio={ponerQr} />
+          <QueVaAtras corto={guiado} conQr onCambio={ponerQr} />
           <FormularioQr
             datos={qr}
             errores={erroresQr}
@@ -517,13 +562,15 @@ export function EstudioGrabados({
     const tope = topeDe(pieza, l);
     const imagenes = lista.filter((e) => e.tipo === "imagen").length;
     const entraTexto = lista.length < extraGrabado.maximoPorLado && (!pieza.carrito || lista.length - imagenes < 2);
+    /** Ya hay un texto y ningún teléfono: lo que sigue es el teléfono. */
+    const faltaTelefono = !!pieza.carrito && imagenes < lista.length && !lista.some((e) => e.tipo === "texto" && (e.telefono || esTelefono(e.texto)));
     const entraImagen = lista.length < extraGrabado.maximoPorLado && (!pieza.carrito || imagenes < 1);
     // El que se sume ahora, ¿ya se cobra aparte?
     const proximoPaga = cantidad >= extraGrabado.incluidos;
     return (
       <>
-        {l === "atras" && pieza.carrito && hayQr && <QueVaAtras conQr={false} onCambio={ponerQr} />}
-        <p className="text-[15px] leading-snug text-tinta/75">{t.vacioLado[pieza.lados && l === "atras" ? "bombilla" : l]}</p>
+        {l === "atras" && pieza.carrito && hayQr && <QueVaAtras corto={guiado} conQr={false} onCambio={ponerQr} />}
+        <p className={`text-[15px] leading-snug text-tinta/75 ${guiado ? "hidden" : ""}`}>{t.vacioLado[pieza.lados && l === "atras" ? "bombilla" : l]}</p>
         <ul ref={campos} className="space-y-3">
           {lista.map((e, i) => (
             <li key={e.id} onFocus={() => setElegido(e.id)} className={lista.length > 1 && !pieza.carrito ? "rounded-2xl border border-tinta/15 p-2.5" : ""}>
@@ -531,12 +578,15 @@ export function EstudioGrabados({
               {e.tipo === "texto" ? (
                 <textarea
                   aria-label={`Texto ${i + 1}, ${nombreLado(l).toLowerCase()}`}
+                  enterKeyHint={guiado ? "done" : undefined}
+                  onKeyDown={(ev) => guiado && ev.key === "Enter" && (ev.preventDefault(), ev.currentTarget.blur())}
                   rows={unRenglon(l) ? 1 : Math.min(3, e.texto.split("\n").length)}
                   maxLength={tope}
                   value={e.texto}
-                  placeholder={t.textoPlaceholder[l]}
+                  inputMode={e.telefono ? "tel" : undefined}
+                  placeholder={e.telefono ? t.telefonoPlaceholder : t.textoPlaceholder[l]}
                   onChange={(ev) => {
-                    const texto = limpiar(ev.target.value, l);
+                    const texto = e.telefono ? limpiar(ev.target.value, l).replace(/[^\d +-]/g, "") : limpiar(ev.target.value, l);
                     cambiar(l, (v) => v.map((x) => (x.id === e.id ? { ...x, tipo: "texto", texto } : x)));
                   }}
                   className="block min-w-0 flex-1 resize-none rounded-xl border border-tinta/25 bg-transparent px-4 py-3 text-base outline-none placeholder:text-tinta/60 focus:border-tinta"
@@ -581,8 +631,8 @@ export function EstudioGrabados({
         {(entraTexto || entraImagen) && (
           <div>
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" disabled={!entraTexto} onClick={() => sumarTexto(l)} className="btn-borde min-h-[48px] px-3 text-[13px] disabled:pointer-events-none disabled:opacity-35">
-                {t.sumarTexto}
+              <button type="button" disabled={!entraTexto} onClick={() => sumarTexto(l, faltaTelefono)} className="btn-borde min-h-[48px] px-3 text-[13px] disabled:pointer-events-none disabled:opacity-35">
+                {faltaTelefono || (pieza.carrito && !entraTexto) ? t.sumarTelefono : t.sumarTexto}
               </button>
               <label className={`btn-borde min-h-[48px] min-w-0 cursor-pointer px-3 text-center text-[13px] ${foto === "cargando" ? "pointer-events-none opacity-60" : !entraImagen ? "pointer-events-none opacity-35" : ""}`}>
                 {t.sumarImagen}
@@ -602,7 +652,7 @@ export function EstudioGrabados({
   };
 
   return (
-    <section ref={seccion} aria-label={`Personalizar: ${pieza.nombre}`} className="animate-entrada pb-16 md:px-8 md:pb-24">
+    <section ref={seccion} aria-label={`Personalizar: ${pieza.nombre}`} className={`${guia.usado ? "" : "animate-entrada"} pb-16 md:px-8 md:pb-24 ${conGuia ? "max-md:pb-2" : ""}`}>
       {encuadrando && (
         <EncuadrarCara
           archivo={encuadrando.archivo}
@@ -625,10 +675,48 @@ export function EstudioGrabados({
           </div>
         </div>
         {/* Primero cómo se arma, con esta pieza; después, el personalizador (Santi, 2026-12-23). */}
-        <DemoGrabado className="md:px-0" pieza={pieza} onArmar={() => (irA(tieneBase ? "base" : "adelante"), armar.current?.scrollIntoView({ behavior: "smooth", block: "start" }))} />
-        <div ref={armar} id="armar" className="grid scroll-mt-0 grid-cols-[minmax(0,1fr)] md:scroll-mt-28 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12">
+        <DemoGrabado className="md:px-0" pieza={pieza} onArmar={armarMio} />
+        <div
+          ref={armar}
+          id="armar"
+          tabIndex={-1}
+          {...(guiado ? { role: "dialog", "aria-modal": true, "aria-label": t.guiado.titulo } : {})}
+          className={
+            guiado
+              ? "fixed inset-x-0 top-[var(--corre,0px)] z-[45] flex h-[var(--alto,100dvh)] animate-fundido flex-col overflow-hidden overscroll-none bg-crema shadow-[0_0_0_100vmax_rgb(var(--crema))] outline-none"
+              : `grid scroll-mt-0 grid-cols-[minmax(0,1fr)] outline-none md:scroll-mt-28 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12 ${conGuia ? "max-md:hidden" : ""}`
+          }
+        >
+          {guiado && !guia.teclado && (
+            <div className="flex h-[52px] flex-none items-center justify-between px-1.5">
+              <button type="button" aria-label={t.guiado.anterior} onClick={anterior} disabled={guardando} className="flex h-11 w-11 items-center justify-center">
+                <svg aria-hidden="true" viewBox="0 0 8 14" className="h-4 w-2.5 fill-none stroke-current stroke-[1.4]">
+                  <path d="M7 1 1 7l6 6" />
+                </svg>
+              </button>
+              {cuantas === 3 ? (
+                <div role="tablist" aria-label="Cuál estás armando" className="flex">
+                  {disenos.map((d, n) => (
+                    <button key={n} type="button" role="tab" aria-selected={actual === n} aria-label={`Chapita ${n + 1}${cuantos(d) ? ", lista" : ""}`} onClick={() => (setCual(n), setAviso(""), irA("base", n))} className="flex h-11 w-12 items-center justify-center">
+                      <span className={`relative flex h-8 w-8 items-center justify-center rounded-full border text-[15px] leading-none transition-colors ${actual === n ? "border-tinta bg-tinta text-crema" : "border-tinta/30 text-tinta/75"}`}>
+                        {n + 1}
+                        {cuantos(d) > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-crema bg-marron" />}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[17px]">{t.guiado.titulo}</p>
+              )}
+              <button type="button" aria-label={t.guiado.cerrar} onClick={guia.cerrar} disabled={guardando} className="flex h-11 w-11 items-center justify-center">
+                <svg aria-hidden="true" viewBox="0 0 14 14" className="h-4 w-4 stroke-current stroke-[1.2]">
+                  <path d="m1.500 1.500 11 11m0-11-11 11" />
+                </svg>
+              </button>
+            </div>
+          )}
           {/* En el celu la pieza queda a la vista mientras se escribe. */}
-          <div data-fija="" className={`sticky top-0 z-10 h-[44svh] min-h-[300px] overflow-hidden bg-cover ${pieza.apoyo ? "bg-[url(/inicio/piedra.webp)] bg-center" : "bg-[url(/inicio/pared.webp)] bg-bottom"} md:top-20 md:h-[min(620px,calc(100svh-6rem))] md:min-h-[280px] md:rounded-[1.4rem]`}>
+          <div data-fija="" className={`${guiado ? "relative min-h-0 flex-1" : "sticky top-0 z-10 h-[44svh] min-h-[300px]"} overflow-hidden bg-cover ${pieza.apoyo ? "bg-[url(/inicio/piedra.webp)] bg-center" : "bg-[url(/inicio/pared.webp)] bg-bottom"} md:top-20 md:h-[min(620px,calc(100svh-6rem))] md:min-h-[280px] md:rounded-[1.4rem]`}>
             {/* Mientras carga, o si el celu no puede con el 3D, se ve la foto. Detrás queda el mismo fondo, vacío. */}
             <Image src={pieza.foto} alt="" fill priority sizes="(min-width: 768px) 640px, 100vw" className={`pointer-events-none object-cover transition-opacity duration-300 ${version && estado === "3d" ? "opacity-0" : "opacity-100"}`} />
             <div ref={caja} role="img" aria-label={`Vista en 3D: ${nombrePieza} ${color.nombre}`} className={`relative h-full w-full transition-opacity duration-500 ${version && estado === "3d" ? "opacity-100 delay-200" : "opacity-0"}`} />
@@ -643,7 +731,7 @@ export function EstudioGrabados({
             {!tocada && estado === "3d" && (
               <span className="pointer-events-none absolute left-3 top-3 whitespace-nowrap rounded-full bg-crema/85 px-3.5 py-1.5 text-[13px] text-tinta/75">{t.girar}</span>
             )}
-            <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 rounded-full bg-crema/90 p-1 shadow-sm">
+            <div className={`absolute bottom-3 left-1/2 flex ${guiado ? "hidden" : ""} -translate-x-1/2 rounded-full bg-crema/90 p-1 shadow-sm`}>
               {LADOS.map((l) => (
                 <button key={l} type="button" onClick={() => irA(l)} className={`min-h-[40px] rounded-full px-5 text-[14px] transition-colors ${paso === l ? "bg-tinta text-crema" : "text-tinta/80"}`}>
                   {nombreLado(l)}
@@ -652,22 +740,22 @@ export function EstudioGrabados({
             </div>
           </div>
 
-          <div data-no-tapar="" className="flex flex-col px-4 pt-4 md:px-0 md:pt-0">
-            {pieza.carrito && ofertaChapita.tresPorDos.activa && pieza.precio !== null && (
-              <div className="mb-3">
+          <div data-no-tapar="" className={`flex flex-col px-4 ${guiado ? (guia.teclado ? "max-h-[62%] flex-none" : "h-[min(23rem,66%)] flex-none") : "pt-4 md:px-0 md:pt-0"}`}>
+            {pieza.carrito && ofertaChapita.tresPorDos.activa && pieza.precio !== null && (!guiado || (paso === "base" && actual === 0)) && (
+              <div className={guiado ? "order-1 flex-none pt-3" : "mb-3"}>
                 <div role="radiogroup" aria-label="Cuántas" className="grid grid-cols-2 gap-2.5">
                   {([1, 3] as const).map((n) => (
-                    <button key={n} type="button" role="radio" aria-checked={cuantas === n} onClick={() => (onCuantas(n), setCual(0), setAviso(""))} className={`rounded-2xl border px-4 py-3 text-left transition-colors ${cuantas === n ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}>
+                    <button key={n} type="button" role="radio" aria-checked={cuantas === n} onClick={() => (onCuantas(n), setCual(0), setAviso(""))} className={`rounded-2xl border px-4 ${guiado ? "py-2" : "py-3"} text-left transition-colors ${cuantas === n ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}>
                       <span className="block text-[15px] leading-tight">{n === 1 ? t.cuantas.una : t.cuantas.tres}</span>
                       <span className="mt-1 block text-[18px]">
                         {formatearPrecio(n === cuantas && base !== null ? base : pieza.precio! * (n === 1 ? 1 : 2))}
                         {n === 3 && <s className="ml-2 inline-block text-[14px] text-tinta/70 max-[359px]:ml-0">{formatearPrecio(n === cuantas && base !== null ? (precios as number[]).reduce((a, b) => a + b, 0) : pieza.precio! * 3)}</s>}
                       </span>
-                      {n === 3 && <span className="mt-0.5 block text-[13px] leading-tight text-marron">{t.cuantas.tresDetalle}</span>}
+                      {n === 3 && !guiado && <span className="mt-0.5 block text-[13px] leading-tight text-marron">{t.cuantas.tresDetalle}</span>}
                     </button>
                   ))}
                 </div>
-                {cuantas === 3 && (
+                {cuantas === 3 && !guiado && (
                   <div role="tablist" aria-label="Cuál estás armando" className="mt-2.5 grid grid-cols-3 gap-2.5">
                     {disenos.map((d, n) => {
                       const f = pieza.formas?.find((x) => x.id === d.forma);
@@ -688,7 +776,7 @@ export function EstudioGrabados({
               </div>
             )}
             <div ref={pasos} className="scroll-mt-[max(44svh,300px)] md:scroll-mt-28" />
-            <Pestanas
+            {!guia.teclado && <Pestanas
               label="Pasos"
               valor={paso}
               onCambio={(p) => irA(p)}
@@ -698,10 +786,10 @@ export function EstudioGrabados({
                 { id: "atras", texto: nombreLado("atras"), hecho: caras.atras.some(lleno) },
                 { id: "letra", texto: t.pasos.letra },
               ]}
-            />
-            <div className="min-h-[19rem] space-y-6 py-6">
+            />}
+            <div data-desliza="" className={guiado ? "order-2 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain py-3" : "min-h-[19rem] space-y-6 py-6"}>
               {paso === "base" && pieza.formas && (
-                <div role="radiogroup" aria-label="Forma" className={`grid gap-2.5 ${pieza.formas.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
+                <div role="radiogroup" aria-label="Forma" className={`grid ${guiado ? "gap-1.5" : "gap-2.5"} ${guiado ? "grid-cols-5" : pieza.formas.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
                   {pieza.formas.map((f) => (
                     <button
                       key={f.id}
@@ -709,13 +797,13 @@ export function EstudioGrabados({
                       role="radio"
                       aria-checked={diseno.forma === f.id}
                       onClick={() => cambiarDiseno({ forma: f.id })}
-                      className={`flex flex-col items-center rounded-2xl border px-1 pb-3 pt-4 transition-colors ${diseno.forma === f.id ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}
+                      className={`flex flex-col items-center rounded-2xl border px-1 ${guiado ? "pb-2 pt-2" : "pb-3 pt-4"} transition-colors ${diseno.forma === f.id ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}
                     >
-                      <span className="relative block h-24 w-full md:h-28">
+                      <span className={`relative block w-full ${guiado ? "h-12" : "h-24 md:h-28"}`}>
                         <Image src={f.foto} alt="" fill sizes="140px" className="object-contain object-bottom" style={{ transform: `scale(${f.escala})`, transformOrigin: "50% 100%" }} />
                       </span>
-                      <span className="mt-3 text-[15px] leading-tight">{f.nombre}</span>
-                      {f.medida && <span className="mt-0.5 text-[13px] text-tinta/65">{f.medida}</span>}
+                      <span className={guiado ? "mt-1.5 text-[13px] leading-tight" : "mt-3 text-[15px] leading-tight"}>{f.nombre}</span>
+                      {f.medida && !guiado && <span className="mt-0.5 text-[13px] text-tinta/65">{f.medida}</span>}
                       {!pieza.carrito && f.precio != null && <span className="mt-1 text-[14px] text-tinta/70">{formatearPrecio(f.precio)}</span>}
                     </button>
                   ))}
@@ -743,7 +831,7 @@ export function EstudioGrabados({
 
               {paso === "letra" && (
                 <>
-                  <div role="radiogroup" aria-label="Letra" className="grid grid-cols-2 gap-2">
+                  <div role="radiogroup" aria-label="Letra" className={`grid gap-2 ${guiado ? "grid-cols-3" : "grid-cols-2"}`}>
                     {letrasChapita.map((f) => (
                       <button
                         key={f.id}
@@ -751,18 +839,35 @@ export function EstudioGrabados({
                         role="radio"
                         aria-checked={letra === f.id}
                         onClick={() => cambiarDiseno({ letra: f.id })}
-                        className={`min-h-[52px] truncate rounded-xl border px-3 text-[19px] transition-colors ${letra === f.id ? "border-tinta" : "border-tinta/20 hover:border-tinta/50"}`}
+                        className={`${guiado ? "min-h-[46px] px-1.5" : "min-h-[52px] px-3"} truncate rounded-xl border text-[19px] transition-colors ${letra === f.id ? "border-tinta" : "border-tinta/20 hover:border-tinta/50"}`}
                         style={{ fontFamily: familia(f.id).familia, fontWeight: familia(f.id).peso }}
                       >
                         {muestra.split("\n")[0].slice(0, 12)}
                       </button>
                     ))}
                   </div>
+                  {guiado && <p className="text-[13px] leading-snug text-tinta/65">{t.aviso}</p>}
                 </>
               )}
             </div>
 
-            <div data-no-tapar="" className="mt-auto border-t border-tinta/15 pt-5">
+            {guiado && !guia.teclado && (
+              <div className="order-3 flex-none border-t border-tinta/15 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+                {aviso && <p role="alert" className="mb-2 text-[14px] leading-snug text-marron">{aviso}</p>}
+                <div className="flex items-center gap-4">
+                  {total !== null && (
+                    <p className="flex-none text-[18px] leading-tight">
+                      {formatearPrecio(total)}
+                      {extraTotal > 0 && <span className="block text-[12px] text-tinta/70">{t.guiado.extra} {formatearPrecio(extraTotal)}</span>}
+                    </p>
+                  )}
+                  <button type="button" onClick={seguir} disabled={guardando || foto === "cargando" || (paso === "letra" && !vacio && faltaGrabar < 0 && !porCarrito)} className="btn-primario min-h-[50px] min-w-0 flex-1 px-3 py-3 text-[13px]">
+                    {paso === "letra" && !vacio && faltaGrabar < 0 && !porCarrito ? t.sinPrecio : textoSeguir}
+                  </button>
+                </div>
+              </div>
+            )}
+            <div data-no-tapar="" className={`mt-auto border-t border-tinta/15 pt-5 ${guiado ? "hidden" : ""}`}>
               <p className="flex justify-between gap-4 text-[16px]">
                 <span>{cuantas === 3 ? t.cuantas.tres : colores.length > 1 ? `${nombrePieza} · ${color.nombre}` : nombrePieza}</span>
                 {total !== null && <span className="whitespace-nowrap">{formatearPrecio(total)}</span>}
