@@ -5,12 +5,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { estudioGrabados as t, extraGrabado, coloresDe, precioPieza, precioSeparado, type PiezaGrabable } from "@/data/grabados";
 import { chapita, clientes, ofertaChapita } from "@/data/products";
 import { EMOJIS, idGrabado, nombreLado as ladoDe, textoGrabadoPieza, topeDe } from "@/lib/grabado";
-import { extraPorElementos, letrasChapita, textoGrabado, validarGrabado, type Grabado } from "@/lib/chapita";
+import { extraPorElementos, letrasChapita, TEL_MODERNA, textoGrabado, validarGrabado, type Grabado } from "@/lib/chapita";
 import { formatearPrecio } from "@/lib/formato";
 import { CODIGO_EJEMPLO, lugarQr, textosQr } from "@/data/qr";
 import { cuadraditos, datosQrVacios, guardarQr, revisarQr, type CampoQr, type DatosQr } from "@/lib/qr";
 import { familia } from "@/lib/fuentes";
 import { fuenteDeCanvas, subirImagen } from "@/lib/subirImagen";
+import { esTelefono } from "@/lib/telefono";
 import type { Encuadre } from "@/lib/laser";
 import type { Caja, Elemento, ponerPieza } from "@/lib/piezas3d";
 import { useCarrito } from "../carrito/CarritoProvider";
@@ -25,7 +26,7 @@ import { useGuiado } from "./useGuiado";
 type Lado = "adelante" | "atras";
 type Paso = "base" | Lado | "letra";
 /** `miniatura` = la imagen ya pasada a grabado. `subida` = la original, que viaja con el pedido (solo lo que va al carrito). */
-export type Item = Elemento & { id: number; miniatura?: string; subida?: Promise<string | undefined>; /** Lo sumaron con "+ Teléfono": solo números. */ telefono?: boolean; /** Es el QR de atrás: los datos que se ven al escanearlo. */ qr?: DatosQr; /** Lo que había antes de poner el QR, por si lo sacan. */ antes?: Item[] };
+export type Item = Elemento & { id: number; miniatura?: string; subida?: Promise<string | undefined>; /** Lo sumaron con "+ Teléfono": solo números, y siempre en Jost. */ telefono?: boolean; /** Es el QR de atrás: los datos que se ven al escanearlo. */ qr?: DatosQr; /** Lo que había antes de poner el QR, por si lo sacan. */ antes?: Item[] };
 export type Caras = Record<Lado, Item[]>;
 /** Todo lo que se elige de una pieza. */
 export interface Diseno {
@@ -89,7 +90,6 @@ async function pedirQr(datos: DatosQr): Promise<string> {
 
 const lleno = (e: Item) => e.tipo === "imagen" || !!e.texto.trim();
 const cuantos = (d: Diseno) => LADOS.reduce((n, l) => n + d.caras[l].filter(lleno).length, 0);
-const esTelefono = (x: string) => /^[\d +-]+$/.test(x) && x.replace(/\D/g, "").length >= 8 && x.replace(/\D/g, "").length <= 13;
 
 /** El diseño de una chapita, como lo guarda el carrito (lib/chapita.ts). */
 function aGrabado(d: Diseno): Grabado {
@@ -115,8 +115,9 @@ function aGrabado(d: Diseno): Grabado {
     atrasTelefono: tel,
     atrasQr: d.caras.atras.some((e) => e.qr) ? CODIGO_EJEMPLO : undefined,
     // La letra es la del frente; atrás va siempre la de la marca (Renzo, 2026-12-26).
-    letra: ad.textos.length ? d.letra : undefined,
+    letra: ad.textos.some((x) => !esTelefono(x)) ? d.letra : undefined,
     atrasModerna: true,
+    telefonoModerna: true,
     // El 120 % de siempre.
     tamLetra: 1.2,
     libre: true,
@@ -158,7 +159,7 @@ export function EstudioGrabados({
   onVolver: () => void;
   /** Es parte de un combo y falta otra pieza: suma esta y sigue, sin abrir el carrito. */
   sigue?: boolean;
-  /** Llegó tocando "Personalizar": va derecho a armar, sin la demo (Renzo, 2026-12-26). */
+  /** Va derecho a armar, sin la demo: la que sigue de un combo. */
   directo?: boolean;
   /** Arriba del armado en el celu, si no es el nombre de la pieza (los combos). */
   titulo?: string;
@@ -257,7 +258,7 @@ export function EstudioGrabados({
       };
       // Con la letra ya cargada se dibuja en el momento: al arrastrar no se puede esperar.
       // Solo la primera familia: la de reemplazo ("... Fallback") falla en los celulares que no traen Times o Arial, y se dibujaba con otra letra.
-      const css = [fuente, deAtras].map((f) => `${f.peso} 60px ${f.familia.split(",")[0]}`);
+      const css = [fuente, deAtras, fuenteDe("jost")].map((f) => `${f.peso} 60px ${f.familia.split(",")[0]}`);
       if (css.every((c) => document.fonts.check(c, "Aá"))) pintar();
       else Promise.all(css.map((c) => document.fonts.load(c, "Aá"))).then(pintar, pintar);
     });
@@ -394,7 +395,7 @@ export function EstudioGrabados({
   /** La imagen "Así queda" de cada una, con el tamaño y el lugar que eligieron: es lo que se copia al grabar. */
   async function subirGuia(n: number) {
     const d = disenos[n];
-    const lienzo = puesta.current?.guia(n, d.caras, fuenteDe(d.letra), [pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre, `Letra ${letrasChapita.find((f) => f.id === d.letra)?.nombre}`].filter(Boolean).join(" · "));
+    const lienzo = puesta.current?.guia(n, d.caras, fuenteDe(d.letra), [pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre, `Letra ${letrasChapita.find((f) => f.id === d.letra)?.nombre}${LADOS.some((l) => d.caras[l].some((e) => e.tipo === "texto" && e.texto.split("\n").some(esTelefono))) ? TEL_MODERNA : ""}`].filter(Boolean).join(" · "));
     const png = lienzo && (await new Promise<Blob | null>((listo) => lienzo.toBlob(listo, "image/png")));
     return png ? subirImagen(png) : undefined;
   }
@@ -444,6 +445,13 @@ export function EstudioGrabados({
   /** Suma la chapita (o las tres) al carrito; si falta grabar alguna, va a esa. */
   async function comprar() {
     const grabados = disenos.map(aGrabado);
+    // Un teléfono a medias no sirve de nada en la chapita.
+    const incompleto = disenos.findIndex((d) => LADOS.some((l) => d.caras[l].some((e) => e.tipo === "texto" && e.telefono && !!e.texto.trim() && !esTelefono(e.texto))));
+    if (incompleto >= 0) {
+      setCual(incompleto);
+      llevarA(disenos[incompleto].caras.adelante.some((e) => e.tipo === "texto" && e.telefono && !esTelefono(e.texto)) ? "adelante" : "atras", incompleto);
+      return setAviso(`${cuantas === 3 ? `Chapita ${incompleto + 1}: ` : ""}${t.telefonoMal}`);
+    }
     const mal = grabados.findIndex((g, i) => cuantos(disenos[i]) === 0 || Object.keys(validarGrabado(g)).length > 0);
     if (mal >= 0) {
       setCual(mal);
@@ -517,8 +525,9 @@ export function EstudioGrabados({
     : guardando ? (!pieza.carrito || disenos.some(qrDe) ? t.guardando : t.subiendo)
     : faltaGrabar >= 0 && !vacio ? `${t.siguiente} ${faltaGrabar + 1}`
     : cuantas === 3 ? t.agregarTres : sigue ? t.combos.seguir : t.agregar;
+  const conTelefono = LADOS.some((l) => caras[l].some((e) => e.tipo === "texto" && (e.telefono || e.texto.split("\n").some(esTelefono))));
   const tituloGuiado = titulo ?? (pieza.carrito ? t.guiado.titulo : pieza.nombre);
-  const muestra = ((pieza.carrito ? caras.adelante : LADOS.flatMap((l) => caras[l])).find((e) => e.tipo === "texto" && e.texto.trim()) as { texto: string } | undefined)?.texto.trim() ?? pieza.ejemplo.adelante;
+  const muestra = ((pieza.carrito ? caras.adelante : LADOS.flatMap((l) => caras[l])).find((e) => e.tipo === "texto" && e.texto.trim() && !e.telefono && !esTelefono(e.texto)) as { texto: string } | undefined)?.texto.trim() ?? pieza.ejemplo.adelante;
 
   /** Tamaño y lugar de un texto o una imagen. */
   const acomodo = (l: Lado, e: Item) => {
@@ -866,6 +875,7 @@ export function EstudioGrabados({
                       </button>
                     ))}
                   </div>
+                  {conTelefono && <p className="text-[14px] leading-snug text-tinta/75">{t.telefonoLetra}</p>}
                   {guiado && <p className="text-[13px] leading-snug text-tinta/65">{t.aviso}</p>}
                 </>
               )}

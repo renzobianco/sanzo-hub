@@ -140,7 +140,7 @@ export const piezasGrabables: PiezaGrabable[] = [
     demo: { lisa: "/grabados/lisas/tabla.jpg", alto: 1, zoom: 1.2, foco: [0.5, 0.58], lugar: [0.505, 0.55], letra: 9, desde: [0.5, 0.68], tinta: "#4a2813" },
     nombre: "Tabla", detalle: "Madera", colores: [{ id: "clara", nombre: "Clara", hex: "#d9b485" }, { id: "oscura", nombre: "Oscura", hex: "#8a5a35" }], precio: prueba(32000), ejemplo: { adelante: "Los asados\nde papá", atras: "Feliz día" } },
   { id: "cuchillo", apoyo: "acostada", letra: "greatvibes", foto: "/grabados/cuchillo-foto.jpg", fotoInicio: "/grabados/inicio/cuchillo.jpg",
-    demo: { lisa: "/grabados/lisas/cuchillo.jpg", alto: 1.249, zoom: 1.5, foco: [0.47, 0.47], lugar: [0.465, 0.478], letra: 6, giro: 45, desde: [0.33, 0.37], tinta: "#3a3836" },
+    demo: { lisa: "/grabados/lisas/cuchillo.jpg", alto: 1.249, zoom: 1.5, foco: [0.47, 0.47], lugar: [0.465, 0.478], letra: 6, giro: 45, desde: [0.39, 0.42], tinta: "#3a3836" },
     nombre: "Cuchillo", detalle: "Hoja de acero", colores: [{ id: "clara", nombre: "Mango claro", hex: "#a5764c" }, { id: "oscura", nombre: "Mango oscuro", hex: "#59351f" }, { id: "negro", nombre: "Mango negro", hex: "#2a2623" }], precio: prueba(38000), ejemplo: { adelante: "El asador", atras: "Martín" }, finita: true },
 ];
 
@@ -233,6 +233,9 @@ export const estudioGrabados = {
   /** En la chapita, lo segundo que se suma es el teléfono (Renzo, 2026-12-26). */
   sumarTelefono: "+ Teléfono",
   telefonoPlaceholder: "11 2345 6789",
+  telefonoMal: "Revisá el teléfono (ej. 11 2345 6789).",
+  /** Al elegir la letra (Renzo, 2026-12-26). */
+  telefonoLetra: "El teléfono va siempre en letra Moderna, para que se lea bien.",
   sumarImagen: "+ Imagen",
   vacioLado: { adelante: "Sumá textos e imágenes, en el orden que quieras.", atras: "Si lo dejás vacío, atrás queda liso.", bombilla: "Un nombre o una frase corta. Si lo dejás vacío, va lisa." },
   porSeparado: "Por separado",

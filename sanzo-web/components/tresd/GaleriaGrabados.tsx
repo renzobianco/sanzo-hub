@@ -35,7 +35,7 @@ function PrecioPieza({ pieza: p }: { pieza: PiezaGrabable }) {
 }
 
 /**
- * Grabados: primero todas las piezas en fotos (Renzo, 2026-12-26), después los combos. "Personalizar" abre derecho el armado, que en el celu es una pantalla propia; con un link a la pieza se ve antes su demo.
+ * Grabados: primero todas las piezas en fotos (Renzo, 2026-12-26), después los combos. "Personalizar" muestra el video de la pieza y de ahí un botón lleva a armarla; en el celu, en una pantalla propia.
  * La pieza queda en la dirección (?pieza=termo): se puede compartir y el "atrás" del celu vuelve a la galería.
  */
 export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: string; cuantas?: string }; /** En la versión de prueba se ven los lugares de los videos que faltan. */ enPrueba?: boolean }) {
@@ -48,7 +48,7 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
   /** El combo que está armando y por qué pieza va. */
   const [armando, setArmando] = useState<{ combo: ComboGrabado; van: number } | null>(null);
   const arriba = useRef<HTMLDivElement>(null);
-  /** La pieza que abrieron tocando un botón, no por un link ni volviendo. */
+  /** La que sigue de un combo: va derecho a armar, porque el video ya lo vieron con la primera. */
   const [directa, setDirecta] = useState<string | null>(null);
   /** Por dónde iban en la galería, para volver ahí. */
   const volverA = useRef<number | null>(null);
@@ -68,7 +68,9 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
     if (pieza || volverA.current === null) return;
     window.scrollTo({ top: volverA.current, behavior: "instant" });
     volverA.current = null;
+    history.scrollRestoration = "auto";
   }, [pieza]);
+  useEffect(() => () => void (history.scrollRestoration = "auto"), []);
 
   const direccion = (p: PiezaGrabable | null, n: 1 | 3) => {
     const url = new URL(location.href);
@@ -81,10 +83,14 @@ export function GaleriaGrabados({ inicial, enPrueba }: { inicial?: { pieza?: str
   };
   /** `enLugar`: la que sigue de un combo ocupa el lugar de la anterior, así al salir se vuelve a la galería. */
   const ir = (p: PiezaGrabable | null, n: 1 | 3 = 1, enLugar = false) => {
+    // La galería vuelve sola a su lugar (abajo): si también lo hace el navegador, a veces se cruzan y queda a mitad de camino.
+    if (p && !pieza) {
+      volverA.current = window.scrollY;
+      history.scrollRestoration = "manual";
+    }
     if (enLugar) history.replaceState(null, "", direccion(p, n));
     else history.pushState(null, "", direccion(p, n));
-    if (p && !pieza) volverA.current = window.scrollY;
-    setDirecta(p?.id ?? null);
+    setDirecta(enLugar && p ? p.id : null);
     setVista({ pieza: p, cuantas: n });
     if (p || volverA.current === null) requestAnimationFrame(() => arriba.current?.scrollIntoView({ behavior: "instant", block: "start" }));
   };

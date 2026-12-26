@@ -169,7 +169,8 @@ export function DemoGrabado({ pieza, onArmar, className = "" }: { pieza: PiezaGr
   return (
     <section ref={seccion} aria-labelledby="demo-titulo" className={`mx-auto mb-10 max-w-6xl px-4 md:mb-16 ${className}`}>
       <div data-entra="" className="overflow-hidden rounded-[1.4rem] bg-lino md:grid md:grid-cols-[1.1fr_1fr]">
-        <div aria-hidden="true" className="relative aspect-[5/4] overflow-hidden [container-type:size] md:aspect-auto md:min-h-[540px]">
+        {/* En el celu, el alto que deja "Armar el mío" a la vista sin bajar (Renzo, 2026-12-26). */}
+        <div aria-hidden="true" className="relative h-[clamp(190px,calc(100svh-448px),73vw)] overflow-hidden [--medio:calc(50cqh-28px)] [container-type:size] md:h-auto md:min-h-[540px] md:[--medio:50cqh]">
           {d ? (
             // La foto, acercada a donde se graba. Atrás es la misma pieza espejada.
             (giraAro ? [false] : [false, true]).map((detras) => (
@@ -181,7 +182,7 @@ export function DemoGrabado({ pieza, onArmar, className = "" }: { pieza: PiezaGr
                     aspectRatio: `1 / ${d.alto}`,
                     // Centrada en el foco, pero sin que se vea nunca el borde de la foto.
                     left: `clamp(100cqw - ${ancho}, 50cqw - ${detras ? 1 - d.foco[0] : d.foco[0]} * ${ancho}, 0px)`,
-                    top: `clamp(100cqh - ${d.alto} * ${ancho}, 50cqh - ${d.foco[1] * d.alto} * ${ancho}, 0px)`,
+                    top: `clamp(100cqh - ${d.alto} * ${ancho}, var(--medio) - ${d.foco[1] * d.alto} * ${ancho}, 0px)`,
                   }}
                 >
                   <Image src={d.lisa} alt="" fill sizes="(min-width: 768px) 700px, 110vw" className={`object-cover transition-[filter] duration-500 ${detras ? "-scale-x-100" : ""} ${quema}`} />

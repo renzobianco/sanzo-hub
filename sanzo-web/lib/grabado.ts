@@ -1,7 +1,8 @@
 import type { Producto } from "@/data/products";
 import { coloresDe, combosGrabados, estudioGrabados, extraGrabado, piezasGrabables, precioPieza, precioSeparado, type PiezaGrabable } from "@/data/grabados";
 import type { LineaCarrito } from "./carrito";
-import { esChapita, extraPorElementos, letrasChapita } from "./chapita";
+import { esChapita, extraPorElementos, letrasChapita, TEL_MODERNA } from "./chapita";
+import { esTelefono } from "./telefono";
 
 // Las piezas de Sanzo Grabados en el carrito (termo, mates, tabla…). La chapita va por lib/chapita.ts.
 // El grabado viaja en la opción de la línea: "Imperial · Adelante: Abuelo Cacho · Atrás: Con tu imagen · Letra Cursiva".
@@ -32,11 +33,13 @@ const limpiarTexto = (x: string) =>
 /** Lo que eligió → la opción de la línea. `null` en una cara = una imagen. */
 export function textoGrabadoPieza(p: PiezaGrabable, d: { forma: string; color: string; letra: string; caras: Record<Lado, (string | null)[]> }) {
   const colores = coloresDe(p, d.forma);
+  const letra = letrasChapita.find((f) => f.id === d.letra) ?? letrasChapita[0];
+  const conTelefono = letra !== letrasChapita[0] && LADOS.some((l) => d.caras[l].some((x) => x?.split("\n").some(esTelefono)));
   return [
     p.formas?.find((f) => f.id === d.forma)?.nombre,
     colores.length > 1 && (colores.find((c) => c.id === d.color) ?? colores[0]).nombre,
     ...LADOS.flatMap((l) => d.caras[l].map((x) => (x === null ? IMAGEN : limpiarTexto(x))).filter(Boolean).map((x) => `${nombreLado(p, l)}: ${x}`)),
-    `${LETRA}${(letrasChapita.find((f) => f.id === d.letra) ?? letrasChapita[0]).nombre}`,
+    `${LETRA}${letra.nombre}${conTelefono ? TEL_MODERNA : ""}`,
   ].filter(Boolean).join(SEP);
 }
 
@@ -52,7 +55,7 @@ export function leerLineaGrabado(productoId: string, opcion?: string): { product
   if (colores.length > 1 && !colores.some((c) => c.nombre === partes[0])) return null;
   if (colores.length > 1) partes.shift();
   const letra = partes.pop();
-  if (!letrasChapita.some((f) => `${LETRA}${f.nombre}` === letra)) return null;
+  if (!letrasChapita.some((f) => [`${LETRA}${f.nombre}`, `${LETRA}${f.nombre}${TEL_MODERNA}`].includes(letra ?? ""))) return null;
   // Primero todo lo de un lado y después lo del otro.
   let elementos = 0;
   for (const l of LADOS) {
@@ -165,8 +168,8 @@ export function bombillaIgual(opcion = "") {
   const partes = opcion.split(SEP);
   const texto = partes.map((x) => LADOS.map((l) => `${estudioGrabados.pasos[l]}: `).find((m) => x.startsWith(m)) && x.slice(x.indexOf(": ") + 2)).find(Boolean);
   if (!texto || texto === IMAGEN || texto.includes(RENGLON) || texto.length > topeDe(p, "adelante")) return null;
-  const letra = letrasChapita.find((f) => `${LETRA}${f.nombre}` === partes[partes.length - 1]) ?? letrasChapita[0];
-  return { texto, letra: letra.id, productoId: BOMBILLA, opcion: textoGrabadoPieza(p, { forma: "", color: p.colores[0].id, letra: letra.id, caras: { adelante: [texto], atras: [] } }) };
+  const letra = letrasChapita.find((f) => `${LETRA}${f.nombre}` === partes[partes.length - 1].replace(TEL_MODERNA, "")) ?? letrasChapita[0];
+  return { texto, letra: esTelefono(texto) ? letrasChapita[0].id : letra.id, productoId: BOMBILLA, opcion: textoGrabadoPieza(p, { forma: "", color: p.colores[0].id, letra: letra.id, caras: { adelante: [texto], atras: [] } }) };
 }
 
 /** Cuántas imágenes propias lleva el grabado. */
