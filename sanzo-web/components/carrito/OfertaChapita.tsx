@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { trabarScroll } from "@/lib/scroll";
 import { chapita, ofertaChapita as oferta } from "@/data/products";
 import { MAX_ATRAS, elementosDe, extraPorElementos, letrasChapita, tipoChapita, textoGrabado, validarGrabado, type ErroresGrabado } from "@/lib/chapita";
+import { esTelefono } from "@/lib/telefono";
 import { extraGrabado } from "@/data/grabados";
 import { familia } from "@/lib/fuentes";
 import { imagenParaSubir } from "@/lib/laser";
@@ -150,7 +151,7 @@ export function OfertaChapita({ abierta, onSumar, onNo, modo = "oferta", titulo,
     const url = ad.imagenTipo ? await (subidas.current.adelante ?? Promise.resolve(ad.imagen?.url)) : undefined;
     const urlAtras = at.imagenTipo ? await (subidas.current.atras ?? Promise.resolve(at.imagen?.url)) : undefined;
     setGuardando(false);
-    onSumar(textoGrabado({ ...grabado(), letra, tamLetra }), url, urlAtras);
+    onSumar(textoGrabado({ ...grabado(), letra, tamLetra, telefonoModerna: true }), url, urlAtras);
   }
 
   /** La imagen se sube tal cual (sin vista previa): la pasamos a grabado nosotros. */
@@ -652,6 +653,10 @@ export function VistaChapita({
     tamNombre = Math.min(zAlto * (lineaTel ? 0.2 : 0.4), z.ancho / (Math.max(lineaNombre.length, 4) * 0.55));
   }
   const cqw = (parte: number) => `${parte * 100}cqw`;
+  /** Los números de teléfono van siempre en Jost; el resto, en la letra elegida. */
+  const esNumero = (x: string) => /^[\d +-]+$/.test(x);
+  const estilo = (numero: boolean) => (numero ? { fontFamily: familia("jost").familia, letterSpacing: "0.04em" } : { fontFamily: fam, fontWeight: peso, letterSpacing: mayusculas ? "0.06em" : undefined });
+  const escrito = (x: string, numero: boolean) => (mayusculas && !numero ? x.toUpperCase() : x);
   // La argolla sobresale arriba de la foto: se suma ese lugar al alto de la vista.
   const sobra = arg ? Math.max(0, arg.d - (arg.y * alto) / ancho) : 0; // en partes del ancho
   const altoTotal = alto / ancho + sobra;
@@ -660,14 +665,14 @@ export function VistaChapita({
     <span
       key="n"
       className="whitespace-nowrap"
-      style={{ fontSize: cqw(tamNombre), fontFamily: fam, fontWeight: peso, letterSpacing: mayusculas ? "0.06em" : undefined }}
+      style={{ fontSize: cqw(tamNombre), ...estilo(esTelefono(lineaNombre)) }}
     >
-      {mayusculas ? lineaNombre.toUpperCase() : lineaNombre}
+      {escrito(lineaNombre, esTelefono(lineaNombre))}
     </span>
   );
   const lineaT = lineaTel && (
-    <span key="t" className="whitespace-nowrap tracking-[0.04em]" style={{ fontSize: cqw(tamTel) }}>
-      {lineaTel}
+    <span key="t" className="whitespace-nowrap" style={{ fontSize: cqw(tamTel), ...estilo(esNumero(lineaTel)) }}>
+      {escrito(lineaTel, esNumero(lineaTel))}
     </span>
   );
 

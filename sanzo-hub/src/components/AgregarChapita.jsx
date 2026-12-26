@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Modal, Field, MoneyInput } from './ui/Primitives.jsx'
 import { FORMAS, LETRAS, VistaChapita } from './ItemPedido.jsx'
-import { letraLightburn } from '../lib/letrasLaser.js'
+import { leerLetra, letraLightburn } from '../lib/letrasLaser.js'
 import { chapitaExtra } from '../lib/chapitaExtra.js'
 
 const limpio = (t) => t.replace(/\s*·\s*/g, ' ').trim()
@@ -13,7 +13,7 @@ export default function AgregarChapita({ g, onClose, onGuardar }) {
   const partes = g.items.flatMap((it) => String(it.opcion || '').split(' · '))
   const [f, setF] = useState({
     forma: partes.find((x) => FORMAS.includes(x)) || FORMAS[0],
-    letra: partes.find((x) => x.startsWith('Letra '))?.slice(6) || 'Moderna',
+    letra: leerLetra(partes.find((x) => x.startsWith('Letra '))).letra || 'Moderna',
     nombre: '',
     tel: '',
     atras: '',

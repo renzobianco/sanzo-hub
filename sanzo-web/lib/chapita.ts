@@ -2,6 +2,7 @@ import { chapita, ofertaChapita, personalizacion, type Producto } from "@/data/p
 import { extraGrabado, piezasGrabables, precioPieza } from "@/data/grabados";
 import { tamLetraValido } from "./personalizacion";
 import { esCodigoQr } from "./qr";
+import { esTelefono } from "./telefono";
 
 /** Lo que el cliente pidió grabar en la chapita: la cara de su perro u otra imagen, el nombre, el teléfono (al menos uno). */
 export interface Grabado {
@@ -26,6 +27,10 @@ export interface Grabado {
   imagenEn?: number;
   atrasImagenEn?: number;
   atrasTexto2?: string;
+  /** La letra elegida es solo la de adelante y atrás va siempre en la de la marca (Renzo, 2026-12-26). Los pedidos de antes llevaban la misma en los dos lados. */
+  atrasModerna?: boolean;
+  /** El teléfono va siempre en la de la marca, sea cual sea la elegida (Renzo, 2026-12-26). Los pedidos de antes lo llevaban en la elegida. */
+  telefonoModerna?: boolean;
   /** Atrás va solo un QR con los datos del dueño: el código de lib/qr.ts. */
   atrasQr?: string;
   /** true = imagen y dos textos en la misma cara (el personalizador 3D los acomoda solo). */
@@ -50,6 +55,10 @@ const FOTO = "Con su foto";
 const IMAGEN = "Con tu imagen";
 /** Letra elegida, al final de la opción: "Placa · Coco · Letra Clásica". La de la marca no se escribe. */
 const LETRA = "Letra ";
+/** "… · Atrás: Kala · Letra Clásica adelante": la letra es solo la del frente. Sin esto, es la de los dos lados. */
+const SOLO_ADELANTE = " adelante";
+/** "… · Letra Clásica, teléfono en Moderna": la elegida no es la del teléfono. Va también en las demás piezas (lib/grabado.ts). */
+export const TEL_MODERNA = ", teléfono en Moderna";
 /** Marca del QR, solo atrás: "Huesito · Kala · Atrás: QR ABC2345". */
 const QR = "QR ";
 /** Tamaño de letra, al final de todo: "… · Tamaño 80 %" o "… · Tamaño 150 %". El de siempre (100 %) no se escribe. */
@@ -144,6 +153,9 @@ export function textoGrabado(g: Grabado) {
   const tam = nombre || tel ? textoTam(tamLetraValido(g.tamLetra)) : "";
   const marca = g.foto ? FOTO : g.imagen ? IMAGEN : "";
   const marcaAtras = g.atrasFoto ? FOTO : g.atrasImagen ? IMAGEN : "";
+  const soloAdelante = !!g.atrasModerna && !g.atrasQr && !!(atrasTexto || g.atrasTexto2 || atrasTel);
+  // Atrás con la de la marca no hace falta aclararlo.
+  const telAparte = !!g.telefonoModerna && ([nombre, tel].some(esTelefono) || (!!atrasTel && !soloAdelante));
   /** Los textos en orden, con la imagen en su lugar. */
   const cara = (textos: string[], imagen: string, en = 0) => {
     const t = textos.filter(Boolean);
@@ -154,7 +166,7 @@ export function textoGrabado(g: Grabado) {
     g.tipo,
     ...cara([nombre, tel], marca, g.imagenEn),
     ...(g.atrasQr ? [`${QR}${g.atrasQr}`] : cara([atrasTexto, limpiarNombre(g.atrasTexto2 ?? ""), atrasTel && `${TEL}${atrasTel}`], marcaAtras, g.atrasImagenEn)).map((x) => `${ATRAS}${x}`),
-    letra && `${LETRA}${letra.nombre}`,
+    letra && `${LETRA}${letra.nombre}${soloAdelante ? SOLO_ADELANTE : ""}${telAparte ? TEL_MODERNA : ""}`,
     tam,
   ].filter(Boolean).join(SEP);
 }
@@ -181,7 +193,10 @@ function leerGrabado(opcion?: string): Grabado | null {
   // La letra va al final; si no es una de la lista, la opción no sirve.
   const ultima = todas[todas.length - 1];
   const conLetra = !!ultima?.startsWith(LETRA);
-  const letra = conLetra ? letrasChapita.find((f) => `${LETRA}${f.nombre}` === ultima) : undefined;
+  const telAparte = conLetra && ultima.endsWith(TEL_MODERNA);
+  const textoLetra = telAparte ? ultima.slice(0, -TEL_MODERNA.length) : ultima;
+  const soloAdelante = conLetra && textoLetra.endsWith(SOLO_ADELANTE);
+  const letra = conLetra ? letrasChapita.find((f) => `${LETRA}${f.nombre}${soloAdelante ? SOLO_ADELANTE : ""}` === textoLetra) : undefined;
   if (conLetra && !letra) return null;
   const conAtras = conLetra ? todas.slice(0, -1) : todas;
   // Lo de atrás va después de lo de adelante: un texto y/o un teléfono, como mucho uno de cada uno.
@@ -213,7 +228,7 @@ function leerGrabado(opcion?: string): Grabado | null {
   } else {
     [nombre = "", telefono = ""] = resto;
   }
-  const g: Grabado = { tipo, foto, imagen, nombre, telefono, letra: letra?.id, tamLetra, atrasTexto: atrasTextos[0], atrasTelefono: atrasTels[0]?.slice(TEL.length), atrasFoto, atrasImagen, atrasTexto2: atrasTextos[1], atrasQr, imagenEn: Math.max(0, imagenEn), atrasImagenEn: Math.max(0, atras.findIndex((p) => p === FOTO || p === IMAGEN)), libre: true };
+  const g: Grabado = { tipo, foto, imagen, nombre, telefono, letra: letra?.id, tamLetra, atrasTexto: atrasTextos[0], atrasTelefono: atrasTels[0]?.slice(TEL.length), atrasFoto, atrasImagen, atrasTexto2: atrasTextos[1], atrasQr, telefonoModerna: telAparte || (![nombre, telefono].some(esTelefono) && (soloAdelante || !atrasTels.length)), atrasModerna: soloAdelante || atrasTextos.length + atrasTels.length === 0, imagenEn: Math.max(0, imagenEn), atrasImagenEn: Math.max(0, atras.findIndex((p) => p === FOTO || p === IMAGEN)), libre: true };
   // Carritos de antes (imagen y teléfono adelante): el teléfono pasa atrás en vez de perder la chapita.
   if ((foto || imagen) && marcados.length && g.telefono && !g.atrasTelefono) {
     g.atrasTelefono = g.telefono;

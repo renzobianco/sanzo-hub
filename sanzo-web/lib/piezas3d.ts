@@ -1,9 +1,12 @@
 import * as THREE from "three";
 import { vaciar, type Escena } from "./escena3d";
 import type { ColorPieza, PiezaGrabable } from "@/data/grabados";
+import { familia } from "./fuentes";
+import { fuenteDeCanvas } from "./subirImagen";
+import { esTelefono } from "./telefono";
 
 /** Lo que se graba de un lado: textos e imágenes, de arriba para abajo (o de izquierda a derecha en las piezas finitas). */
-export type Elemento = ({ tipo: "texto"; texto: string } | { tipo: "imagen"; imagen: HTMLImageElement; /** Una cara: no tiene nada en las esquinas, así que entra más grande en las piezas redondas. */ redonda?: boolean }) & {
+export type Elemento = ({ tipo: "texto"; texto: string; /** Lo sumaron como teléfono: va en Jost desde el primer número. */ telefono?: boolean } | { tipo: "imagen"; imagen: HTMLImageElement; /** Una cara: no tiene nada en las esquinas, así que entra más grande en las piezas redondas. */ redonda?: boolean }) & {
   id?: number;
   /** El tamaño elegido (1 = lo que mide un solo renglón o imagen). Sin esto, lo más grande que entre. */
   escala?: number;
@@ -61,6 +64,9 @@ interface Fuente {
   peso: number;
 }
 
+/** La letra de un renglón: la elegida, y Jost si es un teléfono (Renzo, 2026-12-26). */
+const letraDe = (e: Elemento, renglon: string, elegida: Fuente): Fuente => ((e.tipo === "texto" && e.telefono) || esTelefono(renglon) ? fuenteDeCanvas(familia("jost")) : elegida);
+
 const renglones = (t: string) => t.split("\n").map((l) => l.trim()).filter(Boolean);
 
 /**
@@ -72,9 +78,13 @@ function repartir(ctx: CanvasRenderingContext2D, w: number, h: number, cara: Car
     const k = e.escala;
     if (e.tipo === "imagen") return { e, k, lineas: [] as string[], aspecto: e.imagen.width / e.imagen.height, m: 0, cx: w / 2, cy: h / 2, tope: false };
     const lineas = renglones(e.texto);
-    ctx.font = `${fuente.peso} 100px ${fuente.familia}`;
     // Ancho del texto cuando la letra mide 1.
-    return { e, k, lineas, aspecto: Math.max(...lineas.map((l) => ctx.measureText(l).width)) / 100, m: 0, cx: w / 2, cy: h / 2, tope: false };
+    const mide = (l: string) => {
+      const f = letraDe(e, l, fuente);
+      ctx.font = `${f.peso} 100px ${f.familia}`;
+      return ctx.measureText(l).width;
+    };
+    return { e, k, lineas, aspecto: Math.max(...lineas.map(mide)) / 100, m: 0, cx: w / 2, cy: h / 2, tope: false };
   });
   type Cosa = (typeof cosas)[number];
   const alto = (c: Cosa) => (c.e.tipo === "imagen" ? c.m : c.m * 1.14 * c.lineas.length);
@@ -197,11 +207,12 @@ function dibujarCara(ctx: CanvasRenderingContext2D, puestas: Acomodado, fuente: 
       ctx.drawImage(c.e.imagen, c.cx - c.ancho / 2, c.cy - c.alto / 2, c.ancho, c.alto);
       continue;
     }
-    ctx.font = `${fuente.peso} ${c.m}px ${fuente.familia}`;
     ctx.strokeStyle = "#fff";
     ctx.lineJoin = "round";
     ctx.lineWidth = c.m * trazo;
     c.lineas.forEach((l, n) => {
+      const f = letraDe(c.e, l, fuente);
+      ctx.font = `${f.peso} ${c.m}px ${f.familia}`;
       const y = c.cy - c.alto / 2 + c.m * (0.6 + 1.14 * n);
       ctx.fillText(l, c.cx, y);
       if (trazo) ctx.strokeText(l, c.cx, y);
@@ -1093,10 +1104,12 @@ export function ponerPieza(
   const firma = (c: Cara, f: Fuente, m?: Marcado) =>
     JSON.stringify([f, m, c.map((x) => (x.tipo === "imagen" ? { ...x, imagen: imagenes.get(x.imagen) ?? (imagenes.set(x.imagen, ++numero), numero) } : x))]);
   return {
-    grabar(cual: number, caras: { adelante: Cara; atras: Cara }, fuente: Fuente, marcado?: Marcado) {
+    /** `deAtras`: la letra de atrás, si no es la misma. */
+    grabar(cual: number, caras: { adelante: Cara; atras: Cara }, deAdelante: Fuente, marcado?: Marcado, deAtras = deAdelante) {
       const u = unidades[cual];
       (["adelante", "atras"] as const).forEach((lado, i) => {
         const cara = llenos(caras[lado]);
+        const fuente = lado === "atras" ? deAtras : deAdelante;
         const f = firma(cara, fuente, marcado && cara.some((x) => x.id === marcado.id) ? marcado : undefined);
         if (u.hecho[lado] === f) return;
         u.hecho[lado] = f;

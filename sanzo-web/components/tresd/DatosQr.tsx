@@ -5,7 +5,7 @@ import { textosQr as t } from "@/data/qr";
 import { CAMPOS_QR, type CampoQr, type DatosQr } from "@/lib/qr";
 
 /** Lo que va atrás de la chapita: texto e imagen, como siempre, o un QR con los datos del dueño (Santi, 2026-12-24). */
-export function QueVaAtras({ conQr, onCambio }: { conQr: boolean; onCambio: (qr: boolean) => void }) {
+export function QueVaAtras({ conQr, corto, onCambio }: { conQr: boolean; /** Solo el título, en un renglón: en el armado del celu. */ corto?: boolean; onCambio: (qr: boolean) => void }) {
   return (
     <div role="radiogroup" aria-label={t.elegir.titulo} className="grid grid-cols-2 gap-2.5">
       {([false, true] as const).map((qr) => {
@@ -17,14 +17,14 @@ export function QueVaAtras({ conQr, onCambio }: { conQr: boolean; onCambio: (qr:
             role="radio"
             aria-checked={conQr === qr}
             onClick={() => conQr !== qr && onCambio(qr)}
-            className={`flex flex-col items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors ${conQr === qr ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}
+            className={`flex ${corto ? "min-h-[46px] items-center gap-2.5 px-3 py-2" : "flex-col items-start gap-3 px-4 py-3.5"} rounded-2xl border text-left transition-colors ${conQr === qr ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}
           >
-            <svg aria-hidden="true" viewBox="0 0 28 28" className="h-8 w-8 fill-none stroke-tinta stroke-[1.6]">
+            <svg aria-hidden="true" viewBox="0 0 28 28" className={`${corto ? "h-6 w-6 flex-none" : "h-8 w-8"} fill-none stroke-tinta stroke-[1.6]`}>
               {qr ? <path d="M3 3h8v8H3zM17 3h8v8h-8zM3 17h8v8H3zM6.500 7h1M20.500 7h1M6.500 21h1M17 17h3v3h-3zM22 22h3v3h-3zM24 17h1M17 24.500h1" /> : <path d="M4 7V4h20v3M14 4v20M10 24h8" />}
             </svg>
             <span>
               <span className="block text-[15px] leading-tight">{o.titulo}</span>
-              <span className="mt-1 block text-[13px] leading-snug text-tinta/70">{o.detalle}</span>
+              {!corto && <span className="mt-1 block text-[13px] leading-snug text-tinta/70">{o.detalle}</span>}
             </span>
           </button>
         );

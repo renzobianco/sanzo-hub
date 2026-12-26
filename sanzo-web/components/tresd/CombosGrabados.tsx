@@ -12,8 +12,7 @@ export function CombosGrabados({ combos = combosGrabados, onArmar }: { combos?: 
   return (
     <section id="combos" aria-labelledby="combos-grabados-titulo" className="mx-auto max-w-7xl scroll-mt-28 px-4 pt-14 md:px-8 md:pt-20">
       <div className="mb-8 text-center md:mb-12">
-        <p className="eyebrow">{t.previa}</p>
-        <h2 id="combos-grabados-titulo" className="titulo-seccion mt-3">
+        <h2 id="combos-grabados-titulo" className="titulo-grande">
           {t.titulo}
         </h2>
         <p className="mt-3 text-[16px] text-tinta/75">{t.texto}</p>

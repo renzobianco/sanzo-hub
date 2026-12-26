@@ -10,10 +10,9 @@ import { armarOpcion, elementosDe, extraPorElementos, leerOpcion, MAX_ATRAS, tip
 import { formatearPrecio } from "@/lib/formato";
 import { linkQr, qrGuardados } from "@/lib/qr";
 import { trabarScroll } from "@/lib/scroll";
+import { esTelefono } from "@/lib/telefono";
 import { IconoCerrar } from "../Iconos";
 import { useCarrito } from "./CarritoProvider";
-
-const esTelefono = (x: string) => /^[\d +-]+$/.test(x) && x.replace(/\D/g, "").length >= 8 && x.replace(/\D/g, "").length <= 13;
 
 /**
  * Corregir una chapita que ya está en el carrito: la forma y los textos. Las imágenes, la letra y el tamaño quedan como estaban.

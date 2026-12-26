@@ -3,7 +3,7 @@
 import { IconPhone } from './ui/Icons.jsx'
 import ParchePedido from './ParchePedido.jsx'
 import { SubirGrabado } from './GrabadoListo.jsx'
-import { conLetraLightburn, letraLightburn } from '../lib/letrasLaser.js'
+import { conLetraLightburn, esTelefono, leerLetra, letraLightburn } from '../lib/letrasLaser.js'
 import QrChapita, { linkGrabarQr } from './QrChapita.jsx'
 import { COMBOS } from '../data/combos.js'
 
@@ -75,6 +75,8 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
   const { ancho: an, alto: al, z } = t
   // Tal cual lo escribió el cliente: mayúsculas y minúsculas como las tipeó.
   const n = nombre
+  // El teléfono va en Jost; si el segundo texto es otra cosa (otro nombre), en la letra elegida.
+  const estilo = (jost) => (jost ? { fontFamily: "'Jost', sans-serif", letterSpacing: '0.04em' } : { fontFamily: f.familia, fontWeight: f.peso, letterSpacing: f.mayus ? '0.04em' : undefined })
   const hayTexto = !!(n || tel)
   const zAlto = (z.alto * al) / an
   const altoFoto = foto ? zAlto * (hayTexto ? 0.58 : 0.95) : 0
@@ -114,9 +116,9 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
           </span>
         ))}
         {n && (
-          <span style={{ fontSize: cqw(tamN), fontFamily: f.familia, fontWeight: f.peso, letterSpacing: f.mayus ? '0.04em' : undefined }}>{n}</span>
+          <span style={{ fontSize: cqw(tamN), ...estilo(esTelefono(n)) }}>{n}</span>
         )}
-        {tel && <span style={{ fontSize: cqw(tamT), letterSpacing: '0.04em', fontFamily: "'Jost', sans-serif" }}>{tel}</span>}
+        {tel && <span style={{ fontSize: cqw(tamT), ...estilo(/^[\d +-]+$/.test(tel)) }}>{tel}</span>}
       </div>
     </div>
   )
@@ -124,7 +126,7 @@ export function VistaChapita({ forma, nombre = '', tel = '', letra = 'Moderna', 
 
 /** Separa la opción de la chapita: "Huesito · Loki · Tel. 11… · Letra Máquina · Tamaño 145 %" (en combos, antes va el talle). */
 export function leerChapita(partes) {
-  const r = { forma: '', nombre: '', tel: '', letra: '', tam: 1, foto: false, etiquetas: [], atrasTexto: '', atrasTel: '', atrasFoto: false, atrasQr: '' }
+  const r = { forma: '', nombre: '', tel: '', letra: '', letraAtras: '', tam: 1, foto: false, etiquetas: [], atrasTexto: '', atrasTel: '', atrasFoto: false, atrasQr: '' }
   for (const x of partes) {
     if (FORMAS.includes(x)) {
       r.forma = x
@@ -143,8 +145,10 @@ export function leerChapita(partes) {
     }
     else if (x.startsWith('Tel. ')) r.tel = x.slice(5)
     else if (x.startsWith('Letra ')) {
-      r.letra = x.slice(6)
-      r.etiquetas.push(`Letra ${letraLightburn(r.letra)}`)
+      const l = leerLetra(x)
+      r.letra = l.letra
+      r.letraAtras = l.atras
+      r.etiquetas.push(`Letra ${letraLightburn(l.letra)}${l.atras === l.letra ? '' : ` · Atrás ${letraLightburn(l.atras)}`}${l.telJost ? ' · Teléfono Jost' : ''}`)
     } else if (/^Tamaño \d+ %$/.test(x)) {
       // El tamaño ya no se cambia: no se muestra (Santino, 2026-12-13); se usa solo para dibujar la vista.
       r.tam = Number(x.match(/\d+/)[0]) / 100
@@ -274,7 +278,7 @@ export default function ItemPedido({
             </Cara>
             {dosLados && (
               <Cara atras titulo="Atrás" texto={c.atrasQr ? 'QR con sus datos' : c.atrasTexto} tel={c.atrasTel} foto={c.atrasFoto}>
-                <VistaChapita atras forma={c.forma} nombre={c.atrasTexto} tel={c.atrasTel} letra={c.letra} foto={imgAtras || c.atrasFoto} qr={c.atrasQr} alto={150} maxAncho={140} />
+                <VistaChapita atras forma={c.forma} nombre={c.atrasTexto} tel={c.atrasTel} letra={c.letraAtras || undefined} foto={imgAtras || c.atrasFoto} qr={c.atrasQr} alto={150} maxAncho={140} />
               </Cara>
             )}
           </div>

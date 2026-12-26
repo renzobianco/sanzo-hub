@@ -85,6 +85,10 @@
   .titulo-seccion {
     @apply text-2xl font-light uppercase tracking-marca md:text-4xl;
   }
+  /* Los títulos grandes de Grabados (Renzo, 2026-12-26). */
+  .titulo-grande {
+    @apply text-[clamp(2.2rem,11.6vw,3.4rem)] font-light uppercase leading-none tracking-marca md:text-8xl;
+  }
   .eyebrow {
     @apply text-[11px] font-normal uppercase tracking-amplio text-tinta/70;
   }
