@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getInstagramCached, matchCalendarPost } from '../../lib/meta.js'
+import { marcaDe } from '../../lib/rubro.js'
 import { fmtNum, fmtDecimal, todayISO } from '../../utils/format.js'
 
 // "Cómo le fue": métricas de Instagram de una publicación del Calendario ya
@@ -12,7 +13,7 @@ export default function PostPerformance({ post }) {
   useEffect(() => {
     if (!eligible) return
     let alive = true
-    getInstagramCached()
+    getInstagramCached(marcaDe(post))
       .then((d) => alive && setSt({ loading: false, match: matchCalendarPost(post, d.media || []), error: null }))
       .catch((error) => alive && setSt({ loading: false, match: null, error }))
     return () => {

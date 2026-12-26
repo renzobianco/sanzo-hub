@@ -25,8 +25,9 @@ import {
 import { CONTENT_FORMATS, CONTENT_RESPONSIBLES, CONTENT_STATUSES, NETWORKS } from '../data/defaults.js'
 import { fmtDate, todayISO, monthKey, monthGrid, addMonths, addDays, fmtMonthLong } from '../utils/format.js'
 import { nextContentSeq, contentCode, sortContent, weekCoverage } from '../utils/calc.js'
-import { useRubro, deMarca, marcaDe, nombreMarca } from '../lib/rubro.js'
-import { bufferReady, getStoredChannels, channelForNetwork, scheduleChannelPost, deleteBufferPost, bufferCaption } from '../lib/buffer.js'
+import { useRubro, deMarca, nombreMarca } from '../lib/rubro.js'
+import { bufferReady, deleteBufferPost, bufferCaption } from '../lib/buffer.js'
+import { programarPost, nombreRed as networkLabel } from '../lib/programar.js'
 import { uploadContentMedia, deleteContentMedia } from '../lib/supabase.js'
 import InstagramPreviewPanel from '../components/ui/InstagramPreview.jsx'
 import PostPerformance from '../components/ui/PostPerformance.jsx'
@@ -36,14 +37,12 @@ import { EventoPill, EventoModal, GrillaHoras, diasDeSemana, tituloRango, soltab
 import { nombreProducto } from '../lib/nombreProducto.js'
 
 const FORMAT_ICONS = { Reel: IconReel, Historia: IconStory, Carrusel: IconCarousel, Foto: IconCamera }
-const networkLabel = (key) => NETWORKS.find((n) => n.key === key)?.label || key
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // Un carrusel guarda sus imágenes en assetUrls (array); el resto de los formatos usa assetUrl (uno solo).
 const hasAsset = (post) => Boolean(post.assetUrl) || (post.assetUrls?.length || 0) > 0
 
 // ---------- Orquesta la programación en Buffer (llamadas a la API + estado de UI) ----------
 function useBufferScheduling({ updateItem, notify, navigate }) {
-  const [channels] = useState(() => getStoredChannels())
   const [scheduling, setScheduling] = useState(null) // id del post que se está programando
   const [assetConfirm, setAssetConfirm] = useState(null) // post pendiente de confirmar "sin archivo"
   const [weekScheduling, setWeekScheduling] = useState(false)
@@ -72,46 +71,23 @@ function useBufferScheduling({ updateItem, notify, navigate }) {
       return null
     }
     setScheduling(post.id)
-    const text = bufferCaption(post)
-    const dueAtISO = new Date(`${post.date}T${post.time}:00`).toISOString()
-    const results = []
-    for (const netKey of pending) {
-      const channel = channelForNetwork(channels, netKey, marcaDe(post))
-      if (!channel) {
-        results.push({ network: netKey, ok: false, error: `${networkLabel(netKey)} de ${nombreMarca(marcaDe(post))} no está elegido en Ajustes (Conexión con Buffer)` })
-        continue
-      }
-      try {
-        const bp = await scheduleChannelPost({ channelId: channel.id, service: channel.service, text, dueAtISO, post })
-        results.push({ network: netKey, ok: true, bufferPostId: bp.id })
-      } catch (e) {
-        results.push({ network: netKey, ok: false, error: e.friendly || e.message })
-      }
-    }
+    const { ok, fail } = await programarPost(post)
     setScheduling(null)
-
-    const ok = results.filter((r) => r.ok)
-    const fail = results.filter((r) => !r.ok)
-    if (ok.length > 0) {
-      updateItem('contentPosts', post.id, {
-        status: 'Cargado en Buffer',
-        bufferPostIds: [...(post.bufferPostIds || []), ...ok.map((r) => ({ network: r.network, id: r.bufferPostId }))],
-      })
-    }
+    if (ok.length > 0) updateItem('contentPosts', post.id, { status: 'Cargado en Buffer', bufferPostIds: [...(post.bufferPostIds || []), ...ok] })
     if (fail.length === 0) {
       notify(`✅ Programada en Buffer para el ${fmtDate(post.date)} a las ${post.time} en ${ok.map((r) => networkLabel(r.network)).join(' y ')}`)
     } else if (ok.length > 0) {
-      notify(`Programada en ${ok.map((r) => networkLabel(r.network)).join(', ')}, pero falló en ${fail.map((r) => `${networkLabel(r.network)}: ${r.error}`).join(' · ')}`, 'error')
+      notify(`Programada en ${ok.map((r) => networkLabel(r.network)).join(', ')}, pero falló en ${fail.join(' · ')}`, 'error')
     } else {
-      notify(`No se pudo programar: ${fail.map((r) => `${networkLabel(r.network)}: ${r.error}`).join(' · ')}`, 'error')
+      notify(`No se pudo programar: ${fail.join(' · ')}`, 'error')
     }
-    return { results, ok, fail }
+    return { ok, fail }
   }
 
   const unschedule = async (post) => {
     for (const bp of post.bufferPostIds || []) {
       try {
-        await deleteBufferPost(bp.id)
+        await deleteBufferPost(bp)
       } catch (e) {
         notify(`No se pudo borrar ${networkLabel(bp.network)} de Buffer: ${e.friendly || e.message}`, 'error')
       }
@@ -145,7 +121,7 @@ function useBufferScheduling({ updateItem, notify, navigate }) {
     setWeekResults({ summary, omitted: withoutAsset })
   }
 
-  return { channels, scheduling, doSchedule, unschedule, assetConfirm, setAssetConfirm, weekScheduling, weekResults, setWeekResults, scheduleWeek }
+  return { scheduling, doSchedule, unschedule, assetConfirm, setAssetConfirm, weekScheduling, weekResults, setWeekResults, scheduleWeek }
 }
 
 export default function Calendario({ navigate }) {
@@ -273,7 +249,7 @@ export default function Calendario({ navigate }) {
 
   const duplicate = (post) => {
     const seq = nextContentSeq(state.contentPosts)
-    const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, bufferPostIds: _bpi, assetUrl: _au, assetUrls: _aus, thumbnailUrl: _tu, ...rest } = post
+    const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, bufferPostIds: _bpi, assetUrl: _au, assetUrls: _aus, thumbnailUrl: _tu, porClaude: _pc, porQue: _pq, correccion: _co, ...rest } = post
     // El archivo NO se copia: si se compartiera la misma URL y después se borra uno de
     // los dos posts, se borraría el archivo que el otro todavía necesita.
     const copy = addItem('contentPosts', { ...rest, seq, status: 'Idea', bufferPostIds: [], assetUrl: '', assetUrls: [], thumbnailUrl: '' })
@@ -305,7 +281,7 @@ export default function Calendario({ navigate }) {
     if (r?.ok?.length) {
       setDetail((d) =>
         d && d.id === detail.id
-          ? { ...d, status: 'Cargado en Buffer', bufferPostIds: [...(d.bufferPostIds || []), ...r.ok.map((x) => ({ network: x.network, id: x.bufferPostId }))] }
+          ? { ...d, status: 'Cargado en Buffer', bufferPostIds: [...(d.bufferPostIds || []), ...r.ok] }
           : d,
       )
     }
@@ -316,7 +292,7 @@ export default function Calendario({ navigate }) {
     buf.setAssetConfirm(null)
     const r = await buf.doSchedule(post, { skipConfirm: true })
     if (r?.ok?.length && detail?.id === post.id) {
-      setDetail((d) => ({ ...d, status: 'Cargado en Buffer', bufferPostIds: [...(d.bufferPostIds || []), ...r.ok.map((x) => ({ network: x.network, id: x.bufferPostId }))] }))
+      setDetail((d) => ({ ...d, status: 'Cargado en Buffer', bufferPostIds: [...(d.bufferPostIds || []), ...r.ok] }))
     }
   }
 
@@ -464,7 +440,7 @@ export default function Calendario({ navigate }) {
           if (alsoDeleteBuffer && toDelete.bufferPostIds?.length) {
             for (const bp of toDelete.bufferPostIds) {
               try {
-                await deleteBufferPost(bp.id)
+                await deleteBufferPost(bp)
               } catch (e) {
                 notify(`No se pudo borrar de Buffer (${networkLabel(bp.network)}): ${e.friendly || e.message}`, 'error')
               }
@@ -548,7 +524,7 @@ function WeekResultsModal({ results, onClose }) {
                 <div className="sub">
                   {ok.length > 0 && <span className="pos">✓ {ok.map((r) => networkLabel(r.network)).join(', ')}</span>}
                   {ok.length > 0 && fail.length > 0 && ' · '}
-                  {fail.length > 0 && <span className="neg">✗ {fail.map((r) => `${networkLabel(r.network)}: ${r.error}`).join(', ')}</span>}
+                  {fail.length > 0 && <span className="neg">✗ {fail.join(', ')}</span>}
                 </div>
               </div>
             </div>

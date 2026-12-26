@@ -2,6 +2,7 @@
 // (antes de supabase/migrations/008_cerrar_base.sql) dejan pasar, como siempre. La pantalla de ingreso es
 // src/components/Ingreso.jsx.
 import { next } from '@vercel/functions'
+import { claveValida } from './src/lib/claveContenido.js'
 
 export const config = { runtime: 'nodejs', matcher: '/api/:path*' }
 
@@ -30,6 +31,8 @@ export default async function middleware(request, _ctx, env = process.env) {
   const url = new URL(request.url)
   if (await esDeMeta(request, url, env)) return next()
   if (url.pathname === '/api/whatsapp' && request.method === 'POST' && request.headers.has('x-hub-signature-256')) console.error('whatsapp: la firma de Meta no coincide con WHATSAPP_APP_SECRET', { secreto: !!env.WHATSAPP_APP_SECRET })
+  // Claude, con la llave de Ajustes: solo a su puerta (api/contenido.js).
+  if (url.pathname === '/api/contenido' && (await claveValida(request.headers.get('x-sanzo-contenido'), env))) return next()
   const token = request.headers.get('x-sanzo-sesion')
   if ((token && (await ve(env, token))) || (await ve(env))) return next()
   return Response.json({ error: 'sin_sesion' }, { status: 401 })

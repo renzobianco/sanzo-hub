@@ -1,5 +1,5 @@
 // Un solo búnker para todas las marcas (Santino, 2026-12-24): arriba del menú se elige Sanzo madre, Pets o Grabados y cada una
-// muestra lo suyo. Sanzo madre no vende: tiene el resumen de las otras dos y el calendario de su cuenta. Las piezas de Grabados que se venden en la web tienen id "grabado-termo", "grabado-mate"…;
+// muestra lo suyo. Sanzo madre no vende: tiene el resumen de las otras dos y el calendario y el contenido de su cuenta. Las piezas de Grabados que se venden en la web tienen id "grabado-termo", "grabado-mate"…;
 // todo lo demás (también las chapitas, como siempre) es de Pets.
 import { useSyncExternalStore } from 'react'
 import { purchaseKey } from '../utils/calc.js'
@@ -12,14 +12,13 @@ export const RUBROS = [
 ]
 /** Las secciones de cada marca. Pets no figura porque las tiene todas: lo compartido (gastos, ads, stock…) está ahí. */
 export const SECCIONES = {
-  madre: ['resumen', 'calendario'],
-  grabados: ['ventas', 'web', 'calendario'],
+  madre: ['resumen', 'calendario', 'contenido'],
+  grabados: ['ventas', 'web', 'calendario', 'contenido'],
 }
 /** Cómo se llama cada marca en un cartel. */
 export const nombreMarca = (id) => ({ madre: 'Sanzo madre', pets: 'Sanzo Pets', grabados: 'Sanzo Grabados' })[id] || 'Sanzo Pets'
 
-/** El usuario de Instagram de cada marca. */
-export const instagramDe = (id) => ({ madre: 'sanzo_arg', pets: 'sanzo_pets', grabados: 'sanzo_grabados' })[id] || 'sanzo_pets'
+export { instagramDe } from './cuentasInstagram.js'
 
 /** De qué cuenta es una publicación o un evento del Calendario. Lo cargado antes de separar las cuentas es de Pets. */
 export const marcaDe = (x) => x?.marca || 'pets'

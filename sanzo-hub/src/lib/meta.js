@@ -125,13 +125,13 @@ export function pctChange(now, before) {
 }
 
 // ---- Instagram compartido entre pestañas (Calendario la usa para "Cómo le fue") ----
-let igCache = null
-export function getInstagramCached() {
-  if (igCache && Date.now() - igCache.at < 10 * 60 * 1000) return igCache.promise
-  const promise = fetchMeta('instagram', { cantidad: '50' })
-  igCache = { at: Date.now(), promise }
+const igCache = {}
+export function getInstagramCached(marca = 'pets') {
+  if (igCache[marca] && Date.now() - igCache[marca].at < 10 * 60 * 1000) return igCache[marca].promise
+  const promise = fetchMeta('instagram', { cantidad: '50', marca })
+  igCache[marca] = { at: Date.now(), promise }
   promise.catch(() => {
-    igCache = null
+    delete igCache[marca]
   })
   return promise
 }
