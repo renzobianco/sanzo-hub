@@ -1093,10 +1093,12 @@ export function ponerPieza(
   const firma = (c: Cara, f: Fuente, m?: Marcado) =>
     JSON.stringify([f, m, c.map((x) => (x.tipo === "imagen" ? { ...x, imagen: imagenes.get(x.imagen) ?? (imagenes.set(x.imagen, ++numero), numero) } : x))]);
   return {
-    grabar(cual: number, caras: { adelante: Cara; atras: Cara }, fuente: Fuente, marcado?: Marcado) {
+    /** `deAtras`: la letra de atrás, si no es la misma. */
+    grabar(cual: number, caras: { adelante: Cara; atras: Cara }, deAdelante: Fuente, marcado?: Marcado, deAtras = deAdelante) {
       const u = unidades[cual];
       (["adelante", "atras"] as const).forEach((lado, i) => {
         const cara = llenos(caras[lado]);
+        const fuente = lado === "atras" ? deAtras : deAdelante;
         const f = firma(cara, fuente, marcado && cara.some((x) => x.id === marcado.id) ? marcado : undefined);
         if (u.hecho[lado] === f) return;
         u.hecho[lado] = f;
