@@ -215,6 +215,18 @@ export const estudioGrabados = {
       ver: { titulo: "Mirá cómo queda", texto: "La girás en 3D y la pedís." },
     },
   },
+  /** El armado de la chapita en el celu: pantalla propia, un paso por vez (Renzo, 2026-12-26). */
+  guiado: {
+    titulo: "Tu chapita",
+    anterior: "Paso anterior",
+    cerrar: "Salir del armado",
+    base: "Seguir",
+    adelante: "Seguir con atrás",
+    atras: "Elegir la letra",
+    atrasLisa: "Dejar atrás lisa",
+    falta: "Escribí un texto o subí una foto para seguir.",
+    extra: "Incluye extra",
+  },
   volver: "Todas las piezas",
   pasos: { forma: "Forma", color: "Color", adelante: "Adelante", atras: "Atrás", letra: "Letra" },
   textoPlaceholder: { adelante: "Un nombre, una frase…", atras: "Una fecha, un teléfono…" },

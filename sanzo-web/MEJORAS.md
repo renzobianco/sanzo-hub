@@ -11,6 +11,7 @@ Hoja de ruta de la web de clientes. La lee `/web` antes de tocar nada. Anotar ac
 
 ## Hecho
 
+- 2026-12-26 · **Armado de la chapita en el celu, en su propia pantalla** (Renzo: "un sector más independiente, que se hagan todos los pasos y no se pueda scrollear para abajo"): "Armar el mío" abre el personalizador a pantalla completa (`useGuiado.ts`), con la página trabada atrás. Un paso por vez (Forma, Adelante, Atrás, Letra), la chapita en 3D siempre a la vista y un solo botón abajo con el precio. Con las tres se pasa sola a la siguiente. Al salir (cruz o "atrás" del celu) no se pierde lo armado. En la compu y en las demás piezas queda como estaba.
 - 2026-12-24 · **Mails al cliente** (Santi: "hacelos más lindos" y una cuenta para Grabados): foto, en qué paso está el pedido, la foto de cada cosa y botones. Textos en `data/mails.ts`, diseño en `lib/mailDiseno.ts`. Los pedidos que son solo de Grabados salen con su estilo y desde su Gmail (`GRABADOS_GMAIL_*` en Vercel; mientras no esté, desde el de Pets).
 - 2026-12-24 · **Instagram de cada marca** (Santi creó las cuentas): @sanzo_pets en Pets, @sanzo_grabados en Grabados y @sanzo_arg en el inicio y el resto (`lib/instagram.ts`). Los mails siguen con la de Pets, que es la que contesta.
 - 2026-12-24 · **Chapita con QR** (Santi: "una opción que diga poner QR, ponen los datos y ya va grabado con eso"), publicado el 24:
