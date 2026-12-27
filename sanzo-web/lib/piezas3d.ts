@@ -646,6 +646,122 @@ function dibujarBombilla(g: THREE.Group, hex: string) {
  * El costado de cada forma, de abajo para arriba: [radio, alto]. `base` = radio del pie; `virola` = [radio de afuera, radio de la boca, alto]:
  * el aro de metal de arriba, que es donde se graba (Santi, 2026-12-23).
  */
+/** Un caño que sigue una curva en el plano (x, y). `medio` = la mitad del ancho (z) y del grosor en cada punto, de 0 a 1. */
+function cano(puntos: [number, number][], medio: (t: number) => [number, number], pasos = 160) {
+  const curva = new THREE.CatmullRomCurve3(puntos.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, "centripetal");
+  const vueltas = 28;
+  const [lugares, normales, indices]: [number[], number[], number[]] = [[], [], []];
+  for (let i = 0; i <= pasos; i++) {
+    const p = curva.getPointAt(i / pasos);
+    const d = curva.getTangentAt(i / pasos);
+    const [ancho, grosor] = medio(i / pasos);
+    for (let j = 0; j <= vueltas; j++) {
+      const a = (j / vueltas) * Math.PI * 2;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      lugares.push(p.x - d.y * c * grosor, p.y + d.x * c * grosor, s * ancho);
+      const n = new THREE.Vector3((-d.y * c) / grosor, (d.x * c) / grosor, s / ancho).normalize();
+      normales.push(n.x, n.y, n.z);
+      if (i < pasos && j < vueltas) {
+        const k = i * (vueltas + 1) + j;
+        indices.push(k, k + 1, k + vueltas + 1, k + 1, k + vueltas + 2, k + vueltas + 1);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(lugares, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(normales, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(lugares.flatMap((_, i) => (i % 3 ? [] : [lugares[i] * 0.3, lugares[i + 1] * 0.3])), 2));
+  g.setIndex(indices);
+  return g;
+}
+
+/**
+ * La bombilla lisa que acompaña al termo, según el tipo (`bombillas` en data/grabados.ts). Parada en y = 0, mide unos 8 de alto.
+ * De estos dibujos salen también las fotitos del selector (public/grabados/bombillas).
+ */
+export function bombillaLisa(tipo: string) {
+  const g = new THREE.Group();
+  const [metal, brillo, dorado] = [acero("#d6d3ce", true), pulido(), pulido("#c79a55")];
+  const oscuro = new THREE.MeshStandardMaterial({ color: "#1b1816", roughness: 1 });
+  const suave = (t: number, de: number, a: number) => THREE.MathUtils.smoothstep(t, de, a);
+  const aro = (y: number, r = 0.19) => g.add(malla(torno([[r - 0.04, y - 0.1], [r + 0.07, y - 0.05], [r + 0.07, y + 0.05], [r - 0.04, y + 0.1]], 0.04), dorado));
+  const agujerito = (x: number, y: number, z: number, giro: number, r = 0.032) => {
+    const h = new THREE.Mesh(new THREE.CircleGeometry(r, 10), oscuro);
+    h.position.set(x, y, z);
+    h.rotation.y = giro;
+    g.add(h);
+  };
+  /** El filtro redondo de siempre, con agujeritos alrededor. */
+  const coco = () => {
+    g.add(malla(torno([[0, 0], [0.26, 0.02], [0.46, 0.26], [0.48, 0.6], [0.38, 0.98], [0.21, 1.2], [0.16, 1.32], [0, 1.32]], 0.12), brillo));
+    for (let f = 0; f < 3; f++)
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2 + f * 0.22;
+        const r = [0.476, 0.488, 0.462][f];
+        agujerito(Math.sin(a) * r, 0.36 + f * 0.17, Math.cos(a) * r, a);
+      }
+  };
+  /** El filtro chato, tipo cuchara. */
+  const paleta = (w: number, h: number) => {
+    const s = new THREE.Shape();
+    s.absellipse(0, h / 2, w / 2, h / 2, 0, Math.PI * 2, false, 0);
+    g.add(malla(chapa(s, 0.2, 0.08), brillo));
+    for (const z of [0.104, -0.104])
+      for (let y = 0.24; y < h - 0.2; y += 0.17) {
+        const libre = (w / 2 - 0.09) * Math.sqrt(1 - (y / (h / 2) - 1) ** 2);
+        const n = Math.floor(libre / 0.155);
+        for (let i = -n; i <= n; i++) agujerito(i * 0.155, y, z, z > 0 ? 0 : Math.PI, 0.036);
+      }
+  };
+  /** Derecho, con la boquilla apenas chata. */
+  const recto = (de: number) => g.add(malla(cano([[0, de], [0, 4], [0, 8]], (t) => [0.15 + 0.07 * suave(t, 0.82, 1), 0.15 - 0.06 * suave(t, 0.82, 1)]), metal));
+  if (tipo === "loro") {
+    paleta(0.95, 1.6);
+    // Sube derecho y arriba se dobla en un pico ancho y chato.
+    g.add(malla(cano([[0, 1.45], [0, 3], [0, 5], [0, 6.4], [0.16, 7.1], [0.62, 7.62], [1.25, 7.86]], (t) => [0.16 + 0.26 * suave(t, 0.7, 0.97), 0.15 - 0.075 * suave(t, 0.7, 0.92)]), metal));
+    aro(5.6);
+  } else if (tipo === "resorte") {
+    recto(0.35);
+    const vuelta = Array.from({ length: 321 }, (_, i) => {
+      const [t, a] = [i / 320, (i / 320) * Math.PI * 2 * 11];
+      const r = 0.36 - 0.17 * suave(t, 0.82, 1) - 0.1 * (1 - suave(t, 0, 0.08));
+      return new THREE.Vector3(Math.cos(a) * r, 0.08 + t * 1.75, Math.sin(a) * r);
+    });
+    g.add(malla(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(vuelta), 900, 0.055, 8), brillo));
+    g.add(malla(torno([[0, 0], [0.24, 0], [0.26, 0.06], [0.24, 0.12], [0, 0.12]], 0.03), brillo));
+    aro(2.05);
+    aro(6.3);
+  } else if (tipo === "paleta") {
+    paleta(1.2, 2.1);
+    recto(1.95);
+    aro(2.5);
+  } else if (tipo === "curva") {
+    coco();
+    g.add(malla(cano([[0, 1.2], [0, 2.4], [0, 3.8], [0.08, 4.8], [0.5, 5.8], [1.15, 6.9], [1.55, 7.55]], (t) => [0.15 + 0.07 * suave(t, 0.86, 1), 0.15 - 0.06 * suave(t, 0.86, 1)]), metal));
+    aro(1.5);
+    aro(3.7);
+  } else {
+    coco();
+    recto(1.2);
+    aro(1.5);
+    aro(6.3);
+  }
+  return g;
+}
+
+/** La bombilla parada al lado del termo, apoyada en él. La manija está del otro lado. */
+function bombillaAlLado(g: THREE.Group, tipo: string) {
+  const b = bombillaLisa(tipo);
+  b.scale.setScalar(0.56);
+  // Girada un poco, para que se vean la curva y la boquilla.
+  b.rotation.set(0, tipo === "loro" || tipo === "curva" ? Math.PI + 0.55 : 0.3, 0);
+  const apoyo = new THREE.Group();
+  apoyo.add(b);
+  apoyo.position.set(-1.96, 0.02, 0.1);
+  apoyo.rotation.z = -0.1;
+  g.add(apoyo);
+}
+
 const MATES: Record<string, { cuerpo: [number, number][]; base: number; virola: [number, number, number] }> = {
   Camionero: { cuerpo: [[0.92, 0.12], [1.3, 0.5], [1.44, 1.05], [1.4, 1.6], [1.3, 2.05], [1.26, 2.25]], base: 0.94, virola: [1.56, 0.94, 0.3] },
   Torpedo: { cuerpo: [[0.56, 0.12], [0.94, 0.55], [1.16, 1.2], [1.14, 1.9], [0.98, 2.7], [0.92, 3.3]], base: 0.6, virola: [1.2, 0.62, 0.46] },
@@ -795,9 +911,9 @@ function yerba() {
 
 // --- Piezas ----------------------------------------------------------------
 
-const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, forma?: string) => PiezaArmada> = {
+const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, forma?: string, bombilla?: string) => PiezaArmada> = {
   chapita: (g, _, forma) => chapita(g, forma ?? "Huesito"),
-  termo(g, color) {
+  termo(g, color, _forma, bombilla) {
     const cuerpo = color.metal ? acero(color.hex) : pintura(color.hex);
     g.add(malla(torno([[0, 0.12], [1.12, 0.12], [1.15, 0.2], [1.15, 5.0], [1.06, 5.35], [0.82, 5.62], [0, 5.62]], 0.16), cuerpo));
     g.add(malla(torno([[0, 0], [1.08, 0], [1.13, 0.1], [1.13, 0.2], [0, 0.2]], 0.04), pulido()));
@@ -809,7 +925,8 @@ const PIEZAS: Record<PiezaGrabable["id"], (g: THREE.Group, color: ColorPieza, fo
     const curva = new THREE.CatmullRomCurve3([[1.05, 4.75], [1.62, 4.78], [1.86, 4.45], [1.86, 2.6], [1.66, 2.2], [1.05, 2.15]].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, "catmullrom", 0.35);
     const manija = malla(new THREE.TubeGeometry(curva, 80, 0.16, 16), plastico("#1c1a18"));
     g.add(manija);
-    return { medida: [4.2, 6.8, 0.02, 1.25], zonas: { adelante: zonaCurva(1.15, 1.15, 1.05, 4.35, 1.5, 0), atras: zonaCurva(1.15, 1.15, 1.05, 4.35, 1.5, Math.PI) } };
+    if (bombilla) bombillaAlLado(g, bombilla);
+    return { medida: [bombilla ? 5.1 : 4.2, 6.8, 0.02, 1.25], zonas: { adelante: zonaCurva(1.15, 1.15, 1.05, 4.35, 1.5, 0), atras: zonaCurva(1.15, 1.15, 1.05, 4.35, 1.5, Math.PI) } };
   },
   mate: (g, color, forma) => mateCalabaza(g, color, forma),
   "mate-metal": (g, color) => mateMetal(g, color),
@@ -974,6 +1091,8 @@ export function ponerPieza(
   alElegir?: (cual: number) => void,
   /** Agarraron (`empieza`), llevan o soltaron (`termina`) un elemento: la posición nueva, de 0 a 1. */
   alMover?: (cual: number, lado: "adelante" | "atras", id: number, x: number, y: number, fase: "empieza" | "sigue" | "termina") => void,
+  /** El tipo de bombilla que va con el termo, si eligió una. */
+  bombilla?: string,
 ) {
   vaciar(e.grupo);
   const combo = formas.length > 1;
@@ -990,7 +1109,7 @@ export function ponerPieza(
     const g = new THREE.Group();
     if (combo) g.position.set(...LUGARES_COMBO[n], 0);
     quieto.add(g);
-    const armada = PIEZAS[pieza.id](g, color, forma);
+    const armada = PIEZAS[pieza.id](g, color, forma, bombilla);
     if (!pieza.carrito) for (const z of Object.values(armada.zonas)) z.arranque ??= 0.88;
     const calcos = (["adelante", "atras"] as const).map((lado) => {
       const { tinta, clara } = quemado(lado);

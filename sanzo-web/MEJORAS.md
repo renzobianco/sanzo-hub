@@ -11,6 +11,10 @@ Hoja de ruta de la web de clientes. La lee `/web` antes de tocar nada. Anotar ac
 
 ## Hecho
 
+- 2026-12-27 · **Termo: tipo de bombilla y ediciones** (Santi: "un selector de tipo de bombilla" y "ediciones... con diseños pregrabados, hace miles"):
+  - Paso Bombilla: sin bombilla, clásica, pico de loro, resorte, paleta o curva, lisa y al lado del termo en 3D (`bombillas` en data/grabados.ts, `bombillaLisa` en lib/piezas3d.ts). Tipos y precios a confirmar. No sale en el Combo Ruta, que ya trae la suya.
+  - Paso Edición: 16 temáticas con 173 diseños que se combinan con 11 marcos (unos 1.700 grabados), "Sorprendeme" y uno por lado, con o sin texto (`data/ediciones.ts`, `components/tresd/Ediciones.tsx`). Son dibujos propios: nada de logos, escudos, caras ni letras de canciones. Se generan con `scripts/disenos/armar.py`.
+  - En el pedido viaja escrito ("Adelante: Diseño Casco, edición Gran Premio, marco Rayos") y con el link a los SVG originales para quien graba. Un diseño cuenta como un elemento.
 - 2026-12-24 · **Mails al cliente** (Santi: "hacelos más lindos" y una cuenta para Grabados): foto, en qué paso está el pedido, la foto de cada cosa y botones. Textos en `data/mails.ts`, diseño en `lib/mailDiseno.ts`. Los pedidos que son solo de Grabados salen con su estilo y desde su Gmail (`GRABADOS_GMAIL_*` en Vercel; mientras no esté, desde el de Pets).
 - 2026-12-24 · **Instagram de cada marca** (Santi creó las cuentas): @sanzo_pets en Pets, @sanzo_grabados en Grabados y @sanzo_arg en el inicio y el resto (`lib/instagram.ts`). Los mails siguen con la de Pets, que es la que contesta.
 - 2026-12-24 · **Chapita con QR** (Santi: "una opción que diga poner QR, ponen los datos y ya va grabado con eso"), publicado el 24:

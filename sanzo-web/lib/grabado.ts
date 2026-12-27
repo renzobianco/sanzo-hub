@@ -1,6 +1,7 @@
 import type { Producto } from "@/data/products";
 import { coloresDe, combosGrabados, estudioGrabados, extraGrabado, piezasGrabables, precioPieza, precioSeparado, type PiezaGrabable } from "@/data/grabados";
 import type { LineaCarrito } from "./carrito";
+import { archivoDiseno, leerDiseno } from "./disenos";
 import { esChapita, extraPorElementos, letrasChapita } from "./chapita";
 
 // Las piezas de Sanzo Grabados en el carrito (termo, mates, tabla…). La chapita va por lib/chapita.ts.
@@ -10,6 +11,7 @@ import { esChapita, extraPorElementos, letrasChapita } from "./chapita";
 const PREFIJO = "grabado-";
 const SEP = " · ";
 const LETRA = "Letra ";
+const CON_BOMBILLA = "Bombilla ";
 const IMAGEN = "Con tu imagen";
 const RENGLON = " / ";
 const LADOS = ["adelante", "atras"] as const;
@@ -29,12 +31,14 @@ export const nombreLado = (p: PiezaGrabable, l: Lado) => (p.lados ?? estudioGrab
 const limpiarTexto = (x: string) =>
   x.replace(EMOJIS, "").replace(/·/g, "-").split("\n").map((r) => r.trim().replace(/\s+/g, " ")).filter(Boolean).join(RENGLON);
 
-/** Lo que eligió → la opción de la línea. `null` en una cara = una imagen. */
-export function textoGrabadoPieza(p: PiezaGrabable, d: { forma: string; color: string; letra: string; caras: Record<Lado, (string | null)[]> }) {
+/** Lo que eligió → la opción de la línea. `null` en una cara = una imagen. Un diseño de las ediciones va con su nombre (lib/disenos.ts). */
+export function textoGrabadoPieza(p: PiezaGrabable, d: { forma: string; color: string; bombilla?: string; letra: string; caras: Record<Lado, (string | null)[]> }) {
   const colores = coloresDe(p, d.forma);
+  const bombilla = p.bombillas?.find((b) => b.id === d.bombilla);
   return [
     p.formas?.find((f) => f.id === d.forma)?.nombre,
     colores.length > 1 && (colores.find((c) => c.id === d.color) ?? colores[0]).nombre,
+    bombilla && CON_BOMBILLA + bombilla.nombre,
     ...LADOS.flatMap((l) => d.caras[l].map((x) => (x === null ? IMAGEN : limpiarTexto(x))).filter(Boolean).map((x) => `${nombreLado(p, l)}: ${x}`)),
     `${LETRA}${(letrasChapita.find((f) => f.id === d.letra) ?? letrasChapita[0]).nombre}`,
   ].filter(Boolean).join(SEP);
@@ -51,6 +55,8 @@ export function leerLineaGrabado(productoId: string, opcion?: string): { product
   const colores = coloresDe(p, forma?.id);
   if (colores.length > 1 && !colores.some((c) => c.nombre === partes[0])) return null;
   if (colores.length > 1) partes.shift();
+  const bombilla = p.bombillas?.find((b) => CON_BOMBILLA + b.nombre === partes[0]);
+  if (bombilla) partes.shift();
   const letra = partes.pop();
   if (!letrasChapita.some((f) => `${LETRA}${f.nombre}` === letra)) return null;
   // Primero todo lo de un lado y después lo del otro.
@@ -60,7 +66,7 @@ export function leerLineaGrabado(productoId: string, opcion?: string): { product
     let deEste = 0;
     while (partes[0]?.startsWith(marca)) {
       const x = partes.shift()!.slice(marca.length);
-      if (!x || x !== limpiarTexto(x.split(RENGLON).join("\n")) || x.split(RENGLON).join("\n").length > topeDe(p, l)) return null;
+      if (!leerDiseno(x) && (!x || x !== limpiarTexto(x.split(RENGLON).join("\n")) || x.split(RENGLON).join("\n").length > topeDe(p, l))) return null;
       deEste++;
     }
     if (deEste > extraGrabado.maximoPorLado) return null;
@@ -68,12 +74,12 @@ export function leerLineaGrabado(productoId: string, opcion?: string): { product
   }
   if (partes.length || !elementos) return null;
   const precio = precioPieza(p, forma?.id);
-  if (precio === null) return null;
+  if (precio === null || bombilla?.precio === null) return null;
   return {
     opcion,
     extra: extraPorElementos(elementos),
     separado: precioSeparado(p, forma?.id),
-    producto: { id: productoId, nombre: `${p.nombre} con grabado`, tipo: "individual", descripcion: p.detalle, incluye: [], precio, imagenes: [p.demo?.lisa ?? p.foto], envioGratis: false, linkPago: "", disponible: true },
+    producto: { id: productoId, nombre: `${p.nombre} con grabado`, tipo: "individual", descripcion: p.detalle, incluye: [], precio: precio + (bombilla?.precio ?? 0), imagenes: [p.demo?.lisa ?? p.foto], envioGratis: false, linkPago: "", disponible: true },
   };
 }
 
@@ -172,6 +178,19 @@ export function bombillaIgual(opcion = "") {
 /** Cuántas imágenes propias lleva el grabado. */
 export const imagenesEn = (opcion = "") => opcion.split(SEP).filter((x) => x.endsWith(`: ${IMAGEN}`)).length;
 
+/** Los dibujos originales de las ediciones que lleva, para quien graba. */
+function disenosEn(opcion = "") {
+  const sitio = (process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "https://sanzo-web.vercel.app")).replace(/\/+$/, "");
+  return opcion.split(SEP).flatMap((x) => {
+    const e = leerDiseno(x.slice(x.indexOf(": ") + 2));
+    if (!e) return [];
+    return [
+      { pieza: `Diseño ${e.diseno.nombre}`, url: sitio + archivoDiseno(e.diseno.id) },
+      ...(e.marco.caja ? [{ pieza: `Marco ${e.marco.nombre}`, url: sitio + archivoDiseno(`marco-${e.marco.id}`) }] : []),
+    ];
+  });
+}
+
 /** Lo que hay que mirar para grabar esta línea. Sin link = no se pudo subir. */
 export function imagenesDeLinea(l: Pick<LineaCarrito, "productoId" | "opcion" | "imagen" | "imagenAtras" | "guia" | "originales">): { pieza: string; url: string }[] {
   if (esGrabado(l.productoId)) {
@@ -179,6 +198,7 @@ export function imagenesDeLinea(l: Pick<LineaCarrito, "productoId" | "opcion" | 
     return [
       { pieza: "Así queda", url: l.guia ?? "" },
       ...Array.from({ length: n }, (_, i) => ({ pieza: n > 1 ? `Imagen ${i + 1}` : "Imagen del cliente", url: l.originales?.[i] ?? "" })),
+      ...disenosEn(l.opcion),
     ];
   }
   return [

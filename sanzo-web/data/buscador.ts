@@ -32,7 +32,7 @@ const PALABRAS: Record<string, string> = {
   mate: "calabaza yerba imperial camionero torpedo virola aro regalo papa abuelo grabado personalizado nombre",
   "mate-metal": "acero termico camionero yerba regalo papa abuelo grabado personalizado nombre",
   "mate-bombilla": "combo set matero yerba imperial camionero torpedo regalo papa abuelo grabado personalizado nombre",
-  termo: "mate agua cafe botella regalo grabado personalizado nombre",
+  termo: "mate bombilla agua cafe botella regalo grabado personalizado nombre edicion ediciones diseño dibujo carreras autos moto musica rock tango futbol argentina mascotas perro gato montaña signo zodiaco flores espacio frases familia cine juegos",
   vaso: "termico cafe taza regalo grabado personalizado nombre",
   tabla: "madera asado picada cocina regalo papa grabado personalizado",
   cuchillo: "asado parrilla cocina regalo papa grabado personalizado",

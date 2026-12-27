@@ -42,6 +42,10 @@ export interface PiezaGrabable {
   trae?: PiezaGrabable["id"][];
   /** Formas para elegir. `precio` reemplaza al de la pieza (null = no se puede pedir todavía). */
   formas?: { id: string; nombre: string; /** Se ve debajo del nombre. */ medida?: string; precio?: number | null; foto: string; /** Tamaño de la foto en el botón (1 = lo normal). */ escala: number; /** Colores de esa forma, si no son los de la pieza. */ colores?: ColorPieza[]; /** Combo: qué pieza suelta es, si no es la primera de `trae`. */ sola?: PiezaGrabable["id"] }[];
+  /** Se le puede sumar una bombilla lisa, de este tipo (Santi, 2026-12-27). `foto`: sale del mismo dibujo 3D. */
+  bombillas?: { id: string; nombre: string; detalle: string; precio: number | null; foto: string }[];
+  /** Tiene ediciones con diseños ya hechos (data/ediciones.ts). */
+  ediciones?: boolean;
   /** Lo que se ve en la galería. Tiene que coincidir con el fondo y la letra del 3D. */
   foto: string;
   /** La demo de arriba del personalizador (components/tresd/DemoGrabado.tsx). La chapita usa la suya. */
@@ -98,6 +102,18 @@ const formasMate = (suma = 0) =>
     { id: "Torpedo", precio: 26000 },
   ].map((f) => ({ id: f.id, nombre: f.id, precio: prueba(f.precio + suma), foto: `/grabados/mates/calabaza-${f.id.toLowerCase()}.webp`, escala: 1 }));
 
+/**
+ * Las bombillas que se pueden sumar al termo (Santi, 2026-12-27: "un selector de tipo de bombilla"). Van lisas: la grabada es otra pieza.
+ * A CONFIRMAR con Santi qué tipos se consiguen y a cuánto. El dibujo de cada una está en `bombillaLisa` (lib/piezas3d.ts), con el mismo id.
+ */
+const bombillas = [
+  { id: "clasica", nombre: "Clásica", detalle: "Filtro redondo", precio: 8000 },
+  { id: "loro", nombre: "Pico de loro", detalle: "Boquilla ancha y curva", precio: 11000 },
+  { id: "resorte", nombre: "Resorte", detalle: "Se desarma para lavarla", precio: 9000 },
+  { id: "paleta", nombre: "Paleta", detalle: "Filtro ancho y chato", precio: 9500 },
+  { id: "curva", nombre: "Curva", detalle: "Caño inclinado", precio: 10000 },
+].map((b) => ({ ...b, precio: prueba(b.precio), foto: `/grabados/bombillas/${b.id}.webp` }));
+
 export const piezasGrabables: PiezaGrabable[] = [
   {
     id: "chapita", carrito: true, apoyo: "acostada", tope: { adelante: 12, atras: 20 }, nombre: "Chapita", foto: "/grabados/chapitas-linea-3.jpg", detalle: "Acero, con argolla", colores: [acero], precio: chapita.precio, ejemplo: { adelante: "Kala", atras: "11 2345 6789" },
@@ -113,7 +129,7 @@ export const piezasGrabables: PiezaGrabable[] = [
   },
   { id: "termo", letra: "greatvibes", foto: "/grabados/termo-foto.jpg",
     demo: { lisa: "/grabados/lisas/termo.jpg", alto: 1, zoom: 1.2, foco: [0.54, 0.55], lugar: [0.5, 0.53], letra: 8.6, desde: [0.5, 0.64], tinta: "#b4b1ab" },
-    nombre: "Termo", detalle: "Acero, 1 litro", colores: [verde, negro, arena, azul, acero], precio: prueba(45000), ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },
+    nombre: "Termo", detalle: "Acero, 1 litro", bombillas, ediciones: true, colores: [verde, negro, arena, azul, acero], precio: prueba(45000), ejemplo: { adelante: "Familia\nGómez", atras: "Desde 1998" } },
   { id: "mate", apoyo: "mesa", finita: true, letra: "greatvibes", foto: "/grabados/mate-calabaza.jpg", formas: formasMate(),
     demo: { lisa: "/grabados/lisas/mate-calabaza.jpg", alto: 1, zoom: 1.35, foco: [0.5, 0.42], lugar: [0.5008, 0.3333], letra: 6.7, desde: [0.5008, 0.3333], tinta: "#26211e", curva: { radio: 0.226, aplasta: 0.62 } },
     nombre: "Mate de calabaza", detalle: "Se graba en el aro de metal", colores: [calabaza], precio: prueba(24000), tope: { adelante: 30, atras: 30 }, ejemplo: { adelante: "Abuelo Cacho", atras: "Te queremos" } },
@@ -216,11 +232,13 @@ export const estudioGrabados = {
     },
   },
   volver: "Todas las piezas",
-  pasos: { forma: "Forma", color: "Color", adelante: "Adelante", atras: "Atrás", letra: "Letra" },
+  pasos: { forma: "Forma", color: "Color", bombilla: "Bombilla", edicion: "Edición", adelante: "Adelante", atras: "Atrás", letra: "Letra" },
   textoPlaceholder: { adelante: "Un nombre, una frase…", atras: "Una fecha, un teléfono…" },
   largoMaximo: 60,
   largoMaximoCorto: 18,
   sumarTexto: "+ Texto",
+  sinBombilla: { nombre: "Sin bombilla", detalle: "Solo el termo" },
+  bombillaLisa: "Va lisa. La grabada se elige aparte, en Bombilla.",
   sumarImagen: "+ Imagen",
   vacioLado: { adelante: "Sumá textos e imágenes, en el orden que quieras.", atras: "Si lo dejás vacío, atrás queda liso.", bombilla: "Un nombre o una frase corta. Si lo dejás vacío, va lisa." },
   porSeparado: "Por separado",

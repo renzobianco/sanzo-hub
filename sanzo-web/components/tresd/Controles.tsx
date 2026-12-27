@@ -1,10 +1,18 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 /** Botones que comparten los dos personalizadores 3D (grabados y Sanzo 3D). */
 
 export function Pestanas<T extends string>({ opciones, valor, onCambio, label }: { opciones: { id: T; texto: string; hecho?: boolean }[]; valor: T; onCambio: (id: T) => void; label: string }) {
+  // Con muchos pasos no entran todos en el celu: se deslizan, y el elegido queda siempre a la vista.
+  const caja = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const [c, b] = [caja.current, caja.current?.querySelector<HTMLElement>('[aria-selected="true"]')];
+    if (c && b && c.scrollWidth > c.clientWidth) c.scrollTo({ left: b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2, behavior: "smooth" });
+  }, [valor]);
   return (
-    <div role="tablist" aria-label={label} className="flex border-b border-tinta/15">
+    <div ref={caja} role="tablist" aria-label={label} className="sin-scrollbar relative flex overflow-x-auto border-b border-tinta/15">
       {opciones.map((o) => (
         <button
           key={o.id}
@@ -12,7 +20,7 @@ export function Pestanas<T extends string>({ opciones, valor, onCambio, label }:
           role="tab"
           aria-selected={valor === o.id}
           onClick={() => onCambio(o.id)}
-          className={`-mb-px min-h-[48px] flex-1 border-b-2 px-1 text-[14px] transition-colors md:text-[15px] ${valor === o.id ? "border-tinta" : "border-transparent text-tinta/70 hover:text-tinta"}`}
+          className={`min-h-[48px] flex-auto whitespace-nowrap border-b-2 px-1.5 text-[14px] transition-colors md:text-[15px] ${valor === o.id ? "border-tinta" : "border-transparent text-tinta/70 hover:text-tinta"}`}
         >
           {o.texto}
           {o.hecho && <span aria-label="listo" className="ml-1.5 inline-block h-1.5 w-1.5 -translate-y-0.5 rounded-full bg-marron" />}

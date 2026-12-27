@@ -10,6 +10,8 @@ import { formatearPrecio } from "@/lib/formato";
 import { CODIGO_EJEMPLO, lugarQr, textosQr } from "@/data/qr";
 import { cuadraditos, datosQrVacios, guardarQr, revisarQr, type CampoQr, type DatosQr } from "@/lib/qr";
 import { familia } from "@/lib/fuentes";
+import { imagenDiseno, textoDiseno, type Elegido } from "@/lib/disenos";
+import { textosEdiciones } from "@/data/ediciones";
 import { fuenteDeCanvas, subirImagen } from "@/lib/subirImagen";
 import type { Encuadre } from "@/lib/laser";
 import type { Caja, Elemento, ponerPieza } from "@/lib/piezas3d";
@@ -18,23 +20,26 @@ import { CuandoLlega } from "../CuandoLlega";
 import { Pestanas } from "./Controles";
 import { FormularioQr, QueVaAtras } from "./DatosQr";
 import { DemoGrabado } from "./DemoGrabado";
+import { Ediciones } from "./Ediciones";
 import { EncuadrarCara } from "./EncuadrarCara";
 import { useEscena } from "./useEscena";
 
 type Lado = "adelante" | "atras";
-type Paso = "base" | Lado | "letra";
+type Paso = "base" | "bombilla" | "edicion" | Lado | "letra";
 /** `miniatura` = la imagen ya pasada a grabado. `subida` = la original, que viaja con el pedido (solo lo que va al carrito). */
-export type Item = Elemento & { id: number; miniatura?: string; subida?: Promise<string | undefined>; /** Es el QR de atrás: los datos que se ven al escanearlo. */ qr?: DatosQr; /** Lo que había antes de poner el QR, por si lo sacan. */ antes?: Item[] };
+export type Item = Elemento & { id: number; miniatura?: string; subida?: Promise<string | undefined>; /** Es un diseño de las ediciones, no una imagen del cliente. */ listo?: Elegido; /** Es el QR de atrás: los datos que se ven al escanearlo. */ qr?: DatosQr; /** Lo que había antes de poner el QR, por si lo sacan. */ antes?: Item[] };
 export type Caras = Record<Lado, Item[]>;
 /** Todo lo que se elige de una pieza. */
 export interface Diseno {
   forma: string;
   color: string;
+  /** El tipo de bombilla que va con el termo. Vacío = sin bombilla. */
+  bombilla: string;
   letra: string;
   caras: Caras;
 }
 /** `n`: en el combo, cada chapita arranca con una forma distinta. */
-export const disenoVacio = (p: PiezaGrabable, n = 0): Diseno => ({ forma: p.formas?.find((f) => f.id === t.cuantas.formas[n])?.id ?? p.formas?.[0].id ?? "", color: p.colores[0].id, letra: p.letra ?? letrasChapita[0].id, caras: { adelante: [], atras: [] } });
+export const disenoVacio = (p: PiezaGrabable, n = 0): Diseno => ({ forma: p.formas?.find((f) => f.id === t.cuantas.formas[n])?.id ?? p.formas?.[0].id ?? "", color: p.colores[0].id, bombilla: "", letra: p.letra ?? letrasChapita[0].id, caras: { adelante: [], atras: [] } });
 let proximoId = 1;
 const LADOS = ["adelante", "atras"] as const;
 /** ¿Hay dos cosas una arriba de la otra? */
@@ -171,6 +176,11 @@ export function EstudioGrabados({
   // El primer paso es la forma o el color; si no hay nada para elegir, directo a escribir.
   const tieneBase = !!pieza.formas || pieza.colores.length > 1;
   const [paso, setPaso] = useState<Paso>(tieneBase ? "base" : "adelante");
+  // En un combo que sigue con otra pieza no se ofrece: el mate ya viene con la suya.
+  const bombillas = sigue ? undefined : pieza.bombillas;
+  const bombilla = bombillas?.find((b) => b.id === diseno.bombilla);
+  /** De qué lado va el diseño de la edición. */
+  const [ladoEdicion, setLadoEdicion] = useState<Lado>("adelante");
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState("");
   const [foto, setFoto] = useState<"" | "cargando" | "error" | "tuImagen">("");
@@ -195,7 +205,7 @@ export function EstudioGrabados({
         puesta.current = ponerPieza(escena.current, pieza, color, formas.split("|"), (n) => {
           setCual(n);
           setAviso("");
-        }, pieza.carrito ? undefined : (...a) => moverEn.current?.(...a));
+        }, pieza.carrito ? undefined : (...a) => moverEn.current?.(...a), bombilla?.id);
         setVersion((v) => v + 1);
       })
       .catch(() => vivo && fallo());
@@ -203,7 +213,7 @@ export function EstudioGrabados({
       vivo = false;
       puesta.current = null;
     };
-  }, [estado, escena, fallo, pieza, color, formas]);
+  }, [estado, escena, fallo, pieza, color, formas, bombilla?.id]);
 
   useEffect(() => puesta.current?.elegir(actual), [version, actual]);
 
@@ -214,7 +224,7 @@ export function EstudioGrabados({
   useEffect(() => {
     if (!version) return;
     let vivo = true;
-    const marcado = !pieza.carrito && elegido !== null && (paso === "adelante" || paso === "atras") ? { id: elegido, arrastra } : undefined;
+    const marcado = !pieza.carrito && elegido !== null && (paso === "adelante" || paso === "atras" || (paso === "edicion" && arrastra)) ? { id: elegido, arrastra } : undefined;
     disenos.forEach((d, n) => {
       const fuente = fuenteDe(d.letra);
       const ejemplo = { ...pieza.ejemplo, ...(n ? { adelante: t.cuantas.ejemplos[n] } : {}) };
@@ -244,12 +254,19 @@ export function EstudioGrabados({
     };
   }, [version, disenos, pieza, actual, elegido, arrastra, paso]);
 
+  /** Mirar el lado donde va el diseño de la edición. */
+  const verEdicion = (l: Lado) => {
+    setLadoEdicion(l);
+    puesta.current?.mirar(l);
+    escena.current?.girarA(l === "atras" ? Math.PI : 0);
+  };
   /** `sinTocar`: al cambiar de chapita no se le agrega nada. */
   const irA = (p: Paso, sinTocar?: number) => {
     setPaso(p);
     setFoto("");
-    if (p !== "letra") puesta.current?.mirar(p === "base" ? undefined : p);
-    if (p === "adelante") escena.current?.girarA(0);
+    if (p === "edicion") return verEdicion(ladoEdicion);
+    if (p !== "letra") puesta.current?.mirar(p === "adelante" || p === "atras" ? p : undefined);
+    if (p === "adelante" || p === "bombilla") escena.current?.girarA(0);
     if (p === "atras") escena.current?.girarA(pieza.lados ? 0 : Math.PI);
     // Al entrar a un lado vacío ya hay un renglón para escribir.
     if (sinTocar === undefined && (p === "adelante" || p === "atras")) cambiar(p, (v) => (v.length ? v : [{ id: proximoId++, tipo: "texto", texto: "" }]));
@@ -288,7 +305,7 @@ export function EstudioGrabados({
   moverEn.current = (n, l, id, x, y, fase) => {
     if (fase === "empieza") {
       setCual(n);
-      setPaso(l);
+      if (paso !== "edicion") setPaso(l);
       setElegido(id);
       setAviso("");
     }
@@ -348,12 +365,36 @@ export function EstudioGrabados({
     }
   };
 
+  /** El último diseño que tocaron: si tarda en cargar, no pisa al que eligieron después. */
+  const pedido = useRef(0);
+  const [cargando, setCargando] = useState<Elegido>();
+  /** Un diseño por lado: el nuevo reemplaza al anterior y los textos quedan. */
+  const ponerDiseno = async (l: Lado, e?: Elegido) => {
+    const n = ++pedido.current;
+    setCargando(e);
+    if (!e) return cambiar(l, (v) => v.filter((x) => !x.listo));
+    try {
+      const imagen = await imagenDiseno(e);
+      if (n !== pedido.current) return;
+      const quedan = caras[l].filter((x) => !x.listo && lleno(x));
+      if (quedan.length >= extraGrabado.maximoPorLado) setAviso(textosEdiciones.lleno);
+      else {
+        const nuevo: Item = { id: proximoId++, tipo: "imagen", imagen, miniatura: imagen.src, listo: e };
+        // Lo demás se vuelve a acomodar solo: el hueco del diseño anterior puede no servir para este.
+        cambiar(l, (v) => [nuevo, ...v.filter((x) => !x.listo && lleno(x)).map((x) => ({ ...x, x: undefined, y: undefined, escala: undefined }))]);
+      }
+    } catch {
+      if (n === pedido.current) setAviso(textosEdiciones.error);
+    }
+    if (n === pedido.current) setCargando(undefined);
+  };
   const deMas = Math.max(0, cantidad - extraGrabado.incluidos);
   const extra = extraPorElementos(cantidad);
   const precios = disenos.map((d) => precioPieza(pieza, d.forma));
+  const precioBombilla = bombilla?.precio ?? 0;
   const separado = precioSeparado(pieza, diseno.forma);
   // Con el combo, la tercera chapita va de regalo (los elementos de más se pagan siempre).
-  const base = precios.includes(null) ? null : precios.reduce<number>((a, b) => a + b!, 0) - (cuantas === 3 ? Math.min(...(precios as number[])) : 0);
+  const base = precios.includes(null) ? null : precios.reduce<number>((a, b) => a + b!, 0) - (cuantas === 3 ? Math.min(...(precios as number[])) : 0) + precioBombilla;
   const extraTotal = disenos.reduce((n, d) => n + extraPorElementos(cuantos(d)), 0);
   const total = base === null ? null : base + extraTotal;
   // Todo se pide por la web, nada por WhatsApp (Santi, 2026-12-24). Sin precio cargado todavía no se puede pedir.
@@ -371,7 +412,7 @@ export function EstudioGrabados({
   /** La imagen "Así queda" de cada una, con el tamaño y el lugar que eligieron: es lo que se copia al grabar. */
   async function subirGuia(n: number) {
     const d = disenos[n];
-    const lienzo = puesta.current?.guia(n, d.caras, fuenteDe(d.letra), [pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre, `Letra ${letrasChapita.find((f) => f.id === d.letra)?.nombre}`].filter(Boolean).join(" · "));
+    const lienzo = puesta.current?.guia(n, d.caras, fuenteDe(d.letra), [pieza.nombre, pieza.formas?.find((f) => f.id === d.forma)?.nombre, bombilla && `Bombilla ${bombilla.nombre}`, `Letra ${letrasChapita.find((f) => f.id === d.letra)?.nombre}`].filter(Boolean).join(" · "));
     const png = lienzo && (await new Promise<Blob | null>((listo) => lienzo.toBlob(listo, "image/png")));
     return png ? subirImagen(png) : undefined;
   }
@@ -401,14 +442,14 @@ export function EstudioGrabados({
   async function comprarPieza() {
     setGuardando(true);
     const llenas = { adelante: caras.adelante.filter(lleno), atras: caras.atras.filter(lleno) };
-    const texto = (l: Lado) => llenas[l].map((e) => (e.tipo === "imagen" ? null : e.texto));
-    const subidas = [...llenas.adelante, ...llenas.atras].flatMap((e) => (e.tipo === "imagen" ? [e.subida] : []));
+    const texto = (l: Lado) => llenas[l].map((e) => (e.listo ? textoDiseno(e.listo) : e.tipo === "imagen" ? null : e.texto));
+    const subidas = [...llenas.adelante, ...llenas.atras].flatMap((e) => (e.tipo === "imagen" && !e.listo ? [e.subida] : []));
     // Con mala señal no se queda esperando: dos intentos de 9 segundos y sigue sin la guía (el texto ya dice qué va).
     const intento = () => Promise.race([subirGuia(actual).catch(() => undefined), new Promise<undefined>((listo) => setTimeout(() => listo(undefined), 9000))]);
     const guia = async () => (await intento()) ?? intento();
     const [asiQueda, miniatura, ...originales] = await Promise.all([guia(), fotito(), ...subidas]);
     setGuardando(false);
-    agregar(idGrabado(pieza), textoGrabadoPieza(pieza, { ...diseno, color: color.id, caras: { adelante: texto("adelante"), atras: texto("atras") } }), {
+    agregar(idGrabado(pieza), textoGrabadoPieza(pieza, { ...diseno, color: color.id, bombilla: bombilla?.id, caras: { adelante: texto("adelante"), atras: texto("atras") } }), {
       guia: asiQueda,
       originales: originales.map((u) => u ?? ""),
       miniatura,
@@ -545,9 +586,9 @@ export function EstudioGrabados({
                 <span className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-tinta/25 p-1.5 text-[15px]">
                   <span className="flex h-12 w-12 flex-none items-center justify-center rounded-lg bg-tinta p-1">
                     {/* eslint-disable-next-line @next/next/no-img-element -- es la imagen del cliente, local */}
-                    <img src={e.miniatura} alt="" className="max-h-full max-w-full" />
+                    <img src={e.miniatura} alt="" className={`max-h-full max-w-full ${e.listo ? "invert" : ""}`} />
                   </span>
-                  {t.tuImagen}
+                  {e.listo ? e.listo.diseno.nombre : t.tuImagen}
                 </span>
               )}
               {pieza.carrito && lista.length > 1 && (
@@ -594,7 +635,7 @@ export function EstudioGrabados({
             </p>
           </div>
         )}
-        {foto === "" && lista.some((e) => e.tipo === "imagen") && <p className="rounded-xl bg-lino px-4 py-3 text-[14px] leading-snug text-tinta/80">{t.avisoFoto}</p>}
+        {foto === "" && lista.some((e) => e.tipo === "imagen" && !e.listo) && <p className="rounded-xl bg-lino px-4 py-3 text-[14px] leading-snug text-tinta/80">{t.avisoFoto}</p>}
         {foto === "tuImagen" && <p role="status" className="text-[14px] leading-snug text-marron">{t.fotoTuImagen}</p>}
         {foto === "error" && <p role="alert" className="text-[14px] text-marron">{t.fotoError}</p>}
       </>
@@ -645,7 +686,7 @@ export function EstudioGrabados({
             )}
             <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 rounded-full bg-crema/90 p-1 shadow-sm">
               {LADOS.map((l) => (
-                <button key={l} type="button" onClick={() => irA(l)} className={`min-h-[40px] rounded-full px-5 text-[14px] transition-colors ${paso === l ? "bg-tinta text-crema" : "text-tinta/80"}`}>
+                <button key={l} type="button" onClick={() => (paso === "edicion" ? verEdicion(l) : irA(l))} className={`min-h-[40px] rounded-full px-5 text-[14px] transition-colors ${paso === l || (paso === "edicion" && ladoEdicion === l) ? "bg-tinta text-crema" : "text-tinta/80"}`}>
                   {nombreLado(l)}
                 </button>
               ))}
@@ -694,6 +735,8 @@ export function EstudioGrabados({
               onCambio={(p) => irA(p)}
               opciones={[
                 ...(tieneBase ? [{ id: "base" as const, texto: pieza.formas ? t.pasos.forma : t.pasos.color }] : []),
+                ...(bombillas ? [{ id: "bombilla" as const, texto: t.pasos.bombilla, hecho: !!bombilla }] : []),
+                ...(pieza.ediciones ? [{ id: "edicion" as const, texto: t.pasos.edicion, hecho: LADOS.some((l) => caras[l].some((e) => e.listo)) }] : []),
                 { id: "adelante", texto: nombreLado("adelante"), hecho: caras.adelante.some(lleno) },
                 { id: "atras", texto: nombreLado("atras"), hecho: caras.atras.some(lleno) },
                 { id: "letra", texto: t.pasos.letra },
@@ -739,6 +782,52 @@ export function EstudioGrabados({
                 </div>
               )}
 
+              {paso === "bombilla" && bombillas && (
+                <>
+                  <div role="radiogroup" aria-label={t.pasos.bombilla} className="grid grid-cols-3 gap-2.5">
+                    {[{ id: "", ...t.sinBombilla, precio: null, foto: "" }, ...bombillas].map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={(bombilla?.id ?? "") === b.id}
+                        onClick={() => cambiarDiseno({ bombilla: b.id })}
+                        className={`flex flex-col items-center rounded-2xl border px-1.5 pb-3 pt-3 text-center transition-colors ${(bombilla?.id ?? "") === b.id ? "border-tinta bg-lino" : "border-tinta/15 hover:border-tinta/45"}`}
+                      >
+                        <span className="relative flex h-24 w-full items-center justify-center md:h-28">
+                          {b.foto ? (
+                            <Image src={b.foto} alt="" fill sizes="140px" className="object-contain" />
+                          ) : (
+                            <svg aria-hidden="true" viewBox="0 0 40 40" className="h-11 w-11 fill-none stroke-tinta/45 stroke-[1.3]">
+                              <circle cx="20" cy="20" r="17" />
+                              <path d="M8 32 32 8" />
+                            </svg>
+                          )}
+                        </span>
+                        <span className="mt-2.5 text-[15px] leading-tight">{b.nombre}</span>
+                        <span className="mt-0.5 text-[13px] leading-tight text-tinta/65">{b.detalle}</span>
+                        {b.precio !== null && <span className="mt-1 text-[14px] text-tinta/75">+ {formatearPrecio(b.precio)}</span>}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[14px] leading-snug text-tinta/70">{t.bombillaLisa}</p>
+                </>
+              )}
+              {paso === "edicion" && (
+                <Ediciones
+                  key={ladoEdicion}
+                  elegido={cargando ?? caras[ladoEdicion].find((e) => e.listo)?.listo}
+                  hex={color.hex}
+                  onElegir={(e) => void ponerDiseno(ladoEdicion, e)}
+                  onSumarNombre={() => {
+                    setCargando(undefined);
+                    irA(ladoEdicion);
+                    if (!caras[ladoEdicion].some((e) => e.tipo === "texto") && caras[ladoEdicion].length < extraGrabado.maximoPorLado) sumarTexto(ladoEdicion);
+                    pasos.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                />
+              )}
+
               {(paso === "adelante" || paso === "atras") && lado(paso)}
 
               {paso === "letra" && (
@@ -764,7 +853,7 @@ export function EstudioGrabados({
 
             <div data-no-tapar="" className="mt-auto border-t border-tinta/15 pt-5">
               <p className="flex justify-between gap-4 text-[16px]">
-                <span>{cuantas === 3 ? t.cuantas.tres : colores.length > 1 ? `${nombrePieza} · ${color.nombre}` : nombrePieza}</span>
+                <span>{cuantas === 3 ? t.cuantas.tres : [nombrePieza, colores.length > 1 && color.nombre, bombilla && `Bombilla ${bombilla.nombre}`].filter(Boolean).join(" · ")}</span>
                 {total !== null && <span className="whitespace-nowrap">{formatearPrecio(total)}</span>}
               </p>
               {separado !== null && base !== null && (
